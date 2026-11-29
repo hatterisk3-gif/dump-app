@@ -1362,18 +1362,28 @@ function clearSuppleHistorySelection() {
   renderSuppleHistory();
 }
 
-function openSuppleRoutineCreateFromHistorySelection() {
+function collectSuppleItemsFromHistorySelection() {
   const selected = (Array.isArray(suppleIntakes) ? suppleIntakes : [])
     .filter((it) => it && suppleHistorySelectedIds.has(it.id));
-  if (!selected.length) return;
+  if (!selected.length) return null;
   const items = normalizeSuppleRoutineItems(
     selected.map((it) => ({ suppleId: it.suppleId, qty: intakeQtyOf(it) }))
   );
   if (!items.length) {
     alert('選択した履歴に含まれる登録済みサプリが見つかりませんでした');
-    return;
+    return null;
   }
-  const timing = inferSuppleDominantTiming(selected);
+  return {
+    selected,
+    items,
+    timing: inferSuppleDominantTiming(selected)
+  };
+}
+
+function openSuppleRoutineCreateFromHistorySelection() {
+  const packed = collectSuppleItemsFromHistorySelection();
+  if (!packed) return;
+  const { selected, items, timing } = packed;
   const sessionKeys = new Set(
     selected.map((it) => String(it.date || '') + '::' + (formatSuppleTimeLabel(intakeTimeOf(it)) || '--:--'))
   );
@@ -1391,6 +1401,43 @@ function openSuppleRoutineCreateFromHistorySelection() {
     origin: 'history',
     selectedHistoryKey
   });
+}
+
+function recordSuppleIntakeFromHistorySelection() {
+  const packed = collectSuppleItemsFromHistorySelection();
+  if (!packed) return;
+  const { items } = packed;
+  const timing = guessSuppleTimingByHour(new Date().getHours()) || packed.timing || '随時';
+  const itemLines = items.map((it) => {
+    const m = suppleMasters.find((x) => x.id === it.suppleId);
+    return '・' + (m ? m.name : '不明') + ' × ' + it.qty;
+  }).join('\n');
+  const nowTime = getSuppleNowTimeStr();
+  if (!confirm('選択した ' + items.length + ' 種を今（' + nowTime + '）摂取記録しますか？\n\n' + itemLines)) {
+    return;
+  }
+  const today = getSuppleTodayStr(0);
+  const now = Date.now();
+  let stockUpdated = false;
+  items.forEach((it, i) => {
+    const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+    suppleIntakes.push({
+      id: 'intake_' + now + '_' + i,
+      date: today,
+      time: nowTime,
+      suppleId: it.suppleId,
+      qty,
+      timing,
+      note: '',
+      createdAt: new Date().toISOString()
+    });
+    if (adjustSuppleStock(it.suppleId, -qty)) stockUpdated = true;
+  });
+  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
+  saveSuppleIntakes(suppleIntakes);
+  suppleHistorySelectedIds.clear();
+  renderSuppleAll();
+  setSuppleSyncStatus('✓ ' + items.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
 }
 
 // 摂取履歴の描画（日付 → 時間別セッション）
@@ -1529,7 +1576,7 @@ function renderSuppleHistory() {
             role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}"
             onclick="toggleSuppleHistoryItemSelection('${escapeHtml(item.id)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSuppleHistoryItemSelection('${escapeHtml(item.id)}');}"
-            title="タップでクイックセット用に選択">
+            title="タップで選択（摂取再記録用）">
             <span class="w-4 h-4 rounded border ${isSelected ? 'bg-amber-400 border-amber-300 text-slate-950' : 'border-slate-500 bg-black/30 text-transparent'} flex items-center justify-center text-[10px] font-black shrink-0">${isSelected ? '✓' : ''}</span>
             ${thumb}
             <div class="flex flex-col text-left min-w-0">

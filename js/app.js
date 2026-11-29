@@ -566,185 +566,13 @@
     } else {
       setTimeout(runBootInit, 0);
     }
-    const contextHelp = {
-      'input-mode': {
-        icon: '📥',
-        title: '入力（DUMP）',
-        body: '<p>思いついたこと・メモ・アイデアを、とりあえず INBOX へ放り込む場所です。</p><p>CAPTUREからテキストをダンプできます。設定の「空行で情報を分割」がONのとき空行で分割保存され、下の登録チェックに残ります。保存済みデータとの重複・類似も即座に検知して上に並べます。</p><p><strong>文字と写真は同時に</strong>使えます。文字は入力欄、写真は下のプレビューに付きます（ファイル名は入りません）。📷・貼付け・ドロップに対応。DUMPするとクラウドへ保存され、登録チェックにもサムネイルが出ます。</p><p><strong>INBOX / やることリスト / ログ</strong>は長押しで表示名を変えられます。空欄にすると元の名前に戻ります。中身の保存先は変わりません。</p><p>右上の<strong>最新</strong>は、他の端末のメモを取り込んだあと、アプリをいったん再起動します。</p><p>ホームの<strong>DUMP DEPTH</strong>は、これまでにダンプした量に応じて表層→浅瀬→深海…と深さが変わります。</p><p><strong>Tab</strong> で行頭インデント（Obsidian / Word と同様）、<strong>Shift+Tab</strong> でインデントを戻せます。行の途中では Tab 文字を挿入します。</p>'
-      },
-      'search-mode': {
-        icon: '🔍',
-        title: '検索',
-        body: '<p>キーワードでDUMPデータを横断検索します。結果をタップすると内容を拡大して編集・削除できます。</p><p>各結果の<strong>INBOX / やることリスト / ログ</strong>ボタンで振り分けできます。「まとめて選択」から複数件をまとめて振り分け・削除もできます。</p><p>キーワードが空のときと「操作履歴」では、追加・編集・削除を一覧し、取り消しや復元ができます。</p>'
-      },
-      'favorites-mode': {
-        icon: '⭐',
-        title: 'お気に入り',
-        body: '<p>検索や登録チェックの ★ を付けた情報を一覧できます。</p><p>お気に入りは端末内に保存されます。編集や同期でIDが変わっても外れません。外すときは ★ 解除だけです。</p>'
-      },
-      'blocks-mode': {
-        icon: '🧱',
-        title: '登録チェック・ブロック',
-        body: '<p>登録チェックの情報を、1件ずつブロックとして並べて見られます。</p><p>上部の「新規登録ブロック」から追加できます。ブロックをタップすると拡大して編集できます。× で一覧に戻ります。拡大画面から削除もできます。</p><p>入力タブの登録チェックと同じデータを共有しています。</p>'
-      },
-      'gantt-mode': {
-        icon: '▤',
-        title: 'ガント',
-        body: '<p>期間つきタスクをガントチャートで見通せます。</p><p>開始日・終了日を付けて追加すると、タイムライン上に棒で表示されます。</p><p>‹ › で表示期間を動かし、「今日へ」で現在地に戻れます。一覧から完了・編集・削除もできます。内容は端末とクラウドに同期されます。</p>'
-      },
-      'tree-mode': {
-        icon: '🌳',
-        title: 'ツリー',
-        body: '<p>無限キャンバス上で、作業の流れをノードと線でつなぐ図です。端までドラッグするとキャンバスが自動で広がります。上のバーは固定、下のパレットだけ拡大縮小・移動できます。パレットは複数保存できます。線はノードを避けて引かれ、ほかの線と重ならない道を選びます。行と行のあいだでは同じ線の上に重ねます。</p><ul class="list-disc pl-4 space-y-1"><li><strong>交点の〇</strong>をタップするとノード追加</li><li>ノード四辺の<strong>点</strong>どうしをつなぐと接続</li><li><strong>→／—</strong>で矢印／直線、<strong>━／╌</strong>で実線／点線を切替（選択中の線も変更可）</li><li><strong>＋／✎</strong>でパレットの新規・改名</li><li><strong>ホイール／ピンチ</strong>で全体を拡大縮小</li><li><strong>0</strong>で座標0を画面の左上に合わせる</li><li><strong>右ドラッグ</strong>または空き地のドラッグでキャンバス移動（端で自動拡張）</li><li>ノードをドラッグで移動 · <strong>Ctrl</strong>クリックで複数選択し、そのままドラッグでまとめて移動 · ダブルタップで改名</li><li>四方の<strong>番号</strong>を押すと、その列・行にジャンル名を付けられる。名前のラインに半透明の色バーが出る</li><li>🗑または <strong>Delete</strong> で削除</li><li>矢印を選んで<strong>メモ</strong>のブロックをタップすると、その矢印に封入。チップをタップで本文、外すで解除。矢印を選んでいないときは従来どおりノード挿入</li></ul>'
-      },
-      'fortune-mode': {
-        icon: '◇',
-        title: 'ミチシルベ',
-        body: '<p><strong>ミチシルベ</strong>は、生年月日から命式を読み、いまの道筋と整え方を見るホームです。</p><p>総合鑑定・算命学・紫微斗数・四柱推命をメニューから開けます。初回はプロフィールで生年月日を登録してください。</p>'
-      },
-      'abstinence-mode': {
-        icon: '🛡️',
-        title: '禁欲タイマー',
-        body: '<p>禁欲タイマーの継続日数・ランク・体マップ・スリップ記録をまとめたタブです。医学診断ではありません。</p>'
-      },
-      'qr-mode': {
-        icon: '▦',
-        title: 'QRカメラ',
-        body: '<p>カメラでQRコードを読み取り、<strong>URLならすぐに開きます</strong>。</p><p>枠内にコードを合わせると自動で認識します。同じコードの連続オープンは短いクールダウンで抑えます。「再オープン」で直前の結果を再度開けます。</p><p>初回はカメラ権限の許可が必要です。タブを離れるとカメラは停止します。</p>'
-      },
-      'settings-mode': {
-        icon: '⚙️',
-        title: '設定',
-        body: '<p>メモ機能（空行分割・同一情報の更新・入力トップ非表示・画面テーマ・軽量モードなど）の設定をまとめています。</p><p>保存先は一律 INBOX です。右下の「同期」か、画面を開き直すと、もう一方の端末の最新をすぐ取り込みます。</p>'
-      }
-    };
-    let currentHelpKey = null;
-    let contextHelpReturnFocus = null;
-
-    function makeContextInfoButton(key, label) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'context-info-btn inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition active:scale-95 text-sm font-black';
-      btn.textContent = 'ⓘ';
-      btn.setAttribute('aria-label', (label || 'この項目') + 'の説明');
-      btn.title = (label || 'この項目') + 'の説明';
-      btn.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        openContextHelp(key, btn);
-      });
-      return btn;
-    }
-
-    function openContextHelp(key, trigger) {
-      const help = contextHelp[key];
-      if (!help) return;
-      currentHelpKey = key;
-      contextHelpReturnFocus = trigger || document.activeElement;
-      document.getElementById('tab-help-icon').textContent = help.icon;
-      document.getElementById('tab-help-title').textContent = help.title;
-      document.getElementById('tab-help-body').innerHTML = help.body;
-      const modal = document.getElementById('tab-help-modal');
-      modal.setAttribute('aria-hidden', 'false');
-      modal.removeAttribute('inert');
-      modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-[0.98]');
-      modal.classList.add('opacity-100', 'scale-100');
-      requestAnimationFrame(() => {
-        const dialog = document.getElementById('tab-help-dialog');
-        if (dialog) dialog.focus();
-      });
-    }
-
-    function closeContextHelp() {
-      const modal = document.getElementById('tab-help-modal');
-      if (!modal || modal.getAttribute('aria-hidden') === 'true') return;
-      modal.classList.remove('opacity-100', 'scale-100');
-      modal.classList.add('opacity-0', 'pointer-events-none', 'scale-[0.98]');
-      modal.setAttribute('aria-hidden', 'true');
-      modal.setAttribute('inert', '');
-      currentHelpKey = null;
-      const returnTo = contextHelpReturnFocus;
-      contextHelpReturnFocus = null;
-      if (returnTo && typeof returnTo.focus === 'function' && document.contains(returnTo)) {
-        returnTo.focus();
-      }
-    }
-
-    function showTabHelp(tabId) {
-      openContextHelp(tabId);
-    }
-
-    function closeTabHelp() {
-      closeContextHelp();
-    }
-
+    const contextHelp = {};
+    function openContextHelp() {}
+    function closeContextHelp() {}
+    function showTabHelp() {}
+    function closeTabHelp() {}
     function initContextualInfo() {
-      document.querySelectorAll('[data-info-title]').forEach((source, index) => {
-        if (source.dataset.infoReady === '1') return;
-        source.dataset.infoReady = '1';
-        const title = source.dataset.infoTitle || '説明';
-        const key = source.dataset.infoKey || ('inline-info-' + index);
-        contextHelp[key] = {
-          icon: source.dataset.infoIcon || 'ⓘ',
-          title,
-          body: '<p>' + source.innerHTML.trim() + '</p>'
-        };
-
-        if (source.dataset.infoCard === 'true') {
-          let card = source.parentElement;
-          while (card && card.parentElement && !card.parentElement.classList.contains('settings-acc-list')) {
-            card = card.parentElement;
-          }
-          if (card && card.parentElement && card.parentElement.classList.contains('settings-acc-list')) {
-            card.dataset.helpKey = key;
-            card.dataset.helpLabel = title;
-            source.remove();
-            return;
-          }
-        }
-
-        const infoBtn = makeContextInfoButton(key, title);
-        const previous = source.previousElementSibling;
-        if (previous && !previous.matches('button, label, input, select, textarea, p')) {
-          previous.classList.add('flex', 'items-center', 'justify-between', 'gap-2');
-          previous.appendChild(infoBtn);
-          source.remove();
-          return;
-        }
-        const wrap = document.createElement('div');
-        wrap.className = 'flex justify-end mb-2';
-        wrap.appendChild(infoBtn);
-        source.replaceWith(wrap);
-      });
-
-      const modal = document.getElementById('tab-help-modal');
-      if (modal && modal.dataset.contextReady !== '1') {
-        modal.dataset.contextReady = '1';
-        modal.addEventListener('click', (event) => {
-          if (event.target === modal) closeContextHelp();
-        });
-        document.addEventListener('keydown', (event) => {
-          if (modal.getAttribute('aria-hidden') === 'true') return;
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            closeContextHelp();
-            return;
-          }
-          if (event.key !== 'Tab') return;
-          const focusable = Array.from(modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
-            .filter((el) => !el.disabled && el.offsetParent !== null);
-          if (!focusable.length) return;
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        });
-      }
+      document.querySelectorAll('[data-info-title]').forEach((source) => source.remove());
     }
 
     // ========== 算命学・命式 ==========
@@ -6579,7 +6407,7 @@
       el.classList.remove('hidden');
       el.innerHTML = `
         <div class="text-[11px] font-extrabold text-amber-300/95">格による豊かさの出方</div>
-        <p data-info-title="格と豊かさ" data-info-key="sanmei-jokaku-wealth" class="text-[10px] text-slate-500 font-bold leading-relaxed">${SANMEI_JOKAKU_WEALTH_INTRO}</p>
+        <p class="text-[10px] text-slate-500 font-bold leading-relaxed">${SANMEI_JOKAKU_WEALTH_INTRO}</p>
         <div class="rounded-lg border border-amber-700/45 bg-gradient-to-br from-amber-950/30 via-black/30 to-cyan-950/20 p-2.5 space-y-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-1 rounded-lg border text-xs font-black ${sanmeiJokakuWealthBadgeClass(pack.grade)}">${pack.grade} · ${wealth.typeLabel}</span>
@@ -19493,12 +19321,6 @@
       accItem.className = 'unified-acc-item bg-black/40 border border-rose-800/50 rounded-xl overflow-hidden transition-all duration-200';
       accItem.id = 'unified-acc-suffer';
 
-      contextHelp['unified-suffer'] = {
-        icon: '⚠️',
-        title: '苦しくなる心構え',
-        body: '<p>おすすめの心構えの裏にある、<strong>自分を追い込みやすい口ぐせ</strong>です。欠点リストではなく、「この構えでいると苦しくなる」という合図です。</p><p>気づいたら責めずに、楽になる心構えへひとつ乗り換えてください。</p>'
-      };
-
       // バナーで既に出している口ぐせ・楽な心構えは詳細では繰り返さない
       const skipTexts = [sufferTips.painMindset, sufferTips.easeMindset].filter(Boolean);
       const cards = unifiedUniqueMessages([
@@ -19620,13 +19442,6 @@
         accItem.className = 'unified-acc-item bg-black/40 border border-amber-800/50 rounded-xl overflow-hidden transition-all duration-200';
         accItem.id = 'unified-acc-situations';
 
-        const helpKey = 'unified-situations';
-        contextHelp[helpKey] = {
-          icon: '🪞',
-          title: '状況で変わる自分の顔',
-          body: '<p>固定の性格ではなく、場面で表に出やすい面です。同じ人でも、プレッシャー・注目・対立・変化などで「別の顔」が出ることがあります。</p><p>出やすい自分を責めず、整え方の一手だけ先に決めると扱いやすくなります。</p>'
-        };
-
         const sitHtml = situations.map((item) => `
           <div class="rounded-xl border border-amber-800/40 bg-gradient-to-br from-amber-950/20 via-black/40 to-black/30 p-3.5 space-y-2 shadow-sm">
             <div class="flex items-center gap-1.5">
@@ -19670,13 +19485,6 @@
         const accItem = document.createElement('div');
         accItem.className = 'unified-acc-item bg-black/40 border border-sky-800/50 rounded-xl overflow-hidden transition-all duration-200';
         accItem.id = 'unified-acc-talk';
-
-        const helpKey = 'unified-talk';
-        contextHelp[helpKey] = {
-          icon: '💬',
-          title: '気楽に話す方法',
-          body: '<p>日干の気質から見た、会話が楽になる話し方のヒントです。場を盛り上げるテクニックではなく、「自分の自然体で話すための型」を示します。</p><p>中心星がある場合は、日常の出方に合わせた一言も添えます。</p>'
-        };
 
         const cards = [
           { label: '話し方の持ち味', text: talkTips.style, tone: 'sky' },
@@ -19741,12 +19549,6 @@
         const accItem = document.createElement('div');
         accItem.className = 'unified-acc-item bg-black/40 border border-violet-800/50 rounded-xl overflow-hidden transition-all duration-200';
         accItem.id = extra.id || ('unified-acc-extra-' + idx);
-        const helpKey = 'unified-extra-' + idx;
-        contextHelp[helpKey] = {
-          icon: extra.icon || '✨',
-          title: extra.title || '追加の読み',
-          body: '<p>' + (extra.note || 'いまの占い内容から総合鑑定へ取り込んだ項目です。') + '</p>'
-        };
         accItem.innerHTML = `
           <button type="button" onclick="toggleUnifiedAccordion('${accItem.id}')" class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-violet-950/20 transition active:bg-violet-950/30">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -19868,13 +19670,6 @@
         const accItem = document.createElement('div');
         accItem.className = 'unified-acc-item bg-black/40 border border-amber-800/50 rounded-xl overflow-hidden transition-all duration-200';
         accItem.id = pair.id;
-
-        const helpKey = 'unified-pair-' + pairIndex;
-        contextHelp[helpKey] = {
-          icon: pair.icon,
-          title: pair.heading,
-          body: '<p>' + pair.note + '</p>'
-        };
 
         const isPurposeMissionPair = pair.heading === '生まれた目的と人生の使命';
         const isGuidePair = pair.heading.includes('総合指針');
@@ -22087,11 +21882,6 @@
           const headerShell = document.createElement('div');
           headerShell.className = 'flex items-center';
           headerShell.appendChild(btn);
-          if (card.dataset.helpKey && contextHelp[card.dataset.helpKey]) {
-            const helpBtn = makeContextInfoButton(card.dataset.helpKey, card.dataset.helpLabel || titleEl.textContent.trim());
-            helpBtn.classList.add('mr-3');
-            headerShell.appendChild(helpBtn);
-          }
           card.appendChild(headerShell);
           card.appendChild(body);
         });
@@ -32763,7 +32553,6 @@
         activeTab.classList.add('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]');
       }
       window.scrollTo(0, 0);
-      closeContextHelp();
       if (targetTab === 'search-mode') {
         const kw = document.getElementById('search-keyword');
         const keyword = kw ? kw.value.trim() : '';
@@ -32826,7 +32615,6 @@
 
     function getAppLocationKey() {
       if (isModalOpenById('input-dup-modal')) return 'modal:dup';
-      if (isModalOpenById('tab-help-modal')) return 'modal:help';
       if (isModalOpenById('abstinence-reset-modal')) return 'modal:abstinence-reset';
       if (isModalOpenById('move-file-modal')) return 'modal:move-file';
       const review = document.getElementById('review-detail-overlay');
@@ -32863,10 +32651,6 @@
       }
       if (isModalOpenById('input-dup-modal') && typeof closeInputDupModal === 'function') {
         closeInputDupModal();
-        return true;
-      }
-      if (isModalOpenById('tab-help-modal') && typeof closeContextHelp === 'function') {
-        closeContextHelp();
         return true;
       }
       if (isModalOpenById('abstinence-reset-modal')) {
@@ -32945,7 +32729,6 @@
       const scm = document.getElementById('modal-supple-scanner');
       if (scm && !scm.classList.contains('hidden') && scm.style.display !== 'none') return true;
       if (isModalOpenById('input-dup-modal')) return true;
-      if (isModalOpenById('tab-help-modal')) return true;
       if (isModalOpenById('abstinence-reset-modal')) return true;
       if (isModalOpenById('move-file-modal')) return true;
       const review = document.getElementById('review-detail-overlay');
@@ -50099,9 +49882,6 @@
             const onclick = String(btn.getAttribute('onclick') || '');
             if (label.indexOf('日記') >= 0 || onclick.indexOf('diary-mode') >= 0) btn.remove();
           });
-          if (typeof contextHelp !== 'undefined' && contextHelp && contextHelp['diary-mode']) {
-            delete contextHelp['diary-mode'];
-          }
         } catch (_) { }
       });
     });

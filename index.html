@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v479';
+    window.__DUMP_BUILD__ = 'v480';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4760,13 +4760,6 @@
       flex-shrink: 0;
     }
 
-    #tree-mode .tree-chrome-help {
-      width: 1.4rem !important;
-      height: 1.4rem !important;
-      font-size: 0.7rem !important;
-      margin-left: 0 !important;
-    }
-
     #tree-hint {
       flex: 1 1 auto;
       min-width: 0;
@@ -7790,11 +7783,7 @@
       </div>
     </div>
     <div id="confirm-mode" class="tab-content hidden" aria-hidden="true" data-retired-tab="confirm">
-      <div class="flex items-center justify-between gap-2 mb-5">
-        <h2 class="text-xl font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの確認・編集</h2>
-        <button type="button" onclick="openContextHelp('confirm-mode', this)" aria-label="確認画面の説明" title="確認画面の説明"
-          class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
-      </div>
+      <h2 class="mb-5 text-xl font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの確認・編集</h2>
 
       <div id="review-step-folder" class="space-y-3">
         <label
@@ -7899,11 +7888,7 @@
     </div>
     <div id="search-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
-        <button type="button" onclick="openContextHelp('search-mode', this)" aria-label="検索画面の説明" title="検索画面の説明"
-          class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
-      </div>
+      <h2 class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
       <div class="flex gap-2 mb-3">
         <input type="text" id="search-keyword"
           class="flex-1 p-4 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 focus:outline-none text-base h-14 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]"
@@ -7941,9 +7926,6 @@
       <div class="flex justify-between items-center mb-2 sm:mb-4 gap-2">
         <h2 class="text-lg font-black text-amber-50 tracking-wide drop-shadow-md">お気に入り</h2>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="openContextHelp('favorites-mode', this)" aria-label="お気に入り画面の説明"
-            title="お気に入り画面の説明"
-            class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-amber-700/60 bg-amber-950/40 text-amber-300 hover:text-white hover:border-amber-400 transition font-black">ⓘ</button>
           <span id="favorites-count"
             class="text-xs font-bold text-amber-400/80 bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-800/50">0件</span>
         </div>
@@ -8019,8 +8001,6 @@
       <div class="flex justify-between items-center mb-3 px-1">
         <h2 class="text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">ガント</h2>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="openContextHelp('gantt-mode', this)" aria-label="ガント画面の説明" title="ガント画面の説明"
-            class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
           <button type="button" onclick="jumpGanttToToday()"
             class="text-xs font-bold text-cyan-300 bg-cyan-950/50 hover:bg-cyan-900/60 px-3 py-1.5 rounded-lg border border-cyan-800/50 transition active:scale-95">今日へ</button>
         </div>
@@ -8096,8 +8076,6 @@
         <div class="tree-chrome-head">
           <h2 class="font-black text-cyan-50 tracking-wide">ツリー</h2>
           <p id="tree-hint">交点で追加 · Ctrlで複数選択してドラッグでまとめて移動 · 番号でジャンル · 矢印を選んでメモを封入 · ホイール/ピンチで拡大縮小 · 右ドラッグで移動</p>
-          <button type="button" onclick="openContextHelp('tree-mode', this)" aria-label="ツリーの説明" title="ツリーの説明"
-            class="tree-chrome-help inline-flex items-center justify-center rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black shrink-0 ml-auto">ⓘ</button>
         </div>
 
         <div class="tree-bars">
@@ -8239,8 +8217,6 @@
             <span>👤</span>
             <span id="fortune-header-profile-name" class="max-w-[100px] truncate">未設定</span>
           </button>
-          <button type="button" onclick="openContextHelp('fortune-mode', this)" aria-label="ミチシルベの説明" title="ミチシルベの説明"
-            class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-sky-700/60 bg-sky-950/40 text-sky-300 hover:text-white hover:border-sky-400 transition font-black shrink-0">ⓘ</button>
         </div>
       </div>
       <div class="fortune-hub-wrap">
@@ -8505,14 +8481,10 @@
     </div>
 
     <div id="abstinence-mode" class="tab-content abstinence-shell">
-      <div class="abstinence-shell-header flex justify-between items-center gap-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-black text-rose-100 tracking-[0.14em]"
+      <div class="abstinence-shell-header">
+        <h2 class="text-base sm:text-lg font-black text-rose-100 tracking-[0.14em]"
             style="font-family:'Shippori Mincho',serif;">禁欲タイマー</h2>
-          <p class="text-[10px] sm:text-[11px] text-rose-300/70 font-bold mt-0.5 tracking-wide">継続日数と習慣化</p>
-        </div>
-        <button type="button" onclick="openContextHelp('abstinence-mode', this)" aria-label="禁欲タブの説明" title="禁欲タブの説明"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-rose-700/60 bg-rose-950/40 text-rose-300 hover:text-white hover:border-rose-400 transition font-black shrink-0">ⓘ</button>
+        <p class="text-[10px] sm:text-[11px] text-rose-300/70 font-bold mt-0.5 tracking-wide">継続日数と習慣化</p>
       </div>
       <div class="abstinence-hub-wrap">
         <div id="abstinence-hub" class="abstinence-hub">
@@ -8725,8 +8697,6 @@
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="qr-torch-btn" onclick="toggleQrTorch()"
               class="hidden h-9 px-2.5 rounded-full border border-amber-700/50 bg-amber-950/40 text-amber-200 text-[11px] font-extrabold">ライト</button>
-            <button type="button" onclick="openContextHelp('qr-mode', this)" aria-label="QRカメラの説明" title="QRカメラの説明"
-              class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
           </div>
         </div>
         <div id="qr-video-wrap">
@@ -8774,11 +8744,7 @@
 
     <div id="settings-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50 pb-28">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
-        <button type="button" onclick="openContextHelp('settings-mode', this)" aria-label="設定画面の説明" title="設定画面の説明"
-          class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
-      </div>
+      <h2 class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
 
       <div id="settings-panel-memo" class="settings-acc-list space-y-3" data-settings-category="memo">
         <div data-settings-skip-acc="1"
@@ -8807,11 +8773,6 @@
               </div>
             </label>
           </div>
-          <p data-info-card="true" data-info-title="同一情報の自動更新" data-info-key="setting-duplicates"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            ONにすると、ダンプした情報が INBOX
-            に既にある場合、古い同一本文をゴミ箱へ移し、今回のメモを新規として保存します。判定は索引の差分更新で行います。本文が一部だけ重なる場合はこの対象外で、登録チェックの先頭に今回と重複・類似を並べ、どちらかを削除できます。
-          </p>
         </div>
 
         <div class="hidden" aria-hidden="true" data-retired-setting="direct-destination">
@@ -8828,10 +8789,6 @@
               </div>
             </label>
           </div>
-          <p data-info-card="true" data-info-title="直接保存先" data-info-key="setting-direct-destination"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            （廃止）保存先は一律 INBOX です。
-          </p>
         </div>
 
         <div class="hidden" aria-hidden="true" data-retired-setting="auto-purge-inbox">
@@ -8844,10 +8801,6 @@
               </div>
             </label>
           </div>
-          <p data-info-card="true" data-info-title="一致するINBOXの自動削除" data-info-key="setting-auto-purge"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            （廃止）フォルダ分類は行いません。
-          </p>
         </div>
 
         <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
@@ -8863,10 +8816,6 @@
               </div>
             </label>
           </div>
-          <p data-info-card="true" data-info-title="空行で情報を分割" data-info-key="setting-blank-line-split"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            ONにすると、入力タブへの追加時に、空行で区切られたブロックを別々の情報として保存します。OFFにすると、改行や空行を含めて1件のまま保存します。
-          </p>
         </div>
 
         <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
@@ -8886,10 +8835,6 @@
             <button type="button" id="theme-btn-soft-light" class="theme-choice-btn"
               onclick="setColorTheme('soft-light')" aria-pressed="false">目にやさしい（白）</button>
           </div>
-          <p data-info-card="true" data-info-title="画面テーマ" data-info-key="setting-color-theme"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            アプリ全体の見た目を切り替えます。ダーク／ライトに加え、目にやさしい（暖色の暗め）と目にやさしい（白・紙色）があります。選択は端末に保存され、次回起動時も維持されます。
-          </p>
         </div>
 
         <!-- 起動時の演出（スプラッシュ演出）設定 -->
@@ -8926,10 +8871,6 @@
               </div>
             </label>
           </div>
-          <p data-info-card="true" data-info-title="軽量モード" data-info-key="setting-lightweight"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            ONにすると、入力画面のリング・パーティクル・背景などの装飾アニメーションを停止し、描画負荷とバッテリー消費を抑えます。設定は次回起動時にも維持されます。
-          </p>
         </div>
 
         <div id="settings-card-backup"
@@ -8970,10 +8911,6 @@
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300">
           <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">🛡️ 禁欲タイマー</h3>
           <span id="abstinence-acc-status" class="text-[11px] text-slate-400 font-bold">—</span>
-          <p data-info-card="true" data-info-title="禁欲タイマー" data-info-key="setting-abstinence"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
-            禁欲日数に応じた効果やランク・創出リソースを表示します。メイン日数の下に自己ベストと、パラメータ換算の「相当〇日」が出ます。カウントリセットでは日数は0に戻しますが、それなりに続いていたときの魅力・能力・体マップは約半分残し、短いリセットが2連続だとほぼ初期まで落ちます（医学診断ではありません）。最初の射精年齢と直近の頻度を入れると、いまの人前に立つ力・自信・健康・運動・思考の目安をレーダーで出せます。身体の変化は2D／3Dの体マップで、継続日数の回復と閲覧スリップ・夢精の負荷を部位ごとに出せます。閲覧スリップは日数維持のまま登録でき、減衰は約5日で薄れます。夢精も日数は維持し、温存精子・身体エネルギーは短期間（約2〜3日）下がります。
-          </p>
           <div id="abstinence-panel" class="space-y-4">
             <!-- カウンター＆称号カード -->
             <div id="abstinence-sec-counter"
@@ -9174,12 +9111,7 @@
 
               <!-- 閲覧スリップ登録（日数は維持、パラメータ減衰） -->
               <div id="abstinence-sec-slip" class="mt-4 pt-3 border-t border-rose-900/40 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h4 class="text-xs font-extrabold text-rose-300 tracking-wider">閲覧スリップ</h4>
-                  <button type="button" onclick="openContextHelp('setting-abstinence', this)" aria-label="閲覧スリップの説明"
-                    title="閲覧スリップの説明"
-                    class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-rose-800/60 bg-rose-950/40 text-rose-300 hover:text-white hover:border-rose-500 transition font-black">ⓘ</button>
-                </div>
+                <h4 class="text-xs font-extrabold text-rose-300 tracking-wider">閲覧スリップ</h4>
 
                 <!-- 閲覧スリップタイマー（最終閲覧からのクリーン継続） -->
                 <div
@@ -9284,12 +9216,7 @@
 
               <!-- 夢精記録（日数は維持、身体パラメータは短期間減衰） -->
               <div id="abstinence-sec-wet" class="mt-4 pt-3 border-t border-violet-900/40 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h4 class="text-xs font-extrabold text-violet-300 tracking-wider">夢精記録</h4>
-                  <button type="button" onclick="openContextHelp('setting-abstinence', this)" aria-label="夢精記録の説明"
-                    title="夢精記録の説明"
-                    class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-violet-800/60 bg-violet-950/40 text-violet-300 hover:text-white hover:border-violet-500 transition font-black">ⓘ</button>
-                </div>
+                <h4 class="text-xs font-extrabold text-violet-300 tracking-wider">夢精記録</h4>
                 <div
                   class="rounded-xl border border-violet-600/40 bg-gradient-to-br from-violet-950/50 via-black/40 to-slate-950/80 p-4 shadow-[0_0_16px_rgba(139,92,246,0.12)]">
                   <div class="text-[10px] font-black tracking-wider text-violet-300/90 uppercase mb-1">夢精タイマー</div>
@@ -9573,12 +9500,7 @@
 
             <!-- 能力の目安（初回射精・頻度） -->
             <div class="space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-xs font-extrabold text-emerald-400 tracking-wider">いまの能力の目安</h4>
-                <button type="button" onclick="openContextHelp('setting-abstinence', this)" aria-label="能力の目安の説明"
-                  title="能力の目安の説明"
-                  class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-emerald-800/60 bg-emerald-950/40 text-emerald-300 hover:text-white hover:border-emerald-500 transition font-black">ⓘ</button>
-              </div>
+              <h4 class="text-xs font-extrabold text-emerald-400 tracking-wider">いまの能力の目安</h4>
               <div
                 class="bg-gradient-to-br from-emerald-950/40 via-indigo-950/30 to-slate-950/80 border border-emerald-500/30 rounded-xl p-4 shadow-[0_0_18px_rgba(16,185,129,0.12)] space-y-3">
                 <p class="text-[10px] text-slate-400 font-bold leading-relaxed">
@@ -10201,9 +10123,6 @@
             <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
               aria-label="パーソナライズを閉じる">閉じる</button>
           </div>
-          <p data-info-card="true" data-info-title="パーソナライズ" data-info-key="setting-profile" class="hidden">
-            ＋ボタンから人物名・生年月日・出生時間・性別をまとめて登録できます。人物一覧と選択状態は端末間で同期され、選択中のプロファイルが算命学・紫微・四柱・総合鑑定の読み込み元になります。登録後の変更も自動保存・同期されます。
-          </p>
 
           <!-- 👥 人物一覧 & クイック切り替え -->
           <div class="mb-4 bg-black/40 border border-sky-800/40 rounded-xl p-3 space-y-2">
@@ -10423,10 +10342,6 @@
             <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
               aria-label="総合鑑定を閉じる">閉じる</button>
           </div>
-          <p data-info-card="true" data-info-title="総合鑑定" data-info-key="setting-unified"
-            class="text-xs text-amber-100/70 font-bold leading-relaxed mb-3">
-            性格・仕事・パートナー・食事・話し方に加え、苦しくなる心構え・いまの運気の波・人生のテーマ・体と環境の整え方・無理しすぎない型・自分の軸の守り方まで、算命学・紫微・四柱の内容を日常語でまとめます。読み込み元はパーソナライズです。
-          </p>
           <div id="unified-panel" class="mt-2 space-y-3">
             <div id="unified-source-chips" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
             <div id="unified-result" class="hidden pt-2 border-t border-amber-900/60 space-y-3">
@@ -10574,10 +10489,6 @@
             <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
               aria-label="算命学を閉じる">閉じる</button>
           </div>
-          <p data-info-card="true" data-info-title="生まれ持った配置と気質を見る（算命学）" data-info-key="setting-sanmei"
-            class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
-            生まれ持った干支の配置、10年ごとの運気の波（大運）、体に当てはめた気質の地図、気の集まりやすい方位、核となる気質、相手との相性などを表示します。読み込み元はパーソナライズの選択中プロファイルです。
-          </p>
 
           <div id="sanmei-panel" class="space-y-3">
             <input type="hidden" id="sanmei-birth-date" value="">
@@ -10827,10 +10738,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="10年ごとの運気の波とテーマ（大運）" data-info-key="sanmei-daiun"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    生まれ月の干支を起点に10年ごとに巡る後天運の大きな波（大運）です。その10年の中心テーマ（十大主星）、エネルギーの強さ（十二大従星）、20年間続く変革期（大運天中殺）、命式の東・中央・西との作用（位相法）を一覧と詳細で読み解きます。
-                  </p>
                   <div id="sanmei-daiun-hero"
                     class="rounded-xl border border-violet-700/50 bg-gradient-to-br from-violet-950/45 via-cyan-950/30 to-black/50 p-3.5 space-y-2.5">
                   </div>
@@ -10872,9 +10779,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="体の部位に当てはめた気質の地図（人体星図）" data-info-key="sanmei-body-chart"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    体の部位に星を置いた地図です。性格と才能の「使いどころ」を立体で見ます。まず下の図を確認し、詳しい読み方は各項目を開いてください。</p>
 
                   <!-- 人体星図（メイン） -->
                   <div class="rounded-xl border border-cyan-900/50 bg-cyan-950/15 p-3 space-y-3">
@@ -11058,11 +10962,6 @@
                         <div id="sanmei-kishou-panel"
                           class="rounded-xl border border-amber-800/50 bg-amber-950/15 px-3 py-2.5 space-y-2">
                           <div class="text-[11px] font-extrabold text-amber-300">帰星（循環法・極星）</div>
-                          <p data-info-title="帰星" data-info-key="sanmei-kishou"
-                            class="text-[10px] text-slate-500 font-bold leading-relaxed">人体図の主星を<strong
-                              class="text-amber-200">相生（木→火→土→金→水）</strong>だけでつなぎ、<strong
-                              class="text-amber-200">流れが止まった星</strong>が帰星。精神の中心・力の出やすい生き方の目安です（吉凶ではありません）。相生が無い／五行が一周する場合は胸の主星を帰星とします。
-                          </p>
                           <div id="sanmei-kishou-summary" class="text-[11px] text-amber-100 font-bold leading-relaxed">
                           </div>
                           <div id="sanmei-kishou-path" class="text-[10px] text-cyan-300/80 font-bold leading-relaxed">
@@ -11072,10 +10971,6 @@
                         <div id="sanmei-shiboshi-panel"
                           class="rounded-xl border border-rose-800/50 bg-rose-950/15 px-3 py-2.5 space-y-2">
                           <div class="text-[11px] font-extrabold text-rose-300">始星（精神・現実の出発点）</div>
-                          <p data-info-title="始星" data-info-key="sanmei-shiboshi"
-                            class="text-[10px] text-slate-500 font-bold leading-relaxed">帰星が「どこで極まるか」を示すのに対し、<strong
-                              class="text-rose-200">始星</strong>は「どこから動き出すか」を示します。精神の始星（腹・南）と現実の始星（左手・東）を意識すると、人生の稼働（エンジン）がかかり始める、と教えられます（吉凶ではありません）。
-                          </p>
                           <div id="sanmei-shiboshi-summary" class="text-[11px] text-rose-100 font-bold leading-relaxed">
                           </div>
                           <div id="sanmei-shiboshi-detail" class="space-y-2"></div>
@@ -11097,9 +10992,6 @@
                       </button>
                       <div id="sanmei-yang-sub-center"
                         class="sanmei-yang-sub-content hidden px-3 pb-3 space-y-2 border-t border-cyan-900/30">
-                        <p data-info-title="中心星との関係" data-info-key="sanmei-center-relation"
-                          class="text-[10px] text-slate-500 font-bold pt-2 leading-relaxed">
-                          胸（性格の核）と各主星の五行関係。比和・相生・相剋の向きで意味が変わります。</p>
                         <div id="sanmei-center-relations" class="space-y-2"></div>
                       </div>
                     </div>
@@ -11116,9 +11008,6 @@
                       </button>
                       <div id="sanmei-yang-sub-extra"
                         class="sanmei-yang-sub-content hidden px-3 pb-3 space-y-2 border-t border-slate-800/40">
-                        <p data-info-title="その他の主星" data-info-key="sanmei-extra-stars"
-                          class="text-[10px] text-slate-500 font-bold pt-2 leading-relaxed">
-                          体の地図に使わなかった支の中の気から出る主星です。表には出にくい、潜在・背景の気質として読みます。</p>
                         <div id="sanmei-body-extra" class="grid grid-cols-3 gap-2"></div>
                       </div>
                     </div>
@@ -11146,9 +11035,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-4">
-                  <p data-info-title="気の集まりやすい方位の型（八門法）" data-info-key="sanmei-hachimon"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    自分の核の気を中心に、縦は自然な流れ（無意識）、横はぶつかり・意識の働きで置いた方位図です。いちばん強い方位が青龍・朱雀などの型になります。体の地図の胸とは別の「中心」です。</p>
                   <div id="sanmei-hachimon-summary"
                     class="rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3.5 space-y-1.5"></div>
                   <p class="text-[10px] text-slate-500 font-bold text-center">地図方位（上が北・右が東）。マスをタップで型の解説、星名をタップで十大主星。</p>
@@ -11201,9 +11087,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-rose-900/40 space-y-3">
-                  <p data-info-title="力の向きが内側に偏ったとき（陰転）" data-info-key="sanmei-inten-exit"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    陰転は悪い星ではなく、守る・伝えるなどの本能が内側（不安・自己否定）に偏った状態です。星を消さず、同じ力を役割として外に出すと陽転します。胸の中心星をいちばん先に整えます。</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div class="rounded-xl border border-rose-800/40 bg-rose-950/20 p-3 space-y-1">
                       <div class="text-[10px] font-black text-rose-300">1. 合図に気づく</div>
@@ -11258,9 +11141,6 @@
                     class="bg-gradient-to-br from-amber-950/35 via-cyan-950/25 to-indigo-950/30 border border-amber-700/40 rounded-xl p-4 space-y-3">
                     <div>
                       <div class="text-xs font-extrabold text-amber-300 tracking-wide">全体をひとつの物語として読む（総合解釈）</div>
-                      <p data-info-title="全体をひとつの物語として読む（総合解釈）" data-info-key="sanmei-summary"
-                        class="text-[11px] text-slate-400 font-bold mt-1 leading-relaxed">
-                        自分の核の気、体の地図の星、気の方位、欠けやすい領域、命式の型、柱どうしの作用をまとめた読みです。</p>
                     </div>
                     <div id="sanmei-sogo-headline" class="text-sm font-black text-amber-100 leading-snug"></div>
                     <div id="sanmei-sogo-sections" class="space-y-3"></div>
@@ -11291,9 +11171,6 @@
                   <div
                     class="bg-gradient-to-br from-amber-950/40 via-cyan-950/30 to-black/40 border border-amber-700/40 rounded-xl p-4 space-y-3">
                     <div class="text-xs font-extrabold text-amber-300 tracking-wide">生まれ持った核の気質（自然の姿）</div>
-                    <p data-info-title="生まれ持った核の気質（自然の姿）" data-info-key="sanmei-nature"
-                      class="text-[11px] text-slate-400 font-bold leading-relaxed mb-2">
-                      自分の核となる気（日干）そのものの性質です。体の地図の星とは別に読みます。出す向き／入れる向きのちがいは、陽干日・陰干日です。</p>
                     <div id="sanmei-nature-title" class="text-sm font-black text-amber-100"></div>
                     <div id="sanmei-nature-diagram" class="mb-1"></div>
                     <div id="sanmei-yangyin-panel"
@@ -11353,9 +11230,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="相手の気質ごとの接し方（十干別）" data-info-key="sanmei-stem-approach"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    相手の核の気を、自分から見た役割の星で読み、接し方のコツを示します。特に結びやすい相手（干合）には特別メモが付きます。</p>
                   <p id="sanmei-stem-approach-self" class="text-[11px] text-cyan-400/90 font-extrabold"></p>
                   <div id="sanmei-stem-approach-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
                   <div id="sanmei-stem-approach-detail"
@@ -11384,9 +11258,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="気質タイプごとの相性（十干別）" data-info-key="sanmei-stem-compat"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    核の気どうしの相性を、結びやすさ・気の性質・役割の星で点数化します。生年月日がある相手は、下の相性の地図の方が詳しいです。</p>
                   <p id="sanmei-stem-compat-self" class="text-[11px] text-cyan-400/90 font-extrabold"></p>
                   <div class="flex flex-wrap gap-1.5 p-1 bg-black/40 border border-cyan-900/50 rounded-xl">
                     <button type="button" data-stem-compat-mode="romance" onclick="setSanmeiStemCompatMode('romance')"
@@ -11424,9 +11295,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="整える気／偏らせやすい気（守護神・忌神）" data-info-key="sanmei-shugo"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    季節の調和は、核の気と生まれ月の気候を整える気。全体は命式のバランスを整える気です。忌神はその逆で、偏りを強めやすい気です。</p>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-teal-800/50 bg-teal-950/20 p-3 space-y-2">
                       <div class="text-[11px] font-extrabold text-teal-300">季節を整える気（調候・守護）</div>
@@ -11472,9 +11340,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="欠けやすい領域の目安（宿命中殺）" data-info-key="sanmei-shukumei"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    日や年の欠けやすい範囲が、命式の柱に入っているかの目安です。種類は方位の欠落で分かれます（例: 寅卯＝東が欠けやすい）。</p>
                   <div id="sanmei-shukumei-chusatsu-summary" class="text-[11px] text-rose-300/80 font-bold mb-2"></div>
                   <div id="sanmei-shukumei-chusatsu-list" class="flex flex-wrap gap-1.5 text-xs font-bold"></div>
                   <div id="sanmei-shukumei-chusatsu-detail"
@@ -11503,10 +11368,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-amber-900/40 space-y-3">
-                  <p data-info-title="家族・配偶者との縁の目安（六親法）" data-info-key="sanmei-rokushin"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    家族・配偶者との縁を、命式の気で見る読み方です。実在の家族を当てるものではなく、<span
-                      class="text-amber-200">関わりやすさ・距離感・テーマの目安</span>として使います。</p>
                   <div
                     class="rounded-xl border border-amber-900/40 bg-amber-950/15 p-3 space-y-2 text-[11px] font-bold leading-relaxed text-amber-50/90">
                     <div class="text-[10px] font-black tracking-wider text-amber-300">はじめての読み方</div>
@@ -11550,9 +11411,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-amber-900/40 space-y-3">
-                  <p data-info-title="似た気が世代で出やすい流れ（家系）" data-info-key="sanmei-keikei"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    家族の縁の目安から、上（祖父母）と下（子・孫）へ辿った家系図の目安です。戸籍やDNAの話ではなく、「似た気がどの世代に出やすいか」を見る地図です。</p>
                   <div
                     class="rounded-xl border border-amber-900/40 bg-amber-950/15 p-3 space-y-2 text-[11px] font-bold leading-relaxed text-amber-50/90">
                     <div class="text-[10px] font-black tracking-wider text-amber-300">はじめての読み方</div>
@@ -11590,10 +11448,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-violet-900/40 space-y-3">
-                  <p data-info-title="人生で出やすいテーマの順位（因縁法）" data-info-key="sanmei-innen"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    体の地図の流れから、五つのテーマ（間者・色情・財禄・殺傷・継承）の<strong
-                      class="text-violet-200">出やすさの順位</strong>を見る読みです。不吉の断定や医学・血縁の事実ではありません。</p>
                   <div
                     class="rounded-xl border border-violet-900/40 bg-violet-950/15 p-3 space-y-2 text-[11px] font-bold leading-relaxed text-violet-50/90">
                     <div class="text-[10px] font-black tracking-wider text-violet-300">はじめての読み方</div>
@@ -11654,11 +11508,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="才能が出やすい領域の地図（四天運）" data-info-key="sanmei-shitenun"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">体の地図の十字を才能の地図として読みます。<span
-                      class="text-amber-300">縦（頭・腹）は心の領域</span>、<span
-                      class="text-emerald-300">横（左右の手）は現実の領域</span>。心の星が縦／横のどちらに乗るかで、北・西・東・南の才能領域を分けます。胸の中心は性格で、才能領域では現実側として数えません。
-                  </p>
                   <div id="sanmei-shitenun-diagram" class="mb-2"></div>
                   <div class="flex flex-wrap gap-2 mb-2">
                     <span id="sanmei-shitenun-badge"
@@ -11701,16 +11550,9 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="命式のまとまり方の型（格局・局法）" data-info-key="sanmei-kakkyoku"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    命式がどうまとまっているかの型です。整える気を軸にした上〜下の格、外れやすい型、体の地図の局、従いやすい型などを簡易判定します。教室の128種を完全再現するものではありません。</p>
                   <div id="sanmei-jokaku-panel"
                     class="rounded-xl border border-cyan-800/50 bg-cyan-950/25 p-3.5 space-y-2">
                     <div class="text-[11px] font-extrabold text-cyan-300">上格・中格・下格（守護神法）</div>
-                    <p data-info-title="上中下格" data-info-key="sanmei-jokaku"
-                      class="text-[10px] text-slate-500 font-bold leading-relaxed">
-                      季節を整える第一・第二の気（守護神）を軸に見ます。第一が年・月の表面に出て変質せず、偏らせやすい気が年月で強くなく、整える気の方が優勢なら上格。第二が年月に出る、または第一はあるが変質・拮抗なら準上格。支の中や時の柱中心なら中格。偏らせやすい気が表面に強い・整える気が弱いなどは下格寄り。強い根・半会／支合・格法の外れは参考表示（格法だけでは格を下げません）。
-                    </p>
                     <div id="sanmei-jokaku-badge-row" class="flex flex-wrap items-center gap-2"></div>
                     <div id="sanmei-jokaku-summary" class="text-xs text-cyan-100/90 font-bold leading-relaxed"></div>
                     <div id="sanmei-jokaku-detail-lines" class="space-y-1 text-[11px] font-bold"></div>
@@ -11765,10 +11607,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="柱どうしの引き合い・ぶつかり（位相法）" data-info-key="sanmei-isou"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    柱どうしの結び・冲・こすれなどは、運の波より性格・気質・内面のクセとして読みます。年×月・月×日・日×時など、<span
-                      class="text-indigo-200">どの柱同士か</span>で意味が変わるので、詳細では位置ごとの読みを表示します。音色（納音）や大きな集まりも含みます。</p>
                   <div id="sanmei-isou-list" class="space-y-2 text-xs font-bold"></div>
                   <div id="sanmei-isou-triples" class="mt-2 space-y-1.5 text-xs font-bold"></div>
                   <div id="sanmei-isou-detail"
@@ -11797,9 +11635,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="自分から見た役割の星（主星）" data-info-key="sanmei-main-stars"
-                    class="text-[11px] text-slate-400 font-bold mb-2 leading-relaxed">
-                    十大主星は、守る・伝える・引きつける・進む・学ぶという本能の星です。四柱推命の役割の星（十神）とは別です。内側に偏ったときの戻し方は「力の向きが内側に偏ったとき」を参照。</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
                     <button type="button" id="sanmei-star-year-btn"
                       class="text-left bg-black/40 border border-cyan-900/50 hover:border-cyan-600/60 rounded-xl p-3 transition active:scale-[0.99]">
@@ -11845,9 +11680,6 @@
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-4">
                   <div>
                     <div class="text-xs font-extrabold text-cyan-400 mb-1 tracking-wide">いまの時期の干支（役割の星）</div>
-                    <p data-info-title="いまの時期の干支" data-info-key="sanmei-current"
-                      class="text-[11px] text-slate-400 font-bold mb-2 leading-relaxed">いまの日時の干支を、あなたの核の気から見た役割の星で表示します。
-                    </p>
                     <div id="sanmei-current-asof" class="text-[11px] text-cyan-500/80 font-bold mb-2"></div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold">
                       <div class="bg-black/40 border border-cyan-900/50 rounded-xl p-3">
@@ -11875,10 +11707,6 @@
 
                   <div class="pt-3 border-t border-cyan-900/40">
                     <div class="text-xs font-extrabold text-cyan-400 mb-1 tracking-wide">いまの運と命式の引き合い・ぶつかり</div>
-                    <p data-info-title="いまの運と命式の作用" data-info-key="sanmei-fortune-isou"
-                      class="text-[11px] text-slate-400 font-bold mb-2 leading-relaxed">
-                      10年の流れや年・月・日の運が、命式の年・月・日・時とどう作用するかを表示します（作用がある組み合わせのみ）。大運×日・月運×時など、<span
-                        class="text-indigo-200">どの柱同士か</span>で読みが変わるので、詳細では位置ごとの解釈を表示します。</p>
                     <div id="sanmei-daiun-summary"
                       class="text-[11px] text-violet-300/90 font-bold mb-2 leading-relaxed"></div>
                     <div id="sanmei-unki-isou-list" class="space-y-2 text-xs font-bold"></div>
@@ -11909,10 +11737,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="月ごとの起こりやすいこと（今年）" data-info-key="sanmei-monthly"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    今年の暦月ごとに、日干×その月の干支（主星）と、生まれ月・日柱との位相（冲・合など）を混ぜた「起こりやすいテーマ」です。節入りは太陽黄経による天文計算（JST）の月柱で見ます。断定ではなく目安です。
-                  </p>
                   <div id="sanmei-monthly-year-label" class="text-[11px] text-teal-400/90 font-bold"></div>
                   <div id="sanmei-monthly-list" class="space-y-2"></div>
                   <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※
@@ -11940,10 +11764,6 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <p data-info-title="相手との相性の地図（合盤）" data-info-key="sanmei-compatibility"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    相手の生年月日で、恋愛・友人・仕事の相性の地図を出します。総合スコアに加え、<span class="text-indigo-200">性格の相性</span>（日干・月柱）と<span
-                      class="text-rose-200">身体・生活の相性</span>（日支・時支・天中殺）も表示します。</p>
                   <div class="space-y-3">
                     <div>
                       <label class="block text-xs font-extrabold text-cyan-400 mb-1.5">パーソナライズから相手を選ぶ</label>
@@ -12078,10 +11898,6 @@
             <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
               aria-label="紫微斗数を閉じる">閉じる</button>
           </div>
-          <p data-info-card="true" data-info-title="十二の部屋に星を置いた地図（紫微斗数）" data-info-key="setting-ziwei"
-            class="text-xs text-fuchsia-100/70 font-bold leading-relaxed mb-3">
-            十二の部屋、主役の星、星の変化、10年の流れと今年の流れを表示します。伸びやすい印は伸ばしやすい領域、繰り返し向き合う印は課題として扱います。読み込み元はパーソナライズです。
-          </p>
 
           <div id="ziwei-panel" class="space-y-3">
             <input type="hidden" id="ziwei-birth-date" value="">
@@ -12146,9 +11962,6 @@
                 <div class="ziwei-acc-content hidden p-4 pt-1 border-t border-fuchsia-900/40 space-y-3">
                   <div
                     class="bg-gradient-to-br from-fuchsia-950/40 via-violet-950/25 to-amber-950/20 border border-fuchsia-700/40 rounded-xl p-4 space-y-3">
-                    <p data-info-title="星の地図の全体像（命盤）" data-info-key="ziwei-summary"
-                      class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                      自分の基調（命宮）、仕事や家庭など要の部屋、星の変化（四化）をまとめた読みです。</p>
                     <div id="ziwei-sogo-headline" class="text-sm font-black text-fuchsia-100 leading-snug"></div>
                     <div id="ziwei-sogo-sections" class="space-y-3"></div>
                   </div>
@@ -12175,9 +11988,6 @@
                   </div>
                 </button>
                 <div class="ziwei-acc-content hidden p-4 pt-1 border-t border-fuchsia-900/40 space-y-3">
-                  <p data-info-title="生まれ年の星の変化（四化）" data-info-key="ziwei-mutagens"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    生まれ年の変化の印です。伸びやすい（化禄）、力が出る（化権）、表に出る（化科）、繰り返し向き合う（化忌）。</p>
                   <div id="ziwei-mutagens" class="flex flex-wrap gap-1.5 text-xs font-bold"></div>
                 </div>
               </div>
@@ -12202,9 +12012,6 @@
                   </div>
                 </button>
                 <div class="ziwei-acc-content hidden p-4 pt-1 border-t border-fuchsia-900/40 space-y-3">
-                  <p data-info-title="十二の部屋と主役の星（十二宮）" data-info-key="ziwei-palaces"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    自分の基調（命宮）、仕事運の宮（官祿）など、十二の部屋ごとの主役の星です。上の簡易盤をタップでも詳細が開きます。</p>
                   <div id="ziwei-palace-map" class="ziwei-palace-map mb-3"></div>
                   <div id="ziwei-palaces" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold"></div>
                 </div>
@@ -12268,9 +12075,6 @@
                     <button type="button" onclick="renderZiweiHoroscopeFromUI()"
                       class="px-4 py-2.5 rounded-xl text-xs font-bold bg-violet-900/60 border border-violet-600/50 text-violet-100 hover:border-violet-400/70 transition h-11">運限を更新</button>
                   </div>
-                  <p data-info-title="運の時期の基準日" data-info-key="ziwei-horoscope-date-help"
-                    class="text-[10px] text-slate-500 font-bold leading-relaxed mb-3">
-                    基準日を変えると、その時点の10年運・今年の流れを再計算します（初期値は今日）。</p>
 
                   <div>
                     <div class="text-xs font-extrabold text-violet-300 mb-2 tracking-wide">大運一覧（大限）</div>
@@ -12312,9 +12116,6 @@
                   </div>
                 </button>
                 <div class="ziwei-acc-content hidden p-4 pt-1 border-t border-fuchsia-900/40 space-y-3">
-                  <p data-info-title="相手との簡易相性" data-info-key="ziwei-compat"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    自分と相手の命宮・夫妻宮の主星を比べる簡易マップです。詳しい合盤は算命・四柱もあわせて見てください。</p>
                   <div>
                     <label class="block text-xs font-extrabold text-fuchsia-400 mb-1.5">パーソナライズから相手を選ぶ</label>
                     <select id="ziwei-partner-profile-select" onchange="onZiweiPartnerProfileSelect()"
@@ -12421,10 +12222,6 @@
             <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
               aria-label="四柱推命を閉じる">閉じる</button>
           </div>
-          <p data-info-card="true" data-info-title="生まれ持った干支で読む（四柱推命）" data-info-key="setting-bazi"
-            class="text-xs text-emerald-100/70 font-bold leading-relaxed mb-3">
-            自分の核の気、役割の星、エネルギーの強さ、助けになる力／偏りやすい力、10年の流れに加え、今年から今この瞬間までの流れ、干支どうしの作用、特別な印、柱の音色、命式の型、気質タイプごとの相性の目安を表示します。時刻の微調整（任意）にも対応。読み込み元はパーソナライズです。
-          </p>
 
           <div id="bazi-panel" class="space-y-3">
             <input type="hidden" id="bazi-birth-date" value="">
@@ -12502,9 +12299,6 @@
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
                   <div
                     class="bg-gradient-to-br from-emerald-950/40 via-teal-950/25 to-amber-950/20 border border-emerald-700/40 rounded-xl p-4 space-y-3">
-                    <p data-info-title="命式の全体像（総合）" data-info-key="bazi-summary"
-                      class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                      自分の核の気、役割の星、エネルギーの強さ、助けになる力／偏りやすい力、10年の流れをまとめた読みです。</p>
                     <div id="bazi-sogo-headline" class="text-sm font-black text-emerald-100 leading-snug"></div>
                     <div id="bazi-sogo-sections" class="space-y-3"></div>
                   </div>
@@ -12531,8 +12325,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="四つの柱と役割の星（十神）" data-info-key="bazi-tengods"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">年・月・日・時の干支と、内側の気に、自分から見た役割の星を付けます。</p>
                   <div class="overflow-x-auto">
                     <table class="w-full text-center border-collapse min-w-[300px]">
                       <thead>
@@ -12655,9 +12447,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="助けになる力／偏りやすい力（用神・忌神）" data-info-key="bazi-yongshin"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    季節の調和は核の気と生まれ月、強さの整えはエネルギーの過不足です。忌神はその逆。算命学の整える気に相当します。</p>
                   <div id="bazi-yong-box"
                     class="bg-teal-950/30 border border-teal-800/50 rounded-xl p-4 space-y-3 text-xs font-bold"></div>
                   <div id="bazi-yong-detail"
@@ -12713,9 +12502,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="今年から今この瞬間までの流れ（流年〜流時）" data-info-key="bazi-liunian"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    いまの年・月・日・時を、自分の核から見た役割の星と、助けになる力／偏りやすい力で読む目安です。10年の流れと重ねて見ます。</p>
                   <div class="flex flex-wrap items-end gap-2">
                     <label class="text-[10px] font-extrabold text-emerald-400">基準日</label>
                     <input type="date" id="bazi-fortune-date" onchange="refreshBaziFortuneDate()"
@@ -12750,8 +12536,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="干支の関係" data-info-key="bazi-isou"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">命式内の柱同士と、流年〜流時との合・冲・刑・害・破などを一覧します。</p>
                   <div id="bazi-isou-box" class="space-y-2"></div>
                   <div id="bazi-isou-detail"
                     class="hidden mt-3 p-4 rounded-xl bg-gradient-to-br from-indigo-950/50 via-black/40 to-violet-950/40 border border-indigo-700/40 space-y-2">
@@ -12779,9 +12563,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="神殺・十二運星" data-info-key="bazi-shensha"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    よく使う特別な印（神殺）と、核から見た人生の勢の段階（十二運：長生〜養）の簡易判定です。流派差あり。</p>
                   <div id="bazi-shensha-box" class="space-y-2"></div>
                 </div>
               </div>
@@ -12806,9 +12587,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="納音・空亡" data-info-key="bazi-nayin"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">各柱の響きの五行（納音）と、日の柱を基準にした「抜けやすい支」（空亡）です。
-                  </p>
                   <div id="bazi-nayin-box" class="space-y-2"></div>
                 </div>
               </div>
@@ -12833,9 +12611,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="十神分布・六親" data-info-key="bazi-liuqin"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    命式の中でどの役割の星が多いかと、役割から見た家族の縁（父母・配偶者・子など）の目安です。</p>
                   <div id="bazi-liuqin-box" class="space-y-2"></div>
                 </div>
               </div>
@@ -12860,11 +12635,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="総合家系判定" data-info-key="bazi-family"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    パーソナライズに登録した人物を祖父母・親・兄弟姉妹・配偶者・子・孫に割り当て、あなたの命式から見た<span
-                      class="text-violet-200">理想の干・十神・日柱位相</span>で吉凶の目安を出します。兄弟姉妹は登録人物の性別から同性・異性の理想干を自動判定します。戸籍やDNAの断定ではありません。
-                  </p>
                   <p id="bazi-family-self-note" class="text-[11px] text-emerald-300/90 font-bold leading-relaxed"></p>
                   <div id="bazi-family-preset-bar"
                     class="rounded-xl border border-violet-800/40 bg-black/30 p-3 space-y-2">
@@ -12932,11 +12702,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="子育てガイド" data-info-key="bazi-parenting"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">命式の<span
-                      class="text-sky-200">時柱・月柱（子女）</span>と<span
-                      class="text-sky-200">年柱（父母）</span>から、あなたが親としての子育ての型と、子ども時代に効きやすかった育て方のコツを読み解きます。教育方針の断定ではなく、相性の地図です。
-                  </p>
                   <div id="bazi-parenting-box" class="space-y-3"></div>
                 </div>
               </div>
@@ -12961,9 +12726,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="格局（子平標準）" data-info-key="bazi-geju"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    生まれ月の主役を軸に、型が崩れていないか→一本の主格にまとまるか→特殊なまとまり方、の順で見ます。教室の128種を完全再現するものではなく、一般的な読み方の目安です。</p>
                   <div id="bazi-geju-primary" class="hidden"></div>
                   <div id="bazi-geju-broken" class="hidden space-y-1.5"></div>
                   <div id="bazi-geju-improve" class="hidden space-y-1.5"></div>
@@ -12994,8 +12756,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="日柱・月柱" data-info-key="bazi-pillars"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">日主（日柱）の気質と、生まれ月（月柱）の季節感・環境の目安です。</p>
                   <div id="bazi-pillars-box" class="space-y-2"></div>
                 </div>
               </div>
@@ -13020,9 +12780,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="十干別相性" data-info-key="bazi-stem-compat"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    相手の日の干を、あなたの核から見た役割の星で点数化します。生年月日がある相手は下の「役割の星から見る相性」の方が詳しいです。</p>
                   <p id="bazi-stem-compat-self" class="text-[11px] text-emerald-400/90 font-extrabold"></p>
                   <div class="flex flex-wrap gap-1.5 p-1 bg-black/40 border border-emerald-900/50 rounded-xl">
                     <button type="button" data-bazi-stem-compat-mode="romance"
@@ -13061,9 +12818,6 @@
                   </div>
                 </button>
                 <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
-                  <p data-info-title="十神合盤" data-info-key="bazi-compat"
-                    class="text-[11px] text-slate-400 font-bold leading-relaxed">
-                    相手の命式を、あなたの核から見た役割の星で読む相性です。月・時の柱の関係と、いまの10年の流れ同士のクロスも加味します。断定ではなく関係の地図として使ってください。</p>
                   <div>
                     <label class="block text-[11px] font-extrabold text-emerald-400 mb-1">パーソナライズから相手を選ぶ</label>
                     <select id="bazi-partner-profile-select" onchange="onBaziPartnerProfileSelect()"
@@ -13837,23 +13591,6 @@
     </div>
   </div>
 
-  <!-- Contextual Help Modal -->
-  <div id="tab-help-modal" role="dialog" aria-modal="true" aria-labelledby="tab-help-title"
-    aria-describedby="tab-help-body" aria-hidden="true" inert
-    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[80] flex items-center justify-center p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-300">
-    <div id="tab-help-dialog" tabindex="-1"
-      class="bg-[#0b1021] border border-cyan-500/30 w-11/12 max-w-md max-h-[80vh] overflow-y-auto rounded-3xl p-6 shadow-[0_0_40px_rgba(34,211,238,0.2)]">
-      <div class="flex items-start gap-3 mb-3">
-        <span id="tab-help-icon" class="text-3xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]"></span>
-        <h3 id="tab-help-title" class="flex-1 text-cyan-50 font-black text-lg tracking-wider"></h3>
-        <button type="button" onclick="closeContextHelp()" aria-label="説明を閉じる"
-          class="w-9 h-9 shrink-0 rounded-full border border-cyan-800/60 bg-black/30 text-cyan-300 hover:text-white hover:border-cyan-500 transition text-lg font-black">×</button>
-      </div>
-      <div id="tab-help-body" class="text-sm text-cyan-100/80 font-bold leading-relaxed space-y-2 mb-5"></div>
-      <button type="button" onclick="closeContextHelp()"
-        class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-[0.98] text-white font-extrabold h-12 rounded-xl transition duration-150 text-base shadow-[0_0_20px_rgba(34,211,238,0.3)] border border-cyan-400/20">閉じる</button>
-    </div>
-  </div>
   <div id="abstinence-reset-modal" role="dialog" aria-modal="true" aria-labelledby="abstinence-reset-title"
     aria-hidden="true" inert
     class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[85] flex items-center justify-center p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">

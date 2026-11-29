@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v484';
+    window.__DUMP_BUILD__ = 'v490';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4583,15 +4583,13 @@
     body:has(#modal-supple-intake:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-master:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-scanner:not(.hidden)) #supple-fab-add,
-    body:has(#modal-supple-routines:not(.hidden)) #supple-fab-add,
-    body:has(#modal-supple-routine-create:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock:not(.hidden)) #supple-fab-add,
+    body:has(#modal-supple-stock-adjust:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-intake:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-master:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-scanner:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-supple-routines:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-supple-routine-create:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-stock:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-supple-stock-adjust:not(.hidden)) #app-bottom-nav,
     html.supple-modal-open #supple-fab-add,
     body.supple-modal-open #supple-fab-add,
     html.supple-modal-open #app-bottom-nav,
@@ -4603,9 +4601,8 @@
     #modal-supple-intake.hidden,
     #modal-supple-master.hidden,
     #modal-supple-scanner.hidden,
-    #modal-supple-routines.hidden,
-    #modal-supple-routine-create.hidden,
-    #modal-supple-stock.hidden {
+    #modal-supple-stock.hidden,
+    #modal-supple-stock-adjust.hidden {
       display: none !important;
     }
 
@@ -4613,17 +4610,14 @@
     body:not(:has(#supplement-mode.active)) #modal-supple-intake,
     body:not(:has(#supplement-mode.active)) #modal-supple-master,
     body:not(:has(#supplement-mode.active)) #modal-supple-scanner,
-    body:not(:has(#supplement-mode.active)) #modal-supple-routines,
-    body:not(:has(#supplement-mode.active)) #modal-supple-routine-create,
-    body:not(:has(#supplement-mode.active)) #modal-supple-stock {
+    body:not(:has(#supplement-mode.active)) #modal-supple-stock,
+    body:not(:has(#supplement-mode.active)) #modal-supple-stock-adjust {
       display: none !important;
     }
 
     /* サプリ記録・マスタ登録モーダルの全画面展開（モバイル） */
     #modal-supple-intake,
     #modal-supple-master,
-    #modal-supple-routines,
-    #modal-supple-routine-create,
     #modal-supple-stock {
       position: fixed;
       inset: 0;
@@ -4631,9 +4625,8 @@
 
     #modal-supple-intake>div,
     #modal-supple-master>div,
-    #modal-supple-routines>div,
-    #modal-supple-routine-create>div,
-    #modal-supple-stock>div {
+    #modal-supple-stock>div,
+    #modal-supple-stock-adjust>div {
       display: flex !important;
       flex-direction: column !important;
       overflow: hidden !important;
@@ -4644,8 +4637,6 @@
 
       #modal-supple-intake,
       #modal-supple-master,
-      #modal-supple-routines,
-      #modal-supple-routine-create,
       #modal-supple-stock {
         top: 0 !important;
         right: 0 !important;
@@ -4658,8 +4649,6 @@
 
       #modal-supple-intake>div,
       #modal-supple-master>div,
-      #modal-supple-routines>div,
-      #modal-supple-routine-create>div,
       #modal-supple-stock>div {
         height: 100% !important;
         max-height: 100% !important;
@@ -6517,7 +6506,8 @@
     }
 
     #cross-device-sync-btn.is-syncing .sync-icon,
-    #capture-sync-btn.is-syncing .sync-icon {
+    #capture-sync-btn.is-syncing .sync-icon,
+    #supple-sync-btn.is-syncing .sync-icon {
       animation: boot-spin 0.7s linear infinite;
     }
 
@@ -6923,7 +6913,7 @@
       } catch (e) { }
 
       // 起動直後の自動リロードでスタートアップ画面が二度出るのを防ぐ。
-      // 手動の再起動（「最新」）は dump_force_splash を立ててからリロードする。
+      // 手動の再起動（「リロード」）は dump_force_splash を立ててからリロードする。
       var skipRepeatSplash = false;
       try {
         var forceSplash = sessionStorage.getItem('dump_force_splash') === '1';
@@ -7713,11 +7703,11 @@
               <button type="button" id="capture-clear-btn" onclick="clearQuickInput()" title="入力欄をクリア"
                 aria-label="入力欄をクリア"
                 class="inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-slate-950/70 border border-slate-600/60 text-[11px] font-extrabold text-slate-200 hover:text-white hover:border-slate-400 active:scale-95 transition">クリア</button>
-              <button type="button" id="capture-sync-btn" onclick="updateDumpToLatest()" title="同期してアプリを再起動"
-                aria-label="同期してアプリを再起動"
+              <button type="button" id="capture-sync-btn" onclick="updateDumpToLatest()" title="アプリをリロード"
+                aria-label="アプリをリロード"
                 class="inline-flex items-center justify-center gap-0.5 h-9 px-2 rounded-full bg-cyan-950/80 border border-cyan-600/60 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.2)] active:scale-95 transition">
                 <span class="sync-icon text-sm leading-none">↻</span>
-                <span class="text-[11px] font-extrabold leading-none">最新</span>
+                <span class="text-[11px] font-extrabold leading-none">リロード</span>
               </button>
             </div>
           </div>
@@ -7944,27 +7934,19 @@
         <textarea id="review-edit-textarea"
           class="flex-1 w-full min-h-[180px] p-5 bg-black/50 border-2 border-cyan-500/70 text-cyan-50 rounded-xl focus:outline-none focus:border-cyan-400 font-mono text-base sm:text-lg leading-relaxed resize-y shadow-[inset_0_0_10px_rgba(34,211,238,0.15)]"
           placeholder="内容を編集…"></textarea>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pb-1 shrink-0">
+        <div id="review-detail-actions" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pb-1 shrink-0">
           <button type="button" id="review-detail-fav-btn" onclick="toggleFavoriteFromReviewDetail(this)"
             class="bg-amber-950/40 text-amber-200 border-2 border-amber-700/50 hover:bg-amber-900/50 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">☆
             お気に入り</button>
           <button type="button" id="btn-save-edit" onclick="saveEditReviewItem()"
             class="bg-cyan-700 border-2 border-cyan-500 hover:bg-cyan-600 text-cyan-50 font-extrabold h-14 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.3)] transition active:scale-95 text-base">💾
             保存</button>
-          <button onclick="copyReviewDetailContent(this)"
+          <button type="button" id="review-detail-copy-btn" onclick="copyReviewDetailContent(this)"
             class="bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">📋
             コピー</button>
-          <button onclick="deleteReviewItem()"
+          <button type="button" id="review-detail-delete-btn" onclick="deleteReviewItem()"
             class="border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">🗑️
             削除</button>
-        </div>
-        <div class="grid grid-cols-2 gap-2 mt-2 pb-1 shrink-0">
-          <button type="button" onclick="sendReviewDetailToGantt(this)"
-            class="bg-emerald-950/40 text-emerald-200 border border-emerald-700/50 hover:bg-emerald-900/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs">📅
-            ガントへ送る</button>
-          <button type="button" onclick="sendReviewDetailToTree()"
-            class="bg-indigo-950/40 text-indigo-200 border border-indigo-700/50 hover:bg-indigo-900/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs">🌳
-            ツリーへ送る</button>
         </div>
         <div id="review-move-section" class="border-t-2 border-cyan-900/50 pt-4 mt-3 hidden" aria-hidden="true"
           data-retired="folder-move">
@@ -8688,9 +8670,9 @@
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" id="supple-sync-btn" onclick="syncSuppleData({ force: true, render: true })"
-              title="クラウドと同期" aria-label="クラウドと同期"
-              class="w-8 h-8 rounded-full bg-cyan-950/70 border border-cyan-700/50 text-cyan-200 hover:bg-cyan-900 text-sm font-black flex items-center justify-center active:scale-95 transition">↻</button>
+            <button type="button" id="supple-sync-btn" onclick="updateDumpToLatest()"
+              title="アプリをリロード" aria-label="アプリをリロード"
+              class="w-8 h-8 rounded-full bg-cyan-950/70 border border-cyan-700/50 text-cyan-200 hover:bg-cyan-900 text-sm font-black flex items-center justify-center active:scale-95 transition"><span class="sync-icon leading-none">↻</span></button>
             <span id="supple-today-badge"
               class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-700/50"></span>
           </div>
@@ -8767,9 +8749,6 @@
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="clearSuppleHistorySelection()"
                   class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-bold transition">解除</button>
-                <button type="button" onclick="openSuppleRoutineCreateFromHistorySelection()"
-                  class="px-2.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/50 text-amber-200 text-[11px] font-extrabold transition"
-                  title="選択内容をクイックセットとして保存">⚡セット</button>
                 <button type="button" onclick="recordSuppleIntakeFromHistorySelection()"
                   class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold shadow-md shadow-emerald-500/25 active:scale-95 transition">✓ 摂取記録</button>
               </div>
@@ -13065,8 +13044,8 @@
       </div>
     </div>
   </div>
-  <button type="button" id="cross-device-sync-btn" onclick="requestCrossDeviceSync({ force: true, reason: 'manual' })"
-    title="他の端末と今すぐ同期" aria-label="他の端末と今すぐ同期"
+  <button type="button" id="cross-device-sync-btn" onclick="updateDumpToLatest()"
+    title="アプリをリロード" aria-label="アプリをリロード"
     class="fixed right-3 z-[45] h-11 w-11 rounded-full bg-cyan-950/90 border border-cyan-600/70 text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.25)] backdrop-blur-md flex items-center justify-center active:scale-95 transition">
     <span class="sync-icon text-lg leading-none">↻</span>
   </button>
@@ -13118,12 +13097,6 @@
         <span class="text-[11px] font-extrabold whitespace-nowrap">登録サプリ・在庫確認</span>
         <span
           class="w-10 h-10 rounded-full bg-cyan-900/80 border border-cyan-600/50 text-base flex items-center justify-center">📦</span>
-      </button>
-      <button type="button" onclick="openSuppleRoutinesModal()"
-        class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-amber-600/55 text-amber-50 shadow-lg shadow-black/40 active:scale-95 transition">
-        <span class="text-[11px] font-extrabold whitespace-nowrap">クイックセット</span>
-        <span
-          class="w-10 h-10 rounded-full bg-amber-950/90 border border-amber-500/50 text-base flex items-center justify-center">⚡</span>
       </button>
       <button type="button" onclick="closeSuppleFabMenu(); openSuppleIntakeModal()"
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-emerald-600/55 text-emerald-50 shadow-lg shadow-black/40 active:scale-95 transition">
@@ -13177,126 +13150,6 @@
       </button>
     </div>
   </nav>
-  <!-- ===== ◯ クイックセットモーダル ===== -->
-  <div id="modal-supple-routines"
-    class="fixed inset-0 hidden bg-black/85 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
-    style="z-index: 10000; display: none;">
-    <div
-      class="bg-[#0b1021] w-full max-w-xl h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-amber-800/50 flex flex-col overflow-hidden text-slate-100">
-      <div class="px-5 pt-5 pb-3 border-b border-amber-900/40 flex items-center justify-between gap-3 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div
-            class="w-8 h-8 rounded-xl bg-amber-950 text-amber-300 border border-amber-700/50 flex items-center justify-center text-sm font-bold">
-            ⚡
-          </div>
-          <div class="min-w-0">
-            <h3 class="font-extrabold text-amber-50 text-base truncate">クイックセット</h3>
-            <p class="text-[11px] text-amber-300/80">1タップでまとめて記録</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeSuppleRoutinesModal()"
-          class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors">✕</button>
-      </div>
-      <div class="flex-1 min-h-0 p-5 space-y-3 overflow-y-auto">
-        <div class="flex justify-end">
-          <button type="button" onclick="openSuppleRoutineCreateModal()"
-            class="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-300 hover:text-emerald-200 px-2.5 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-700/50 transition active:scale-95">
-            ＋ 選んで作成
-          </button>
-        </div>
-        <div id="supple-routines-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      </div>
-      <div
-        class="px-5 pt-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] border-t border-amber-900/40 bg-[#070a14]/95 shrink-0">
-        <button type="button" onclick="closeSuppleRoutinesModal()"
-          class="w-full py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
-          閉じる
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== ◯ クイックセット専用作成モーダル（記録しない） ===== -->
-  <div id="modal-supple-routine-create"
-    class="fixed inset-0 hidden bg-black/85 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
-    style="z-index: 10000; display: none;">
-    <div
-      class="bg-[#0b1021] w-full max-w-xl h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-amber-800/50 flex flex-col overflow-hidden text-slate-100">
-      <div
-        class="px-5 pt-[calc(1.2rem+env(safe-area-inset-top,0px))] pb-3.5 border-b border-amber-900/40 flex items-center justify-between gap-3 bg-[#070a14]/95 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div
-            class="w-8 h-8 rounded-xl bg-amber-950 text-amber-300 border border-amber-700/50 flex items-center justify-center text-sm font-bold">
-            ⭐
-          </div>
-          <div class="min-w-0">
-            <h3 class="font-extrabold text-amber-50 text-base truncate">クイックセットを作成</h3>
-            <p class="text-[11px] text-amber-300/80">セットのみ作成（摂取記録・在庫消費はしません）</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeSuppleRoutineCreateModal()"
-          class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors">✕</button>
-      </div>
-      <div class="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="supple-routine-create-name" class="block text-xs font-bold text-amber-200 mb-1.5">🏷️
-              セット名（任意）</label>
-            <input type="text" id="supple-routine-create-name" maxlength="40" placeholder="空欄なら日付で表示"
-              class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/50 text-white text-sm font-semibold placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all" />
-          </div>
-          <div>
-            <label for="supple-routine-create-timing" class="block text-xs font-bold text-amber-200 mb-1.5">🕒
-              タイミング</label>
-            <select id="supple-routine-create-timing"
-              class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/50 text-sm font-bold text-amber-100 focus:outline-hidden focus:border-amber-400">
-              <option value="朝">朝食後</option>
-              <option value="昼">昼食後</option>
-              <option value="夜" selected>夕食後 / 就寝前</option>
-              <option value="運動前後">運動前後</option>
-              <option value="随時">随時</option>
-            </select>
-          </div>
-        </div>
-        <div id="supple-routine-history-section" class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <label class="min-w-0 text-xs font-bold text-amber-200 leading-tight">🕒 摂取履歴から選ぶ</label>
-            <span class="text-[10px] text-slate-400 font-bold shrink-0">タップで選択</span>
-          </div>
-          <div id="supple-routine-history-list"
-            class="max-h-44 overflow-y-auto space-y-1.5 rounded-2xl border border-cyan-900/50 bg-black/30 p-1.5"></div>
-        </div>
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="min-w-0 text-xs font-bold text-amber-200 leading-tight">📦 セットに含めるサプリを選択</label>
-            <button type="button" onclick="openSuppleMasterModal()"
-              class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-dashed border-emerald-500/60 bg-emerald-950/30 hover:bg-emerald-900/40 text-emerald-300 text-[11px] font-extrabold transition active:scale-[0.98]">
-              <span class="text-sm leading-none">＋</span><span>新規登録</span>
-            </button>
-          </div>
-          <div class="supple-pick-scroll-wrap is-amber" data-supple-pick-wrap="supple-routine-pick-list">
-            <div class="supple-pick-scroll-fade supple-pick-scroll-fade-top" aria-hidden="true"></div>
-            <div id="supple-routine-pick-list" class="supple-pick-scroll-list space-y-1"></div>
-            <div class="supple-pick-scroll-fade supple-pick-scroll-fade-bottom" aria-hidden="true"></div>
-            <div class="supple-pick-scroll-hint" aria-hidden="true">↓ スクロールで他のサプリも表示</div>
-          </div>
-          <p id="supple-routine-pick-summary" class="text-[11px] text-slate-400 font-bold mt-1.5"></p>
-        </div>
-      </div>
-      <div
-        class="px-5 pt-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] border-t border-amber-900/40 bg-[#070a14]/95 flex items-center gap-2.5 shrink-0">
-        <button type="button" onclick="closeSuppleRoutineCreateModal()"
-          class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
-          戻る
-        </button>
-        <button type="button" id="supple-btn-submit-routine-create" onclick="submitSuppleRoutineCreate()"
-          class="flex-1 min-w-[9rem] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-amber-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5">
-          ⭐ セットを作成する
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- ===== ◯ 登録サプリ・在庫確認モーダル ===== -->
   <div id="modal-supple-stock"
     class="fixed inset-0 hidden bg-black/85 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
@@ -13311,7 +13164,7 @@
           </div>
           <div class="min-w-0">
             <h3 class="font-extrabold text-cyan-50 text-base truncate">登録サプリ・在庫確認</h3>
-            <p class="text-[11px] text-cyan-400/80">✓摂取で即記録 / 名前タップで詳細登録</p>
+            <p class="text-[11px] text-cyan-400/80">在庫ボタンで補充・使う・数える</p>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -13334,6 +13187,64 @@
         <button type="button" onclick="closeSuppleStockModal()"
           class="w-full py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
           閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ◯ 在庫調整（補充 / 使う / 数える） ===== -->
+  <div id="modal-supple-stock-adjust"
+    class="fixed inset-0 hidden bg-black/70 backdrop-blur-sm flex-col justify-end sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10020; display: none;">
+    <div
+      class="bg-[#0b1021] w-full max-w-md sm:max-h-[85vh] min-h-0 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-cyan-800/60 flex flex-col overflow-hidden text-slate-100">
+      <div class="px-5 pt-4 pb-3 border-b border-cyan-900/40 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-extrabold text-cyan-50 text-base truncate">在庫を調整</h3>
+          <p id="supple-stock-adjust-name" class="text-[11px] text-cyan-400/80 truncate">—</p>
+        </div>
+        <button type="button" onclick="closeSuppleStockAdjustModal()"
+          class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors shrink-0">✕</button>
+      </div>
+      <div class="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="supple-stock-adjust-id" value="" />
+        <div class="rounded-2xl bg-black/35 border border-cyan-900/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-400">現在の残数</span>
+          <span id="supple-stock-adjust-current" class="text-sm font-extrabold text-cyan-200 tabular-nums">未設定</span>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-cyan-200 mb-1.5">操作を選択</p>
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-900/80 border border-cyan-950">
+            <button type="button" id="supple-stock-mode-add" onclick="setSuppleStockAdjustMode('add')"
+              class="px-2 py-2 rounded-xl text-[11px] font-extrabold transition">＋ 補充</button>
+            <button type="button" id="supple-stock-mode-use" onclick="setSuppleStockAdjustMode('use')"
+              class="px-2 py-2 rounded-xl text-[11px] font-extrabold transition">− 使う</button>
+            <button type="button" id="supple-stock-mode-count" onclick="setSuppleStockAdjustMode('count')"
+              class="px-2 py-2 rounded-xl text-[11px] font-extrabold transition">＝ 数える</button>
+          </div>
+          <p id="supple-stock-adjust-hint" class="text-[10px] text-slate-400 font-medium mt-1.5"></p>
+        </div>
+        <div>
+          <label for="supple-stock-adjust-amount" id="supple-stock-adjust-amount-label"
+            class="block text-xs font-bold text-cyan-200 mb-1.5">数量</label>
+          <input type="number" id="supple-stock-adjust-amount" min="0" step="1" inputmode="numeric"
+            class="w-full px-4 py-3 rounded-2xl bg-black/40 border border-cyan-800/60 text-white text-lg font-extrabold tabular-nums focus:outline-hidden focus:border-cyan-400 transition-all" />
+          <div id="supple-stock-adjust-presets" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+        <div class="rounded-2xl bg-emerald-950/30 border border-emerald-800/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-emerald-300/80">変更後の残数</span>
+          <span id="supple-stock-adjust-preview" class="text-sm font-extrabold text-emerald-300 tabular-nums">—</span>
+        </div>
+      </div>
+      <div
+        class="px-5 pt-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] border-t border-cyan-900/40 bg-[#070a14]/95 flex items-center gap-2.5 shrink-0">
+        <button type="button" onclick="closeSuppleStockAdjustModal()"
+          class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
+          キャンセル
+        </button>
+        <button type="button" id="supple-btn-submit-stock-adjust" onclick="submitSuppleStockAdjust()"
+          class="flex-1 min-w-[8rem] py-2.5 px-4 rounded-xl bg-cyan-600 text-white text-xs font-extrabold shadow-lg shadow-cyan-500/20 active:scale-[0.99] transition-all">
+          反映する
         </button>
       </div>
     </div>

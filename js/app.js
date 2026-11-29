@@ -10,6 +10,11 @@
     let currentSearchTabMode = "search";
     let operationHistoryFilter = localStorage.getItem('operation_history_filter') || 'all';
     let reviewOpenedFromSearch = false;
+    let reviewOpenedFromFavorites = false;
+    let reviewFavAutosaveTimer = null;
+    let reviewEditSaveBusy = false;
+    let reviewEditSaveQueued = false;
+    const REVIEW_FAV_AUTOSAVE_MS = 900;
     let inputHistoryView = [];
     let inputHistorySimilarMap = [];
     let inputHistoryAnalyzing = false;
@@ -32430,7 +32435,7 @@
           if (typeof closeSuppleAllModals === 'function') {
             closeSuppleAllModals();
           } else {
-            ['modal-supple-intake', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-routines', 'modal-supple-routine-create', 'modal-supple-stock'].forEach(id => {
+            ['modal-supple-intake', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-stock', 'modal-supple-stock-adjust'].forEach(id => {
               const el = document.getElementById(id);
               if (el) {
                 el.classList.add('hidden');
@@ -43179,6 +43184,8 @@
         textarea.dataset.originalContent = item.content || '';
       }
       updateReviewDetailFavoriteButton();
+      applyReviewDetailActionsMode();
+      ensureReviewFavAutosaveBinding();
       const view = document.getElementById('review-detail-view');
       if (view) {
         view.classList.remove('hidden');
@@ -43200,16 +43207,100 @@
         }
       });
     }
+    function applyReviewDetailActionsMode() {
+      const fromFav = !!reviewOpenedFromFavorites;
+      const actions = document.getElementById('review-detail-actions');
+      if (actions) {
+        actions.className = fromFav
+          ? 'grid grid-cols-1 gap-3 mt-3 pb-1 shrink-0'
+          : 'grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pb-1 shrink-0';
+      }
+      ['review-detail-fav-btn', 'review-detail-copy-btn', 'review-detail-delete-btn'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle('hidden', fromFav);
+      });
+    }
+    function ensureReviewFavAutosaveBinding() {
+      const textarea = document.getElementById('review-edit-textarea');
+      if (!textarea || textarea.dataset.favAutosaveBound === '1') return;
+      textarea.dataset.favAutosaveBound = '1';
+      textarea.addEventListener('input', () => {
+        if (!reviewOpenedFromFavorites) return;
+        scheduleReviewFavAutosave();
+      });
+      textarea.addEventListener('blur', () => {
+        if (!reviewOpenedFromFavorites) return;
+        flushReviewFavAutosave();
+      });
+    }
+    function scheduleReviewFavAutosave() {
+      if (!reviewOpenedFromFavorites) return;
+      if (reviewFavAutosaveTimer) clearTimeout(reviewFavAutosaveTimer);
+      reviewFavAutosaveTimer = setTimeout(() => {
+        reviewFavAutosaveTimer = null;
+        flushReviewFavAutosave();
+      }, REVIEW_FAV_AUTOSAVE_MS);
+    }
+    function flushReviewFavAutosave() {
+      if (reviewFavAutosaveTimer) {
+        clearTimeout(reviewFavAutosaveTimer);
+        reviewFavAutosaveTimer = null;
+      }
+      if (!reviewOpenedFromFavorites) return;
+      const textarea = document.getElementById('review-edit-textarea');
+      const item = reviewItems[reviewCurrentIndex];
+      if (!textarea || !item) return;
+      const original = textarea.dataset.originalContent != null
+        ? textarea.dataset.originalContent
+        : (item.content || '');
+      if (String(textarea.value) === String(original)) return;
+      if (!String(textarea.value || '').trim()) return;
+      saveEditReviewItem({ silent: true, keepOpen: true, skipBlur: true });
+    }
+    function finishReviewEditSaveCycle() {
+      reviewEditSaveBusy = false;
+      if (!reviewEditSaveQueued) return;
+      reviewEditSaveQueued = false;
+      const textarea = document.getElementById('review-edit-textarea');
+      const item = reviewItems[reviewCurrentIndex];
+      if (!textarea || !item) return;
+      const original = textarea.dataset.originalContent != null
+        ? textarea.dataset.originalContent
+        : (item.content || '');
+      if (String(textarea.value) === String(original)) return;
+      if (!String(textarea.value || '').trim()) return;
+      saveEditReviewItem({ silent: true, keepOpen: true, skipBlur: true });
+    }
     function closeReviewDetail(options) {
       const force = !!(options && options.force);
       const textarea = document.getElementById('review-edit-textarea');
-      if (!force && textarea && reviewItems[reviewCurrentIndex]) {
+      const fromFav = !!reviewOpenedFromFavorites;
+      if (reviewFavAutosaveTimer) {
+        clearTimeout(reviewFavAutosaveTimer);
+        reviewFavAutosaveTimer = null;
+      }
+      if (!force && fromFav) {
+        // お気に入り編集は未反映分を先に同期してから閉じる（破棄確認は出さない）
+        if (textarea && reviewItems[reviewCurrentIndex]) {
+          const original = textarea.dataset.originalContent != null
+            ? textarea.dataset.originalContent
+            : (reviewItems[reviewCurrentIndex].content || '');
+          if (String(textarea.value) !== String(original) && String(textarea.value || '').trim()) {
+            saveEditReviewItem({ silent: true, keepOpen: true, skipBlur: true });
+          } else {
+            reviewEditSaveQueued = false;
+          }
+        }
+      } else if (!force && textarea && reviewItems[reviewCurrentIndex]) {
         const original = textarea.dataset.originalContent != null
           ? textarea.dataset.originalContent
           : (reviewItems[reviewCurrentIndex].content || '');
         if (String(textarea.value) !== String(original)) {
           if (!confirm('編集内容が保存されていません。閉じますか？')) return;
         }
+        reviewEditSaveQueued = false;
+      } else {
+        reviewEditSaveQueued = false;
       }
       document.getElementById('review-detail-overlay').classList.add('hidden');
       document.documentElement.classList.remove('review-detail-open');
@@ -43217,6 +43308,8 @@
       if (hint) hint.classList.add('hidden');
       document.body.style.overflow = '';
       reviewOpenedFromSearch = false;
+      reviewOpenedFromFavorites = false;
+      applyReviewDetailActionsMode();
       if (typeof refreshFavoritesUi === 'function') refreshFavoritesUi();
     }
     function backToFolders() {
@@ -43544,115 +43637,32 @@
       return null;
     }
 
-    function sendTextToGanttQuick(rawText, opts) {
-      opts = opts || {};
-      const lines = String(rawText || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      const title = (lines[0] || '').slice(0, 60);
-      if (!title) {
-        alert('ガントへ送る内容が空です');
-        return null;
-      }
-      if (!ganttTasks.length && typeof loadGanttCache === 'function') {
-        ganttTasks = loadGanttCache();
-      }
-      const today = typeof ganttTodayStr === 'function' ? ganttTodayStr() : new Date().toISOString().slice(0, 10);
-      const end = typeof ganttAddDays === 'function' ? ganttAddDays(today, 2) : today;
-      const task = normalizeGanttTask({
-        id: ganttNewId(),
-        title,
-        start: today,
-        end,
-        color: GANTT_COLORS[ganttTasks.length % GANTT_COLORS.length],
-        done: false
-      });
-      if (!task) return null;
-      saveGanttCache(ganttTasks.concat([task]));
-      if (!ganttViewStart && typeof ganttMondayOf === 'function') ganttViewStart = ganttMondayOf(today);
-      if (typeof renderGanttAll === 'function') renderGanttAll();
-      if (typeof isGanttGCalSyncEnabled === 'function' && isGanttGCalSyncEnabled() && typeof syncTaskToGCal === 'function') {
-        syncTaskToGCal(task).catch(() => { });
-      }
-      if (opts.statusEl) {
-        opts.statusEl.textContent = `📅 ガントに追加: ${task.title}`;
-        opts.statusEl.className = 'text-center text-xs font-bold text-emerald-300 min-h-[1rem]';
-      }
-      if (opts.btnEl) {
-        const btn = opts.btnEl;
-        const origText = btn.dataset.origLabel || btn.textContent;
-        btn.dataset.origLabel = origText;
-        btn.textContent = '✓ ガントに追加しました';
-        setTimeout(() => { btn.textContent = origText; }, 1800);
-      }
-      if (confirm(`ガントにタスクを追加しました：\n「${task.title}」\n\n今すぐガントタブを開きますか？`)) {
-        let canClose = true;
-        if (typeof opts.closeOverlayFn === 'function') {
-          canClose = opts.closeOverlayFn() !== false;
-        }
-        if (canClose && typeof switchTab === 'function') {
-          switchTab('gantt-mode');
-        }
-      }
-      return task;
-    }
-
-    function sendTextToTreeQuick(rawText, closeOverlayFn) {
-      const content = String(rawText || '').trim();
-      if (!content) {
-        alert('ツリーへ送る内容が空です');
-        return false;
-      }
-      if (typeof closeOverlayFn === 'function') {
-        if (closeOverlayFn() === false) return false;
-      }
-      if (typeof switchTab === 'function') switchTab('tree-mode');
-      requestAnimationFrame(() => {
-        if (typeof initTreeMode === 'function' && (!treeState)) initTreeMode();
-        if (typeof treeInsertMemoAsNode === 'function') {
-          treeInsertMemoAsNode({ content });
-        }
-      });
-      return true;
-    }
-
-    function sendReviewDetailToGantt(btnEl) {
+    async function saveEditReviewItem(options) {
+      options = options || {};
+      const fromFavorites = !!reviewOpenedFromFavorites;
+      const keepOpen = !!(options.keepOpen || fromFavorites);
+      const silent = !!options.silent;
+      const skipBlur = !!(options.skipBlur || silent);
       const textarea = document.getElementById('review-edit-textarea');
-      const raw = textarea ? textarea.value : '';
-      sendTextToGanttQuick(raw, {
-        btnEl,
-        closeOverlayFn: () => {
-          const overlay = document.getElementById('review-detail-overlay');
-          closeReviewDetail();
-          return !overlay || overlay.classList.contains('hidden');
-        }
-      });
-    }
-
-    function sendReviewDetailToTree() {
-      const textarea = document.getElementById('review-edit-textarea');
-      const raw = textarea ? textarea.value : '';
-      sendTextToTreeQuick(raw, () => {
-        const overlay = document.getElementById('review-detail-overlay');
-        closeReviewDetail();
-        return !overlay || overlay.classList.contains('hidden');
-      });
-    }
-
-    async function saveEditReviewItem() {
-      const textarea = document.getElementById('review-edit-textarea');
-      if (textarea && document.activeElement === textarea) textarea.blur();
+      if (!skipBlur && textarea && document.activeElement === textarea) textarea.blur();
       const newContent = String((textarea && textarea.value) || '').trim();
       if (!newContent) return;
 
       const currentItem = reviewItems[reviewCurrentIndex];
       if (!currentItem) return;
       if (isTempId(currentItem.id) || currentItem._pending) {
-        alert('同期完了まで編集できません');
+        if (!silent) alert('同期完了まで編集できません');
         return;
       }
       if (newContent === String(currentItem.content || '').trim()) {
         if (textarea) textarea.dataset.originalContent = currentItem.content || '';
         return;
       }
+      if (reviewEditSaveBusy) {
+        reviewEditSaveQueued = true;
+        return;
+      }
+      reviewEditSaveBusy = true;
 
       const btn = document.getElementById('btn-save-edit');
       const prevLabel = btn ? btn.textContent : '';
@@ -43721,7 +43731,7 @@
       // 登録チェックの編集前本文を先に置き換える（同期が旧本文を戻す前に隠す）
       updateInputHistoryContent(oldContent, newContent, folder, file, writeIdHint || priorId).catch(() => { });
       renderReviewItemsList();
-      if (fromSearch) {
+      if (fromSearch && !keepOpen) {
         reviewOpenedFromSearch = false;
         closeReviewDetail({ force: true });
         const searchVisible = document.getElementById('search-mode')
@@ -43736,6 +43746,10 @@
         const timeEl = document.getElementById('review-detail-time');
         if (timeEl) timeEl.textContent = `登録: ${stamp}`;
         updateReviewDetailFavoriteButton();
+        if (fromFavorites && typeof renderFavoritesList === 'function') {
+          const favTab = document.getElementById('favorites-mode');
+          if (favTab && favTab.classList.contains('active')) renderFavoritesList();
+        }
       }
       if (btn) btn.textContent = '同期中...';
 
@@ -43851,6 +43865,7 @@
           newContent
         });
         if (btn) btn.textContent = prevLabel || '💾 保存';
+        finishReviewEditSaveCycle();
       }, {
         onError: () => {
           const stillHere = reviewItems[idx] && (
@@ -43891,7 +43906,8 @@
             if (favTab && favTab.classList.contains('active')) renderFavoritesList();
           }
           if (btn) btn.textContent = prevLabel || '💾 保存';
-          alert('保存の同期に失敗しました。内容を元に戻しました。');
+          if (!silent) alert('保存の同期に失敗しました。内容を元に戻しました。');
+          finishReviewEditSaveCycle();
         }
       });
     }
@@ -47291,14 +47307,20 @@
       }
     }
 
-    function openItemLocation(item) {
+    function openItemLocation(item, options = {}) {
       if (!item) return;
-      return openSearchResultLocationItem(item, { openDetail: true, startEdit: true, instant: true });
+      return openSearchResultLocationItem(item, {
+        openDetail: true,
+        startEdit: true,
+        instant: true,
+        fromFavorites: !!options.fromFavorites
+      });
     }
 
     async function openSearchResultLocationItem(item, options = {}) {
       if (!item) return;
       const openDetail = options.openDetail !== false;
+      reviewOpenedFromFavorites = !!options.fromFavorites;
       // 検索タブからは常に即開き（一覧は裏で補完）
       setupReviewViewerForJump(item);
       reviewItems = [{ ...item, id: item.id }];
@@ -48095,7 +48117,7 @@
             file: fav.file,
             isInbox: fav.isInbox,
             timestamp: fav.timestamp
-          });
+          }, { fromFavorites: true });
         };
         const actions = document.createElement('div');
         actions.className = 'grid grid-cols-2 gap-1.5 sm:gap-2 mt-2 sm:mt-3';

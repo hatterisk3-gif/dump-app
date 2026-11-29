@@ -930,7 +930,7 @@
             ? 'block text-[11px] text-amber-300/90 font-bold mt-0.5'
             : 'block text-[11px] text-cyan-600/80 font-bold mt-0.5';
       }
-      const title = text ? String(text) : '他の端末と今すぐ同期';
+      const title = text ? String(text) : 'アプリをリロード';
       const fab = document.getElementById('cross-device-sync-btn');
       if (fab) {
         fab.classList.toggle('is-syncing', kind === 'busy');
@@ -939,7 +939,12 @@
       const cap = document.getElementById('capture-sync-btn');
       if (cap) {
         cap.classList.toggle('is-syncing', kind === 'busy');
-        cap.title = kind === 'busy' ? '更新中…' : '最新に更新';
+        cap.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
+      }
+      const sup = document.getElementById('supple-sync-btn');
+      if (sup) {
+        sup.classList.toggle('is-syncing', kind === 'busy');
+        sup.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
       }
     }
 
@@ -1206,7 +1211,7 @@
       ]);
     }
 
-    /** 「最新」用: 同期後にアプリをいったん落として立ち上げ直す */
+    /** 「リロード」用: 同期後にアプリをいったん落として立ち上げ直す */
     async function hardRestartDumpApp() {
       try {
         sessionStorage.setItem('sw_update_reload', '1');
@@ -1263,7 +1268,7 @@
         status.className = 'text-sm sm:text-base mt-1 text-center font-bold min-h-[18px] '
           + (kind === 'error' ? 'text-rose-300' : kind === 'busy' ? 'text-amber-300' : 'text-cyan-300');
       };
-      paint('最新へ更新中…', 'busy');
+      paint('リロード準備中…', 'busy');
       try {
         await raceTimeout(pullCrossDeviceSync({ force: true, reason: 'manual' }), 12000);
         if (typeof syncFavorites === 'function') {
@@ -1271,11 +1276,11 @@
         }
         if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
         // 版の差が無くても、毎回アプリを再起動して表示・SWを立て直す
-        paint('アプリを再起動します…', 'busy');
+        paint('アプリをリロードします…', 'busy');
         try { await raceTimeout(applyLatestAppBuildIfAny(), 1500); } catch (_) { }
         await hardRestartDumpApp();
       } catch (_) {
-        paint('更新に失敗したため、再起動します…', 'error');
+        paint('準備に失敗したため、リロードします…', 'error');
         try { await hardRestartDumpApp(); } catch (__) {
           try { location.reload(); } catch (___) { }
         }
@@ -1283,8 +1288,10 @@
         // リロードされない場合だけ解除
         setTimeout(() => {
           dumpLatestUpdateRunning = false;
-          const cap = document.getElementById('capture-sync-btn');
-          if (cap) cap.classList.remove('is-syncing');
+          ['capture-sync-btn', 'cross-device-sync-btn', 'supple-sync-btn'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('is-syncing');
+          });
         }, 2500);
       }
     }

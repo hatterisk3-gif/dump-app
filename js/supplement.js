@@ -5,7 +5,6 @@ const SUPPLE_MASTERS_KEY = 'dump_supple_masters_v1';
 const SUPPLE_INTAKES_KEY = 'dump_supple_intakes_v1';
 const SUPPLE_ROUTINES_KEY = 'dump_supple_routines_v1';
 const SUPPLE_DISMISSED_AUTO_KEY = 'dump_supple_dismissed_auto_routines_v1';
-const SUPPLE_AUTO_ROUTINE_MIN_COUNT = 2;
 const SUPPLE_UPDATED_AT_KEY = 'dump_supple_updated_at';
 const SUPPLE_DIRTY_KEY = 'dump_supple_dirty';
 const SUPPLE_CLOUD_FOLDER = '__SYSTEM__';
@@ -255,10 +254,7 @@ var suppleIntakes = loadSuppleIntakes();
 var suppleRoutines = loadSuppleRoutines();
 var suppleDismissedAutoRoutines = loadSuppleDismissedAutoRoutines();
 var suppleIntakePicks = [];
-var suppleRoutineCreatePicks = [];
 var suppleHistorySelectedIds = new Set();
-var suppleRoutineCreateSelectedHistoryKey = '';
-var suppleRoutineCreateOrigin = 'list';
 var suppleChartPeriod = 7;
 var suppleChartInstance = null;
 var suppleHtml5QrScanner = null;
@@ -484,15 +480,6 @@ function hideSuppleSheetModal(id) {
   syncSuppleFabVisibility();
 }
 
-function openSuppleRoutinesModal() {
-  renderSuppleRoutines();
-  showSuppleSheetModal('modal-supple-routines');
-}
-
-function closeSuppleRoutinesModal() {
-  hideSuppleSheetModal('modal-supple-routines');
-}
-
 function normalizeSuppleTimingOption(timing) {
   const t = String(timing || '').trim();
   const allowed = ['朝', '昼', '夜', '運動前後', '随時'];
@@ -518,39 +505,17 @@ function inferSuppleDominantTiming(items) {
   return best;
 }
 
-function openSuppleRoutineCreateModal(opts = {}) {
-  suppleRoutineCreateOrigin = opts && opts.origin === 'history' ? 'history' : 'list';
-  suppleRoutineCreateSelectedHistoryKey = String((opts && opts.selectedHistoryKey) || '');
-  suppleRoutineCreatePicks = Array.isArray(opts && opts.picks)
-    ? opts.picks
-      .filter((p) => p && p.id)
-      .map((p) => ({ id: String(p.id), qty: Math.max(1, Math.min(99, parseInt(p.qty, 10) || 1)) }))
-    : [];
-  const nameEl = document.getElementById('supple-routine-create-name');
-  if (nameEl) nameEl.value = String((opts && opts.name) || '');
-  const timingEl = document.getElementById('supple-routine-create-timing');
-  if (timingEl) timingEl.value = normalizeSuppleTimingOption((opts && opts.timing) || '夜');
-  closeSuppleRoutinesModal();
-  renderSuppleRoutineCreateHistoryList();
-  renderSuppleRoutineCreatePickList();
-  showSuppleSheetModal('modal-supple-routine-create');
-}
-
-function closeSuppleRoutineCreateModal(opts = {}) {
-  hideSuppleSheetModal('modal-supple-routine-create');
-  if (opts.returnToList !== false && suppleRoutineCreateOrigin !== 'history') {
-    openSuppleRoutinesModal();
-  }
-}
-
 function openSuppleStockModal() {
   renderSuppleMasterList();
   showSuppleSheetModal('modal-supple-stock');
 }
 
 function closeSuppleStockModal() {
+  closeSuppleStockAdjustModal();
   hideSuppleSheetModal('modal-supple-stock');
 }
+
+var suppleStockAdjustMode = 'add';
 
 function syncSuppleFabVisibility() {
   const fab = document.getElementById('supple-fab-add');
@@ -560,9 +525,8 @@ function syncSuppleFabVisibility() {
     'modal-supple-intake',
     'modal-supple-master',
     'modal-supple-scanner',
-    'modal-supple-routines',
-    'modal-supple-routine-create',
-    'modal-supple-stock'
+    'modal-supple-stock',
+    'modal-supple-stock-adjust'
   ].some((id) => {
     const el = document.getElementById(id);
     return el && !el.classList.contains('hidden');
@@ -598,11 +562,9 @@ function renderSuppleAll() {
   renderSuppleLowStockBanner();
   renderSuppleSummary();
   renderSuppleChart();
-  renderSuppleRoutines();
   renderSuppleMasterList();
   renderSuppleHistory();
   renderSuppleDropdownList();
-  renderSuppleRoutineCreatePickList();
 }
 
 function setSuppleChartPeriod(days) {
@@ -819,15 +781,135 @@ function renderSuppleLowStockBanner() {
   }).join('');
 }
 
-function replenishSuppleStock(suppleId, amount, ev) {
+function getSuppleStockValue(m) {
+  return (m && typeof m.stock === 'number' && Number.isFinite(m.stock)) ? m.stock : null;
+}
+
+function formatSuppleStockLabel(stock) {
+  return (typeof stock === 'number' && Number.isFinite(stock)) ? String(stock) : '未設定';
+}
+
+function calcSuppleStockAfterAdjust(current, mode, amount) {
+  const cur = (typeof current === 'number' && Number.isFinite(current)) ? current : 0;
+  const amt = Math.max(0, Number(amount) || 0);
+  let next = cur;
+  if (mode === 'add') next = cur + amt;
+  else if (mode === 'use') next = cur - amt;
+  else if (mode === 'count') next = amt;
+  return Math.max(0, Math.round(next * 100) / 100);
+}
+
+function closeSuppleStockAdjustModal() {
+  hideSuppleSheetModal('modal-supple-stock-adjust');
+}
+
+function setSuppleStockAdjustAmount(value, ev) {
   if (ev) ev.stopPropagation();
-  const m = suppleMasters.find((item) => item.id === suppleId);
+  const amountEl = document.getElementById('supple-stock-adjust-amount');
+  if (!amountEl) return;
+  amountEl.value = String(Math.max(0, Number(value) || 0));
+  updateSuppleStockAdjustPreview();
+}
+
+function updateSuppleStockAdjustPreview() {
+  const idEl = document.getElementById('supple-stock-adjust-id');
+  const amountEl = document.getElementById('supple-stock-adjust-amount');
+  const previewEl = document.getElementById('supple-stock-adjust-preview');
+  if (!previewEl) return;
+  const m = idEl ? suppleMasters.find((item) => item.id === idEl.value) : null;
+  const amount = amountEl ? Number(amountEl.value) : 0;
+  if (!m) {
+    previewEl.textContent = '—';
+    return;
+  }
+  previewEl.textContent = String(calcSuppleStockAfterAdjust(getSuppleStockValue(m), suppleStockAdjustMode, amount));
+}
+
+function setSuppleStockAdjustMode(mode) {
+  const next = (mode === 'use' || mode === 'count') ? mode : 'add';
+  suppleStockAdjustMode = next;
+  const modes = [
+    { id: 'add', el: 'supple-stock-mode-add', on: 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25', off: 'text-slate-400 hover:text-emerald-200' },
+    { id: 'use', el: 'supple-stock-mode-use', on: 'bg-rose-600 text-white shadow-sm shadow-rose-500/25', off: 'text-slate-400 hover:text-rose-200' },
+    { id: 'count', el: 'supple-stock-mode-count', on: 'bg-cyan-600 text-white shadow-sm shadow-cyan-500/25', off: 'text-slate-400 hover:text-cyan-200' }
+  ];
+  modes.forEach((item) => {
+    const btn = document.getElementById(item.el);
+    if (!btn) return;
+    btn.className = 'px-2 py-2 rounded-xl text-[11px] font-extrabold transition '
+      + (item.id === next ? item.on : item.off);
+  });
+  const hint = document.getElementById('supple-stock-adjust-hint');
+  const label = document.getElementById('supple-stock-adjust-amount-label');
+  const submitBtn = document.getElementById('supple-btn-submit-stock-adjust');
+  if (next === 'add') {
+    if (hint) hint.textContent = '買い足した分などを残数に足します（摂取記録は付きません）';
+    if (label) label.textContent = '補充する数量';
+    if (submitBtn) submitBtn.textContent = '＋ 補充する';
+  } else if (next === 'use') {
+    if (hint) hint.textContent = 'こぼした・捨てたなど、摂取以外で減った分を引きます';
+    if (label) label.textContent = '使う（減らす）数量';
+    if (submitBtn) submitBtn.textContent = '− 使う';
+  } else {
+    if (hint) hint.textContent = '実際に数えた個数で残数を上書きします';
+    if (label) label.textContent = '数えた個数（残数にする）';
+    if (submitBtn) submitBtn.textContent = '＝ 数える';
+  }
+  const presets = document.getElementById('supple-stock-adjust-presets');
+  if (presets) {
+    const values = next === 'count' ? [0, 10, 30, 60, 90, 120] : [1, 5, 10, 30, 60, 90];
+    presets.innerHTML = values.map((n) => (
+      '<button type="button" onclick="setSuppleStockAdjustAmount(' + n + ', event)"'
+      + ' class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-600/50 text-slate-200 text-[10px] font-extrabold hover:bg-slate-700 active:scale-95">'
+      + (next === 'add' ? '+' : (next === 'use' ? '−' : '')) + n
+      + '</button>'
+    )).join('');
+  }
+  updateSuppleStockAdjustPreview();
+}
+
+function openSuppleStockAdjustModal(suppleId, ev) {
+  if (ev) ev.stopPropagation();
+  const m = suppleMasters.find((item) => item.id === String(suppleId || ''));
   if (!m) return;
-  const cur = typeof m.stock === 'number' && Number.isFinite(m.stock) ? m.stock : 0;
-  m.stock = Math.max(0, Math.round((cur + amount) * 100) / 100);
+  const idEl = document.getElementById('supple-stock-adjust-id');
+  const nameEl = document.getElementById('supple-stock-adjust-name');
+  const currentEl = document.getElementById('supple-stock-adjust-current');
+  const amountEl = document.getElementById('supple-stock-adjust-amount');
+  if (idEl) idEl.value = m.id;
+  if (nameEl) nameEl.textContent = m.name;
+  if (currentEl) currentEl.textContent = formatSuppleStockLabel(getSuppleStockValue(m));
+  if (amountEl) {
+    amountEl.value = '30';
+    amountEl.oninput = updateSuppleStockAdjustPreview;
+  }
+  setSuppleStockAdjustMode('add');
+  showSuppleSheetModal('modal-supple-stock-adjust');
+}
+
+function submitSuppleStockAdjust() {
+  const idEl = document.getElementById('supple-stock-adjust-id');
+  const amountEl = document.getElementById('supple-stock-adjust-amount');
+  const m = idEl ? suppleMasters.find((item) => item.id === idEl.value) : null;
+  if (!m) return;
+  const amount = Math.max(0, Number(amountEl && amountEl.value));
+  if (!Number.isFinite(amount)) {
+    alert('数量を入力してください');
+    return;
+  }
+  if ((suppleStockAdjustMode === 'add' || suppleStockAdjustMode === 'use') && amount <= 0) {
+    alert('1以上の数量を入力してください');
+    return;
+  }
+  const before = getSuppleStockValue(m);
+  const next = calcSuppleStockAfterAdjust(before, suppleStockAdjustMode, amount);
+  m.stock = next;
   m.updatedAt = new Date().toISOString();
   saveSuppleMasters(suppleMasters);
+  closeSuppleStockAdjustModal();
   renderSuppleAll();
+  const modeLabel = suppleStockAdjustMode === 'add' ? '補充' : (suppleStockAdjustMode === 'use' ? '使う' : '数える');
+  setSuppleSyncStatus('📦 「' + m.name + '」を' + modeLabel + ' → 残 ' + next, 'ok');
 }
 
 function guessSuppleTimingByHour(hour) {
@@ -836,40 +918,6 @@ function guessSuppleTimingByHour(hour) {
   if (h >= 11 && h < 15) return '昼';
   if (h >= 15 && h < 23) return '夜';
   return '随時';
-}
-
-function quickRecordSuppleIntake(suppleId, ev) {
-  if (ev) ev.stopPropagation();
-  const m = suppleMasters.find((item) => item.id === suppleId);
-  if (!m) return;
-  const now = new Date();
-  const qty = 1;
-  const time = getSuppleNowTimeStr();
-  const timing = guessSuppleTimingByHour(now.getHours());
-  let stockUpdated = false;
-  if (adjustSuppleStock(m.id, -qty)) stockUpdated = true;
-  suppleIntakes.push({
-    id: 'intake_' + Date.now(),
-    date: getSuppleTodayStr(0),
-    time: time,
-    suppleId: m.id,
-    qty: qty,
-    timing: timing,
-    note: '',
-    createdAt: now.toISOString()
-  });
-  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
-  saveSuppleIntakes(suppleIntakes);
-  renderSuppleAll();
-  setSuppleSyncStatus('✓ 「' + m.name + '」を ' + time + ' に摂取記録', 'ok');
-}
-
-function openSuppleIntakeFromStock(suppleId, ev) {
-  if (ev) ev.stopPropagation();
-  const m = suppleMasters.find((item) => item.id === suppleId);
-  if (!m) return;
-  closeSuppleStockModal();
-  openSuppleIntakeModal({ preselectId: m.id, qty: 1 });
 }
 
 function renderSuppleMasterList() {
@@ -888,12 +936,10 @@ function renderSuppleMasterList() {
     const daysLeft = hasStock && m.dailyDose > 0 ? Math.floor(m.stock / m.dailyDose) : null;
     const stockBadge = hasStock
       ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${m.stock <= 0 || (daysLeft != null && daysLeft <= 7) ? 'bg-amber-950/60 border-amber-600/50 text-amber-200' : 'bg-slate-800/80 border-slate-700 text-cyan-200'}">残 ${m.stock}${daysLeft != null ? ` (約${daysLeft}日)` : ''}</span>`
-      : '';
+      : '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border bg-slate-900 border-slate-700 text-slate-400">残 未設定</span>';
     return `
       <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-black/30 border border-cyan-900/40">
-        <button type="button" onclick="openSuppleIntakeFromStock('${escapeHtml(m.id)}', event)"
-          class="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl hover:bg-cyan-950/30 transition active:scale-[0.99]"
-          title="このサプリの摂取を記録">
+        <div class="flex items-center gap-2.5 min-w-0">
           ${thumb}
           <div class="min-w-0">
             <div class="text-xs font-extrabold text-slate-100 truncate">${escapeHtml(m.name)}</div>
@@ -903,14 +949,11 @@ function renderSuppleMasterList() {
               ${m.dose ? `<span class="text-[9px] text-slate-400 truncate">${escapeHtml(m.dose)}</span>` : ''}
             </div>
           </div>
-        </button>
+        </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="quickRecordSuppleIntake('${escapeHtml(m.id)}', event)"
-            class="px-2 py-1 rounded-lg bg-emerald-600/90 border border-emerald-400/40 text-white text-[10px] font-extrabold hover:bg-emerald-500 shadow-sm shadow-emerald-500/20 active:scale-95"
-            title="今すぐ1個を摂取記録（今日・現在時刻）">✓ 摂取</button>
-          <button type="button" onclick="replenishSuppleStock('${escapeHtml(m.id)}', 30, event)"
-            class="px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600/50 text-cyan-200 text-[10px] font-extrabold hover:bg-slate-700"
-            title="残数を+30補充">+30</button>
+          <button type="button" onclick="openSuppleStockAdjustModal('${escapeHtml(m.id)}', event)"
+            class="px-2 py-1 rounded-lg bg-cyan-950/60 border border-cyan-600/50 text-cyan-200 text-[10px] font-extrabold hover:bg-cyan-900/50"
+            title="補充・使う・数える">在庫</button>
           <button type="button" onclick="openSuppleMasterModal('${escapeHtml(m.id)}')"
             class="w-7 h-7 rounded-lg bg-slate-800/80 text-cyan-300 hover:bg-slate-700 text-xs font-bold"
             title="編集">✎</button>
@@ -942,365 +985,8 @@ function normalizeSuppleRoutineItems(items) {
     });
 }
 
-function suppleRoutineSignature(timing, items) {
-  const t = String(timing || '随時').trim() || '随時';
-  const normalized = normalizeSuppleRoutineItems(items);
-  if (!normalized.length) return '';
-  const key = normalized
-    .slice()
-    .sort((a, b) => a.suppleId.localeCompare(b.suppleId))
-    .map((it) => it.suppleId + ':' + it.qty)
-    .join(',');
-  return t + '|' + key;
-}
-
-function makeSuppleAutoRoutineId(signature) {
-  let h = 2166136261;
-  const s = String(signature || '');
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return 'auto_' + (h >>> 0).toString(16).padStart(8, '0');
-}
-
-function collectSuppleHistoryRoutineCandidates() {
-  const validMasterIds = new Set(suppleMasters.map((m) => m.id));
-  const validIntakes = (Array.isArray(suppleIntakes) ? suppleIntakes : [])
-    .filter((it) => it && it.date && it.suppleId && validMasterIds.has(it.suppleId))
-    .slice()
-    .sort((a, b) => {
-      const d = String(a.date).localeCompare(String(b.date));
-      if (d !== 0) return d;
-      return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
-    });
-
-  // 同じ日・同じタイミングの摂取を1セッションとしてまとめる
-  // 同一サプリが同じ日・タイミングで再度記録された場合は別セッションとして扱う（1タップ記録の回数増など）
-  const sessions = [];
-  const openSessionBySlot = new Map();
-  validIntakes.forEach((intake) => {
-    const date = String(intake.date);
-    const timing = String(intake.timing || '随時').trim() || '随時';
-    const slotKey = date + '::' + timing;
-    const qty = Math.max(1, Math.min(99, parseInt(intake.qty, 10) || 1));
-    let session = openSessionBySlot.get(slotKey);
-    if (!session || session.seenSuppleIds.has(intake.suppleId)) {
-      session = {
-        date,
-        timing,
-        lastCreatedAt: String(intake.createdAt || ''),
-        items: [],
-        seenSuppleIds: new Set()
-      };
-      sessions.push(session);
-      openSessionBySlot.set(slotKey, session);
-    }
-    session.seenSuppleIds.add(intake.suppleId);
-    session.items.push({ suppleId: intake.suppleId, qty });
-    if (String(intake.createdAt || '') > session.lastCreatedAt) {
-      session.lastCreatedAt = String(intake.createdAt || '');
-    }
-  });
-
-  const comboMap = new Map();
-  sessions.forEach((sess) => {
-    const items = normalizeSuppleRoutineItems(sess.items);
-    if (!items.length) return;
-    const signature = suppleRoutineSignature(sess.timing, items);
-    if (!signature) return;
-    const prev = comboMap.get(signature);
-    if (!prev) {
-      comboMap.set(signature, {
-        signature,
-        timing: sess.timing,
-        items,
-        count: 1,
-        lastDate: sess.date,
-        lastCreatedAt: sess.lastCreatedAt
-      });
-    } else {
-      prev.count += 1;
-      if (sess.date > prev.lastDate || (sess.date === prev.lastDate && sess.lastCreatedAt > prev.lastCreatedAt)) {
-        prev.lastDate = sess.date;
-        prev.lastCreatedAt = sess.lastCreatedAt;
-      }
-    }
-  });
-
-  return Array.from(comboMap.values())
-    .filter((c) => c.count >= SUPPLE_AUTO_ROUTINE_MIN_COUNT)
-    .sort((a, b) => {
-      if (a.count !== b.count) return b.count - a.count;
-      const dCmp = String(b.lastDate).localeCompare(String(a.lastDate));
-      if (dCmp !== 0) return dCmp;
-      const tCmp = String(b.lastCreatedAt).localeCompare(String(a.lastCreatedAt));
-      if (tCmp !== 0) return tCmp;
-      return b.items.length - a.items.length;
-    });
-}
-
-function buildSuppleAutoRoutines() {
-  const candidates = collectSuppleHistoryRoutineCandidates();
-  if (!candidates.length) return [];
-
-  const manualSigs = new Set(
-    (Array.isArray(suppleRoutines) ? suppleRoutines : [])
-      .map((r) => suppleRoutineSignature(r.timing, r.items))
-      .filter(Boolean)
-  );
-  const dismissedSigs = new Set(Array.isArray(suppleDismissedAutoRoutines) ? suppleDismissedAutoRoutines : []);
-  const seenSigs = new Set();
-
-  const selected = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const c = candidates[i];
-    if (c.count < SUPPLE_AUTO_ROUTINE_MIN_COUNT) continue;
-    if (!c.signature || manualSigs.has(c.signature) || dismissedSigs.has(c.signature) || seenSigs.has(c.signature)) {
-      continue;
-    }
-    seenSigs.add(c.signature);
-    selected.push(c);
-  }
-
-  return selected.map((c) => ({
-    id: makeSuppleAutoRoutineId(c.signature),
-    name: '',
-    timing: c.timing,
-    items: c.items,
-    isAuto: true,
-    signature: c.signature,
-    count: c.count,
-    lastDate: c.lastDate
-  }));
-}
-
 function isStoredSuppleRoutine(r) {
   return !!(r && r.id && Array.isArray(r.items));
-}
-
-function formatSuppleRoutineDateLabel(dateStr) {
-  const raw = String(dateStr || '').trim().slice(0, 10);
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return '日付なし';
-  return Number(match[2]) + '月' + Number(match[3]) + '日';
-}
-
-function suppleRoutineDateSource(r) {
-  if (r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.lastDate || ''))) return String(r.lastDate);
-  if (r && r.createdAt) {
-    const d = new Date(r.createdAt);
-    if (Number.isFinite(d.getTime())) {
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return d.getFullYear() + '-' + m + '-' + day;
-    }
-  }
-  return getSuppleTodayStr(0);
-}
-
-function isPlaceholderSuppleRoutineName(name, timing) {
-  const n = String(name || '').trim();
-  const t = String(timing || '').trim();
-  if (!n || !t) return !n;
-  if (n === t + 'セット') return true;
-  const prefix = t + 'セット ';
-  return n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length));
-}
-
-function suppleRoutineCustomName(r) {
-  const name = String(r && r.name || '').trim();
-  if (!name || r.isAuto || isPlaceholderSuppleRoutineName(name, r && r.timing)) return '';
-  return name;
-}
-
-function suppleRoutineDisplayName(r) {
-  const custom = suppleRoutineCustomName(r);
-  if (custom) return custom;
-  return formatSuppleRoutineDateLabel(suppleRoutineDateSource(r));
-}
-
-function orderedSuppleRoutines(list) {
-  const rank = { '朝': 0, '昼': 1, '夜': 2, '運動前後': 3, '随時': 4 };
-  return (Array.isArray(list) ? list : []).slice().sort((a, b) => {
-    const ra = Object.prototype.hasOwnProperty.call(rank, a && a.timing) ? rank[a.timing] : 9;
-    const rb = Object.prototype.hasOwnProperty.call(rank, b && b.timing) ? rank[b.timing] : 9;
-    if (ra !== rb) return ra - rb;
-    if (!!a.isAuto !== !!b.isAuto) return a.isAuto ? 1 : -1;
-    return 0;
-  });
-}
-
-function suppleRoutineThumbsHtml(items, size) {
-  const px = Math.max(22, parseInt(size, 10) || 36);
-  const html = (Array.isArray(items) ? items : []).map((it) => {
-    const m = suppleMasters.find((x) => x && x.id === it.suppleId);
-    if (!m) return '';
-    const qty = Math.max(1, parseInt(it.qty, 10) || 1);
-    const badge = qty > 1
-      ? '<span class="absolute -bottom-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-cyan-950 border border-cyan-400/70 text-[8px] font-black leading-[12px] text-cyan-50 text-center">' + qty + '</span>'
-      : '';
-    return '<span class="relative inline-flex shrink-0" title="' + escapeHtml(m.name) + '">'
-      + getSupplePhotoThumbHtml(m.photo, px) + badge + '</span>';
-  }).filter(Boolean).join('');
-  if (!html) return '';
-  return '<span class="flex flex-wrap items-center gap-1.5 mt-1.5">' + html + '</span>';
-}
-
-function getAllSuppleRoutines() {
-  const seenSigs = new Set();
-  const result = [];
-  (Array.isArray(suppleRoutines) ? suppleRoutines : []).forEach((r) => {
-    const sig = suppleRoutineSignature(r && r.timing, r && r.items);
-    if (sig) {
-      if (seenSigs.has(sig)) return;
-      seenSigs.add(sig);
-    }
-    result.push({ ...r, isAuto: false });
-  });
-  buildSuppleAutoRoutines().forEach((r) => {
-    const sig = r && r.signature ? r.signature : suppleRoutineSignature(r && r.timing, r && r.items);
-    if (!sig || seenSigs.has(sig)) return;
-    seenSigs.add(sig);
-    result.push(r);
-  });
-  return result;
-}
-
-function findSuppleRoutineById(routineId) {
-  if (!routineId) return null;
-  const all = getAllSuppleRoutines();
-  return all.find((item) => item.id === routineId) || null;
-}
-
-function hasDismissedSuppleAutoRoutinesInHistory() {
-  if (!Array.isArray(suppleDismissedAutoRoutines) || !suppleDismissedAutoRoutines.length) return false;
-  const dismissed = new Set(suppleDismissedAutoRoutines);
-  const manualSigs = new Set(
-    (Array.isArray(suppleRoutines) ? suppleRoutines : [])
-      .map((r) => suppleRoutineSignature(r.timing, r.items))
-      .filter(Boolean)
-  );
-  return collectSuppleHistoryRoutineCandidates().some((c) => !manualSigs.has(c.signature) && dismissed.has(c.signature));
-}
-
-function restoreSuppleDismissedAutoRoutines() {
-  if (!suppleDismissedAutoRoutines.length) return;
-  saveSuppleDismissedAutoRoutines([]);
-  renderSuppleRoutines();
-}
-
-function renderSuppleRoutines() {
-  const container = document.getElementById('supple-routines-list');
-  const allRoutines = orderedSuppleRoutines(getAllSuppleRoutines());
-  const hasDismissed = hasDismissedSuppleAutoRoutinesInHistory();
-  if (container) {
-    if (!allRoutines.length) {
-      container.innerHTML =
-        '<p class="text-[11px] text-slate-400 font-medium sm:col-span-2">過去の記録で2回以上同じ組み合わせがあると自動で追加されます（右上の「＋ 選んで作成」や、摂取履歴のタップ選択からも作成できます）</p>'
-        + (hasDismissed
-          ? '<button type="button" onclick="restoreSuppleDismissedAutoRoutines()" class="text-[11px] font-bold text-cyan-300 hover:text-cyan-200 underline sm:col-span-2 text-left">↺ 非表示の自動セットを戻す</button>'
-          : '');
-    } else {
-      const chipsHtml = allRoutines.map((r) => {
-        const label = suppleRoutineDisplayName(r);
-        const isMorning = (r.timing || '') === '朝';
-        const names = (r.items || []).map((it) => {
-          const m = suppleMasters.find((x) => x.id === it.suppleId);
-          return m ? m.name + (it.qty > 1 ? '×' + it.qty : '') : '';
-        }).filter(Boolean).join(' / ');
-        const thumbs = suppleRoutineThumbsHtml(r.items, isMorning ? 48 : 34);
-        const autoBadge = r.isAuto
-          ? `<span class="inline-block ml-1 px-1.5 py-0.2 rounded-md bg-emerald-950/80 border border-emerald-600/45 text-[9px] font-extrabold text-emerald-300 align-middle">自動${r.count >= 2 ? '・' + r.count + '回' : ''}</span>`
-          : '';
-        const cardClass = isMorning
-          ? 'flex items-start gap-1 rounded-2xl bg-slate-900/85 border border-amber-500/55 pl-3 pr-1.5 py-2 w-full sm:col-span-2'
-          : (r.isAuto
-            ? 'flex items-start gap-1 rounded-2xl bg-slate-900/85 border border-emerald-700/55 pl-3 pr-1.5 py-2 w-full'
-            : 'flex items-start gap-1 rounded-2xl bg-slate-900/85 border border-cyan-800/60 pl-3 pr-1.5 py-2 w-full');
-        const delTitle = r.isAuto ? 'この自動セットを非表示にする' : 'セットを削除';
-        return `
-      <div class="${cardClass}" data-supple-routine-auto="${r.isAuto ? '1' : '0'}" data-supple-routine-timing="${escapeHtml(r.timing || '')}">
-        <button type="button" onclick="runSuppleRoutine('${escapeHtml(r.id)}')" class="text-left min-w-0 flex-1 active:scale-[0.99] transition">
-          <span class="block text-xs font-extrabold text-cyan-100">⚡ ${escapeHtml(label)} <span class="text-[10px] text-emerald-300 font-bold">(${escapeHtml(r.timing || '随時')})</span>${autoBadge}</span>
-          ${thumbs}
-          ${names ? `<span class="block text-[9px] text-slate-400 mt-1 leading-snug">${escapeHtml(names)}</span>` : ''}
-        </button>
-        <button type="button" onclick="deleteSuppleRoutine('${escapeHtml(r.id)}', event)"
-          class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 text-[11px] shrink-0"
-          title="${delTitle}" aria-label="${delTitle}">✕</button>
-      </div>
-    `;
-      }).join('');
-      const restoreHtml = hasDismissed
-        ? '<div class="sm:col-span-2 pt-0.5"><button type="button" onclick="restoreSuppleDismissedAutoRoutines()" class="text-[10px] font-bold text-slate-400 hover:text-cyan-300 underline">↺ 非表示の自動セットを戻す</button></div>'
-        : '';
-      container.innerHTML = chipsHtml + restoreHtml;
-    }
-  }
-}
-
-function runSuppleRoutine(routineId) {
-  const r = findSuppleRoutineById(routineId);
-  if (!r) return;
-  const validItems = (r.items || []).filter((it) => suppleMasters.some((m) => m.id === it.suppleId));
-  if (!validItems.length) {
-    alert('このセットに含まれるサプリが見つかりませんでした');
-    return;
-  }
-  const itemLines = validItems.map((it) => {
-    const m = suppleMasters.find((x) => x.id === it.suppleId);
-    const qty = Math.max(1, parseInt(it.qty, 10) || 1);
-    return '・' + (m ? m.name : '不明') + ' × ' + qty;
-  }).join('\n');
-  const timingLabel = r.timing || '随時';
-  const label = suppleRoutineDisplayName(r);
-  const customName = suppleRoutineCustomName(r);
-  if (!confirm('クイックセット「' + label + '」（' + timingLabel + '）を記録しますか？\n\n' + itemLines)) {
-    return;
-  }
-  const today = getSuppleTodayStr(0);
-  const nowTime = getSuppleNowTimeStr();
-  const now = Date.now();
-  let stockUpdated = false;
-  validItems.forEach((it, i) => {
-    const qty = Math.max(1, parseInt(it.qty, 10) || 1);
-    suppleIntakes.push({
-      id: 'intake_' + now + '_' + i,
-      date: today,
-      time: nowTime,
-      suppleId: it.suppleId,
-      qty,
-      timing: r.timing || '随時',
-      note: customName ? '⚡ ' + customName : '',
-      createdAt: new Date().toISOString()
-    });
-    if (adjustSuppleStock(it.suppleId, -qty)) stockUpdated = true;
-  });
-  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
-  saveSuppleIntakes(suppleIntakes);
-  renderSuppleAll();
-  closeSuppleRoutinesModal();
-  setSuppleSyncStatus('⚡ 「' + label + '」を記録しました（' + validItems.length + '種）', 'ok');
-}
-
-function deleteSuppleRoutine(routineId, ev) {
-  if (ev) ev.stopPropagation();
-  const r = findSuppleRoutineById(routineId);
-  if (!r) return;
-  const label = suppleRoutineDisplayName(r);
-  if (r.isAuto) {
-    if (!confirm('自動作成されたクイックセット「' + label + '」を非表示にしますか？')) return;
-    if (r.signature && !suppleDismissedAutoRoutines.includes(r.signature)) {
-      saveSuppleDismissedAutoRoutines(suppleDismissedAutoRoutines.concat([r.signature]));
-    }
-    renderSuppleRoutines();
-    return;
-  }
-  if (!confirm('クイックセット「' + label + '」を削除しますか？')) return;
-  suppleRoutines = suppleRoutines.filter((item) => item.id !== routineId);
-  saveSuppleRoutines(suppleRoutines);
-  renderSuppleRoutines();
 }
 
 function pruneSuppleHistorySelection() {
@@ -1378,29 +1064,6 @@ function collectSuppleItemsFromHistorySelection() {
     items,
     timing: inferSuppleDominantTiming(selected)
   };
-}
-
-function openSuppleRoutineCreateFromHistorySelection() {
-  const packed = collectSuppleItemsFromHistorySelection();
-  if (!packed) return;
-  const { selected, items, timing } = packed;
-  const sessionKeys = new Set(
-    selected.map((it) => String(it.date || '') + '::' + (formatSuppleTimeLabel(intakeTimeOf(it)) || '--:--'))
-  );
-  let selectedHistoryKey = '';
-  if (sessionKeys.size === 1) {
-    const onlyKey = Array.from(sessionKeys)[0];
-    const matchedSession = collectSuppleRecentHistorySessions(50).find((s) => s.key === onlyKey);
-    if (matchedSession && suppleRoutineSignature(timing, matchedSession.items) === suppleRoutineSignature(timing, items)) {
-      selectedHistoryKey = onlyKey;
-    }
-  }
-  openSuppleRoutineCreateModal({
-    picks: items.map((it) => ({ id: it.suppleId, qty: it.qty })),
-    timing,
-    origin: 'history',
-    selectedHistoryKey
-  });
 }
 
 function recordSuppleIntakeFromHistorySelection() {
@@ -1714,16 +1377,14 @@ function closeSuppleAllModals() {
   closeSuppleIntakeModal();
   closeSuppleMasterModal();
   closeSupplementBarcodeScanner();
-  closeSuppleRoutinesModal();
-  closeSuppleRoutineCreateModal({ returnToList: false });
   closeSuppleStockModal();
+  closeSuppleStockAdjustModal();
   [
     'modal-supple-intake',
     'modal-supple-master',
     'modal-supple-scanner',
-    'modal-supple-routines',
-    'modal-supple-routine-create',
-    'modal-supple-stock'
+    'modal-supple-stock',
+    'modal-supple-stock-adjust'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
@@ -1765,384 +1426,6 @@ function currentSuppleIntakePicks() {
   return sanitizeSupplePicks(suppleIntakePicks);
 }
 
-function currentSuppleRoutineCreatePicks() {
-  return sanitizeSupplePicks(suppleRoutineCreatePicks);
-}
-
-function submitSuppleIntake() {
-  const editId = document.getElementById('supple-edit-intake-id').value;
-  const date = document.getElementById('supple-input-date').value;
-  const timeEl = document.getElementById('supple-input-time');
-  const time = normalizeSuppleTime(timeEl && timeEl.value) || getSuppleNowTimeStr();
-  const timing = document.getElementById('supple-input-timing').value;
-  const note = document.getElementById('supple-input-note').value.trim();
-  const picks = currentSuppleIntakePicks();
-
-  if (!date || !picks.length) {
-    alert('日付と、1つ以上のサプリを選択してください');
-    return;
-  }
-
-  let stockUpdated = false;
-  if (editId) {
-    const idx = suppleIntakes.findIndex(i => i.id === editId);
-    const first = picks[0];
-    if (idx !== -1) {
-      const oldItem = suppleIntakes[idx];
-      if (adjustSuppleStock(oldItem.suppleId, intakeQtyOf(oldItem))) stockUpdated = true;
-      suppleIntakes[idx].date = date;
-      suppleIntakes[idx].time = time;
-      suppleIntakes[idx].suppleId = first.id;
-      suppleIntakes[idx].qty = first.qty;
-      suppleIntakes[idx].timing = timing;
-      suppleIntakes[idx].note = note;
-      suppleIntakes[idx].updatedAt = new Date().toISOString();
-      if (adjustSuppleStock(first.id, -first.qty)) stockUpdated = true;
-    }
-    const now = Date.now();
-    picks.slice(1).forEach((p, i) => {
-      suppleIntakes.push({
-        id: 'intake_' + now + '_' + i,
-        date: date,
-        time: time,
-        suppleId: p.id,
-        qty: p.qty,
-        timing: timing,
-        note: note,
-        createdAt: new Date().toISOString()
-      });
-      if (adjustSuppleStock(p.id, -p.qty)) stockUpdated = true;
-    });
-  } else {
-    const now = Date.now();
-    picks.forEach((p, i) => {
-      suppleIntakes.push({
-        id: 'intake_' + now + '_' + i,
-        date: date,
-        time: time,
-        suppleId: p.id,
-        qty: p.qty,
-        timing: timing,
-        note: note,
-        createdAt: new Date().toISOString()
-      });
-      if (adjustSuppleStock(p.id, -p.qty)) stockUpdated = true;
-    });
-  }
-
-  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
-  saveSuppleIntakes(suppleIntakes);
-  closeSuppleIntakeModal();
-  renderSuppleAll();
-}
-
-function syncSupplePickScrollHint(menu) {
-  if (!menu) return;
-  const wrap = menu.closest('.supple-pick-scroll-wrap')
-    || document.querySelector('[data-supple-pick-wrap="' + menu.id + '"]');
-  if (!wrap) return;
-  const update = () => {
-    const maxScroll = Math.max(0, menu.scrollHeight - menu.clientHeight);
-    const canDown = maxScroll > 4 && menu.scrollTop < maxScroll - 4;
-    const canUp = maxScroll > 4 && menu.scrollTop > 4;
-    wrap.classList.toggle('can-scroll-down', canDown);
-    wrap.classList.toggle('can-scroll-up', canUp);
-    const hint = wrap.querySelector('.supple-pick-scroll-hint');
-    if (hint) {
-      const rest = Math.max(0, suppleMasters.length - Math.max(1, Math.floor(menu.clientHeight / 44)));
-      hint.textContent = canDown
-        ? ('↓ スクロールで他のサプリも表示' + (suppleMasters.length > 4 ? '（全' + suppleMasters.length + '種）' : ''))
-        : '';
-      if (!canDown && rest <= 0) hint.textContent = '';
-    }
-  };
-  if (!menu._suppleScrollHintBound) {
-    menu._suppleScrollHintBound = true;
-    menu.addEventListener('scroll', update, { passive: true });
-  }
-  requestAnimationFrame(update);
-}
-
-function renderSuppleMultiPicker({ menuId, summaryId, picks, toggleFn, qtyFn }) {
-  const menu = document.getElementById(menuId);
-  const summary = document.getElementById(summaryId);
-  if (!menu) return;
-
-  const countEl = menuId === 'supple-pick-list'
-    ? document.getElementById('supple-pick-count')
-    : null;
-  if (countEl) {
-    countEl.textContent = suppleMasters.length ? ('（全' + suppleMasters.length + '種）') : '';
-  }
-
-  if (!suppleMasters.length) {
-    menu.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">登録されたサプリはまだありません</div>';
-    if (summary) summary.textContent = '';
-    syncSupplePickScrollHint(menu);
-    return;
-  }
-
-  menu.innerHTML = suppleMasters.map((s) => {
-    const pick = picks.find((p) => p.id === s.id);
-    const on = !!pick;
-    const qty = pick ? pick.qty : 1;
-    const thumb = getSupplePhotoThumbHtml(s.photo, 28);
-    const cat = SUPPLE_CATEGORIES.find(c => c.name === s.category) || SUPPLE_CATEGORIES[5];
-    const hasStock = typeof s.stock === 'number' && Number.isFinite(s.stock);
-    return `
-      <div class="flex items-center gap-1.5 px-2 py-2 rounded-xl ${on ? 'bg-emerald-950/40 border border-emerald-600/40' : 'hover:bg-slate-800/70 border border-transparent'}">
-        <button type="button" onclick="${toggleFn}('${escapeHtml(s.id)}')" class="flex-1 min-w-0 flex items-center gap-2 text-left">
-          <span class="w-4 h-4 rounded border ${on ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-500 text-transparent'} flex items-center justify-center text-[10px] font-black shrink-0">${on ? '✓' : ''}</span>
-          ${thumb}
-          <span class="min-w-0">
-            <span class="block text-xs font-bold text-slate-100 truncate">${escapeHtml(s.name)}</span>
-            <span class="inline-flex items-center gap-1">
-              <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color}">${escapeHtml(s.category)}</span>
-              ${hasStock ? `<span class="text-[9px] font-bold text-cyan-300/80">残${s.stock}</span>` : ''}
-            </span>
-          </span>
-        </button>
-        <div class="flex items-center gap-1 shrink-0 ${on ? '' : 'opacity-40 pointer-events-none'}">
-          <button type="button" onclick="${qtyFn}('${escapeHtml(s.id)}', -1, event)" class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を減らす">−</button>
-          <span class="w-6 text-center text-xs font-black text-cyan-100">${qty}</span>
-          <button type="button" onclick="${qtyFn}('${escapeHtml(s.id)}', 1, event)" class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を増やす">＋</button>
-        </div>
-        <button type="button" onclick="event.stopPropagation(); openSuppleMasterModal('${escapeHtml(s.id)}')" class="w-7 h-7 rounded-lg text-cyan-300 hover:bg-slate-800 text-xs shrink-0" title="このサプリを編集" aria-label="このサプリを編集">✎</button>
-        <button type="button" onclick="deleteSuppleMasterFromPicker('${escapeHtml(s.id)}', event)" class="w-7 h-7 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/50 text-xs shrink-0" title="このサプリを削除" aria-label="このサプリを削除">🗑</button>
-      </div>
-    `;
-  }).join('');
-
-  if (summary) {
-    if (!picks.length) {
-      summary.textContent = 'サプリをタップして選び、個数を指定できます'
-        + (suppleMasters.length > 4 ? '（一覧はスクロール可）' : '');
-    } else {
-      const total = picks.reduce((sum, p) => sum + p.qty, 0);
-      summary.textContent = picks.length + '種を選択（合計 ' + total + '個）';
-    }
-  }
-  syncSupplePickScrollHint(menu);
-}
-
-function toggleSupplePickInList(picks, suppleId) {
-  const idx = picks.findIndex((p) => p.id === suppleId);
-  if (idx >= 0) picks.splice(idx, 1);
-  else picks.push({ id: suppleId, qty: 1 });
-}
-
-function changeSuppleQtyInList(picks, suppleId, delta, ev) {
-  if (ev) ev.stopPropagation();
-  const pick = picks.find((p) => p.id === suppleId);
-  if (!pick) return;
-  pick.qty = Math.max(1, Math.min(99, (parseInt(pick.qty, 10) || 1) + delta));
-}
-
-function renderSuppleDropdownList() {
-  suppleIntakePicks = currentSuppleIntakePicks();
-  const idInput = document.getElementById('supple-selected-id');
-  if (idInput) idInput.value = suppleIntakePicks.length ? suppleIntakePicks[0].id : '';
-  renderSuppleMultiPicker({
-    menuId: 'supple-pick-list',
-    summaryId: 'supple-pick-summary',
-    picks: suppleIntakePicks,
-    toggleFn: 'toggleSuppleIntakePick',
-    qtyFn: 'changeSuppleIntakeQty'
-  });
-}
-
-function toggleSuppleIntakePick(suppleId) {
-  toggleSupplePickInList(suppleIntakePicks, suppleId);
-  renderSuppleDropdownList();
-}
-
-function changeSuppleIntakeQty(suppleId, delta, ev) {
-  changeSuppleQtyInList(suppleIntakePicks, suppleId, delta, ev);
-  renderSuppleDropdownList();
-}
-
-function collectSuppleRecentHistorySessions(limit = 20) {
-  const validMasterIds = new Set(suppleMasters.map((m) => m.id));
-  const sorted = (Array.isArray(suppleIntakes) ? suppleIntakes : [])
-    .filter((it) => it && it.date && it.suppleId && validMasterIds.has(it.suppleId))
-    .slice()
-    .sort((a, b) => {
-      const ka = suppleIntakeSortKey(a);
-      const kb = suppleIntakeSortKey(b);
-      return ka < kb ? 1 : ka > kb ? -1 : 0;
-    });
-
-  const groups = [];
-  const byKey = new Map();
-  const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
-
-  sorted.forEach((it) => {
-    const date = String(it.date);
-    const timeLabel = formatSuppleTimeLabel(intakeTimeOf(it)) || '--:--';
-    const key = date + '::' + timeLabel;
-    let grp = byKey.get(key);
-    if (!grp) {
-      if (groups.length >= limit) return;
-      const dObj = new Date(date + 'T00:00:00');
-      const dow = Number.isFinite(dObj.getTime()) ? dayNames[dObj.getDay()] : '';
-      const dateLabel = Number.isFinite(dObj.getTime())
-        ? ((dObj.getMonth() + 1) + '月' + dObj.getDate() + '日' + (dow ? ' (' + dow + ')' : ''))
-        : date;
-      grp = { key, date, timeLabel, dateLabel, rows: [] };
-      byKey.set(key, grp);
-      groups.push(grp);
-    }
-    grp.rows.push(it);
-  });
-
-  return groups
-    .map((grp) => {
-      const items = normalizeSuppleRoutineItems(
-        grp.rows.map((r) => ({ suppleId: r.suppleId, qty: intakeQtyOf(r) }))
-      );
-      if (!items.length) return null;
-      return {
-        key: grp.key,
-        date: grp.date,
-        timeLabel: grp.timeLabel,
-        dateLabel: grp.dateLabel,
-        timing: inferSuppleDominantTiming(grp.rows),
-        items
-      };
-    })
-    .filter(Boolean);
-}
-
-function renderSuppleRoutineCreateHistoryList() {
-  const section = document.getElementById('supple-routine-history-section');
-  const list = document.getElementById('supple-routine-history-list');
-  if (!list) return;
-  const sessions = collectSuppleRecentHistorySessions(20);
-  if (!sessions.length) {
-    if (section) section.classList.add('hidden');
-    list.innerHTML = '';
-    return;
-  }
-  if (section) section.classList.remove('hidden');
-
-  list.innerHTML = sessions.map((sess) => {
-    const selected = suppleRoutineCreateSelectedHistoryKey === sess.key;
-    const names = sess.items.map((it) => {
-      const m = suppleMasters.find((x) => x.id === it.suppleId);
-      return m ? m.name + (it.qty > 1 ? '×' + it.qty : '') : '';
-    }).filter(Boolean).join(' / ');
-    const thumbs = suppleRoutineThumbsHtml(sess.items, 26);
-    const cardCls = selected
-      ? 'w-full text-left px-2.5 py-2 rounded-xl bg-amber-950/35 border border-amber-400/80 ring-1 ring-amber-400/35 transition-all'
-      : 'w-full text-left px-2.5 py-2 rounded-xl bg-slate-900/80 border border-cyan-900/40 hover:border-amber-500/60 transition-all';
-    const badgeHtml = selected
-      ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[9px] font-black">✓ 選択中</span>'
-      : '<span class="shrink-0 text-[10px] font-bold text-slate-400">' + sess.items.length + '種</span>';
-    return `
-      <button type="button" onclick="selectSuppleHistoryForRoutineCreate('${escapeHtml(sess.key)}')"
-        data-history-session-key="${escapeHtml(sess.key)}"
-        data-selected="${selected ? '1' : '0'}"
-        aria-pressed="${selected ? 'true' : 'false'}"
-        class="${cardCls}">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-4 h-4 rounded border ${selected ? 'bg-amber-400 border-amber-300 text-slate-950' : 'border-slate-500 bg-black/30 text-transparent'} flex items-center justify-center text-[10px] font-black shrink-0">${selected ? '✓' : ''}</span>
-            <span class="text-[11px] font-extrabold ${selected ? 'text-amber-100' : 'text-cyan-100'} truncate">${escapeHtml(sess.dateLabel)} ${escapeHtml(sess.timeLabel)}</span>
-            <span class="text-[10px] font-bold text-emerald-300 shrink-0">(${escapeHtml(sess.timing)})</span>
-          </div>
-          ${badgeHtml}
-        </div>
-        ${thumbs}
-        ${names ? `<span class="block text-[9px] ${selected ? 'text-amber-200/80' : 'text-slate-400'} mt-1 truncate">${escapeHtml(names)}</span>` : ''}
-      </button>
-    `;
-  }).join('');
-}
-
-function selectSuppleHistoryForRoutineCreate(sessionKey) {
-  const key = String(sessionKey || '');
-  if (!key) return;
-  if (suppleRoutineCreateSelectedHistoryKey === key) {
-    suppleRoutineCreateSelectedHistoryKey = '';
-    suppleRoutineCreatePicks = [];
-  } else {
-    const sess = collectSuppleRecentHistorySessions(50).find((s) => s.key === key);
-    if (!sess) return;
-    suppleRoutineCreateSelectedHistoryKey = sess.key;
-    suppleRoutineCreatePicks = sess.items.map((it) => ({ id: it.suppleId, qty: it.qty }));
-    const timingEl = document.getElementById('supple-routine-create-timing');
-    if (timingEl) timingEl.value = normalizeSuppleTimingOption(sess.timing);
-  }
-  renderSuppleRoutineCreateHistoryList();
-  renderSuppleRoutineCreatePickList();
-}
-
-function renderSuppleRoutineCreatePickList() {
-  suppleRoutineCreatePicks = currentSuppleRoutineCreatePicks();
-  renderSuppleMultiPicker({
-    menuId: 'supple-routine-pick-list',
-    summaryId: 'supple-routine-pick-summary',
-    picks: suppleRoutineCreatePicks,
-    toggleFn: 'toggleSuppleRoutineCreatePick',
-    qtyFn: 'changeSuppleRoutineCreateQty'
-  });
-}
-
-function toggleSuppleRoutineCreatePick(suppleId) {
-  suppleRoutineCreateSelectedHistoryKey = '';
-  toggleSupplePickInList(suppleRoutineCreatePicks, suppleId);
-  renderSuppleRoutineCreateHistoryList();
-  renderSuppleRoutineCreatePickList();
-}
-
-function changeSuppleRoutineCreateQty(suppleId, delta, ev) {
-  suppleRoutineCreateSelectedHistoryKey = '';
-  changeSuppleQtyInList(suppleRoutineCreatePicks, suppleId, delta, ev);
-  renderSuppleRoutineCreateHistoryList();
-  renderSuppleRoutineCreatePickList();
-}
-
-/**
- * クイックセット専用作成モーダルからセットを保存する（摂取記録や在庫更新は行わない）。
- */
-function submitSuppleRoutineCreate() {
-  const picks = currentSuppleRoutineCreatePicks();
-  if (!picks.length) {
-    alert('セットにするサプリを1つ以上選択してください');
-    return;
-  }
-  const nameEl = document.getElementById('supple-routine-create-name');
-  const timingEl = document.getElementById('supple-routine-create-timing');
-  const name = nameEl ? String(nameEl.value || '').trim().slice(0, 40) : '';
-  const timing = timingEl ? (timingEl.value || '夜') : '夜';
-  const normalizedItems = normalizeSuppleRoutineItems(picks.map((p) => ({ suppleId: p.id, qty: p.qty })));
-  const sig = suppleRoutineSignature(timing, normalizedItems);
-  const exists = (Array.isArray(suppleRoutines) ? suppleRoutines : []).some((r) => {
-    return sig && suppleRoutineSignature(r && r.timing, r && r.items) === sig;
-  });
-  if (exists) {
-    alert('同じ組み合わせのクイックセットがすでに登録されています');
-    return;
-  }
-  const routine = {
-    id: 'routine_' + Date.now(),
-    name,
-    timing,
-    items: normalizedItems,
-    createdAt: new Date().toISOString()
-  };
-  suppleRoutines.push(routine);
-  saveSuppleRoutines(suppleRoutines);
-  suppleHistorySelectedIds.clear();
-  suppleRoutineCreateSelectedHistoryKey = '';
-  renderSuppleHistory();
-  closeSuppleRoutineCreateModal({ returnToList: false });
-  openSuppleRoutinesModal();
-  if (typeof setSuppleSyncStatus === 'function') {
-    setSuppleSyncStatus('「' + suppleRoutineDisplayName(routine) + '」を作成しました（未記録）', 'saved');
-  }
-}
-
 function deleteSuppleMasterFromPicker(suppleId, ev) {
   if (ev) ev.stopPropagation();
   const s = suppleMasters.find((m) => m.id === suppleId);
@@ -2151,22 +1434,12 @@ function deleteSuppleMasterFromPicker(suppleId, ev) {
   suppleMasters = suppleMasters.filter((m) => m.id !== suppleId);
   saveSuppleMasters(suppleMasters);
   suppleIntakePicks = suppleIntakePicks.filter((p) => p.id !== suppleId);
-  suppleRoutineCreatePicks = suppleRoutineCreatePicks.filter((p) => p.id !== suppleId);
   renderSuppleAll();
 }
 
 function selectSuppleForIntake(suppleId) {
   const s = suppleMasters.find(m => m.id === suppleId);
   if (!s) return;
-  const routineCreateModal = document.getElementById('modal-supple-routine-create');
-  const isRoutineCreateOpen = !!(routineCreateModal && !routineCreateModal.classList.contains('hidden'));
-  if (isRoutineCreateOpen) {
-    if (!suppleRoutineCreatePicks.some((p) => p.id === s.id)) {
-      suppleRoutineCreatePicks.push({ id: s.id, qty: 1 });
-    }
-    renderSuppleRoutineCreatePickList();
-    return;
-  }
   if (!suppleIntakePicks.some((p) => p.id === s.id)) {
     suppleIntakePicks.push({ id: s.id, qty: 1 });
   }

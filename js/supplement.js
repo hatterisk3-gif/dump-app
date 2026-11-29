@@ -830,6 +830,48 @@ function replenishSuppleStock(suppleId, amount, ev) {
   renderSuppleAll();
 }
 
+function guessSuppleTimingByHour(hour) {
+  const h = Number.isFinite(hour) ? hour : new Date().getHours();
+  if (h >= 5 && h < 11) return '朝';
+  if (h >= 11 && h < 15) return '昼';
+  if (h >= 15 && h < 23) return '夜';
+  return '随時';
+}
+
+function quickRecordSuppleIntake(suppleId, ev) {
+  if (ev) ev.stopPropagation();
+  const m = suppleMasters.find((item) => item.id === suppleId);
+  if (!m) return;
+  const now = new Date();
+  const qty = 1;
+  const time = getSuppleNowTimeStr();
+  const timing = guessSuppleTimingByHour(now.getHours());
+  let stockUpdated = false;
+  if (adjustSuppleStock(m.id, -qty)) stockUpdated = true;
+  suppleIntakes.push({
+    id: 'intake_' + Date.now(),
+    date: getSuppleTodayStr(0),
+    time: time,
+    suppleId: m.id,
+    qty: qty,
+    timing: timing,
+    note: '',
+    createdAt: now.toISOString()
+  });
+  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
+  saveSuppleIntakes(suppleIntakes);
+  renderSuppleAll();
+  setSuppleSyncStatus('✓ 「' + m.name + '」を ' + time + ' に摂取記録', 'ok');
+}
+
+function openSuppleIntakeFromStock(suppleId, ev) {
+  if (ev) ev.stopPropagation();
+  const m = suppleMasters.find((item) => item.id === suppleId);
+  if (!m) return;
+  closeSuppleStockModal();
+  openSuppleIntakeModal({ preselectId: m.id, qty: 1 });
+}
+
 function renderSuppleMasterList() {
   const container = document.getElementById('supple-master-list-container');
   const badge = document.getElementById('supple-master-list-badge');
@@ -849,7 +891,9 @@ function renderSuppleMasterList() {
       : '';
     return `
       <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-black/30 border border-cyan-900/40">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="openSuppleIntakeFromStock('${escapeHtml(m.id)}', event)"
+          class="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl hover:bg-cyan-950/30 transition active:scale-[0.99]"
+          title="このサプリの摂取を記録">
           ${thumb}
           <div class="min-w-0">
             <div class="text-xs font-extrabold text-slate-100 truncate">${escapeHtml(m.name)}</div>
@@ -859,10 +903,13 @@ function renderSuppleMasterList() {
               ${m.dose ? `<span class="text-[9px] text-slate-400 truncate">${escapeHtml(m.dose)}</span>` : ''}
             </div>
           </div>
-        </div>
+        </button>
         <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="quickRecordSuppleIntake('${escapeHtml(m.id)}', event)"
+            class="px-2 py-1 rounded-lg bg-emerald-600/90 border border-emerald-400/40 text-white text-[10px] font-extrabold hover:bg-emerald-500 shadow-sm shadow-emerald-500/20 active:scale-95"
+            title="今すぐ1個を摂取記録（今日・現在時刻）">✓ 摂取</button>
           <button type="button" onclick="replenishSuppleStock('${escapeHtml(m.id)}', 30, event)"
-            class="px-2 py-1 rounded-lg bg-emerald-950/50 border border-emerald-700/50 text-emerald-300 text-[10px] font-extrabold hover:bg-emerald-900/50"
+            class="px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600/50 text-cyan-200 text-[10px] font-extrabold hover:bg-slate-700"
             title="残数を+30補充">+30</button>
           <button type="button" onclick="openSuppleMasterModal('${escapeHtml(m.id)}')"
             class="w-7 h-7 rounded-lg bg-slate-800/80 text-cyan-300 hover:bg-slate-700 text-xs font-bold"
@@ -1545,7 +1592,7 @@ function setSuppleSubmitLabel(label) {
   if (el) el.textContent = label;
 }
 
-function openSuppleIntakeModal() {
+function openSuppleIntakeModal(opts = {}) {
   document.getElementById('supple-edit-intake-id').value = '';
   document.getElementById('supple-modal-title').textContent = '摂取したサプリの記録';
   document.getElementById('supple-modal-subtitle').textContent = '日時とサプリを選んで登録します';
@@ -1554,12 +1601,20 @@ function openSuppleIntakeModal() {
 
   const dateEl = document.getElementById('supple-input-date');
   const timeEl = document.getElementById('supple-input-time');
+  const timingEl = document.getElementById('supple-input-timing');
   const noteEl = document.getElementById('supple-input-note');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
+  if (timingEl) timingEl.value = guessSuppleTimingByHour(new Date().getHours());
   if (noteEl) noteEl.value = '';
 
-  suppleIntakePicks = [];
+  const preselectId = opts && opts.preselectId ? String(opts.preselectId) : '';
+  const qty = Math.max(1, Math.min(99, parseInt(opts && opts.qty, 10) || 1));
+  if (preselectId && suppleMasters.some((m) => m.id === preselectId)) {
+    suppleIntakePicks = [{ id: preselectId, qty }];
+  } else {
+    suppleIntakePicks = [];
+  }
   renderSuppleDropdownList();
   const modal = document.getElementById('modal-supple-intake');
   if (modal) {
@@ -1734,14 +1789,49 @@ function submitSuppleIntake() {
   renderSuppleAll();
 }
 
+function syncSupplePickScrollHint(menu) {
+  if (!menu) return;
+  const wrap = menu.closest('.supple-pick-scroll-wrap')
+    || document.querySelector('[data-supple-pick-wrap="' + menu.id + '"]');
+  if (!wrap) return;
+  const update = () => {
+    const maxScroll = Math.max(0, menu.scrollHeight - menu.clientHeight);
+    const canDown = maxScroll > 4 && menu.scrollTop < maxScroll - 4;
+    const canUp = maxScroll > 4 && menu.scrollTop > 4;
+    wrap.classList.toggle('can-scroll-down', canDown);
+    wrap.classList.toggle('can-scroll-up', canUp);
+    const hint = wrap.querySelector('.supple-pick-scroll-hint');
+    if (hint) {
+      const rest = Math.max(0, suppleMasters.length - Math.max(1, Math.floor(menu.clientHeight / 44)));
+      hint.textContent = canDown
+        ? ('↓ スクロールで他のサプリも表示' + (suppleMasters.length > 4 ? '（全' + suppleMasters.length + '種）' : ''))
+        : '';
+      if (!canDown && rest <= 0) hint.textContent = '';
+    }
+  };
+  if (!menu._suppleScrollHintBound) {
+    menu._suppleScrollHintBound = true;
+    menu.addEventListener('scroll', update, { passive: true });
+  }
+  requestAnimationFrame(update);
+}
+
 function renderSuppleMultiPicker({ menuId, summaryId, picks, toggleFn, qtyFn }) {
   const menu = document.getElementById(menuId);
   const summary = document.getElementById(summaryId);
   if (!menu) return;
 
+  const countEl = menuId === 'supple-pick-list'
+    ? document.getElementById('supple-pick-count')
+    : null;
+  if (countEl) {
+    countEl.textContent = suppleMasters.length ? ('（全' + suppleMasters.length + '種）') : '';
+  }
+
   if (!suppleMasters.length) {
     menu.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">登録されたサプリはまだありません</div>';
     if (summary) summary.textContent = '';
+    syncSupplePickScrollHint(menu);
     return;
   }
 
@@ -1778,12 +1868,14 @@ function renderSuppleMultiPicker({ menuId, summaryId, picks, toggleFn, qtyFn }) 
 
   if (summary) {
     if (!picks.length) {
-      summary.textContent = 'サプリをタップして選び、個数を指定できます';
+      summary.textContent = 'サプリをタップして選び、個数を指定できます'
+        + (suppleMasters.length > 4 ? '（一覧はスクロール可）' : '');
     } else {
       const total = picks.reduce((sum, p) => sum + p.qty, 0);
       summary.textContent = picks.length + '種を選択（合計 ' + total + '個）';
     }
   }
+  syncSupplePickScrollHint(menu);
 }
 
 function toggleSupplePickInList(picks, suppleId) {

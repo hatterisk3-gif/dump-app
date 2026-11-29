@@ -40765,7 +40765,11 @@
     }
     function normalizeGanttTasks(list) {
       return (Array.isArray(list) ? list : []).map(normalizeGanttTask).filter(Boolean)
-        .sort((a, b) => (a.start + a.title).localeCompare(b.start + b.title));
+        .sort((a, b) => {
+          // 完了タスクは末尾へ。未完了どうし／完了どうしは開始日→タイトル順
+          if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+          return (a.start + a.title).localeCompare(b.start + b.title);
+        });
     }
     function ganttNoteLocalEdit() {
       ganttLocalEditGen += 1;
@@ -41259,7 +41263,9 @@
 
       const sorted = normalizeGanttTasks(ganttTasks);
       const taskById = new Map(sorted.map((t) => [t.id, t]));
+      // 完了タスクはバーごと非表示（一覧側で下へ寄せる）
       const visibleTasks = sorted.filter((task) => {
+        if (task.done) return false;
         const startOff = ganttDiffDays(ganttViewStart, task.start);
         const endOff = ganttDiffDays(ganttViewStart, task.end);
         return endOff >= 0 && startOff < GANTT_VIEW_DAYS;
@@ -41277,7 +41283,7 @@
           const barEnd = Math.min(GANTT_VIEW_DAYS - 1, endOff);
           const left = barStart * GANTT_DAY_W + 3;
           const w = Math.max(GANTT_DAY_W - 6, (barEnd - barStart + 1) * GANTT_DAY_W - 6);
-          const barHtml = '<button type="button" class="gantt-bar' + (task.done ? ' is-done' : '')
+          const barHtml = '<button type="button" class="gantt-bar'
             + '" style="left:' + left + 'px;width:' + w + 'px;background:' + task.color
             + '" data-id="' + escapeHtmlText(task.id) + '" title="'
             + escapeHtmlText(task.title + '（' + task.start + '〜' + task.end + '）') + '">'
@@ -41287,7 +41293,7 @@
             if (d === today) cls += ' is-today';
             return '<div class="' + cls + '" style="width:' + GANTT_DAY_W + 'px"></div>';
           }).join('');
-          return '<div class="gantt-row' + (task.done ? ' is-done' : '') + '" data-id="'
+          return '<div class="gantt-row" data-id="'
             + escapeHtmlText(task.id) + '">'
             + '<div class="gantt-row-track" style="width:' + (days.length * GANTT_DAY_W) + 'px">' + grid + '</div>'
             + barHtml + '</div>';

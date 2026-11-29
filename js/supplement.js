@@ -526,7 +526,8 @@ function syncSuppleFabVisibility() {
     'modal-supple-master',
     'modal-supple-scanner',
     'modal-supple-stock',
-    'modal-supple-stock-adjust'
+    'modal-supple-stock-adjust',
+    'modal-supple-intake-confirm'
   ].some((id) => {
     const el = document.getElementById(id);
     return el && !el.classList.contains('hidden');
@@ -1048,13 +1049,26 @@ function clearSuppleHistorySelection() {
   renderSuppleHistory();
 }
 
+function uniqueSuppleItemsFromHistorySelection(selected) {
+  // 同じサプリが複数選択されても 1 種・初期個数 1 として扱う
+  const ordered = [];
+  const seen = new Set();
+  (Array.isArray(selected) ? selected : []).forEach((it) => {
+    if (!it || !it.suppleId) return;
+    const id = String(it.suppleId);
+    if (seen.has(id)) return;
+    if (!suppleMasters.some((m) => m.id === id)) return;
+    seen.add(id);
+    ordered.push({ suppleId: id, qty: 1 });
+  });
+  return ordered;
+}
+
 function collectSuppleItemsFromHistorySelection() {
   const selected = (Array.isArray(suppleIntakes) ? suppleIntakes : [])
     .filter((it) => it && suppleHistorySelectedIds.has(it.id));
   if (!selected.length) return null;
-  const items = normalizeSuppleRoutineItems(
-    selected.map((it) => ({ suppleId: it.suppleId, qty: intakeQtyOf(it) }))
-  );
+  const items = uniqueSuppleItemsFromHistorySelection(selected);
   if (!items.length) {
     alert('選択した履歴に含まれる登録済みサプリが見つかりませんでした');
     return null;
@@ -1066,41 +1080,124 @@ function collectSuppleItemsFromHistorySelection() {
   };
 }
 
+var suppleIntakeConfirmPicks = [];
+var suppleIntakeConfirmTiming = '随時';
+
+function closeSuppleIntakeConfirmModal() {
+  hideSuppleSheetModal('modal-supple-intake-confirm');
+}
+
+function renderSuppleIntakeConfirmList() {
+  const list = document.getElementById('supple-intake-confirm-list');
+  const submitBtn = document.getElementById('supple-btn-submit-intake-confirm');
+  if (!list) return;
+  suppleIntakeConfirmPicks = sanitizeSupplePicks(
+    (Array.isArray(suppleIntakeConfirmPicks) ? suppleIntakeConfirmPicks : [])
+      .map((p) => ({ id: p.id || p.suppleId, qty: p.qty }))
+  );
+  if (!suppleIntakeConfirmPicks.length) {
+    list.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">記録するサプリがありません</div>';
+    if (submitBtn) submitBtn.disabled = true;
+    return;
+  }
+  if (submitBtn) submitBtn.disabled = false;
+  list.innerHTML = suppleIntakeConfirmPicks.map((p) => {
+    const m = suppleMasters.find((x) => x.id === p.id) || { name: '削除されたサプリ', photo: 'preset_capsule', category: 'その他' };
+    const thumb = getSupplePhotoThumbHtml(m.photo, 28);
+    const cat = SUPPLE_CATEGORIES.find((c) => c.name === m.category) || SUPPLE_CATEGORIES[5];
+    return `
+      <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-900/90 border border-cyan-900/40">
+        ${thumb}
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-extrabold text-slate-100 truncate">${escapeHtml(m.name)}</div>
+          <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color}">${escapeHtml(m.category || 'その他')}</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="changeSuppleIntakeConfirmQty('${escapeHtml(p.id)}', -1, event)"
+            class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を減らす">−</button>
+          <span class="w-7 text-center text-sm font-black text-emerald-200 tabular-nums">${p.qty}</span>
+          <button type="button" onclick="changeSuppleIntakeConfirmQty('${escapeHtml(p.id)}', 1, event)"
+            class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を増やす">＋</button>
+        </div>
+        <button type="button" onclick="removeSuppleIntakeConfirmPick('${escapeHtml(p.id)}', event)"
+          class="w-7 h-7 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/50 text-xs shrink-0" title="このサプリを外す">✕</button>
+      </div>
+    `;
+  }).join('');
+  if (submitBtn) {
+    const total = suppleIntakeConfirmPicks.reduce((sum, p) => sum + p.qty, 0);
+    submitBtn.textContent = '✓ ' + suppleIntakeConfirmPicks.length + '種（' + total + '個）を記録';
+  }
+}
+
+function changeSuppleIntakeConfirmQty(suppleId, delta, ev) {
+  if (ev) ev.stopPropagation();
+  const pick = suppleIntakeConfirmPicks.find((p) => p.id === String(suppleId || ''));
+  if (!pick) return;
+  pick.qty = Math.max(1, Math.min(99, (parseInt(pick.qty, 10) || 1) + delta));
+  renderSuppleIntakeConfirmList();
+}
+
+function removeSuppleIntakeConfirmPick(suppleId, ev) {
+  if (ev) ev.stopPropagation();
+  const id = String(suppleId || '');
+  suppleIntakeConfirmPicks = suppleIntakeConfirmPicks.filter((p) => p.id !== id);
+  renderSuppleIntakeConfirmList();
+}
+
 function recordSuppleIntakeFromHistorySelection() {
   const packed = collectSuppleItemsFromHistorySelection();
   if (!packed) return;
-  const { items } = packed;
-  const timing = guessSuppleTimingByHour(new Date().getHours()) || packed.timing || '随時';
-  const itemLines = items.map((it) => {
-    const m = suppleMasters.find((x) => x.id === it.suppleId);
-    return '・' + (m ? m.name : '不明') + ' × ' + it.qty;
-  }).join('\n');
   const nowTime = getSuppleNowTimeStr();
-  if (!confirm('選択した ' + items.length + ' 種を今（' + nowTime + '）摂取記録しますか？\n\n' + itemLines)) {
+  const today = getSuppleTodayStr(0);
+  const selectedCount = packed.selected.length;
+  const uniqueCount = packed.items.length;
+  suppleIntakeConfirmTiming = guessSuppleTimingByHour(new Date().getHours()) || packed.timing || '随時';
+  suppleIntakeConfirmPicks = packed.items.map((it) => ({ id: it.suppleId, qty: 1 }));
+  const whenEl = document.getElementById('supple-intake-confirm-when');
+  const subEl = document.getElementById('supple-intake-confirm-subtitle');
+  if (whenEl) whenEl.textContent = today.replace(/(\d{4})-(\d{2})-(\d{2})/, '$2/$3') + ' ' + nowTime + '（' + (suppleIntakeConfirmTiming || '随時') + '）';
+  if (subEl) {
+    subEl.textContent = selectedCount > uniqueCount
+      ? ('選択 ' + selectedCount + '件 → 重複除外で ' + uniqueCount + '種')
+      : (uniqueCount + '種を記録します');
+  }
+  renderSuppleIntakeConfirmList();
+  showSuppleSheetModal('modal-supple-intake-confirm');
+}
+
+function submitSuppleIntakeConfirm() {
+  const picks = sanitizeSupplePicks(suppleIntakeConfirmPicks);
+  if (!picks.length) {
+    alert('記録するサプリを1つ以上残してください');
     return;
   }
   const today = getSuppleTodayStr(0);
+  const nowTime = getSuppleNowTimeStr();
+  const timing = normalizeSuppleTimingOption(suppleIntakeConfirmTiming) || '随時';
   const now = Date.now();
   let stockUpdated = false;
-  items.forEach((it, i) => {
-    const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+  picks.forEach((p, i) => {
+    const qty = Math.max(1, parseInt(p.qty, 10) || 1);
     suppleIntakes.push({
       id: 'intake_' + now + '_' + i,
       date: today,
       time: nowTime,
-      suppleId: it.suppleId,
+      suppleId: p.id,
       qty,
       timing,
       note: '',
       createdAt: new Date().toISOString()
     });
-    if (adjustSuppleStock(it.suppleId, -qty)) stockUpdated = true;
+    if (adjustSuppleStock(p.id, -qty)) stockUpdated = true;
   });
   if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
   saveSuppleIntakes(suppleIntakes);
   suppleHistorySelectedIds.clear();
+  suppleIntakeConfirmPicks = [];
+  closeSuppleIntakeConfirmModal();
   renderSuppleAll();
-  setSuppleSyncStatus('✓ ' + items.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
+  setSuppleSyncStatus('✓ ' + picks.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
 }
 
 // 摂取履歴の描画（日付 → 時間別セッション）
@@ -1379,12 +1476,14 @@ function closeSuppleAllModals() {
   closeSupplementBarcodeScanner();
   closeSuppleStockModal();
   closeSuppleStockAdjustModal();
+  closeSuppleIntakeConfirmModal();
   [
     'modal-supple-intake',
     'modal-supple-master',
     'modal-supple-scanner',
     'modal-supple-stock',
-    'modal-supple-stock-adjust'
+    'modal-supple-stock-adjust',
+    'modal-supple-intake-confirm'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) {

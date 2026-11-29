@@ -32435,7 +32435,7 @@
           if (typeof closeSuppleAllModals === 'function') {
             closeSuppleAllModals();
           } else {
-            ['modal-supple-intake', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-stock', 'modal-supple-stock-adjust'].forEach(id => {
+            ['modal-supple-intake', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-stock', 'modal-supple-stock-adjust', 'modal-supple-intake-confirm'].forEach(id => {
               const el = document.getElementById(id);
               if (el) {
                 el.classList.add('hidden');

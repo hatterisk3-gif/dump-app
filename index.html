@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v490';
+    window.__DUMP_BUILD__ = 'v491';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4585,11 +4585,13 @@
     body:has(#modal-supple-scanner:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock-adjust:not(.hidden)) #supple-fab-add,
+    body:has(#modal-supple-intake-confirm:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-intake:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-master:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-scanner:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-stock:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-stock-adjust:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-supple-intake-confirm:not(.hidden)) #app-bottom-nav,
     html.supple-modal-open #supple-fab-add,
     body.supple-modal-open #supple-fab-add,
     html.supple-modal-open #app-bottom-nav,
@@ -4602,7 +4604,8 @@
     #modal-supple-master.hidden,
     #modal-supple-scanner.hidden,
     #modal-supple-stock.hidden,
-    #modal-supple-stock-adjust.hidden {
+    #modal-supple-stock-adjust.hidden,
+    #modal-supple-intake-confirm.hidden {
       display: none !important;
     }
 
@@ -4611,7 +4614,8 @@
     body:not(:has(#supplement-mode.active)) #modal-supple-master,
     body:not(:has(#supplement-mode.active)) #modal-supple-scanner,
     body:not(:has(#supplement-mode.active)) #modal-supple-stock,
-    body:not(:has(#supplement-mode.active)) #modal-supple-stock-adjust {
+    body:not(:has(#supplement-mode.active)) #modal-supple-stock-adjust,
+    body:not(:has(#supplement-mode.active)) #modal-supple-intake-confirm {
       display: none !important;
     }
 
@@ -4626,7 +4630,8 @@
     #modal-supple-intake>div,
     #modal-supple-master>div,
     #modal-supple-stock>div,
-    #modal-supple-stock-adjust>div {
+    #modal-supple-stock-adjust>div,
+    #modal-supple-intake-confirm>div {
       display: flex !important;
       flex-direction: column !important;
       overflow: hidden !important;
@@ -13245,6 +13250,42 @@
         <button type="button" id="supple-btn-submit-stock-adjust" onclick="submitSuppleStockAdjust()"
           class="flex-1 min-w-[8rem] py-2.5 px-4 rounded-xl bg-cyan-600 text-white text-xs font-extrabold shadow-lg shadow-cyan-500/20 active:scale-[0.99] transition-all">
           反映する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ◯ 履歴選択からの摂取確認（数量変更可） ===== -->
+  <div id="modal-supple-intake-confirm"
+    class="fixed inset-0 hidden bg-black/75 backdrop-blur-sm flex-col justify-end sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10020; display: none;">
+    <div
+      class="bg-[#0b1021] w-full max-w-md sm:max-h-[88vh] min-h-0 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-emerald-800/50 flex flex-col overflow-hidden text-slate-100">
+      <div class="px-5 pt-4 pb-3 border-b border-emerald-900/40 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-extrabold text-emerald-50 text-base truncate">摂取記録の確認</h3>
+          <p id="supple-intake-confirm-subtitle" class="text-[11px] text-emerald-300/80 truncate">数量を調整して記録できます</p>
+        </div>
+        <button type="button" onclick="closeSuppleIntakeConfirmModal()"
+          class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors shrink-0">✕</button>
+      </div>
+      <div class="flex-1 min-h-0 p-5 space-y-3 overflow-y-auto">
+        <div class="rounded-2xl bg-black/35 border border-cyan-900/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-400">記録日時</span>
+          <span id="supple-intake-confirm-when" class="text-sm font-extrabold text-cyan-200 tabular-nums">—</span>
+        </div>
+        <div id="supple-intake-confirm-list" class="space-y-1.5"></div>
+        <p class="text-[10px] text-slate-500 font-medium">同じサプリを複数選んでも 1 種として扱います。個数はここで変更できます。</p>
+      </div>
+      <div
+        class="px-5 pt-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] border-t border-emerald-900/40 bg-[#070a14]/95 flex items-center gap-2.5 shrink-0">
+        <button type="button" onclick="closeSuppleIntakeConfirmModal()"
+          class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
+          戻る
+        </button>
+        <button type="button" id="supple-btn-submit-intake-confirm" onclick="submitSuppleIntakeConfirm()"
+          class="flex-1 min-w-[9rem] py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition-all">
+          ✓ 記録する
         </button>
       </div>
     </div>

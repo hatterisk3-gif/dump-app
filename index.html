@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v478';
+    window.__DUMP_BUILD__ = 'v479';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -7627,8 +7627,6 @@
                 <span class="sync-icon text-sm leading-none">↻</span>
                 <span class="text-[11px] font-extrabold leading-none">最新</span>
               </button>
-              <button type="button" onclick="openContextHelp('input-mode', this)" aria-label="入力画面の説明" title="入力画面の説明"
-                class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-cyan-700/60 bg-cyan-950/40 text-cyan-300 hover:text-white hover:border-cyan-400 transition font-black">ⓘ</button>
             </div>
           </div>
           <div id="capture-scroll-body" class="flex-1 min-h-0 flex flex-col overflow-hidden">

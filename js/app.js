@@ -21747,6 +21747,7 @@
       const saved = localStorage.getItem(getSettingsAccOpenKey(card.id));
       if (saved === '1') return true;
       if (saved === '0') return false;
+      if (card.id === 'settings-card-dump-lanes') return true;
       if (['abstinence-settings-card'].includes(card.id)) {
         return false;
       }
@@ -21792,7 +21793,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -32946,7 +32947,8 @@
       const editLane = pending ? historyEntryLane(pending) : '';
       const filterLane = (!pending && inputHistoryLaneFilter) ? inputHistoryLaneFilter : '';
       document.querySelectorAll('#capture-dump-bar .dump-lane-btn').forEach((btn) => {
-        const btnLane = btn.id === 'submit-todo-btn' ? 'todo' : (btn.id === 'submit-log-btn' ? 'log' : 'inbox');
+        const marked = btn.getAttribute('data-dump-lane');
+        const btnLane = marked || (btn.id === 'submit-todo-btn' ? 'todo' : (btn.id === 'submit-log-btn' ? 'log' : 'inbox'));
         const onEdit = !!editLane && btnLane === editLane;
         const onFilter = !!filterLane && btnLane === filterLane;
         btn.classList.toggle('is-current-lane', onEdit);
@@ -34696,13 +34698,131 @@
     }
 
     const DUMP_LANE_LABEL_KEY = 'dump_lane_labels_v1';
+    const DUMP_EXTRA_LANES_KEY = 'dump_extra_lanes_v1';
     const DUMP_LANE_LABEL_DEFAULT = { inbox: 'INBOX', todo: 'やることリスト', log: 'ログ' };
     const DUMP_LANE_LABEL_SHORT = { inbox: 'INBOX', todo: 'やること', log: 'ログ' };
     const DUMP_LANE_LABEL_MAX = 16;
+    const DUMP_EXTRA_LANE_MAX = 6;
+    const DUMP_EXTRA_LANE_TONES = ['emerald', 'rose', 'sky', 'lime', 'orange', 'teal'];
+    const DUMP_LANE_BUILTIN_CLASS = {
+      inbox: 'dump-lane-btn bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(34,211,238,0.28)] border border-cyan-400/20',
+      todo: 'dump-lane-btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(251,191,36,0.22)] border border-amber-300/25',
+      log: 'dump-lane-btn bg-gradient-to-r from-violet-500 to-fuchsia-700 hover:from-violet-400 hover:to-fuchsia-600 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(167,139,250,0.22)] border border-violet-300/25'
+    };
     let dumpLaneCustomLabels = {};
+    let dumpExtraLanes = [];
+
+    function dumpExtraLaneKey(id) {
+      return 'x_' + id;
+    }
+
+    function findDumpExtraLane(keyOrId) {
+      const raw = String(keyOrId || '');
+      if (!raw) return null;
+      const id = raw.indexOf('x_') === 0 ? raw.slice(2) : raw;
+      return dumpExtraLanes.find((lane) => lane.id === id) || null;
+    }
+
+    function isKnownDumpLane(lane) {
+      const key = String(lane || '');
+      if (key === 'inbox' || key === 'todo' || key === 'log') return true;
+      return !!(key.indexOf('x_') === 0 && findDumpExtraLane(key));
+    }
 
     function normalizeDumpLaneKey(lane) {
-      return lane === 'todo' || lane === 'log' ? lane : 'inbox';
+      const key = String(lane || '');
+      if (key === 'todo' || key === 'log' || key === 'inbox') return key;
+      if (key.indexOf('x_') === 0 && findDumpExtraLane(key)) return key;
+      return 'inbox';
+    }
+
+    function loadDumpExtraLanes() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DUMP_EXTRA_LANES_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        const seen = new Set();
+        const out = [];
+        raw.forEach((item) => {
+          if (!item || out.length >= DUMP_EXTRA_LANE_MAX) return;
+          const id = String(item.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+          const name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
+          if (!id || !name || seen.has(id) || seen.has('n:' + name)) return;
+          if (name === 'INBOX' || name === 'やることリスト' || name === 'ログ' || name.indexOf('ゴミ箱') >= 0) return;
+          seen.add(id);
+          seen.add('n:' + name);
+          out.push({ id, name });
+        });
+        return out;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveDumpExtraLanes() {
+      try {
+        localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(dumpExtraLanes));
+      } catch (e) { }
+    }
+
+    function listDumpLaneSpecs() {
+      const builtins = [
+        { key: 'inbox', folder: 'INBOX', isInbox: true, tone: 'inbox', builtin: true, id: '' },
+        { key: 'todo', folder: 'やることリスト', isInbox: false, tone: 'todo', builtin: true, id: '' },
+        { key: 'log', folder: 'ログ', isInbox: false, tone: 'log', builtin: true, id: '' }
+      ];
+      const extras = dumpExtraLanes.map((lane, index) => ({
+        key: dumpExtraLaneKey(lane.id),
+        id: lane.id,
+        folder: lane.name,
+        isInbox: false,
+        tone: DUMP_EXTRA_LANE_TONES[index % DUMP_EXTRA_LANE_TONES.length],
+        builtin: false
+      }));
+      return builtins.concat(extras);
+    }
+
+    function dumpLaneToneClass(lane) {
+      const key = normalizeDumpLaneKey(lane);
+      if (key === 'todo') return 'is-lane-todo';
+      if (key === 'log') return 'is-lane-log';
+      if (key !== 'inbox') {
+        const spec = listDumpLaneSpecs().find((item) => item.key === key);
+        if (spec && !spec.builtin) return 'is-lane-extra is-lane-tone-' + spec.tone;
+      }
+      return 'is-lane-inbox';
+    }
+
+    function activeInputHistoryLaneFilter() {
+      const lane = inputHistoryLaneFilter;
+      if (!lane) return '';
+      if (lane === 'inbox' || lane === 'todo' || lane === 'log') return lane;
+      if (lane.indexOf('x_') === 0 && findDumpExtraLane(lane)) return lane;
+      return '';
+    }
+
+    function sanitizeDumpExtraLaneName(name) {
+      return String(name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
+    }
+
+    function dumpExtraLaneNameError(name, ignoreId) {
+      if (!name) return 'フォルダ名を入力してください';
+      if (name === 'INBOX' || name === '📥 INBOX' || name === 'やることリスト' || name === 'ログ' || name === '__SYSTEM__' || name.indexOf('ゴミ箱') >= 0) {
+        return 'その名前は使えません';
+      }
+      if (dumpExtraLanes.some((lane) => lane.name === name && lane.id !== ignoreId)) return '同じ名前のフォルダがあります';
+      if (['inbox', 'todo', 'log'].some((key) => dumpLaneLabel(key) === name)) return '標準の保存先と同じ名前です';
+      return '';
+    }
+
+    function setDumpExtraLaneFormStatus(message, tone) {
+      const el = document.getElementById('dump-extra-lane-form-status');
+      if (!el) return;
+      el.textContent = message || '';
+      el.className = tone === 'error'
+        ? 'text-[11px] font-bold text-rose-300 min-h-[1rem]'
+        : tone === 'ok'
+          ? 'text-[11px] font-bold text-emerald-300 min-h-[1rem]'
+          : 'text-[11px] font-bold text-slate-400 min-h-[1rem]';
     }
 
     function loadDumpLaneCustomLabels() {
@@ -34721,48 +34841,163 @@
 
     function dumpLaneLabel(lane, opts) {
       const key = normalizeDumpLaneKey(lane);
+      const extra = findDumpExtraLane(key);
+      if (extra) {
+        if (opts && opts.short && extra.name.length > 8) return extra.name.slice(0, 8);
+        return extra.name;
+      }
       if (dumpLaneCustomLabels[key]) return dumpLaneCustomLabels[key];
-      if (opts && opts.short) return DUMP_LANE_LABEL_SHORT[key];
-      return DUMP_LANE_LABEL_DEFAULT[key];
+      if (opts && opts.short) return DUMP_LANE_LABEL_SHORT[key] || DUMP_LANE_LABEL_DEFAULT[key] || key;
+      return DUMP_LANE_LABEL_DEFAULT[key] || key;
+    }
+
+    function renderDumpLaneButtons() {
+      const host = document.getElementById('dump-lane-grid');
+      if (!host) return;
+      host.innerHTML = '';
+      listDumpLaneSpecs().forEach((spec) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (spec.builtin) {
+          btn.id = spec.key === 'inbox' ? 'submit-inbox-btn' : (spec.key === 'todo' ? 'submit-todo-btn' : 'submit-log-btn');
+          btn.className = DUMP_LANE_BUILTIN_CLASS[spec.key];
+        } else {
+          btn.id = 'submit-lane-' + spec.id;
+          btn.className = 'dump-lane-btn dump-lane-extra active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm border';
+          btn.setAttribute('data-lane-tone', spec.tone);
+        }
+        btn.setAttribute('data-dump-lane', spec.key);
+        btn.textContent = dumpLaneLabel(spec.key);
+        btn.addEventListener('click', () => submitInbox(spec.key));
+        host.appendChild(btn);
+      });
+    }
+
+    function renderBlocksLaneTabs() {
+      const host = document.querySelector('#blocks-mode .blocks-lane-tabs');
+      if (!host) return;
+      let current = 'inbox';
+      try {
+        if (typeof checkBlocksLane === 'string' && checkBlocksLane) current = checkBlocksLane;
+      } catch (_) { }
+      host.innerHTML = '';
+      listDumpLaneSpecs().forEach((spec) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const on = spec.key === current;
+        btn.className = 'blocks-lane-tab' + (on ? ' is-active' : '');
+        btn.setAttribute('data-blocks-lane', spec.key);
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (!spec.builtin) btn.setAttribute('data-lane-tone', spec.tone);
+        btn.textContent = dumpLaneLabel(spec.key);
+        btn.addEventListener('click', () => setCheckBlocksLane(spec.key));
+        host.appendChild(btn);
+      });
+    }
+
+    function renderSearchBulkLaneButtons() {
+      const host = document.querySelector('.search-bulk-lane-row');
+      if (!host) return;
+      const disabled = !(typeof searchSelectedIndices !== 'undefined' && searchSelectedIndices && searchSelectedIndices.size);
+      host.innerHTML = '';
+      listDumpLaneSpecs().forEach((spec) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'search-bulk-lane-' + spec.key;
+        btn.className = 'search-lane-triage-btn';
+        btn.setAttribute('data-lane', spec.key);
+        if (!spec.builtin) btn.setAttribute('data-lane-tone', spec.tone);
+        btn.textContent = dumpLaneLabel(spec.key, { short: true }) + 'へ';
+        btn.disabled = disabled;
+        btn.addEventListener('click', () => executeBulkTriageSearchItems(spec.key));
+        host.appendChild(btn);
+      });
+    }
+
+    function renderDumpExtraLaneSettings() {
+      const list = document.getElementById('dump-extra-lane-list');
+      const status = document.getElementById('dump-extra-lanes-status');
+      const addBtn = document.getElementById('dump-extra-lane-add');
+      if (status) status.textContent = dumpExtraLanes.length ? ('標準3 + 追加' + dumpExtraLanes.length) : '標準3';
+      if (addBtn) addBtn.disabled = dumpExtraLanes.length >= DUMP_EXTRA_LANE_MAX;
+      if (!list) return;
+      list.innerHTML = '';
+      listDumpLaneSpecs().forEach((spec) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
+        const name = document.createElement('div');
+        name.className = 'min-w-0 flex-1 text-sm font-extrabold text-cyan-50 truncate';
+        name.textContent = dumpLaneLabel(spec.key);
+        const meta = document.createElement('span');
+        meta.className = 'shrink-0 text-[10px] font-bold ' + (spec.builtin ? 'text-slate-500' : 'text-cyan-300');
+        meta.textContent = spec.builtin ? '標準' : '追加';
+        const ren = document.createElement('button');
+        ren.type = 'button';
+        ren.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-[11px] font-extrabold text-cyan-200';
+        ren.textContent = '名前';
+        ren.addEventListener('click', () => {
+          if (spec.builtin) editDumpLaneLabel(spec.key);
+          else renameDumpExtraLanePrompt(spec.id);
+        });
+        row.appendChild(name);
+        row.appendChild(meta);
+        row.appendChild(ren);
+        if (!spec.builtin) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-rose-800/60 bg-rose-950/40 text-[11px] font-extrabold text-rose-300';
+          del.textContent = '外す';
+          del.addEventListener('click', () => removeDumpExtraLane(spec.id));
+          row.appendChild(del);
+        }
+        list.appendChild(row);
+      });
     }
 
     function applyDumpLaneLabels() {
-      [
-        ['submit-inbox-btn', 'inbox'],
-        ['submit-todo-btn', 'todo'],
-        ['submit-log-btn', 'log']
-      ].forEach(([id, lane]) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
+      document.querySelectorAll('#dump-lane-grid .dump-lane-btn').forEach((btn) => {
+        const lane = btn.getAttribute('data-dump-lane') || 'inbox';
         btn.textContent = dumpLaneLabel(lane);
         btn.title = '長押しで名前を変更';
         bindLaneLabelLongPress(btn, lane);
       });
       document.querySelectorAll('.blocks-lane-tab').forEach((btn) => {
-        const lane = normalizeDumpLaneKey(btn.getAttribute('data-blocks-lane'));
-        btn.textContent = dumpLaneLabel(lane);
+        const lane = btn.getAttribute('data-blocks-lane') || 'inbox';
+        btn.textContent = dumpLaneLabel(isKnownDumpLane(lane) ? lane : 'inbox');
         btn.title = '長押しで名前を変更';
         bindLaneLabelLongPress(btn, lane);
       });
-      [
-        ['search-bulk-lane-inbox', 'inbox'],
-        ['search-bulk-lane-todo', 'todo'],
-        ['search-bulk-lane-log', 'log']
-      ].forEach(([id, lane]) => {
-        const btn = document.getElementById(id);
-        if (btn) btn.textContent = dumpLaneLabel(lane, { short: true }) + 'へ';
+      document.querySelectorAll('.search-bulk-lane-row .search-lane-triage-btn').forEach((btn) => {
+        const lane = btn.getAttribute('data-lane') || 'inbox';
+        btn.textContent = dumpLaneLabel(isKnownDumpLane(lane) ? lane : 'inbox', { short: true }) + 'へ';
       });
+    }
+
+    function refreshDumpLaneSurfaces() {
+      renderDumpLaneButtons();
+      renderBlocksLaneTabs();
+      renderSearchBulkLaneButtons();
+      applyDumpLaneLabels();
+      if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
+      renderDumpExtraLaneSettings();
     }
 
     function saveDumpLaneLabel(lane, name) {
       const key = normalizeDumpLaneKey(lane);
+      if (findDumpExtraLane(key)) return;
       const next = String(name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
+      if (next && dumpExtraLanes.some((item) => item.name === next)) {
+        alert('追加フォルダと同じ名前です');
+        return;
+      }
       if (!next || next === DUMP_LANE_LABEL_DEFAULT[key]) delete dumpLaneCustomLabels[key];
       else dumpLaneCustomLabels[key] = next;
       try {
         localStorage.setItem(DUMP_LANE_LABEL_KEY, JSON.stringify(dumpLaneCustomLabels));
       } catch (e) { }
       applyDumpLaneLabels();
+      renderDumpExtraLaneSettings();
       if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
         paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
       }
@@ -34774,10 +35009,172 @@
 
     function editDumpLaneLabel(lane) {
       const key = normalizeDumpLaneKey(lane);
+      const extra = findDumpExtraLane(key);
+      if (extra) {
+        renameDumpExtraLanePrompt(extra.id);
+        return;
+      }
       const current = dumpLaneLabel(key);
       const next = window.prompt('ボタン名を入力（空欄で元の名前に戻します）', current);
       if (next == null) return;
       saveDumpLaneLabel(key, next);
+    }
+
+    function rewriteDumpExtraLaneFolder(oldName, newName) {
+      const now = new Date().toISOString();
+      const touched = [];
+      const seen = new Set();
+      const applyOne = (entry) => {
+        if (!entry) return;
+        const folder = String(entry.folder || '').replace(/^📥\s*/, '').trim();
+        if (folder !== oldName) return;
+        entry.folder = newName;
+        entry.timestamp = now;
+        const mark = entry.id != null ? String(entry.id) : (typeof dumpContentKey === 'function' ? dumpContentKey(entry.content) : '');
+        if (mark && seen.has(mark)) return;
+        if (mark) seen.add(mark);
+        touched.push(entry);
+      };
+      try {
+        if (typeof getLocalInputHistory === 'function') getLocalInputHistory();
+        if (typeof localInputHistoryCache !== 'undefined' && Array.isArray(localInputHistoryCache)) {
+          localInputHistoryCache.forEach(applyOne);
+          if (touched.length && typeof flushLocalInputHistoryCache === 'function') flushLocalInputHistoryCache();
+        }
+      } catch (err) {
+        console.warn('rewrite extra lane history', err);
+      }
+      try {
+        if (typeof dumpedItemsStore !== 'undefined' && Array.isArray(dumpedItemsStore)) {
+          dumpedItemsStore.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === oldName) item.folder = newName;
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof configData === 'object' && configData && configData[oldName] && !configData[newName]) {
+          configData[newName] = configData[oldName];
+          delete configData[oldName];
+        }
+      } catch (_) { }
+      try {
+        if (typeof getPendingInboxWrites === 'function' && typeof savePendingInboxWrites === 'function') {
+          const writes = getPendingInboxWrites();
+          let changed = false;
+          (writes || []).forEach((job) => {
+            if (!job) return;
+            if (job.destFolder === oldName) {
+              job.destFolder = newName;
+              changed = true;
+            }
+            if (job.directFolder === oldName) {
+              job.directFolder = newName;
+              changed = true;
+            }
+          });
+          if (changed) savePendingInboxWrites(writes);
+        }
+      } catch (_) { }
+      return touched;
+    }
+
+    async function pushDumpExtraLaneFolderRename(entries, newName) {
+      if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+      try {
+        for (const entry of entries || []) {
+          if (!entry) continue;
+          const id = entry.id != null ? String(entry.id) : '';
+          if (id && typeof isLocalOnlyHistoryId === 'function' && !isLocalOnlyHistoryId(id) && typeof encodeInputHistoryPayload === 'function') {
+            const payload = encodeInputHistoryPayload(entry.content, newName, entry.file || '未整理', entry.timestamp);
+            if (payload) {
+              try { await callAPI('updateDataRecord', { id, content: payload }, { silent: true }); } catch (err) {
+                console.warn('rename extra lane history row', err);
+              }
+            }
+          }
+        }
+        if (typeof callAPI === 'function') {
+          try { await callAPI('addConfigRecord', { folder: newName, file: '未整理' }, { silent: true }); } catch (_) { }
+        }
+      } finally {
+        if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+      }
+    }
+
+    function renameDumpExtraLane(id, rawName) {
+      const lane = dumpExtraLanes.find((item) => item.id === id);
+      if (!lane) return false;
+      const name = sanitizeDumpExtraLaneName(rawName);
+      if (name === lane.name) return true;
+      const err = dumpExtraLaneNameError(name, id);
+      if (err) {
+        alert(err);
+        return false;
+      }
+      const oldName = lane.name;
+      lane.name = name;
+      saveDumpExtraLanes();
+      const touched = rewriteDumpExtraLaneFolder(oldName, name);
+      refreshDumpLaneSurfaces();
+      if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
+        paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+      }
+      if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+      if (touched.length && typeof runInBackground === 'function') {
+        runInBackground(() => pushDumpExtraLaneFolderRename(touched, name));
+      }
+      setDumpExtraLaneFormStatus('「' + name + '」に変更しました', 'ok');
+      return true;
+    }
+
+    function renameDumpExtraLanePrompt(id) {
+      const lane = dumpExtraLanes.find((item) => item.id === id);
+      if (!lane) return;
+      const next = window.prompt('フォルダ名を入力', lane.name);
+      if (next == null) return;
+      renameDumpExtraLane(id, next);
+    }
+
+    function addDumpExtraLaneFromSettings() {
+      if (dumpExtraLanes.length >= DUMP_EXTRA_LANE_MAX) {
+        setDumpExtraLaneFormStatus('追加できるフォルダは' + DUMP_EXTRA_LANE_MAX + '件までです', 'error');
+        return;
+      }
+      const input = document.getElementById('dump-extra-lane-name');
+      const name = sanitizeDumpExtraLaneName(input ? input.value : '');
+      const err = dumpExtraLaneNameError(name, '');
+      if (err) {
+        setDumpExtraLaneFormStatus(err, 'error');
+        return;
+      }
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      dumpExtraLanes.push({ id: id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24), name });
+      saveDumpExtraLanes();
+      if (input) input.value = '';
+      refreshDumpLaneSurfaces();
+      setDumpExtraLaneFormStatus('「' + name + '」を追加しました', 'ok');
+    }
+
+    function removeDumpExtraLane(id) {
+      const lane = dumpExtraLanes.find((item) => item.id === id);
+      if (!lane) return;
+      if (!confirm('「' + lane.name + '」のボタンを外します。\n保存済みのメモは消えません。登録チェックでは INBOX 側に表示されます。')) return;
+      const key = dumpExtraLaneKey(lane.id);
+      dumpExtraLanes = dumpExtraLanes.filter((item) => item.id !== id);
+      saveDumpExtraLanes();
+      if (inputHistoryLaneFilter === key) inputHistoryLaneFilter = '';
+      try {
+        if (typeof checkBlocksLane === 'string' && checkBlocksLane === key) checkBlocksLane = 'inbox';
+      } catch (_) { }
+      refreshDumpLaneSurfaces();
+      if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
+        paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+      }
+      if (typeof renderCheckBlocksList === 'function') {
+        try { renderCheckBlocksList(); } catch (_) { }
+      }
+      setDumpExtraLaneFormStatus('「' + lane.name + '」を外しました', 'ok');
     }
 
     function bindLaneLabelLongPress(btn, lane) {
@@ -34821,35 +35218,44 @@
     }
 
     function initDumpLaneLabels() {
-      dumpLaneCustomLabels = loadDumpLaneCustomLabels();
-      applyDumpLaneLabels();
+      try {
+        dumpExtraLanes = loadDumpExtraLanes();
+        dumpLaneCustomLabels = loadDumpLaneCustomLabels();
+        refreshDumpLaneSurfaces();
+      } catch (err) {
+        console.warn('init dump lanes', err);
+      }
     }
-    initDumpLaneLabels();
 
     function dumpLaneDest(lane) {
-      if (lane === 'todo') {
-        return { lane: 'todo', folder: 'やることリスト', file: '未整理', isInbox: false, label: dumpLaneLabel('todo') };
-      }
-      if (lane === 'log') {
-        return { lane: 'log', folder: 'ログ', file: '未整理', isInbox: false, label: dumpLaneLabel('log') };
-      }
-      return { lane: 'inbox', folder: 'INBOX', file: '未整理', isInbox: true, label: dumpLaneLabel('inbox') };
+      const key = normalizeDumpLaneKey(lane);
+      const spec = listDumpLaneSpecs().find((item) => item.key === key) || listDumpLaneSpecs()[0];
+      return {
+        lane: spec.key,
+        folder: spec.folder,
+        file: '未整理',
+        isInbox: !!spec.isInbox,
+        label: dumpLaneLabel(spec.key)
+      };
     }
 
     function historyEntryLane(entry) {
       const folder = String((entry && (entry.folder || entry.destFolder)) || '').replace(/^📥\s*/, '').trim();
+      if (!folder || folder === 'INBOX') return 'inbox';
       if (folder === 'やることリスト') return 'todo';
       if (folder === 'ログ') return 'log';
+      const extra = dumpExtraLanes.find((lane) => lane.name === folder);
+      if (extra) return dumpExtraLaneKey(extra.id);
       return 'inbox';
     }
 
     function inputHistoryLaneShortLabel(lane) {
-      if (lane !== 'todo' && lane !== 'log' && lane !== 'inbox') return '';
+      if (!isKnownDumpLane(lane)) return '';
       return dumpLaneLabel(lane, { short: true });
     }
 
     function toggleInputHistoryLaneFilter(lane, status) {
-      const next = lane === 'todo' || lane === 'log' ? lane : 'inbox';
+      const next = normalizeDumpLaneKey(lane);
       inputHistoryLaneFilter = inputHistoryLaneFilter === next ? '' : next;
       paintDumpLaneCurrent();
       if (status) {
@@ -37879,7 +38285,7 @@
       const editing = pendingInputHistoryReplace && sameInputHistoryId(pendingInputHistoryReplace.id, entry.id);
       const tone = opts.tone || (editing ? 'edit' : 'normal');
       const lane = typeof historyEntryLane === 'function' ? historyEntryLane(entry) : 'inbox';
-      const laneClass = lane === 'todo' ? 'is-lane-todo' : (lane === 'log' ? 'is-lane-log' : 'is-lane-inbox');
+      const laneClass = dumpLaneToneClass(lane);
       if (tone === 'new') {
         item.className = 'ith-tone-new bg-emerald-950/30 border-2 border-emerald-500/50 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer min-w-0 ' + laneClass;
       } else if (tone === 'old') {
@@ -38376,9 +38782,7 @@
     }
 
     function currentInputTabLaneFilter() {
-      return inputHistoryLaneFilter === 'todo' || inputHistoryLaneFilter === 'log' || inputHistoryLaneFilter === 'inbox'
-        ? inputHistoryLaneFilter
-        : '';
+      return activeInputHistoryLaneFilter();
     }
 
     function visibleInputTabHistoryEntries(entries) {
@@ -38538,9 +38942,7 @@
         const tb = typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(b) : new Date(b.timestamp || 0).getTime();
         return (tb || 0) - (ta || 0);
       });
-      const laneFilter = inputHistoryLaneFilter === 'todo' || inputHistoryLaneFilter === 'log' || inputHistoryLaneFilter === 'inbox'
-        ? inputHistoryLaneFilter
-        : '';
+      const laneFilter = activeInputHistoryLaneFilter();
       const visible = laneFilter
         ? sorted.filter((e) => historyEntryLane(e) === laneFilter)
         : sorted;
@@ -38694,7 +39096,7 @@
     let checkBlockDrag = null;
 
     function setCheckBlocksLane(lane) {
-      checkBlocksLane = lane === 'todo' || lane === 'log' ? lane : 'inbox';
+      checkBlocksLane = isKnownDumpLane(lane) ? String(lane) : 'inbox';
       document.querySelectorAll('.blocks-lane-tab').forEach((btn) => {
         const on = btn.getAttribute('data-blocks-lane') === checkBlocksLane;
         btn.classList.toggle('is-active', on);
@@ -38807,7 +39209,7 @@
       const entries = getCheckBlocksEntries();
       if (!entries.length) {
         const label = dumpLaneDest(checkBlocksLane).label;
-        const laneClass = checkBlocksLane === 'todo' ? 'is-lane-todo' : (checkBlocksLane === 'log' ? 'is-lane-log' : 'is-lane-inbox');
+        const laneClass = dumpLaneToneClass(checkBlocksLane);
         list.innerHTML = '<div class="check-blocks-empty text-center py-10 font-bold text-sm border-2 border-dashed rounded-2xl ' + laneClass + '">' + label + 'はまだありません</div>';
         return;
       }
@@ -38874,7 +39276,7 @@
 
     function createCheckBlockCard(entry) {
       const card = document.createElement('div');
-      const laneClass = checkBlocksLane === 'todo' ? 'is-lane-todo' : (checkBlocksLane === 'log' ? 'is-lane-log' : 'is-lane-inbox');
+      const laneClass = dumpLaneToneClass(checkBlocksLane);
       card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] ' + laneClass;
       const body = document.createElement('div');
       body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed font-mono';
@@ -39063,7 +39465,7 @@
       const lane = started ? (blockLaneFromPoint(x, y) || drag.hoverLane || '') : '';
       cancelCheckBlockDrag();
       if (!started || !entry || !lane) return;
-      if (historyEntryLane(entry) === (lane === 'todo' || lane === 'log' ? lane : 'inbox')) return;
+      if (historyEntryLane(entry) === normalizeDumpLaneKey(lane)) return;
       moveCheckBlockToLane(entry, lane);
     }
 
@@ -43704,13 +44106,17 @@
     async function saveEditReviewItem(options) {
       options = options || {};
       const fromFavorites = !!reviewOpenedFromFavorites;
-      const keepOpen = !!(options.keepOpen || fromFavorites);
+      // 自動同期だけ画面を維持。保存ボタンは閉じる
+      const keepOpen = !!options.keepOpen;
       const silent = !!options.silent;
       const skipBlur = !!(options.skipBlur || silent);
       const textarea = document.getElementById('review-edit-textarea');
       if (!skipBlur && textarea && document.activeElement === textarea) textarea.blur();
       const newContent = String((textarea && textarea.value) || '').trim();
-      if (!newContent) return;
+      if (!newContent) {
+        if (fromFavorites && !keepOpen && !silent) closeReviewDetail({ force: true });
+        return;
+      }
 
       const currentItem = reviewItems[reviewCurrentIndex];
       if (!currentItem) return;
@@ -43720,10 +44126,12 @@
       }
       if (newContent === String(currentItem.content || '').trim()) {
         if (textarea) textarea.dataset.originalContent = currentItem.content || '';
+        if (fromFavorites && !keepOpen && !silent) closeReviewDetail({ force: true });
         return;
       }
       if (reviewEditSaveBusy) {
         reviewEditSaveQueued = true;
+        if (fromFavorites && !keepOpen && !silent) closeReviewDetail({ force: true });
         return;
       }
       reviewEditSaveBusy = true;
@@ -43795,9 +44203,12 @@
       // 登録チェックの編集前本文を先に置き換える（同期が旧本文を戻す前に隠す）
       updateInputHistoryContent(oldContent, newContent, folder, file, writeIdHint || priorId).catch(() => { });
       renderReviewItemsList();
-      if (fromSearch && !keepOpen) {
+      if ((fromSearch || fromFavorites) && !keepOpen) {
         reviewOpenedFromSearch = false;
         closeReviewDetail({ force: true });
+        if (fromFavorites && typeof renderFavoritesList === 'function') {
+          renderFavoritesList();
+        }
         const searchVisible = document.getElementById('search-mode')
           && document.getElementById('search-mode').classList.contains('active');
         if (searchVisible) {
@@ -48787,9 +49198,8 @@
       if (countEl) countEl.textContent = String(searchSelectedIndices.size);
       const delBtn = document.getElementById('search-bulk-delete-btn');
       if (delBtn) delBtn.disabled = searchSelectedIndices.size === 0;
-      ['inbox', 'todo', 'log'].forEach((lane) => {
-        const btn = document.getElementById('search-bulk-lane-' + lane);
-        if (btn) btn.disabled = searchSelectedIndices.size === 0;
+      document.querySelectorAll('.search-bulk-lane-row .search-lane-triage-btn').forEach((btn) => {
+        btn.disabled = searchSelectedIndices.size === 0;
       });
       const toggleBtn = document.getElementById('search-select-toggle-btn');
       if (toggleBtn) {
@@ -48991,6 +49401,8 @@
       const folder = String(item.folder || '').replace(/^📥\s*/, '').trim();
       if (folder === 'やることリスト') return 'todo';
       if (folder === 'ログ') return 'log';
+      const extra = dumpExtraLanes.find((lane) => lane.name === folder);
+      if (extra) return dumpExtraLaneKey(extra.id);
       return '';
     }
 
@@ -49102,16 +49514,14 @@
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', '振り分け');
       const current = searchItemLane(item);
-      [
-        { lane: 'inbox' },
-        { lane: 'todo' },
-        { lane: 'log' }
-      ].forEach(({ lane }) => {
+      listDumpLaneSpecs().forEach((spec) => {
+        const lane = spec.key;
         const label = dumpLaneLabel(lane, { short: true });
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'search-lane-triage-btn' + (current === lane ? ' is-current' : '');
         btn.setAttribute('data-lane', lane);
+        if (!spec.builtin) btn.setAttribute('data-lane-tone', spec.tone);
         btn.textContent = current === lane ? ('今の場所 · ' + label) : (label + 'へ');
         btn.title = label + 'へ振り分け';
         btn.onclick = (e) => triageSearchResultToLane(index, lane, e);
@@ -50085,3 +50495,4 @@
         })
         .catch((err) => console.warn('SW register failed', err));
     }
+    initDumpLaneLabels();

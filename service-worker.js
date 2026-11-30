@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v492';
+const CACHE_NAME = 'dump-app-v494';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -97,9 +97,9 @@ async function findNewestCachedIndex() {
         const hit = await cacheHasIndex(cache);
         // 旧ビルドが保存した「リダイレクト済み」控えもここで無害化する
         if (hit) return await cleanResponse(hit);
-      } catch (_) {}
+      } catch (_) { }
     }
-  } catch (_) {}
+  } catch (_) { }
   return null;
 }
 
@@ -109,8 +109,8 @@ async function putIndexInCache(res) {
     const clean = await cleanResponse(res);
     if (!clean || !clean.ok) return;
     const cache = await caches.open(CACHE_NAME);
-    await cache.put(APP_SHELL_PATH, clean).catch(() => {});
-  } catch (_) {}
+    await cache.put(APP_SHELL_PATH, clean).catch(() => { });
+  } catch (_) { }
 }
 
 /** respondWith に必ず Response を渡す（undefined/reject → ERR_FAILED の根本対策） */
@@ -167,7 +167,7 @@ async function precacheResilientCdn() {
   try {
     const cache = await caches.open(CACHE_NAME);
     await cache.add(new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' }));
-  } catch (_) {}
+  } catch (_) { }
 }
 
 self.addEventListener('install', (e) => {
@@ -178,12 +178,12 @@ self.addEventListener('install', (e) => {
       const shell = await cleanResponse(await networkFirstAsset(APP_SHELL_PATH));
       await cache.put(APP_SHELL_PATH, shell);
       indexOk = true;
-    } catch (_) {}
+    } catch (_) { }
     for (const path of ASSETS) {
       try {
         const res = await networkFirstAsset(path);
         await cache.put(path, res);
-      } catch (_) {}
+      } catch (_) { }
     }
     await precacheResilientCdn();
 
@@ -195,7 +195,7 @@ self.addEventListener('install', (e) => {
           await cache.put(APP_SHELL_PATH, old);
           indexOk = true;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // index が無い状態では skipWaiting しない（旧 SW が画面を守り続ける）
@@ -223,7 +223,7 @@ self.addEventListener('activate', (e) => {
           return caches.delete(key);
         })
       );
-    } catch (_) {}
+    } catch (_) { }
     await self.clients.claim();
   })());
 });
@@ -244,10 +244,10 @@ async function postGas(gasUrl, payload, supabaseRpcUrl, supabaseAnonKey) {
   if (body.length > 60000) return false;
   const headers = useSupabase
     ? {
-        'Content-Type': 'application/json',
-        'apikey': supabaseAnonKey,
-        'Authorization': 'Bearer ' + supabaseAnonKey
-      }
+      'Content-Type': 'application/json',
+      'apikey': supabaseAnonKey,
+      'Authorization': 'Bearer ' + supabaseAnonKey
+    }
     : { 'Content-Type': 'text/plain;charset=UTF-8' };
   const res = await fetch(url, {
     method: 'POST',
@@ -259,7 +259,7 @@ async function postGas(gasUrl, payload, supabaseRpcUrl, supabaseAnonKey) {
   try {
     const json = await res.json();
     if (json && (json.error || json.success === false)) return false;
-  } catch (_) {}
+  } catch (_) { }
   return true;
 }
 
@@ -452,7 +452,7 @@ self.addEventListener('message', (e) => {
         if (await cacheHasIndex(cache)) {
           await self.skipWaiting();
         }
-      } catch (_) {}
+      } catch (_) { }
     })());
     return;
   }
@@ -464,8 +464,8 @@ self.addEventListener('message', (e) => {
 function deferBackgroundRevalidate(task, delayMs = 4000) {
   setTimeout(() => {
     try {
-      Promise.resolve(task()).catch(() => {});
-    } catch (_) {}
+      Promise.resolve(task()).catch(() => { });
+    } catch (_) { }
   }, delayMs);
 }
 
@@ -500,12 +500,12 @@ async function handleNavigate(request) {
               }
               const fresh = await fetch(appShellUrl(), { cache: 'no-store' }).catch(() => null);
               if (fresh && fresh.ok) await putIndexInCache(fresh);
-            } catch (_) {}
+            } catch (_) { }
           }, 4000);
           return currentShell;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // 本体は ./ を直接取得し、/index.html → / の 308 を SW 内で踏まない
@@ -538,7 +538,7 @@ async function handleNavigate(request) {
   try {
     const net2 = shell ? await fetch(appShellUrl()) : await fetch(request);
     if (net2) return await cleanResponse(net2);
-  } catch (_) {}
+  } catch (_) { }
 
   return recoveryResponse();
 }
@@ -550,17 +550,17 @@ async function handleCdn(request) {
     const cached = await cache.match(request);
     if (cached) {
       deferBackgroundRevalidate(() => fetch(request).then((res) => {
-        if (res) cache.put(request, res.clone()).catch(() => {});
+        if (res) cache.put(request, res.clone()).catch(() => { });
       }), 4000);
       return cached;
     }
     try {
       const res = await fetch(request);
       if (res) {
-        cache.put(request, res.clone()).catch(() => {});
+        cache.put(request, res.clone()).catch(() => { });
         return res;
       }
-    } catch (_) {}
+    } catch (_) { }
     return asResponse(cached, fallback);
   } catch (_) {
     return fallback;
@@ -577,29 +577,29 @@ async function handleAsset(request) {
       const cachedCurrent = await currentCache.match(request);
       if (cachedCurrent) {
         deferBackgroundRevalidate(() => fetch(request, { cache: 'no-store' }).then((net) => {
-          if (net && net.ok) currentCache.put(request, net.clone()).catch(() => {});
+          if (net && net.ok) currentCache.put(request, net.clone()).catch(() => { });
         }), 4000);
         return cachedCurrent;
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   try {
     const net = await fetch(request, { cache: 'no-store' });
     if (net && net.ok && request.method === 'GET') {
       try {
         const cache = await caches.open(CACHE_NAME);
-        cache.put(request, net.clone()).catch(() => {});
-      } catch (_) {}
+        cache.put(request, net.clone()).catch(() => { });
+      } catch (_) { }
       return net;
     }
     if (net) return net;
-  } catch (_) {}
+  } catch (_) { }
   try {
     const cached = await caches.match(request);
     if (cached) return cached;
     const index = await findNewestCachedIndex();
     if (index && String(request.url || '').includes('index.html')) return index;
-  } catch (_) {}
+  } catch (_) { }
   return fallback;
 }
 

@@ -40972,6 +40972,14 @@
             await syncGanttLibrary({ render: true });
             setGanttSyncStatus('同期済み', 'text-emerald-500/80');
             setTimeout(() => setGanttSyncStatus(''), 1600);
+            if (isGanttGCalSyncEnabled()) {
+              purgeDoneGanttTasksFromGCal().then((n) => {
+                if (n > 0) {
+                  setGanttSyncStatus('📅 完了タスクの予定をカレンダーから削除しました（' + n + '件）', 'text-sky-400 font-bold');
+                  setTimeout(() => setGanttSyncStatus(''), 2500);
+                }
+              }).catch(() => { });
+            }
           } catch (_) {
             setGanttSyncStatus('オフライン（端末のみ）', 'text-amber-400/90');
           }
@@ -41611,6 +41619,17 @@
 
     async function syncTaskToGCal(task) {
       if (!task || !task.title) return null;
+      if (task.done) {
+        // 完了タスクはカレンダーから削除（【完了】で残さない）
+        if (!task.googleEventId) return { success: true, skipped: true };
+        const eventId = task.googleEventId;
+        const ok = await deleteTaskFromGCal(eventId);
+        if (ok) {
+          clearGanttTaskGoogleEventIds({ [task.id]: eventId });
+          return { success: true, deleted: true };
+        }
+        return { success: false, error: 'カレンダー予定の削除に失敗しました' };
+      }
       try {
         const res = await callAPI('syncGanttCalendarEvent', { task }, { silent: true });
         if (res && res.success && res.googleEventId) {
@@ -41627,12 +41646,46 @@
     }
 
     async function deleteTaskFromGCal(googleEventId) {
-      if (!googleEventId) return;
+      if (!googleEventId) return true;
       try {
-        await callAPI('deleteGanttCalendarEvent', { googleEventId }, { silent: true });
+        const res = await callAPI('deleteGanttCalendarEvent', { googleEventId }, { silent: true });
+        if (res && res.success === false) {
+          console.warn('deleteTaskFromGCal failed:', res.error);
+          return false;
+        }
+        return true;
       } catch (err) {
         console.warn('deleteTaskFromGCal failed:', err);
+        return false;
       }
+    }
+
+    function clearGanttTaskGoogleEventIds(idToEventId) {
+      const keys = Object.keys(idToEventId || {});
+      if (!keys.length) return;
+      ganttTasks = ganttTasks.map((t) =>
+        (idToEventId[t.id] && t.googleEventId === idToEventId[t.id]) ? { ...t, googleEventId: '' } : t);
+      saveGanttCache(ganttTasks, { rawCloud: true });
+      renderGanttTaskList();
+    }
+
+    // 完了済みでカレンダー予定が残っているタスクの予定を削除する
+    let ganttGCalPurgeRunning = false;
+    async function purgeDoneGanttTasksFromGCal() {
+      if (ganttGCalPurgeRunning) return 0;
+      const targets = ganttTasks.filter((t) => t && t.done && t.googleEventId);
+      if (!targets.length) return 0;
+      ganttGCalPurgeRunning = true;
+      const cleared = {};
+      try {
+        for (const t of targets) {
+          if (await deleteTaskFromGCal(t.googleEventId)) cleared[t.id] = t.googleEventId;
+        }
+      } finally {
+        ganttGCalPurgeRunning = false;
+      }
+      clearGanttTaskGoogleEventIds(cleared);
+      return Object.keys(cleared).length;
     }
 
     async function syncAllGanttTasksToGCal() {
@@ -41645,7 +41698,18 @@
       const btn = document.getElementById('gantt-gcal-sync-all-btn');
       if (btn) btn.disabled = true;
       try {
-        const res = await callAPI('syncAllGanttToCalendar', { tasks: ganttTasks }, { silent: true });
+        const removedCount = await purgeDoneGanttTasksFromGCal();
+        const activeTasks = ganttTasks.filter((t) => t && !t.done);
+        if (!activeTasks.length) {
+          if (removedCount > 0) {
+            setGanttSyncStatus(`📅 完了タスクの予定を削除しました（${removedCount}件）`, 'text-emerald-400 font-bold');
+          } else {
+            setGanttSyncStatus('同期する未完了タスクがありません', 'text-amber-400/90');
+          }
+          setTimeout(() => setGanttSyncStatus(''), 3000);
+          return;
+        }
+        const res = await callAPI('syncAllGanttToCalendar', { tasks: activeTasks }, { silent: true });
         const results = (res && Array.isArray(res.results)) ? res.results : [];
         const map = {};
         let okCount = 0;
@@ -41667,7 +41731,7 @@
           ? res.fail
           : Math.max(0, results.length - okCount);
         if (okCount > 0 && failCount === 0) {
-          setGanttSyncStatus(`📅 Googleカレンダーに同期しました（${okCount}件）`, 'text-emerald-400 font-bold');
+          setGanttSyncStatus(`📅 Googleカレンダーに同期しました（${okCount}件${removedCount ? `・完了${removedCount}件を削除` : ''}）`, 'text-emerald-400 font-bold');
           setTimeout(() => setGanttSyncStatus(''), 3000);
         } else if (okCount > 0) {
           setGanttSyncStatus(`📅 一部同期（成功${okCount} / 失敗${failCount}）`, 'text-amber-400 font-bold');

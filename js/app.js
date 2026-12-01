@@ -474,6 +474,7 @@
       } catch (_) { }
     });
     var bootOnce = false;
+    var authInitOnce = false;
     window.__syncBootLayoutAfterTailwind = function () {
       try {
         if (typeof getCaptureNavReservePx === 'function') getCaptureNavReservePx._cache = null;
@@ -482,18 +483,18 @@
         }
       } catch (_) { }
     };
-    function runBootInit() {
+    function finishBootVisuals_() {
+      try {
+        if (typeof window.__bootSplashReady === 'function') window.__bootSplashReady();
+        else if (typeof window.__dismissBootSplash === 'function') window.__dismissBootSplash(true);
+      } catch (_) { }
+      try {
+        if (typeof forceHideLoader === 'function') forceHideLoader();
+      } catch (_) { }
+    }
+    function bootAuthenticatedApp() {
       if (bootOnce) return;
       bootOnce = true;
-      var finishBootInit = function () {
-        try {
-          if (typeof window.__bootSplashReady === 'function') window.__bootSplashReady();
-          else if (typeof window.__dismissBootSplash === 'function') window.__dismissBootSplash(true);
-        } catch (_) { }
-        try {
-          if (typeof forceHideLoader === 'function') forceHideLoader();
-        } catch (_) { }
-      };
       try {
         applyDumpDeepLinkFromUrl_();
       } catch (err) {
@@ -502,6 +503,9 @@
       // 演出再生前に初期タブ構築と端末内履歴の初期描画を済ませる（演出中のメインスレッド停止を防ぐ）
       requestAnimationFrame(function () {
         try {
+          if (window.dumpAuth && typeof window.dumpAuth.renderAccountCard === 'function') {
+            window.dumpAuth.renderAccountCard();
+          }
           switchTab('memo-mode', {
             skipHelp: true,
             skipAutoFocus: true,
@@ -524,7 +528,7 @@
         } catch (err) {
           console.error('boot init failed', err);
         } finally {
-          finishBootInit();
+          finishBootVisuals_();
         }
       });
 
@@ -558,6 +562,11 @@
           try {
             requestCrossDeviceSync({ force: false, light: true, reason: 'boot' });
           } catch (e) { console.error('deferred sync failed', e); }
+          try {
+            if (window.dumpAuth && typeof window.dumpAuth.checkAndPromptLegacyClaim === 'function') {
+              window.dumpAuth.checkAndPromptLegacyClaim();
+            }
+          } catch (e) { console.error('legacy claim check failed', e); }
         };
         if (typeof requestIdleCallback === 'function') {
           requestIdleCallback(heavy, { timeout: 1800 });
@@ -565,6 +574,32 @@
           setTimeout(heavy, 1400);
         }
       });
+    }
+    async function runBootInit() {
+      if (authInitOnce) return;
+      authInitOnce = true;
+      if (!window.dumpAuth || typeof window.dumpAuth.init !== 'function') {
+        bootAuthenticatedApp();
+        return;
+      }
+      window.dumpAuth.setOnAuthenticated(function () {
+        bootAuthenticatedApp();
+      });
+      var authRes = null;
+      try {
+        authRes = await window.dumpAuth.init();
+      } catch (e) {
+        console.error('dumpAuth.init failed', e);
+      }
+      if (!authRes || !authRes.session || !authRes.session.user || authRes.recoveryMode) {
+        var msg = authRes && authRes.error ? authRes.error : '';
+        var tone = (authRes && authRes.recoveryMode) ? 'info' : 'error';
+        window.dumpAuth.showAuthGate(msg, tone);
+        finishBootVisuals_();
+        return;
+      }
+      window.dumpAuth.hideAuthGate();
+      bootAuthenticatedApp();
     }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () { setTimeout(runBootInit, 0); });
@@ -37299,7 +37334,10 @@
           cloudId: getCachedLiveInputDraftCloudId(),
           gasUrl: typeof GAS_API_URL === 'string' ? GAS_API_URL : '',
           supabaseRpcUrl: typeof SUPABASE_RPC_URL === 'string' ? SUPABASE_RPC_URL : '',
-          supabaseAnonKey: typeof SUPABASE_ANON_KEY === 'string' ? SUPABASE_ANON_KEY : ''
+          supabaseAnonKey: typeof SUPABASE_ANON_KEY === 'string' ? SUPABASE_ANON_KEY : '',
+          supabaseAccessToken: (window.dumpAuth && typeof window.dumpAuth.getAccessTokenSync === 'function')
+            ? window.dumpAuth.getAccessTokenSync()
+            : ''
         };
         await cache.put(
           LIVE_INPUT_DRAFT_CACHE_URL,

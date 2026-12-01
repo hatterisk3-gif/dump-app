@@ -7,6 +7,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>DUMP</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="./js/dump-auth.js" as="script">
   <link rel="preload" href="./js/dump-boot.js" as="script">
   <link rel="preload" href="./js/app.js" as="script">
   <meta name="theme-color" content="#030509" id="meta-theme-color">
@@ -111,6 +112,85 @@
       pointer-events: none !important;
     }
 
+    html[data-auth-gate="1"] body > :not(#boot-splash):not(#auth-screen):not(#global-loader) {
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    #auth-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483000;
+      overflow-y: auto;
+      background: radial-gradient(circle at 50% 18%, rgba(34, 211, 238, 0.16) 0%, #030509 62%);
+      color: #f8fafc;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    }
+
+    #auth-screen.hidden {
+      display: none !important;
+    }
+
+    #auth-screen .auth-card {
+      background: rgba(11, 16, 33, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(34, 211, 238, 0.12);
+    }
+
+    html.theme-light #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #dbeafe 0%, #e8eef5 68%);
+      color: #0f172a;
+    }
+
+    html.theme-light #auth-screen .auth-card {
+      background: rgba(255, 255, 255, 0.94);
+      border-color: rgba(14, 116, 144, 0.22);
+      color: #0f172a;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    html.theme-light #auth-screen .auth-muted {
+      color: #475569 !important;
+    }
+
+    html.theme-light #auth-screen .auth-input {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      border-color: rgba(148, 163, 184, 0.55) !important;
+    }
+
+    html.theme-soft #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #2f261d 0%, #17130f 68%);
+    }
+
+    html.theme-soft #auth-screen .auth-card {
+      background: rgba(31, 25, 20, 0.94);
+      border-color: rgba(245, 158, 11, 0.26);
+    }
+
+    html.theme-soft-light #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #f3e6d0 0%, #f7f3ec 68%);
+      color: #292524;
+    }
+
+    html.theme-soft-light #auth-screen .auth-card {
+      background: rgba(255, 252, 247, 0.95);
+      border-color: rgba(180, 83, 9, 0.22);
+      color: #292524;
+      box-shadow: 0 20px 50px rgba(41, 37, 36, 0.1);
+    }
+
+    html.theme-soft-light #auth-screen .auth-muted {
+      color: #57534e !important;
+    }
+
+    html.theme-soft-light #auth-screen .auth-input {
+      background: #faf6ef !important;
+      color: #292524 !important;
+      border-color: rgba(168, 162, 158, 0.55) !important;
+    }
+
     html:not([data-ui-ready="1"]) body > :not(#boot-splash),
     html:not([data-ui-ready="1"]) body > :not(#boot-splash) * {
       animation-play-state: paused !important;
@@ -162,7 +242,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v499';
+    window.__DUMP_BUILD__ = 'v500';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -7080,6 +7160,126 @@
 <body class="bg-[#030509] min-h-screen text-white pb-36 selection:bg-cyan-500/30 overflow-x-hidden">
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
   <div id="boot-splash" data-splash-playing="0"></div>
+  <!-- ログイン画面（アカウントごとにDB分離） -->
+  <section id="auth-screen" aria-label="DUMP ログイン" aria-hidden="true" inert
+    class="hidden flex min-h-screen items-center justify-center">
+    <div class="auth-card w-full max-w-md rounded-3xl p-6 sm:p-7 backdrop-blur-xl space-y-5 my-auto">
+      <div class="text-center space-y-1.5">
+        <div
+          class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-black text-xl shadow-[0_0_24px_rgba(34,211,238,0.2)] mb-1">
+          D</div>
+        <h1 class="text-2xl font-black tracking-[0.28em] pl-[0.28em] text-cyan-300">DUMP</h1>
+        <p class="auth-muted text-xs font-bold text-slate-400">アカウントごとにデータベースを分離して安全に同期</p>
+      </div>
+
+      <div id="auth-message" class="hidden" role="alert"></div>
+
+      <div id="auth-oauth-section" class="space-y-2.5">
+        <button type="button" onclick="window.dumpAuth && window.dumpAuth.signInWithGoogle()"
+          class="w-full h-12 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-sm flex items-center justify-center gap-3 shadow-md active:scale-[0.99] transition border border-slate-200">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span>Googleで続ける</span>
+        </button>
+
+        <button type="button" onclick="window.dumpAuth && window.dumpAuth.signInWithLine()"
+          class="w-full h-12 rounded-2xl bg-[#06C755] hover:bg-[#05b34c] text-white font-extrabold text-sm flex items-center justify-center gap-3 shadow-md active:scale-[0.99] transition">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
+          </svg>
+          <span>LINEで続ける</span>
+        </button>
+
+        <div class="flex items-center gap-3 pt-1">
+          <div class="h-px flex-1 bg-slate-700/60"></div>
+          <span class="auth-muted text-[11px] font-bold text-slate-400">またはメールアドレスで続ける</span>
+          <div class="h-px flex-1 bg-slate-700/60"></div>
+        </div>
+      </div>
+
+      <div id="auth-mode-tabs" class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/30 border border-slate-700/50">
+        <button type="button" id="auth-tab-login"
+          onclick="window.dumpAuth && window.dumpAuth.setAuthTab('login')"
+          class="flex-1 h-10 rounded-xl text-xs font-extrabold transition bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-sm">
+          ログイン
+        </button>
+        <button type="button" id="auth-tab-signup"
+          onclick="window.dumpAuth && window.dumpAuth.setAuthTab('signup')"
+          class="flex-1 h-10 rounded-xl text-xs font-extrabold transition text-slate-400 border border-transparent hover:text-slate-200">
+          新規登録
+        </button>
+      </div>
+
+      <form id="auth-email-form" onsubmit="window.dumpAuth && window.dumpAuth.submitEmailAuthForm(event)" class="space-y-3">
+        <div id="auth-display-name-wrap" class="hidden space-y-1">
+          <label for="auth-display-name" class="auth-muted block text-[11px] font-extrabold text-slate-300">表示名（任意）</label>
+          <input id="auth-display-name" type="text" maxlength="40" autocomplete="name" placeholder="例: たろう"
+            class="auth-input w-full h-11 px-3.5 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
+        </div>
+        <div class="space-y-1">
+          <label for="auth-email" class="auth-muted block text-[11px] font-extrabold text-slate-300">メールアドレス</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com"
+            class="auth-input w-full h-11 px-3.5 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
+        </div>
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="auth-password" class="auth-muted block text-[11px] font-extrabold text-slate-300">パスワード（6文字以上）</label>
+            <button type="button" id="auth-forgot-btn"
+              onclick="window.dumpAuth && window.dumpAuth.setAuthTab('reset')"
+              class="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 transition">パスワードを忘れた場合</button>
+          </div>
+          <div class="relative">
+            <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••"
+              class="auth-input w-full h-11 pl-3.5 pr-14 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
+            <button type="button"
+              onclick="window.dumpAuth && window.dumpAuth.togglePasswordVisibility('auth-password', this)"
+              class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold text-slate-400 hover:text-cyan-300">表示</button>
+          </div>
+        </div>
+        <button type="submit" id="auth-email-submit-btn"
+          class="w-full h-12 rounded-2xl bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white font-black text-sm shadow-[0_0_20px_rgba(34,211,238,0.25)] active:scale-[0.99] transition">
+          メールでログイン
+        </button>
+      </form>
+
+      <form id="auth-reset-form" onsubmit="window.dumpAuth && window.dumpAuth.submitResetForm(event)" class="hidden space-y-3">
+        <p class="auth-muted text-xs font-bold text-slate-300 leading-relaxed">
+          登録済みのメールアドレスを入力すると、パスワード再設定用のリンクを送信します。
+        </p>
+        <input id="auth-reset-email" type="email" required autocomplete="email" placeholder="you@example.com"
+          class="auth-input w-full h-11 px-3.5 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
+        <button type="submit"
+          class="w-full h-11 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-sm transition">
+          再設定メールを送信
+        </button>
+        <button type="button" onclick="window.dumpAuth && window.dumpAuth.setAuthTab('login')"
+          class="w-full h-10 rounded-xl border border-slate-700/60 text-xs font-bold text-slate-400 hover:text-white transition">
+          ログイン画面に戻る
+        </button>
+      </form>
+
+      <form id="auth-recovery-form" onsubmit="window.dumpAuth && window.dumpAuth.submitRecoveryForm(event)" class="hidden space-y-3">
+        <p class="auth-muted text-xs font-bold text-slate-300 leading-relaxed">
+          新しいパスワード（6文字以上）を入力してください。
+        </p>
+        <div class="relative">
+          <input id="auth-recovery-password" type="password" required minlength="6" autocomplete="new-password" placeholder="新しいパスワード"
+            class="auth-input w-full h-11 pl-3.5 pr-14 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
+          <button type="button"
+            onclick="window.dumpAuth && window.dumpAuth.togglePasswordVisibility('auth-recovery-password', this)"
+            class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold text-slate-400 hover:text-cyan-300">表示</button>
+        </div>
+        <button type="submit"
+          class="w-full h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm transition">
+          パスワードを更新する
+        </button>
+      </form>
+    </div>
+  </section>
   <script>
     (function () {
       var currentSplashStyle = 'cyber-ring';
@@ -9009,6 +9209,38 @@
       <h2 class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
 
       <div id="settings-panel-memo" class="settings-acc-list space-y-3" data-settings-category="memo">
+        <div id="settings-account-card" data-settings-skip-acc="1"
+          class="bg-black/40 border-2 border-cyan-700/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="settings-account-avatar"
+                class="w-11 h-11 shrink-0 rounded-2xl bg-cyan-950/80 border border-cyan-500/40 text-cyan-200 font-black text-base flex items-center justify-center overflow-hidden">
+                D
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="settings-account-name" class="text-sm font-black text-cyan-100 truncate">読み込み中...</span>
+                  <span id="settings-account-provider"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">—</span>
+                </div>
+                <p id="settings-account-email" class="text-[11px] text-slate-400 font-bold truncate"></p>
+                <p id="settings-account-id" class="text-[10px] text-slate-500 font-mono"></p>
+              </div>
+            </div>
+            <button type="button" onclick="window.dumpAuth && window.dumpAuth.signOut()"
+              class="shrink-0 h-10 px-3.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-200 text-xs font-extrabold active:scale-95 transition">
+              ログアウト
+            </button>
+          </div>
+          <div id="settings-legacy-claim-wrap" class="hidden pt-2 border-t border-cyan-900/40 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-amber-200/90 font-bold">移行前の未割り当てデータが見つかりました</span>
+            <button type="button" onclick="window.dumpAuth && window.dumpAuth.openLegacyClaimModal()"
+              class="shrink-0 h-9 px-3 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-extrabold active:scale-95 transition">
+              引き継ぐ
+            </button>
+          </div>
+        </div>
+
         <div data-settings-skip-acc="1"
           class="bg-black/40 border-2 border-amber-800/40 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between gap-3 mb-2">
@@ -14100,6 +14332,36 @@
       </div>
     </form>
   </div>
+  <div id="legacy-claim-modal" role="dialog" aria-modal="true" aria-labelledby="legacy-claim-title" aria-hidden="true"
+    inert
+    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[2147483100] flex items-center justify-center p-4 sm:p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">
+    <div class="bg-[#0b1021] border border-amber-500/45 w-11/12 max-w-md rounded-3xl p-5 sm:p-6 shadow-[0_0_40px_rgba(245,158,11,0.2)] space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="legacy-claim-title" class="text-amber-200 font-black text-lg flex items-center gap-2">
+          <span>📦</span><span>既存データの引き継ぎ</span>
+        </h3>
+        <p class="text-xs text-slate-300 font-bold leading-relaxed">
+          ログイン機能導入前のデータが残っています。現在ログイン中のオーナーアカウントへ引き継ぎますか？（引き継ぎ後、他のアカウントからは閲覧できなくなります）
+        </p>
+      </div>
+      <div id="legacy-claim-counts" class="grid grid-cols-3 gap-2"></div>
+      <p id="legacy-claim-status-text" class="text-xs font-bold text-slate-400 text-center min-h-[1rem]"></p>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button type="button" id="legacy-claim-cancel-btn"
+          onclick="window.dumpAuth && window.dumpAuth.closeLegacyClaimModal()"
+          class="h-11 rounded-xl bg-slate-900/70 border border-slate-700 text-slate-300 text-xs font-bold hover:border-slate-500 transition">
+          あとで（空から始める）
+        </button>
+        <button type="button" id="legacy-claim-confirm-btn"
+          onclick="window.dumpAuth && window.dumpAuth.claimLegacyDataNow()"
+          class="h-11 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-black shadow-md active:scale-95 transition">
+          このアカウントに引き継ぐ
+        </button>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
+  <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
   <script src="./js/app.js" defer></script>
   <script src="./js/supplement.js" defer></script>

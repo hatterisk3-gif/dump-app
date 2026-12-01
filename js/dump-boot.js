@@ -91,6 +91,10 @@
 
     function sweepSupabaseDeletedRows(action) {
       if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+      const token = (window.dumpAuth && typeof window.dumpAuth.getAccessTokenSync === 'function')
+        ? window.dumpAuth.getAccessTokenSync()
+        : '';
+      if (!token) return;
       const tables = SUPABASE_SWEEP_TABLES_BY_ACTION[action];
       if (!Array.isArray(tables) || !tables.length) return;
       tables.forEach((table) => {
@@ -99,7 +103,7 @@
           keepalive: true,
           headers: {
             'apikey': SUPABASE_ANON_KEY,
-            'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+            'Authorization': 'Bearer ' + token,
             'Prefer': 'return=minimal'
           }
         }).catch(() => { });
@@ -158,6 +162,16 @@
       try {
         const useR2 = action === 'uploadDumpImage' && !!R2_MEDIA_WORKER_URL;
         const useGas = !useR2 && (GAS_ONLY_ACTIONS.has(action) || !SUPABASE_URL || !SUPABASE_ANON_KEY);
+        let authToken = '';
+        if (!useGas) {
+          authToken = (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function')
+            ? await window.dumpAuth.getAccessToken()
+            : '';
+          if (!authToken) {
+            if (timer) { clearTimeout(timer); timer = null; }
+            return { error: true, message: 'unauthorized', status: 401 };
+          }
+        }
         const targetUrl = useR2
           ? `${R2_MEDIA_WORKER_URL}/upload`
           : (useGas ? GAS_API_URL : SUPABASE_RPC_URL);
@@ -173,13 +187,16 @@
           body,
           keepalive: !!useKeepalive,
           headers: useR2
-            ? { 'Content-Type': 'application/json' }
+            ? {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + authToken
+              }
             : (useGas
                 ? { 'Content-Type': 'text/plain;charset=UTF-8' }
                 : {
                     'Content-Type': 'application/json',
                     'apikey': SUPABASE_ANON_KEY,
-                    'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+                    'Authorization': 'Bearer ' + authToken
                   })
         };
         if (controller) {
@@ -195,6 +212,24 @@
           console.error('API non-JSON response:', response.status, (text || '').slice(0, 200));
           if (!options.silent) alert('通信エラーが発生しました');
           return { error: true, message: 'invalid_json', status: response.status };
+        }
+        const isAuth401 = !useGas && (
+          response.status === 401
+          || (json && Number(json.status) === 401 && String(json.error || '').toLowerCase() === 'unauthorized')
+        );
+        if (isAuth401) {
+          if (!options._authRetried && window.dumpSupabase && window.dumpSupabase.auth && typeof window.dumpSupabase.auth.refreshSession === 'function') {
+            try {
+              const ref = await window.dumpSupabase.auth.refreshSession();
+              if (ref && ref.data && ref.data.session && ref.data.session.access_token) {
+                return callAPI(action, data, { ...options, _authRetried: true });
+              }
+            } catch (_) { }
+          }
+          if (window.dumpAuth && typeof window.dumpAuth.showAuthGate === 'function') {
+            window.dumpAuth.showAuthGate('セッションの有効期限が切れました。再度ログインしてください。', 'error');
+          }
+          return { error: true, message: 'unauthorized', status: 401 };
         }
         if (!useR2 && !useGas && (!response.ok || (json && json.code && json.message && !json.error))) {
           const msg = (json && json.message) ? String(json.message) : ('http_' + response.status);
@@ -1571,6 +1606,9 @@
           gasUrl: GAS_API_URL,
           supabaseRpcUrl: SUPABASE_RPC_URL,
           supabaseAnonKey: SUPABASE_ANON_KEY,
+          supabaseAccessToken: (window.dumpAuth && typeof window.dumpAuth.getAccessTokenSync === 'function')
+            ? window.dumpAuth.getAccessTokenSync()
+            : '',
           updatedAt: Date.now(),
           writes: writes.map((j) => {
             if (j.type === 'history_replace') {
@@ -2462,6 +2500,10 @@
         const action = obj && obj.action ? String(obj.action) : '';
         const useSupabase = !!(SUPABASE_RPC_URL && SUPABASE_ANON_KEY && !GAS_ONLY_ACTIONS.has(action));
         if (useSupabase) {
+          const token = (window.dumpAuth && typeof window.dumpAuth.getAccessTokenSync === 'function')
+            ? window.dumpAuth.getAccessTokenSync()
+            : '';
+          if (!token) return false;
           const sbBody = JSON.stringify({ payload: obj });
           if (sbBody.length > KEEPALIVE_BODY_MAX) return false;
           fetch(SUPABASE_RPC_URL, {
@@ -2471,7 +2513,7 @@
             headers: {
               'Content-Type': 'application/json',
               'apikey': SUPABASE_ANON_KEY,
-              'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+              'Authorization': 'Bearer ' + token
             }
           }).catch(() => { });
           return true;

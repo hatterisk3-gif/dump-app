@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v499';
+const CACHE_NAME = 'dump-app-v500';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -16,14 +16,17 @@ const ASSETS = [
   './manifest.json',
   './iztro.min.js',
   './splash-dark.png',
+  './js/dump-auth.js',
   './js/dump-boot.js',
   './js/app.js',
   './js/supplement.js'
 ];
 
-// レイアウト用 CDN（オペーク応答も cache.put できるよう専用扱い）
+// レイアウト・認証用 CDN（オペーク応答も cache.put できるよう専用扱い）
+const SUPABASE_CDN_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';
 const RESILIENT_CDN_HOSTS = [
   'cdn.tailwindcss.com',
+  'cdn.jsdelivr.net',
   'fonts.googleapis.com',
   'fonts.gstatic.com'
 ];
@@ -166,7 +169,12 @@ function recoveryResponse() {
 async function precacheResilientCdn() {
   try {
     const cache = await caches.open(CACHE_NAME);
-    await cache.add(new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' }));
+    await cache.add(new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' })).catch(() => { });
+    try {
+      await cache.add(new Request(SUPABASE_CDN_URL, { mode: 'cors' }));
+    } catch (_) {
+      await cache.add(new Request(SUPABASE_CDN_URL, { mode: 'no-cors' })).catch(() => { });
+    }
   } catch (_) { }
 }
 
@@ -236,8 +244,9 @@ function dumpContentKey(text) {
     .toLowerCase();
 }
 
-async function postGas(gasUrl, payload, supabaseRpcUrl, supabaseAnonKey) {
+async function postGas(gasUrl, payload, supabaseRpcUrl, supabaseAnonKey, supabaseAccessToken) {
   const useSupabase = !!(supabaseRpcUrl && supabaseAnonKey);
+  if (useSupabase && !supabaseAccessToken) return false;
   const url = useSupabase ? supabaseRpcUrl : gasUrl;
   if (!url) return false;
   const body = JSON.stringify(useSupabase ? { payload: payload } : payload);
@@ -246,7 +255,7 @@ async function postGas(gasUrl, payload, supabaseRpcUrl, supabaseAnonKey) {
     ? {
       'Content-Type': 'application/json',
       'apikey': supabaseAnonKey,
-      'Authorization': 'Bearer ' + supabaseAnonKey
+      'Authorization': 'Bearer ' + supabaseAccessToken
     }
     : { 'Content-Type': 'text/plain;charset=UTF-8' };
   const res = await fetch(url, {
@@ -305,7 +314,7 @@ async function flushPendingWritesFromCache() {
     const tasks = [];
     if (contents.length) {
       tasks.push(
-        postGas(data.gasUrl, { action: 'addManyInbox', contents: contents }, data.supabaseRpcUrl, data.supabaseAnonKey)
+        postGas(data.gasUrl, { action: 'addManyInbox', contents: contents }, data.supabaseRpcUrl, data.supabaseAnonKey, data.supabaseAccessToken)
           .then((ok) => {
             if (ok) {
               dumpJobIds.forEach((id) => sentJobIds.add(id));
@@ -320,7 +329,7 @@ async function flushPendingWritesFromCache() {
       const subTasks = [];
       if (job.dumpId) {
         const action = job.dumpIsInbox === false ? 'updateDataRecord' : 'updateInbox';
-        subTasks.push(postGas(data.gasUrl, { action: action, id: String(job.dumpId), content: newContent }, data.supabaseRpcUrl, data.supabaseAnonKey));
+        subTasks.push(postGas(data.gasUrl, { action: action, id: String(job.dumpId), content: newContent }, data.supabaseRpcUrl, data.supabaseAnonKey, data.supabaseAccessToken));
       }
       if (job.historyId && !String(job.historyId).startsWith('local-')) {
         const payload = JSON.stringify({
@@ -333,7 +342,7 @@ async function flushPendingWritesFromCache() {
           action: 'updateDataRecord',
           id: String(job.historyId),
           content: payload
-        }, data.supabaseRpcUrl, data.supabaseAnonKey));
+        }, data.supabaseRpcUrl, data.supabaseAnonKey, data.supabaseAccessToken));
       }
       if (subTasks.length) {
         tasks.push(
@@ -404,7 +413,8 @@ async function flushLiveInputDraftFromCache() {
           content: content
         },
         data.supabaseRpcUrl,
-        data.supabaseAnonKey
+        data.supabaseAnonKey,
+        data.supabaseAccessToken
       );
     } else if (String(data.draftText || '').trim() || (Array.isArray(data.remoteUrls) && data.remoteUrls.length)) {
       ok = await postGas(
@@ -416,7 +426,8 @@ async function flushLiveInputDraftFromCache() {
           content: content
         },
         data.supabaseRpcUrl,
-        data.supabaseAnonKey
+        data.supabaseAnonKey,
+        data.supabaseAccessToken
       );
     }
     if (ok) {

@@ -1,8 +1,35 @@
+const SUPABASE_URL = "https://nxtrrqkxcmkfjblbwleo.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dHJycWt4Y21rZmpibGJ3bGVvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NjEwMjAsImV4cCI6MjExMTAzNzAyMH0.Az8EYMaf1_3-AYqe7kf-lXU4UFswpcokD_J8kzL489o";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
+
+async function verifySupabaseUser(request) {
+  const auth = String(request.headers.get("Authorization") || "");
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  const token = m ? m[1].trim() : "";
+  if (!token) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method: "GET",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${token}`
+      }
+    });
+    if (!res || !res.ok) return null;
+    const user = await res.json();
+    if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{20,}$/i.test(user.id)) {
+      return null;
+    }
+    return { id: user.id };
+  } catch (_) {
+    return null;
+  }
+}
 
 const EXT_BY_MIME = {
   "image/jpeg": "jpg",
@@ -155,6 +182,11 @@ export default {
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {
+      const user = await verifySupabaseUser(request);
+      if (!user) {
+        return jsonResponse({ success: false, error: "unauthorized" }, 401);
+      }
+
       let body;
       try {
         body = await request.json();
@@ -200,7 +232,7 @@ export default {
       const ext = EXT_BY_MIME[mime] || "jpg";
       const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const rand = Math.random().toString(36).slice(2, 8);
-      const key = `${ymd}-${Date.now()}-${rand}.${ext}`;
+      const key = `u/${user.id}/${ymd}-${Date.now()}-${rand}.${ext}`;
 
       await env.MEDIA_BUCKET.put(key, bytes, {
         httpMetadata: {

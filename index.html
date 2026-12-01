@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v496';
+    window.__DUMP_BUILD__ = 'v497';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1752,22 +1752,29 @@
 
     .blocks-lane-tabs {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.35rem;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 0.3rem;
       margin-bottom: 0.75rem;
+      container-type: inline-size;
+      --dump-lane-count: 3;
     }
 
     .blocks-lane-tab {
+      min-width: 0;
       min-height: 2.4rem;
       border-radius: 0.8rem;
       border: 1px solid transparent;
       background: rgba(8, 15, 30, 0.7);
-      font-size: 0.72rem;
+      padding: 0.2rem 0.08rem;
+      font-size: clamp(0.5rem, calc(100cqi / var(--dump-lane-count) / 8), 0.72rem) !important;
       font-weight: 800;
       letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
-      overflow-wrap: anywhere;
     }
 
     .blocks-lane-tab[data-blocks-lane="inbox"] {
@@ -8285,6 +8292,11 @@
 
       <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
         <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加</div>
+        <label class="block text-[10px] font-bold text-cyan-500">候補のフォルダ
+          <select id="gantt-source-folder" onchange="setGanttSourceFolder(this.value)"
+            class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"
+            aria-label="候補のフォルダ"></select>
+        </label>
         <div>
           <input id="gantt-new-title" list="gantt-todo-datalist" type="text" maxlength="60" placeholder="タスク名"
             class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">

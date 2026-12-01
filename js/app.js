@@ -34882,8 +34882,10 @@
       try {
         if (typeof checkBlocksLane === 'string' && checkBlocksLane) current = checkBlocksLane;
       } catch (_) { }
+      const specs = listDumpLaneSpecs();
+      host.style.setProperty('--dump-lane-count', String(Math.max(specs.length, 1)));
       host.innerHTML = '';
-      listDumpLaneSpecs().forEach((spec) => {
+      specs.forEach((spec) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         const on = spec.key === current;
@@ -34983,6 +34985,7 @@
       applyDumpLaneLabels();
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       renderDumpExtraLaneSettings();
+      if (typeof renderGanttTodoCandidates === 'function') renderGanttTodoCandidates();
     }
 
     function saveDumpLaneLabel(lane, name) {
@@ -35000,6 +35003,7 @@
       } catch (e) { }
       applyDumpLaneLabels();
       renderDumpExtraLaneSettings();
+      if (typeof renderGanttTodoCandidates === 'function') renderGanttTodoCandidates();
       if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
         paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
       }
@@ -41956,7 +41960,8 @@
 
       renderGanttAll();
       scrollGanttToTop();
-      setGanttSyncStatus(removedFromTodo ? '保存しました（やることリストから削除）' : '保存しました', 'text-emerald-500/80');
+      const sourceLabel = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(getGanttSourceLaneKey()) : 'フォルダ';
+      setGanttSyncStatus(removedFromTodo ? ('保存しました（' + sourceLabel + 'から削除）') : '保存しました', 'text-emerald-500/80');
 
       if (isGanttGCalSyncEnabled()) {
         setGanttSyncStatus('📅 Googleカレンダーに同期中…', 'text-sky-400 font-bold');
@@ -42182,8 +42187,61 @@
     }
 
     let ganttSelectedTodoCandidate = null;
+    const GANTT_SOURCE_LANE_KEY = 'gantt_source_lane_v1';
+
+    function getGanttSourceLaneKey() {
+      let key = '';
+      try { key = localStorage.getItem(GANTT_SOURCE_LANE_KEY) || ''; } catch (_) { }
+      if (typeof isKnownDumpLane === 'function' && isKnownDumpLane(key)) return key;
+      return 'todo';
+    }
+
+    function ganttRecordMatchesSource(record, laneKey) {
+      if (!record) return false;
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      const spec = specs.find((item) => item.key === laneKey);
+      if (!spec) return false;
+      const folder = String(record.destFolder || record.folder || '').replace(/^📥\s*/, '').trim();
+      if (spec.isInbox || spec.key === 'inbox') {
+        if (record.isInbox === true || record.isInboxDest === true) return true;
+        return !folder || folder === 'INBOX';
+      }
+      if (String(record.lane || '') === spec.key) return true;
+      if (typeof historyEntryLane === 'function' && historyEntryLane(record) === spec.key) return true;
+      return folder === spec.folder;
+    }
+
+    function setGanttSourceFolder(key) {
+      const next = (typeof isKnownDumpLane === 'function' && isKnownDumpLane(key)) ? key : 'todo';
+      try { localStorage.setItem(GANTT_SOURCE_LANE_KEY, next); } catch (_) { }
+      ganttSelectedTodoCandidate = null;
+      renderGanttTodoCandidates();
+    }
+
+    function renderGanttSourceFolderSelect() {
+      const sel = document.getElementById('gantt-source-folder');
+      if (!sel || typeof listDumpLaneSpecs !== 'function') return;
+      const specs = listDumpLaneSpecs();
+      const current = getGanttSourceLaneKey();
+      const selected = specs.some((item) => item.key === current) ? current : 'todo';
+      sel.innerHTML = specs.map((item) => {
+        const label = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(item.key) : item.folder;
+        return '<option value="' + escapeHtmlText(item.key) + '">' + escapeHtmlText(label) + '</option>';
+      }).join('');
+      sel.value = selected;
+      if (selected !== current) {
+        try { localStorage.setItem(GANTT_SOURCE_LANE_KEY, selected); } catch (_) { }
+      }
+      const titleEl = document.getElementById('gantt-new-title');
+      if (titleEl) {
+        const label = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(selected) : 'フォルダ';
+        titleEl.placeholder = label + 'から選ぶか、直接入力';
+      }
+    }
 
     function getGanttTodoCandidateEntries() {
+      const sourceLane = getGanttSourceLaneKey();
+      const sourceSpec = (typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : []).find((item) => item.key === sourceLane);
       const byTitleKey = new Map();
       const results = [];
 
@@ -42215,9 +42273,9 @@
           id: record.id ? String(record.id) : '',
           dumpId: record.dumpId ? String(record.dumpId) : '',
           content: String(record.content),
-          folder: 'やることリスト',
+          folder: record.folder || (sourceSpec ? sourceSpec.folder : 'やることリスト'),
           file: record.file ? String(record.file) : '未整理',
-          lane: 'todo',
+          lane: record.lane || sourceLane,
           sourceKind: record.sourceKind || ''
         });
       };
@@ -42226,12 +42284,14 @@
         pendingDumpCache.forEach((p) => {
           if (!p || !p.content) return;
           const folder = String(p.destFolder || p.folder || '').trim();
-          const lane = p.lane || (folder === 'やることリスト' ? 'todo' : '');
-          if (lane === 'todo' || folder === 'やることリスト') {
+          const lane = p.lane || '';
+          if (ganttRecordMatchesSource({ lane, folder, destFolder: folder, isInbox: p.isInboxDest }, sourceLane)) {
             addCandidateRecord({
               id: '',
               dumpId: p.id && !(typeof isTempId === 'function' && isTempId(p.id)) ? String(p.id) : '',
               content: p.content,
+              folder,
+              lane: sourceLane,
               file: p.destFile || p.file || '未整理',
               sourceKind: 'pending'
             });
@@ -42253,13 +42313,14 @@
           if (!e || !e.content) return;
           if (typeof isInputHistoryTombstoned === 'function' && isInputHistoryTombstoned(e)) return;
           if (typeof isUsableInputHistoryContent === 'function' && !isUsableInputHistoryContent(e.content)) return;
-          const lane = (typeof historyEntryLane === 'function' ? historyEntryLane(e) : '') || e.lane;
           const folder = String(e.destFolder || e.folder || '').replace(/^📥\s*/, '').trim();
-          if (lane === 'todo' || folder === 'やることリスト') {
+          if (ganttRecordMatchesSource(e, sourceLane)) {
             addCandidateRecord({
               id: e.id ? String(e.id) : '',
               dumpId: e.dumpId && !(typeof isTempId === 'function' && isTempId(e.dumpId)) ? String(e.dumpId) : '',
               content: e.content,
+              folder,
+              lane: sourceLane,
               file: e.file || '未整理',
               sourceKind: 'history'
             });
@@ -42275,12 +42336,13 @@
         });
         items.forEach((item) => {
           if (item && item.content) {
-            const folder = String(item.folder || '').trim();
-            if (folder === 'やることリスト') {
+            if (ganttRecordMatchesSource(item, sourceLane)) {
               addCandidateRecord({
                 id: '',
                 dumpId: item.id && !(typeof isTempId === 'function' && isTempId(item.id)) ? String(item.id) : '',
                 content: item.content,
+                folder: String(item.folder || '').replace(/^📥\s*/, '').trim(),
+                lane: sourceLane,
                 file: item.file || '未整理',
                 sourceKind: 'stored'
               });
@@ -42356,6 +42418,7 @@
     }
 
     function renderGanttTodoCandidates() {
+      renderGanttSourceFolderSelect();
       const candidates = getGanttTodoCandidates();
 
       const datalist = document.getElementById('gantt-todo-datalist');

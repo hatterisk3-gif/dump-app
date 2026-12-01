@@ -34854,8 +34854,10 @@
     function renderDumpLaneButtons() {
       const host = document.getElementById('dump-lane-grid');
       if (!host) return;
+      const specs = listDumpLaneSpecs();
+      host.style.setProperty('--dump-lane-count', String(Math.max(specs.length, 1)));
       host.innerHTML = '';
-      listDumpLaneSpecs().forEach((spec) => {
+      specs.forEach((spec) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         if (spec.builtin) {

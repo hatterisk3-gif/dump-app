@@ -34699,6 +34699,9 @@
 
     const DUMP_LANE_LABEL_KEY = 'dump_lane_labels_v1';
     const DUMP_EXTRA_LANES_KEY = 'dump_extra_lanes_v1';
+    const DUMP_LANES_UPDATED_AT_KEY = 'dump_extra_lanes_updated_at';
+    const DUMP_LANES_CLOUD_FOLDER = '__SYSTEM__';
+    const DUMP_LANES_CLOUD_FILE = 'dump_lanes';
     const DUMP_LANE_LABEL_DEFAULT = { inbox: 'INBOX', todo: 'やることリスト', log: 'ログ' };
     const DUMP_LANE_LABEL_SHORT = { inbox: 'INBOX', todo: 'やること', log: 'ログ' };
     const DUMP_LANE_LABEL_MAX = 16;
@@ -34736,32 +34739,157 @@
       return 'inbox';
     }
 
+    function sanitizeDumpExtraLaneList(raw) {
+      if (!Array.isArray(raw)) return [];
+      const seen = new Set();
+      const out = [];
+      raw.forEach((item) => {
+        if (!item || out.length >= DUMP_EXTRA_LANE_MAX) return;
+        const id = String(item.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+        const name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
+        if (!id || !name || seen.has(id) || seen.has('n:' + name)) return;
+        if (name === 'INBOX' || name === 'やることリスト' || name === 'ログ' || name.indexOf('ゴミ箱') >= 0) return;
+        seen.add(id);
+        seen.add('n:' + name);
+        out.push({ id, name });
+      });
+      return out;
+    }
+
     function loadDumpExtraLanes() {
       try {
-        const raw = JSON.parse(localStorage.getItem(DUMP_EXTRA_LANES_KEY) || '[]');
-        if (!Array.isArray(raw)) return [];
-        const seen = new Set();
-        const out = [];
-        raw.forEach((item) => {
-          if (!item || out.length >= DUMP_EXTRA_LANE_MAX) return;
-          const id = String(item.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
-          const name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
-          if (!id || !name || seen.has(id) || seen.has('n:' + name)) return;
-          if (name === 'INBOX' || name === 'やることリスト' || name === 'ログ' || name.indexOf('ゴミ箱') >= 0) return;
-          seen.add(id);
-          seen.add('n:' + name);
-          out.push({ id, name });
-        });
-        return out;
+        return sanitizeDumpExtraLaneList(JSON.parse(localStorage.getItem(DUMP_EXTRA_LANES_KEY) || '[]'));
       } catch (e) {
         return [];
       }
     }
 
+    let dumpLanesEditGen = 0;
+    let dumpLanesDirty = false;
+    let dumpLanesCloudTimer = 0;
+    let dumpLanesSyncPromise = null;
+    let dumpLanesStoreReady = false;
+
+    function dumpLanesLocalUpdatedAtMs() {
+      const t = new Date(localStorage.getItem(DUMP_LANES_UPDATED_AT_KEY) || 0).getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+
     function saveDumpExtraLanes() {
+      const now = new Date().toISOString();
       try {
         localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(dumpExtraLanes));
+        localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, now);
       } catch (e) { }
+      dumpLanesEditGen += 1;
+      dumpLanesDirty = true;
+      queueDumpLanesCloudSync();
+    }
+
+    function applyDumpLanesFromCloud(lanes, updatedAtIso) {
+      dumpExtraLanes = sanitizeDumpExtraLaneList(lanes);
+      try {
+        localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(dumpExtraLanes));
+        if (updatedAtIso) localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, updatedAtIso);
+      } catch (e) { }
+      dumpLanesDirty = false;
+      if (typeof refreshDumpLaneSurfaces === 'function') refreshDumpLaneSurfaces();
+    }
+
+    function parseDumpLanesSnapshot(row) {
+      if (!row || row.content == null) return null;
+      try {
+        const payload = JSON.parse(row.content);
+        const lanes = sanitizeDumpExtraLaneList(payload && payload.lanes);
+        const updatedAt = new Date(payload && payload.updatedAt).getTime();
+        if (!Number.isFinite(updatedAt)) return null;
+        return {
+          cloudId: row.id != null ? String(row.id) : '',
+          lanes,
+          updatedAt,
+          updatedAtIso: new Date(updatedAt).toISOString()
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function ensureDumpLanesStore() {
+      if (dumpLanesStoreReady) return;
+      await callAPI('addConfigRecord', { folder: DUMP_LANES_CLOUD_FOLDER, file: DUMP_LANES_CLOUD_FILE }, { silent: true });
+      dumpLanesStoreReady = true;
+    }
+
+    async function fetchCloudDumpLanes() {
+      const items = await callAPI('getFolderFileItems', {
+        folder: DUMP_LANES_CLOUD_FOLDER,
+        file: DUMP_LANES_CLOUD_FILE
+      }, { silent: true });
+      if (!Array.isArray(items) || !items.length) return null;
+      const list = items.map(parseDumpLanesSnapshot).filter(Boolean)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (!list.length) return null;
+      list[0].extraIds = list.slice(1).map((item) => item.cloudId).filter(Boolean);
+      return list[0];
+    }
+
+    async function publishDumpLanes(prefetched) {
+      await ensureDumpLanesStore();
+      let localUpdatedAt = dumpLanesLocalUpdatedAtMs();
+      if (!localUpdatedAt) {
+        const nowIso = new Date().toISOString();
+        try { localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, nowIso); } catch (e) { }
+        localUpdatedAt = new Date(nowIso).getTime();
+      }
+      const existing = prefetched === undefined ? await fetchCloudDumpLanes() : prefetched;
+      if (existing && existing.updatedAt > localUpdatedAt && !dumpLanesDirty) {
+        applyDumpLanesFromCloud(existing.lanes, existing.updatedAtIso);
+        return;
+      }
+      const updatedAt = new Date(Math.max(localUpdatedAt, Date.now())).toISOString();
+      try { localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, updatedAt); } catch (e) { }
+      const payload = JSON.stringify({ v: 1, updatedAt, lanes: dumpExtraLanes });
+      await upsertSystemSnapshotRecord({
+        cloudId: existing && existing.cloudId,
+        extraIds: existing && existing.extraIds,
+        folder: DUMP_LANES_CLOUD_FOLDER,
+        file: DUMP_LANES_CLOUD_FILE,
+        content: payload
+      });
+      dumpLanesDirty = false;
+    }
+
+    function queueDumpLanesCloudSync() {
+      if (dumpLanesCloudTimer) clearTimeout(dumpLanesCloudTimer);
+      dumpLanesCloudTimer = setTimeout(() => {
+        dumpLanesCloudTimer = 0;
+        publishDumpLanes().catch((err) => console.warn('dump lanes publish', err));
+      }, 400);
+    }
+
+    async function syncDumpLanes() {
+      if (dumpLanesSyncPromise) {
+        try { await dumpLanesSyncPromise; } catch (_) { }
+        return dumpExtraLanes;
+      }
+      const startGen = dumpLanesEditGen;
+      dumpLanesSyncPromise = (async () => {
+        let cloud = null;
+        try { cloud = await fetchCloudDumpLanes(); } catch (_) { cloud = null; }
+        const editedDuringFetch = dumpLanesEditGen !== startGen;
+        const localUpdatedAt = dumpLanesLocalUpdatedAtMs();
+        if (cloud && cloud.updatedAt > localUpdatedAt && !editedDuringFetch && !dumpLanesDirty) {
+          applyDumpLanesFromCloud(cloud.lanes, cloud.updatedAtIso);
+        } else if (dumpLanesDirty || editedDuringFetch || (!cloud && dumpExtraLanes.length)) {
+          try { await publishDumpLanes(cloud); } catch (err) { console.warn('dump lanes publish', err); }
+        }
+        return dumpExtraLanes;
+      })();
+      try {
+        return await dumpLanesSyncPromise;
+      } finally {
+        dumpLanesSyncPromise = null;
+      }
     }
 
     function listDumpLaneSpecs() {
@@ -35228,6 +35356,18 @@
         dumpExtraLanes = loadDumpExtraLanes();
         dumpLaneCustomLabels = loadDumpLaneCustomLabels();
         refreshDumpLaneSurfaces();
+        if (typeof runInBackground === 'function') {
+          runInBackground(() => syncDumpLanes());
+        }
+        if (!window.__dumpLanesSyncBound) {
+          window.__dumpLanesSyncBound = true;
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') syncDumpLanes().catch(() => { });
+          });
+          setInterval(() => {
+            if (document.visibilityState === 'visible') syncDumpLanes().catch(() => { });
+          }, 45000);
+        }
       } catch (err) {
         console.warn('init dump lanes', err);
       }

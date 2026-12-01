@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v498';
+    window.__DUMP_BUILD__ = 'v499';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1652,7 +1652,7 @@
 
     #capture-overlay.is-keyboard-open #capture-dump-bar {
       margin-top: 0.35rem;
-      padding: 0.35rem 0.15rem 0.1rem;
+      padding: 0.35rem calc(0.65rem + 1px) 0.1rem;
       border-top: 1px solid rgba(8, 51, 68, 0.7);
       background: transparent;
     }
@@ -1745,9 +1745,15 @@
       position: relative;
       z-index: 40;
       background: linear-gradient(180deg, transparent 0%, rgba(2, 4, 10, 0.92) 28%, rgba(2, 4, 10, 0.98) 100%);
-      padding-top: 0.35rem;
-      padding-bottom: 0.15rem;
+      padding: 0.35rem calc(0.75rem + 1px) 0.15rem;
       pointer-events: auto;
+    }
+
+    @media (min-width: 640px) {
+      #capture-dump-bar {
+        padding-left: calc(1.25rem + 1px);
+        padding-right: calc(1.25rem + 1px);
+      }
     }
 
     .blocks-lane-tabs {
@@ -1755,7 +1761,9 @@
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);
       gap: 0.3rem;
-      margin-bottom: 0.75rem;
+      margin-top: 0.35rem;
+      margin-bottom: 0;
+      flex: 0 0 auto;
       container-type: inline-size;
       --dump-lane-count: 3;
     }
@@ -2005,7 +2013,7 @@
       touch-action: pan-y;
       scroll-behavior: auto;
       overflow-anchor: none;
-      padding-bottom: 1.75rem;
+      padding-bottom: 0.75rem;
       contain: layout paint;
     }
 
@@ -2134,7 +2142,8 @@
     }
 
     .blocks-lane-hint {
-      margin: -0.35rem 0 0.7rem;
+      margin: 0.45rem 0 0;
+      flex: 0 0 auto;
       font-size: 0.68rem;
       font-weight: 700;
       color: rgba(148, 163, 184, 0.9);
@@ -7962,7 +7971,7 @@
             </div>
           </div>
         </div>
-        <div id="capture-dump-bar" class="shrink-0 mt-2 px-0.5">
+        <div id="capture-dump-bar" class="shrink-0 mt-2">
           <div id="dump-lane-grid" class="dump-lane-grid" role="group" aria-label="保存先">
             <button id="submit-inbox-btn" type="button" onclick="submitInbox('inbox')"
               class="dump-lane-btn bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(34,211,238,0.28)] border border-cyan-400/20">INBOX</button>
@@ -8192,6 +8201,13 @@
           class="w-full mb-3 rounded-2xl border-2 border-dashed border-cyan-600/50 bg-cyan-950/20 hover:bg-cyan-950/40 hover:border-cyan-400/70 px-4 py-4 text-center transition active:scale-[0.99]">
           <span class="text-cyan-200 font-extrabold text-base tracking-wide">＋新規登録</span>
         </button>
+        <div id="check-blocks-list"
+          class="space-y-2.5 max-h-[calc(100vh-14rem)] overflow-y-auto overscroll-contain pr-1 pb-4">
+          <div
+            class="text-center py-10 text-cyan-700/80 font-bold text-sm border-2 border-dashed border-cyan-900/40 rounded-2xl">
+            まだ登録チェックはありません</div>
+        </div>
+        <p class="blocks-lane-hint">長押ししてタブへドラッグすると移動します</p>
         <div class="blocks-lane-tabs" role="tablist" aria-label="ブロックの種類">
           <button type="button" class="blocks-lane-tab is-active" data-blocks-lane="inbox" role="tab"
             aria-selected="true" onclick="setCheckBlocksLane('inbox')">INBOX</button>
@@ -8199,13 +8215,6 @@
             onclick="setCheckBlocksLane('todo')">やることリスト</button>
           <button type="button" class="blocks-lane-tab" data-blocks-lane="log" role="tab" aria-selected="false"
             onclick="setCheckBlocksLane('log')">ログ</button>
-        </div>
-        <p class="blocks-lane-hint">長押ししてタブへドラッグすると移動します</p>
-        <div id="check-blocks-list"
-          class="space-y-2.5 max-h-[calc(100vh-14rem)] overflow-y-auto overscroll-contain pr-1 pb-4">
-          <div
-            class="text-center py-10 text-cyan-700/80 font-bold text-sm border-2 border-dashed border-cyan-900/40 rounded-2xl">
-            まだ登録チェックはありません</div>
         </div>
       </div>
 

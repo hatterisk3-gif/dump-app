@@ -39486,8 +39486,8 @@
         const r = tab.getBoundingClientRect();
         const left = r.left - 16;
         const right = r.right + 16;
-        const top = r.top - 36;
-        const bottom = r.bottom + 96;
+        const top = r.top - 80;
+        const bottom = r.bottom + 24;
         if (x < left || x > right || y < top || y > bottom) return;
         const cx = Math.max(r.left, Math.min(x, r.right));
         const cy = Math.max(r.top, Math.min(y, r.bottom));

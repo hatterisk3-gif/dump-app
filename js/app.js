@@ -521,6 +521,7 @@
           if (typeof loadHistoryTombstones === 'function') loadHistoryTombstones();
           if (typeof loadInputHistoryResurrectedKeys === 'function') loadInputHistoryResurrectedKeys();
           if (typeof purgeCorruptLocalInputHistory === 'function') purgeCorruptLocalInputHistory();
+          if (typeof initDumpLaneLabels === 'function') initDumpLaneLabels({ authenticated: true });
           var inputMode = document.getElementById('input-mode');
           if (inputMode && inputMode.classList.contains('active') && typeof renderInputTabHistory === 'function') {
             renderInputTabHistory({ skipCloudSync: true, skipDupSchedule: true, singleChunk: true, initialChunkLimit: 10 });
@@ -22976,6 +22977,420 @@
       };
     }
 
+    const ABSTINENCE_RESET_SUMMARY_TONES = {
+      emerald: {
+        badgeClass: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-emerald-500/45 bg-emerald-950/60 text-emerald-200',
+        cardBadgeClass: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border border-emerald-500/45 bg-emerald-950/60 text-emerald-200',
+        cardClass: 'rounded-xl border border-emerald-700/45 bg-emerald-950/20 px-3 py-2.5 space-y-1.5',
+        dialogBorderClass: 'border-emerald-600/45',
+        boxClass: 'rounded-xl border border-emerald-700/40 bg-emerald-950/25 px-3.5 py-3 space-y-2'
+      },
+      cyan: {
+        badgeClass: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-cyan-500/45 bg-cyan-950/60 text-cyan-200',
+        cardBadgeClass: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border border-cyan-500/45 bg-cyan-950/60 text-cyan-200',
+        cardClass: 'rounded-xl border border-cyan-800/45 bg-black/35 px-3 py-2.5 space-y-1.5',
+        dialogBorderClass: 'border-cyan-700/40',
+        boxClass: 'rounded-xl border border-cyan-800/40 bg-cyan-950/20 px-3.5 py-3 space-y-2'
+      },
+      amber: {
+        badgeClass: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-amber-500/45 bg-amber-950/60 text-amber-200',
+        cardBadgeClass: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border border-amber-500/45 bg-amber-950/60 text-amber-200',
+        cardClass: 'rounded-xl border border-amber-700/45 bg-amber-950/20 px-3 py-2.5 space-y-1.5',
+        dialogBorderClass: 'border-amber-600/45',
+        boxClass: 'rounded-xl border border-amber-700/40 bg-amber-950/20 px-3.5 py-3 space-y-2'
+      },
+      rose: {
+        badgeClass: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-rose-500/45 bg-rose-950/60 text-rose-200',
+        cardBadgeClass: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border border-rose-500/45 bg-rose-950/60 text-rose-200',
+        cardClass: 'rounded-xl border border-rose-700/50 bg-rose-950/25 px-3 py-2.5 space-y-1.5',
+        dialogBorderClass: 'border-rose-600/50',
+        boxClass: 'rounded-xl border border-rose-700/45 bg-rose-950/25 px-3.5 py-3 space-y-2'
+      }
+    };
+
+    function buildAbstinenceResetSummary(options) {
+      options = options || {};
+      const rawResets = Array.isArray(options.resets) ? options.resets : getAbstinenceResetStats();
+      const resets = rawResets
+        .slice()
+        .filter((r) => r && r.resetAt && Number.isFinite(Date.parse(r.resetAt)))
+        .sort((a, b) => Date.parse(b.resetAt) - Date.parse(a.resetAt));
+      if (!resets.length) return null;
+
+      let targetIdx = 0;
+      if (options.resetAt) {
+        const foundIdx = resets.findIndex((r) => r.resetAt === options.resetAt);
+        if (foundIdx >= 0) targetIdx = foundIdx;
+      }
+      const target = resets[targetIdx];
+      const scopedResets = resets.slice(targetIdx);
+      const prevResets = resets.slice(targetIdx + 1);
+
+      const currentDays = options.streakDays != null
+        ? Math.max(0, Math.round(Number(options.streakDays) || 0))
+        : Math.max(0, Number(target.days) || 0);
+      let currentHours = 0;
+      if (currentDays === 0 && target.previousStartAt) {
+        const startMs = Date.parse(target.previousStartAt);
+        const endMs = Date.parse(target.resetAt);
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+          currentHours = Math.max(0, Math.floor((endMs - startMs) / 3600000));
+        }
+      }
+
+      const resetCount = scopedResets.length;
+      const challengeNo = resetCount + 1;
+      const totalDays = scopedResets.reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0);
+      const avgDays = totalDays / resetCount;
+      const avgLabel = formatAbstinenceResetAverage(avgDays);
+      const bestDays = scopedResets.reduce((m, s) => Math.max(m, Math.max(0, Number(s.days) || 0)), 0);
+      const prevBestDays = prevResets.reduce((m, s) => Math.max(m, Math.max(0, Number(s.days) || 0)), 0);
+      const prevTotal = prevResets.reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0);
+      const prevAvgDays = prevResets.length ? prevTotal / prevResets.length : null;
+      const prevDays = prevResets.length ? Math.max(0, Number(prevResets[0].days) || 0) : null;
+      const isFirstReset = prevResets.length === 0;
+      const isNewRecord = !isFirstReset && currentDays > prevBestDays && currentDays > 0;
+      const isTiedBest = !isFirstReset && !isNewRecord && currentDays === prevBestDays && currentDays > 0;
+
+      const DAY_MS = 86400000;
+      const anchorMs = Date.parse(target.resetAt);
+      let resetsLast7d = 0;
+      let resetsLast30d = 0;
+      scopedResets.forEach((r) => {
+        const rMs = Date.parse(r.resetAt);
+        if (!Number.isFinite(anchorMs) || !Number.isFinite(rMs)) return;
+        const diff = anchorMs - rMs;
+        if (diff >= 0 && diff <= 7 * DAY_MS) resetsLast7d++;
+        if (diff >= 0 && diff <= 30 * DAY_MS) resetsLast30d++;
+      });
+
+      let daysSincePrevReset = null;
+      if (prevResets.length) {
+        const prevMs = Date.parse(prevResets[0].resetAt);
+        if (Number.isFinite(anchorMs) && Number.isFinite(prevMs)) {
+          daysSincePrevReset = Math.max(0, (anchorMs - prevMs) / DAY_MS);
+        }
+      }
+
+      let consecutiveShortCount = 0;
+      for (let i = 0; i < scopedResets.length; i++) {
+        if ((Math.max(0, Number(scopedResets[i].days) || 0)) < 3) {
+          consecutiveShortCount++;
+        } else {
+          break;
+        }
+      }
+
+      let trend = 'none';
+      let recent3Avg = null;
+      let olderAvg = null;
+      if (scopedResets.length >= 4) {
+        const recent3 = scopedResets.slice(0, 3);
+        const older = scopedResets.slice(3);
+        recent3Avg = recent3.reduce((s, r) => s + Math.max(0, Number(r.days) || 0), 0) / recent3.length;
+        olderAvg = older.reduce((s, r) => s + Math.max(0, Number(r.days) || 0), 0) / older.length;
+        if (recent3Avg >= olderAvg * 1.2 && recent3Avg - olderAvg >= 1.5) trend = 'up';
+        else if (recent3Avg <= olderAvg * 0.75 && olderAvg - recent3Avg >= 1.5) trend = 'down';
+        else trend = 'flat';
+      } else if (scopedResets.length >= 2 && prevAvgDays !== null) {
+        if (currentDays >= prevAvgDays * 1.25 && currentDays - prevAvgDays >= 2) trend = 'up';
+        else if (currentDays <= prevAvgDays * 0.6 && prevAvgDays - currentDays >= 2) trend = 'down';
+        else trend = 'flat';
+      }
+
+      const viewSlipCount = options.viewSlipCount != null
+        ? Math.max(0, Math.round(Number(options.viewSlipCount) || 0))
+        : Math.max(0, Number(target.slipCount) || 0);
+      const comment = options.comment != null
+        ? sanitizeTimerResetComment(options.comment)
+        : sanitizeTimerResetComment(target.comment);
+      const residualObj = options.residual != null ? options.residual : getAbstinenceParamResidual();
+      const residualCarryDays = Math.max(0, Math.round((Number(residualObj && residualObj.carryDays) || 0) * 10) / 10);
+
+      const currentLabel = currentDays > 0
+        ? `${currentDays}日`
+        : (currentHours > 0 ? `0日（${currentHours}時間）` : '0日');
+
+      let tone = 'cyan';
+      let badge = '🧭 再スタート';
+      let headline = '';
+      let body = '';
+      let advice = '';
+
+      if (isFirstReset) {
+        tone = currentDays >= 7 ? 'emerald' : 'cyan';
+        badge = '🌱 初回リセット';
+        if (currentDays >= 30) {
+          headline = `初回で ${currentDays}日継続！大きな土台ができました`;
+          body = `最初のリセットまで ${currentDays}日も維持できたのは非常に強いスタートです。この初回記録が今後の基準値になります。長期達成のあとほど反動が出やすいため、気持ちを切り替えて再起動しましょう。`;
+          advice = 'まずは次の3日間を丁寧に守り、反動の連続リセット（AVE）を防ぐのが最優先です。';
+        } else if (currentDays >= 14) {
+          headline = `初回から ${currentDays}日達成。習慣化の土台が見えています`;
+          body = `初挑戦で ${currentDays}日（2週間超）を積み上げました。ここまでの経験で「自分が崩れやすい時間帯やきっかけ」の手がかりが得られたはずです。`;
+          advice = '次は今回と同じ14日ラインへの復帰、そして30日ラインを目指しましょう。';
+        } else if (currentDays >= 7) {
+          headline = `初回 ${currentDays}日継続。1週間の壁を超えた記録です`;
+          body = `最初のチャレンジで ${currentDays}日まで到達しました。7日の節目を超えた実績は確かな前進です。この記録をベースに次回の波を整えていきましょう。`;
+          advice = 'まずは3日を安定通過し、今回の記録（' + currentDays + '日）超えを次の目標に据えましょう。';
+        } else if (currentDays >= 3) {
+          headline = `初回 ${currentDays}日の記録。ここからリズムを作れます`;
+          body = `${currentDays}日間続けられた事実が最初の基準データになりました。最初の数回は欲求の波のパターンを掴む段階です。`;
+          advice = '崩れそうになったきっかけを1つだけ言語化して、次の目標を「7日」に設定しましょう。';
+        } else if (currentDays >= 1) {
+          headline = `初回 ${currentDays}日で再スタート。基準点が記録されました`;
+          body = `まずは ${currentDays}日の記録からスタートです。リセットをそのまま当日中に記録できたこと自体が、データ蓄積の第一歩になります。`;
+          advice = '最初の目標はシンプルに「3日連続」です。寝る前のスマホ制限など1つ環境を整えましょう。';
+        } else {
+          headline = `初回 ${currentHours > 0 ? currentHours + '時間' : '0日'}で再スタート`;
+          body = `開始直後のリセットですが、隠さず記録して再スタートできたことが大切です。ここから最初の継続基準を積み上げていきましょう。`;
+          advice = 'まずは24時間、次に3日連続を目標に。トリガーになる環境を物理的に遠ざけてみてください。';
+        }
+      } else if ((daysSincePrevReset !== null && daysSincePrevReset < 1.5) || resetsLast7d >= 3 || consecutiveShortCount >= 3) {
+        tone = 'rose';
+        badge = '🔥 短期連発に警戒';
+        const freqBits = [];
+        if (daysSincePrevReset !== null && daysSincePrevReset < 1.5) {
+          const hrsAgo = Math.max(1, Math.round(daysSincePrevReset * 24));
+          freqBits.push(`前回リセットから約${hrsAgo}時間`);
+        }
+        if (resetsLast7d >= 2) freqBits.push(`直近7日で${resetsLast7d}回`);
+        if (consecutiveShortCount >= 2) freqBits.push(`3日未満が${consecutiveShortCount}連続`);
+        headline = `リセット間隔が短く連続しています（${freqBits.join('・')}）`;
+        body = `今回の継続は ${currentLabel}、直近30日のリセットは ${resetsLast30d}回（通算平均 ${avgLabel}日 / 累計 ${totalDays}日）です。「一度崩れたからもういい」と連鎖する違反効果（AVE）に入りやすい状態なので、自己否定ではなく「いま連鎖を断つこと」に意識を向けましょう。`;
+        advice = 'まず次の24〜48時間で連鎖を止めることが最優先です。十分な睡眠と、スマホを寝室に持ち込まない・DNSロックを有効化するなど物理的な遮断を優先してください。';
+      } else if (isNewRecord && currentDays >= 3) {
+        tone = 'emerald';
+        badge = '🏆 自己ベスト更新';
+        const diffBest = currentDays - prevBestDays;
+        const trendNote = trend === 'up' ? '直近の継続間隔も右肩上がりです。' : '';
+        headline = `自己ベストを +${diffBest}日更新（${prevBestDays}日 → ${currentDays}日）！`;
+        body = `これまでの最長 ${prevBestDays}日を大きく上回る ${currentDays}日を達成しました。直近30日のリセットは ${resetsLast30d}回、通算平均は ${avgLabel}日、累計禁欲は ${totalDays}日です。${trendNote}過去最高の期間をやり遂げた経験そのものが確かな資産になっています。`;
+        advice = '自己ベスト更新直後は安心感や反動で連続リセット（AVE）が起きやすいタイミングです。まず「次の3日間」を堅実に守って立て直しましょう。';
+      } else if (resetsLast7d === 2 || consecutiveShortCount === 2 || resetsLast30d >= 6) {
+        tone = 'amber';
+        badge = '⚠️ ペースが速め';
+        headline = `直近のリセット頻度がやや高めです（7日 ${resetsLast7d}回 / 30日 ${resetsLast30d}回）`;
+        body = `今回の継続は ${currentLabel}で、これまでの通算平均 ${avgLabel}日（最長 ${bestDays}日・累計 ${totalDays}日）と比べてやや短いスパンでリセットが続いています。3連続の短期崩れに入る前に、ここでペースを落ち着かせたいところです。`;
+        advice = '直近で崩れた時間帯や状況を1つ思い出し、その時間帯だけ予定やロックを強化して、まずは平均（' + avgLabel + '日）または3日超えを目指しましょう。';
+      } else if (currentDays >= 14 || isTiedBest) {
+        tone = (currentDays >= 30 || isTiedBest || trend === 'up') ? 'emerald' : 'cyan';
+        badge = isTiedBest ? '🏅 自己ベストタイ' : '🛡️ 長期継続の蓄積';
+        headline = isTiedBest
+          ? `自己ベストタイの ${currentDays}日を達成！安定した実力です`
+          : `${currentDays}日の長期継続。累計 ${totalDays}日まで積み上がりました`;
+        body = `直近30日のリセットは ${resetsLast30d}回に抑えられており、通算平均 ${avgLabel}日・最長 ${bestDays}日と落ち着いたリズムで継続できています。1回のリセットでこれまでの体力や習慣の積み上げが消えるわけではありません。`;
+        advice = '長い記録の直後は気が緩んで翌日に再リセットしやすいので、今日〜明後日の3日間だけ特に丁寧に過ごしましょう。';
+      } else if (trend === 'up' && currentDays >= 3) {
+        tone = 'emerald';
+        badge = '📈 間隔が伸びている';
+        const compNote = (recent3Avg != null && olderAvg != null)
+          ? `直近3回の平均（${formatAbstinenceResetAverage(recent3Avg)}日）が以前（${formatAbstinenceResetAverage(olderAvg)}日）を上回り、`
+          : `これまでの平均（${avgLabel}日）を上回るペースで、`;
+        headline = `継続できる期間が着実に伸びています（今回 ${currentDays}日）`;
+        body = `${compNote}リセット間隔が確実に長くなっています。直近30日のリセットは ${resetsLast30d}回、累計 ${totalDays}日（最長 ${bestDays}日）です。耐えられる日数が少しずつ底上げされている良い傾向です。`;
+        advice = 'この流れを保ちつつ、次は最長記録（' + bestDays + '日）の更新を狙って1日ずつ積み上げましょう。';
+      } else if (trend === 'down' || (prevDays !== null && prevDays >= 7 && currentDays < 3)) {
+        tone = 'amber';
+        badge = '🔄 立て直し期';
+        const prevNote = (prevDays !== null && prevDays >= 7)
+          ? `前回の ${prevDays}日から今回は ${currentLabel}と短めでした。`
+          : `直近の継続間隔が以前より短めになっています（今回 ${currentLabel}）。`;
+        headline = `今は立て直し期。最長 ${bestDays}日の実力を戻す段階です`;
+        body = `${prevNote}直近30日のリセットは ${resetsLast30d}回、通算平均は ${avgLabel}日（累計 ${totalDays}日）です。長い継続のあとに一度リズムが揺らぐのは珍しくありません。過去の実績はすでに残っているので焦らず整えましょう。`;
+        advice = 'いきなり最長を目指さず、まずは「3日連続」→「7日連続」の2段階でリズムを取り戻すのが効果的です。';
+      } else {
+        const stable = avgDays >= 7 || resetsLast30d <= 3;
+        tone = 'cyan';
+        badge = stable ? '🧭 安定ペース' : '🧭 再スタート';
+        headline = `通算 ${resetCount}回目のリセット（今回 ${currentLabel} / 平均 ${avgLabel}日）`;
+        body = `直近7日は ${resetsLast7d}回・直近30日は ${resetsLast30d}回のリセットで、最長 ${bestDays}日・累計 ${totalDays}日を積み上げています。極端な連発はなく、自分のペースを測りながら続けられている状態です。`;
+        const nextGoal = currentDays < 3 ? 3 : (currentDays < 7 ? 7 : (currentDays < 14 ? 14 : (currentDays < bestDays ? bestDays + 1 : 30)));
+        advice = `次の目標は「${nextGoal}日」です。日常のルーティンを維持して着実に更新を狙いましょう。`;
+      }
+
+      if (viewSlipCount >= 2) {
+        body += `\n\n今回の期間ではリセット前に閲覧スリップが ${viewSlipCount}回ありました。閲覧の段階で止められると継続が大きく伸びやすくなります。`;
+      }
+
+      const carryNote = residualCarryDays > 0.5
+        ? `パラメータ残存: 相当${residualCarryDays >= 10 ? Math.round(residualCarryDays) : residualCarryDays.toFixed(1)}日ぶんを引き継いでいます（積み上げはゼロになりません）。`
+        : '';
+
+      const nextTargetDays = currentDays < 3 ? 3
+        : (currentDays < 7 ? 7
+          : (currentDays < 14 ? 14
+            : (currentDays < 30 ? 30 : Math.max(bestDays + 1, currentDays + 7))));
+
+      return {
+        tone,
+        badge,
+        headline,
+        body,
+        advice,
+        carryNote,
+        comment,
+        currentDays,
+        currentHours,
+        currentLabel,
+        resetCount,
+        challengeNo,
+        totalDays,
+        avgDays,
+        avgLabel,
+        bestDays,
+        prevBestDays,
+        resetsLast7d,
+        resetsLast30d,
+        daysSincePrevReset,
+        consecutiveShortCount,
+        trend,
+        viewSlipCount,
+        residualCarryDays,
+        nextTargetDays,
+        resetAt: target.resetAt
+      };
+    }
+
+    function renderAbstinenceResetSummaryCard(summary) {
+      const card = document.getElementById('abstinence-reset-summary-card');
+      if (!card) return;
+      if (!summary) {
+        card.classList.add('hidden');
+        return;
+      }
+      const toneCfg = ABSTINENCE_RESET_SUMMARY_TONES[summary.tone] || ABSTINENCE_RESET_SUMMARY_TONES.cyan;
+      card.className = toneCfg.cardClass;
+      const badgeEl = document.getElementById('abstinence-reset-summary-card-badge');
+      const headlineEl = document.getElementById('abstinence-reset-summary-card-headline');
+      const bodyEl = document.getElementById('abstinence-reset-summary-card-body');
+      const metaEl = document.getElementById('abstinence-reset-summary-card-meta');
+      if (badgeEl) {
+        badgeEl.className = toneCfg.cardBadgeClass;
+        badgeEl.textContent = summary.badge;
+      }
+      if (headlineEl) headlineEl.textContent = summary.headline;
+      if (bodyEl) {
+        const firstParagraph = String(summary.body || '').split('\n\n')[0];
+        bodyEl.textContent = firstParagraph;
+      }
+      if (metaEl) {
+        metaEl.textContent = `直近7日 ${summary.resetsLast7d}回 · 直近30日 ${summary.resetsLast30d}回 · 累計 ${summary.totalDays}日`;
+      }
+    }
+
+    let abstinenceResetSummaryReturnFocus = null;
+
+    function openAbstinenceResetSummaryModal(summary) {
+      const data = summary || buildAbstinenceResetSummary();
+      const modal = document.getElementById('abstinence-reset-summary-modal');
+      const dialog = document.getElementById('abstinence-reset-summary-dialog');
+      if (!data || !modal) return;
+      abstinenceResetSummaryReturnFocus = document.activeElement;
+
+      const toneCfg = ABSTINENCE_RESET_SUMMARY_TONES[data.tone] || ABSTINENCE_RESET_SUMMARY_TONES.cyan;
+      if (dialog) {
+        dialog.className = `bg-[#0b1021] border ${toneCfg.dialogBorderClass} w-11/12 max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl p-6 shadow-[0_0_40px_rgba(34,211,238,0.16)]`;
+      }
+      const badgeEl = document.getElementById('abstinence-reset-summary-badge');
+      const headlineEl = document.getElementById('abstinence-reset-summary-headline');
+      const daysEl = document.getElementById('abstinence-reset-summary-days');
+      const daysSubEl = document.getElementById('abstinence-reset-summary-days-sub');
+      const freqEl = document.getElementById('abstinence-reset-summary-freq');
+      const freqSubEl = document.getElementById('abstinence-reset-summary-freq-sub');
+      const avgBestEl = document.getElementById('abstinence-reset-summary-avg-best');
+      const countSubEl = document.getElementById('abstinence-reset-summary-count-sub');
+      const totalEl = document.getElementById('abstinence-reset-summary-total');
+      const nextSubEl = document.getElementById('abstinence-reset-summary-next-sub');
+      const boxEl = document.getElementById('abstinence-reset-summary-box');
+      const bodyEl = document.getElementById('abstinence-reset-summary-body');
+      const adviceEl = document.getElementById('abstinence-reset-summary-advice');
+      const carryEl = document.getElementById('abstinence-reset-summary-carry');
+      const memoWrapEl = document.getElementById('abstinence-reset-summary-memo-wrap');
+      const memoEl = document.getElementById('abstinence-reset-summary-memo');
+
+      if (badgeEl) {
+        badgeEl.className = toneCfg.badgeClass;
+        badgeEl.textContent = data.badge;
+      }
+      if (headlineEl) headlineEl.textContent = data.headline;
+      if (daysEl) daysEl.textContent = data.currentLabel;
+      if (daysSubEl) {
+        daysSubEl.textContent = data.viewSlipCount > 0
+          ? `閲覧スリップ ${data.viewSlipCount}回`
+          : '閲覧スリップ 0回';
+      }
+      if (freqEl) freqEl.textContent = `7日 ${data.resetsLast7d}回 / 30日 ${data.resetsLast30d}回`;
+      if (freqSubEl) {
+        if (data.daysSincePrevReset !== null) {
+          const intervalLabel = data.daysSincePrevReset < 1
+            ? `${Math.max(1, Math.round(data.daysSincePrevReset * 24))}時間ぶり`
+            : `${Math.round(data.daysSincePrevReset * 10) / 10}日ぶり`;
+          freqSubEl.textContent = `前回から ${intervalLabel}`;
+        } else {
+          freqSubEl.textContent = '初回のリセット';
+        }
+      }
+      if (avgBestEl) avgBestEl.textContent = `${data.avgLabel}日 / ${data.bestDays}日`;
+      if (countSubEl) countSubEl.textContent = `通算 ${data.resetCount}回リセット`;
+      if (totalEl) totalEl.textContent = `${data.totalDays}日`;
+      if (nextSubEl) nextSubEl.textContent = `次の目標: ${data.nextTargetDays}日`;
+      if (boxEl) boxEl.className = toneCfg.boxClass;
+      if (bodyEl) bodyEl.textContent = data.body;
+      if (adviceEl) adviceEl.textContent = data.advice;
+      if (carryEl) {
+        if (data.carryNote) {
+          carryEl.textContent = data.carryNote;
+          carryEl.classList.remove('hidden');
+        } else {
+          carryEl.textContent = '';
+          carryEl.classList.add('hidden');
+        }
+      }
+      if (memoWrapEl && memoEl) {
+        if (data.comment) {
+          memoEl.textContent = data.comment;
+          memoWrapEl.classList.remove('hidden');
+        } else {
+          memoEl.textContent = '';
+          memoWrapEl.classList.add('hidden');
+        }
+      }
+
+      modal.removeAttribute('inert');
+      modal.setAttribute('aria-hidden', 'false');
+      modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.classList.add('opacity-100', 'scale-100');
+      requestAnimationFrame(() => {
+        if (dialog) dialog.focus();
+      });
+      if (modal.dataset.ready !== '1') {
+        modal.dataset.ready = '1';
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) closeAbstinenceResetSummaryModal();
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') {
+            event.preventDefault();
+            closeAbstinenceResetSummaryModal();
+          }
+        });
+      }
+    }
+
+    function closeAbstinenceResetSummaryModal(restoreFocus = true) {
+      const modal = document.getElementById('abstinence-reset-summary-modal');
+      if (!modal || modal.getAttribute('aria-hidden') === 'true') return;
+      modal.classList.remove('opacity-100', 'scale-100');
+      modal.classList.add('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('inert', '');
+      const returnTo = abstinenceResetSummaryReturnFocus;
+      abstinenceResetSummaryReturnFocus = null;
+      if (restoreFocus && returnTo && typeof returnTo.focus === 'function' && document.contains(returnTo)) {
+        returnTo.focus();
+      }
+    }
+
     const ABSTINENCE_DNS_LOCK_KEY = 'abstinence_dns_lock';
     let abstinenceDnsUnlockReturnFocus = null;
 
@@ -23871,6 +24286,7 @@
       if (avgEl) avgEl.textContent = info.resetCount ? formatAbstinenceResetAverage(info.avgDays) : '—';
       if (resetsEl) resetsEl.textContent = String(info.resetCount);
       renderAbstinenceStreakChart(currentDays);
+      renderAbstinenceResetSummaryCard(info.resetCount ? buildAbstinenceResetSummary() : null);
       if (!listEl) return;
       const currentIsBest = (Number(currentDays) || 0) === info.bestDays && info.bestDays > 0;
       const currentRow = `<div class="rounded-lg border border-amber-600/40 bg-amber-950/25 px-2.5 py-2 space-y-0.5">
@@ -26426,7 +26842,7 @@
       const viewSlips = getAbstinenceViewSlips(slips);
       const wetSlips = getAbstinenceWetSlips(slips);
       recordAbstinenceResetStat(startAt, previousStartAt, viewSlips.length, comment, viewSlips, wetSlips);
-      applyAbstinenceResetResidual(streakDays);
+      const nextResidual = applyAbstinenceResetResidual(streakDays);
       applyAbstinencePerfReset(streakDays, resetDate);
       localStorage.setItem('setting_abstinence_start_date', startAt);
       markAbstinenceSlipsCleared(startAt);
@@ -26444,6 +26860,14 @@
         }
       }
       renderAbstinenceTimer();
+      const resetSummary = buildAbstinenceResetSummary({
+        resetAt: startAt,
+        streakDays,
+        viewSlipCount: viewSlips.length,
+        comment,
+        residual: nextResidual
+      });
+      if (resetSummary) openAbstinenceResetSummaryModal(resetSummary);
       setAbstinenceSlipSyncHint('同期中…');
       try {
         await publishAbstinenceTimerReset(startAt);
@@ -26472,8 +26896,48 @@
       container.replaceChildren();
     }
 
+    const COLOR_THEME_META = {
+      dark: {
+        label: 'オブシディアン（ダーク）',
+        tone: 'dark',
+        metaColor: '#0b0e14',
+        statusClass: 'text-[11px] text-sky-300 font-bold'
+      },
+      light: {
+        label: 'ポーセリン（ライト）',
+        tone: 'light',
+        metaColor: '#f2f5f9',
+        statusClass: 'text-[11px] text-blue-700 font-bold'
+      },
+      soft: {
+        label: 'ウォームダーク（目にやさしい）',
+        tone: 'dark',
+        metaColor: '#151210',
+        statusClass: 'text-[11px] text-amber-300 font-bold'
+      },
+      'soft-light': {
+        label: 'ウォームペーパー（目にやさしい白）',
+        tone: 'light',
+        metaColor: '#f4efe6',
+        statusClass: 'text-[11px] text-amber-800 font-bold'
+      },
+      emerald: {
+        label: 'エメラルドナイト（翡翠ダーク）',
+        tone: 'dark',
+        metaColor: '#091110',
+        statusClass: 'text-[11px] text-emerald-300 font-bold'
+      },
+      sage: {
+        label: 'ミストセージ（白磁セージ）',
+        tone: 'light',
+        metaColor: '#edf3f0',
+        statusClass: 'text-[11px] text-teal-800 font-bold'
+      }
+    };
+    const COLOR_THEME_IDS = Object.keys(COLOR_THEME_META);
+
     function normalizeColorTheme(theme) {
-      return (theme === 'light' || theme === 'soft' || theme === 'soft-light') ? theme : 'dark';
+      return Object.prototype.hasOwnProperty.call(COLOR_THEME_META, theme) ? theme : 'dark';
     }
     function getColorTheme() {
       try {
@@ -26484,58 +26948,36 @@
     }
     function colorThemeLabel(theme) {
       const t = normalizeColorTheme(theme);
-      if (t === 'light') return 'ライト';
-      if (t === 'soft') return '目にやさしい';
-      if (t === 'soft-light') return '目にやさしい（白）';
-      return 'ダーク';
+      return COLOR_THEME_META[t].label;
     }
     function updateColorThemeUI(theme) {
       const t = normalizeColorTheme(theme);
+      const info = COLOR_THEME_META[t];
       const status = document.getElementById('color-theme-status');
       if (status) {
-        status.textContent = colorThemeLabel(t);
-        status.className = (t === 'light' || t === 'soft-light')
-          ? 'text-[11px] text-amber-800 font-bold'
-          : (t === 'soft' ? 'text-[11px] text-amber-300 font-bold' : 'text-[11px] text-cyan-300 font-bold');
-        if (t === 'light') status.className = 'text-[11px] text-cyan-600 font-bold';
+        status.textContent = info.label;
+        status.className = info.statusClass;
       }
-      const darkBtn = document.getElementById('theme-btn-dark');
-      const lightBtn = document.getElementById('theme-btn-light');
-      const softBtn = document.getElementById('theme-btn-soft');
-      const softLightBtn = document.getElementById('theme-btn-soft-light');
-      if (darkBtn) {
-        darkBtn.classList.toggle('is-active', t === 'dark');
-        darkBtn.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
-      }
-      if (lightBtn) {
-        lightBtn.classList.toggle('is-active', t === 'light');
-        lightBtn.setAttribute('aria-pressed', t === 'light' ? 'true' : 'false');
-      }
-      if (softBtn) {
-        softBtn.classList.toggle('is-active', t === 'soft');
-        softBtn.setAttribute('aria-pressed', t === 'soft' ? 'true' : 'false');
-      }
-      if (softLightBtn) {
-        softLightBtn.classList.toggle('is-active', t === 'soft-light');
-        softLightBtn.setAttribute('aria-pressed', t === 'soft-light' ? 'true' : 'false');
+      for (const id of COLOR_THEME_IDS) {
+        const btn = document.getElementById('theme-btn-' + id);
+        if (!btn) continue;
+        const active = t === id;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       }
     }
     function applyColorTheme(theme) {
       const t = normalizeColorTheme(theme);
-      document.documentElement.classList.toggle('theme-light', t === 'light');
-      document.documentElement.classList.toggle('theme-dark', t === 'dark');
-      document.documentElement.classList.toggle('theme-soft', t === 'soft');
-      document.documentElement.classList.toggle('theme-soft-light', t === 'soft-light');
+      const info = COLOR_THEME_META[t];
+      for (const id of COLOR_THEME_IDS) {
+        document.documentElement.classList.toggle('theme-' + id, t === id);
+      }
       document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.themeTone = info.tone;
       const meta = document.getElementById('meta-theme-color')
         || document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute(
-          'content',
-          t === 'light' ? '#e8eef5'
-            : (t === 'soft' ? '#17130f'
-              : (t === 'soft-light' ? '#f7f3ec' : '#030509'))
-        );
+        meta.setAttribute('content', info.metaColor);
       }
       updateColorThemeUI(t);
       const supModeEl = document.getElementById('supplement-mode');
@@ -26543,6 +26985,13 @@
       const hasChart = typeof suppleChartInstance !== 'undefined' && !!suppleChartInstance;
       if ((supActive || hasChart) && typeof renderSuppleChart === 'function' && document.getElementById('suppleIntakeChart')) {
         try { renderSuppleChart(); } catch (_) { }
+      }
+      const sleepModeEl = document.getElementById('sleep-mode');
+      const sleepActive = !!(sleepModeEl && sleepModeEl.classList.contains('active'));
+      const sleepCanvas = document.getElementById('sleepMainChart');
+      const hasSleepChart = !!(sleepCanvas && typeof Chart !== 'undefined' && typeof Chart.getChart === 'function' && Chart.getChart(sleepCanvas));
+      if ((sleepActive || hasSleepChart) && typeof renderSleepCharts === 'function' && sleepCanvas) {
+        try { renderSleepCharts(); } catch (_) { }
       }
     }
     function setColorTheme(theme) {
@@ -26692,7 +27141,7 @@
 
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
-    const MAIN_TAB_IDS = ['fortune-mode', 'abstinence-mode', 'supplement-mode', 'qr-mode', 'settings-mode'];
+    const MAIN_TAB_IDS = ['fortune-mode', 'abstinence-mode', 'supplement-mode', 'sleep-mode', 'qr-mode', 'settings-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -32461,17 +32910,20 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (_destMain === 'supplement-mode') {
+          if (_destMain === 'supplement-mode' || _destMain === 'sleep-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
           }
         }
+        if (_destMain !== 'sleep-mode' && typeof closeSleepAllModals === 'function') {
+          closeSleepAllModals();
+        }
         if (_destMain !== 'supplement-mode') {
           if (typeof closeSuppleAllModals === 'function') {
             closeSuppleAllModals();
           } else {
-            ['modal-supple-intake', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-stock', 'modal-supple-stock-adjust', 'modal-supple-intake-confirm'].forEach(id => {
+            ['modal-supple-intake', 'modal-supple-meal', 'modal-supple-master', 'modal-supple-scanner', 'modal-supple-stock', 'modal-supple-stock-adjust', 'modal-supple-intake-confirm'].forEach(id => {
               const el = document.getElementById(id);
               if (el) {
                 el.classList.add('hidden');
@@ -32501,6 +32953,9 @@
       if (targetTab !== 'input-mode' && typeof closeCaptureOverlay === 'function') {
         closeCaptureOverlay({ force: true });
       }
+      if (targetTab !== 'blocks-mode' && typeof saveCheckBlocksScrollTop === 'function') {
+        saveCheckBlocksScrollTop();
+      }
       if (targetTab !== 'blocks-mode' && typeof closeCheckBlockExpand === 'function') {
         closeCheckBlockExpand({ silent: true });
       }
@@ -32529,6 +32984,20 @@
         if (mainEl) mainEl.classList.add('active');
         showMemoSubNav(false);
         document.body.classList.toggle('fortune-tab-active', mainTab === 'fortune-mode');
+      }
+      document.querySelectorAll('#app-bottom-nav [id^="tab-"]').forEach(el => {
+        el.classList.remove('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]', 'is-active');
+        el.removeAttribute('aria-current');
+        el.classList.add('text-cyan-900/60');
+      });
+      const navId = mainTab === 'memo-mode' ? 'tab-memo-mode' : 'tab-' + mainTab;
+      const activeTab = document.getElementById(navId);
+      if (activeTab) {
+        activeTab.classList.remove('text-cyan-900/60');
+        activeTab.classList.add('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]', 'is-active');
+        activeTab.setAttribute('aria-current', 'page');
+      }
+      if (mainTab !== 'memo-mode') {
         if (mainTab === 'settings-mode' || mainTab === 'fortune-mode' || mainTab === 'abstinence-mode') {
           loadSettings();
         }
@@ -32546,23 +33015,27 @@
         }
 
 
-        // サプリタブ時はくるくるボタン（同期ボタン）を非表示
+        // サプリ・睡眠タブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'supplement-mode') {
+          if (mainTab === 'supplement-mode' || mainTab === 'sleep-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
           }
         }
         // サプリFABの表示制御
-        if (typeof syncSuppleFabVisibility === 'function') {
-          syncSuppleFabVisibility();
-        } else {
-          const _sFab = document.getElementById('supple-fab-add');
-          if (_sFab) {
-            _sFab.style.setProperty('display', mainTab === 'supplement-mode' ? 'flex' : 'none', 'important');
+        try {
+          if (typeof syncSuppleFabVisibility === 'function') {
+            syncSuppleFabVisibility();
+          } else {
+            const _sFab = document.getElementById('supple-fab-add');
+            if (_sFab) {
+              _sFab.style.setProperty('display', mainTab === 'supplement-mode' ? 'flex' : 'none', 'important');
+            }
           }
+        } catch (e) {
+          console.error('supplement fab sync failed', e);
         }
         // サプリタブ以外に移動したときはサプリモーダルをすべて閉じる
         if (mainTab !== 'supplement-mode') {
@@ -32575,23 +33048,29 @@
           }
         }
         if (mainTab === 'supplement-mode') {
-          if (typeof initSupplementTab === 'function') initSupplementTab();
+          try {
+            if (typeof initSupplementTab === 'function') initSupplementTab();
+          } catch (e) {
+            console.error('supplement tab init failed', e);
+          }
           const sm = document.getElementById('supplement-mode');
           if (sm) sm.scrollTop = 0;
+        }
+        if (mainTab !== 'sleep-mode') {
+          if (typeof closeSleepAllModals === 'function') closeSleepAllModals();
+        }
+        if (mainTab === 'sleep-mode') {
+          try {
+            if (typeof initSleepTab === 'function') initSleepTab();
+          } catch (e) {
+            console.error('sleep tab init failed', e);
+          }
+          const slm = document.getElementById('sleep-mode');
+          if (slm) slm.scrollTop = 0;
         }
         if (mainTab === 'qr-mode') {
           if (typeof startQrScanner === 'function') startQrScanner();
         }
-      }
-      document.querySelectorAll('#app-bottom-nav [id^="tab-"]').forEach(el => {
-        el.classList.remove('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]');
-        el.classList.add('text-cyan-900/60');
-      });
-      const navId = mainTab === 'memo-mode' ? 'tab-memo-mode' : 'tab-' + mainTab;
-      const activeTab = document.getElementById(navId);
-      if (activeTab) {
-        activeTab.classList.remove('text-cyan-900/60');
-        activeTab.classList.add('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]');
       }
       window.scrollTo(0, 0);
       if (targetTab === 'search-mode') {
@@ -32608,6 +33087,9 @@
       }
       if (targetTab === 'favorites-mode') {
         renderFavoritesList();
+      }
+      if (targetTab === 'blocks-mode' && typeof restoreCheckBlocksScrollTop === 'function') {
+        restoreCheckBlocksScrollTop();
       }
       if (targetTab === 'gantt-mode' && typeof initGanttMode === 'function') {
         initGanttMode({ deferCloudSync: !!(options && options.isBoot) });
@@ -32690,6 +33172,11 @@
         if (typeof closeSuppleIntakeModal === 'function') closeSuppleIntakeModal();
         return true;
       }
+      const sml = document.getElementById('modal-supple-meal');
+      if (sml && !sml.classList.contains('hidden') && sml.style.display !== 'none') {
+        if (typeof closeMealModal === 'function') closeMealModal();
+        return true;
+      }
       if (isModalOpenById('input-dup-modal') && typeof closeInputDupModal === 'function') {
         closeInputDupModal();
         return true;
@@ -32765,6 +33252,8 @@
       // サプリモーダルが開いている場合はトップレイヤーとして処理
       const sim = document.getElementById('modal-supple-intake');
       if (sim && !sim.classList.contains('hidden') && sim.style.display !== 'none') return true;
+      const sml = document.getElementById('modal-supple-meal');
+      if (sml && !sml.classList.contains('hidden') && sml.style.display !== 'none') return true;
       const smm = document.getElementById('modal-supple-master');
       if (smm && !smm.classList.contains('hidden') && smm.style.display !== 'none') return true;
       const scm = document.getElementById('modal-supple-scanner');
@@ -32948,23 +33437,39 @@
     }
     function renderDirectFolderOptions(selectedFolder = '') {
       const folderSelect = document.getElementById('direct-folder');
-      folderSelect.innerHTML = '<option value="">未選択 (INBOXへ)</option>';
+      if (!folderSelect) return;
+      folderSelect.innerHTML = '';
+      const appendOpt = (val, label) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        folderSelect.appendChild(opt);
+      };
+      appendOpt('', '未選択 (INBOXへ)');
       sortNames(Object.keys(configData)).forEach(folder => {
-        folderSelect.innerHTML += `<option value="${folder}">${folder}</option>`;
+        appendOpt(folder, folder);
       });
-      folderSelect.innerHTML += '<option value="_new_">➕ 新規フォルダを作成...</option>';
+      appendOpt('_new_', '➕ 新規フォルダを作成...');
       if (Object.prototype.hasOwnProperty.call(configData, selectedFolder)) {
         folderSelect.value = selectedFolder;
       }
     }
     function renderDirectFileOptions(folder, selectedFile = '') {
       const fileSelect = document.getElementById('direct-file');
-      fileSelect.innerHTML = '<option value="">未選択</option>';
+      if (!fileSelect) return;
+      fileSelect.innerHTML = '';
+      const appendOpt = (val, label) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        fileSelect.appendChild(opt);
+      };
+      appendOpt('', '未選択');
       if (folder && configData[folder]) {
         sortNames(configData[folder]).forEach(file => {
-          fileSelect.innerHTML += `<option value="${file}">${file}</option>`;
+          appendOpt(file, file);
         });
-        fileSelect.innerHTML += '<option value="_new_">➕ 新規ファイルを作成...</option>';
+        appendOpt('_new_', '➕ 新規ファイルを作成...');
         if (configData[folder].includes(selectedFile)) {
           fileSelect.value = selectedFile;
         }
@@ -33222,9 +33727,13 @@
       const ta = document.getElementById('input-content');
       if (!ta || ta.dataset.compWatch === '1') return;
       ta.dataset.compWatch = '1';
-      ta.addEventListener('compositionstart', () => { inputContentComposing = true; });
+      ta.addEventListener('compositionstart', () => {
+        inputContentComposing = true;
+        if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      });
       ta.addEventListener('compositionend', () => {
         inputContentComposing = false;
+        if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
         if (!pendingInputHistoryReplace && typeof applyDeferredCloudLiveInputDraft === 'function') {
           if (applyDeferredCloudLiveInputDraft()) return;
         }
@@ -33275,11 +33784,15 @@
 
       const forceEmpty = () => {
         if (token !== inboxInputClearToken) return;
+        inputContentComposing = false;
         if (ta.value !== '') ta.value = '';
-        try { ta.setSelectionRange(0, 0); } catch (_) { }
+        if (document.activeElement === ta) {
+          try { ta.setSelectionRange(0, 0); } catch (_) { }
+        }
         if (typeof clearDumpComposeImages === 'function' && dumpComposeImages && dumpComposeImages.length) {
           clearDumpComposeImages({ skipDraftSync: true });
         }
+        if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       };
 
       const looksLikeDumpedEcho = (value) => {
@@ -33328,6 +33841,21 @@
         }
         setTimeout(forceEmpty, 0);
         setTimeout(scrub, 60);
+      } else {
+        ta.scrollTop = 0;
+        try { ta.blur(); } catch (_) { }
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement && typeof active.blur === 'function') {
+          try { active.blur(); } catch (_) { }
+        }
+        if (window.scrollX || window.scrollY) {
+          try { window.scrollTo(0, 0); } catch (_) { }
+        }
+        const restoreHomeLayout = () => {
+          if (typeof syncCaptureOverlayViewport === 'function') syncCaptureOverlayViewport();
+        };
+        restoreHomeLayout();
+        [80, 260, 500].forEach((ms) => setTimeout(restoreHomeLayout, ms));
       }
     }
 
@@ -33513,7 +34041,9 @@
     function searchKeywordForDump(content) {
       const key = dumpContentKey(content);
       if (!key) return '';
-      const line = key.split('\n').map((s) => s.trim()).find((s) => s.length >= 8);
+      const lines = key.split('\n').map((s) => s.trim()).filter(Boolean);
+      const line = lines.find((s) => s.length >= 8)
+        || lines.reduce((best, s) => (s.length > best.length ? s : best), '');
       const src = line || key.replace(/\s+/g, ' ').trim();
       return src.slice(0, 80);
     }
@@ -33712,7 +34242,7 @@
       if (dumpContentEquals(newContent, oldContent) && !destChanged) {
         if (textarea) {
           textarea.value = '';
-          clearInboxInputAfterDump(textarea, newContent, { focus: true });
+          clearInboxInputAfterDump(textarea, newContent, { focus: false });
         }
         enterNewInputModeAfterHistoryEdit({ releaseLocks: true });
         void resetDirectDestUiForNewInput();
@@ -33732,7 +34262,7 @@
 
       const prevInput = textarea ? textarea.value : '';
       textarea.value = '';
-      clearInboxInputAfterDump(textarea, newContent, { focus: true });
+      clearInboxInputAfterDump(textarea, newContent, { focus: false });
       if (typeof textUndoRemember === 'function') textUndoRemember(textarea, prevInput);
       pauseInputHistoryCloudSync();
       let cloudPauseHeld = true;
@@ -33744,10 +34274,6 @@
       try {
         // 編集枠をすぐ消すため、先に編集モードを解除してから楽観更新を描画する
         enterNewInputModeAfterHistoryEdit({ releaseLocks: true });
-        if (inputHistoryLaneFilter) {
-          inputHistoryLaneFilter = laneDest.lane;
-          paintDumpLaneCurrent();
-        }
         applyOptimisticInputHistoryReplace(
           pendingReplace,
           newContent,
@@ -33756,7 +34282,7 @@
           effectiveDestFile
         );
         void resetDirectDestUiForNewInput();
-        // clearInboxInputAfterDump 側で focus + 再クリア済み
+        // clearInboxInputAfterDump 側で blur + 再クリア済み
 
         const replaceJob = {
           id: makePendingWriteId(),
@@ -33820,6 +34346,9 @@
           });
         }
         replaceJob.historyId = lastHistoryId;
+        if (lastHistoryId && typeof pendingReplaceHistoryIds !== 'undefined') {
+          pendingReplaceHistoryIds.add(lastHistoryId);
+        }
         if (status) {
           const photoExtraMs = imagesToUpload.length * 4500;
           addSyncGaugeJob(status, {
@@ -33838,6 +34367,7 @@
           pendingWriteRunningIds.add(replaceJob.id);
           try {
             if (lastHistoryId && cancelledDumpHistoryIds.has(lastHistoryId)) {
+              if (typeof cancelledDumpHandledIds !== 'undefined') cancelledDumpHandledIds.add(lastHistoryId);
               removePendingInboxWrite(replaceJob.id);
               dropSyncGaugeByHistory(lastHistoryId);
               return;
@@ -33890,6 +34420,7 @@
               }
             }
             if (lastHistoryId && cancelledDumpHistoryIds.has(lastHistoryId)) {
+              if (typeof cancelledDumpHandledIds !== 'undefined') cancelledDumpHandledIds.add(lastHistoryId);
               removePendingInboxWrite(replaceJob.id);
               dropSyncGaugeByHistory(lastHistoryId);
               return;
@@ -33897,7 +34428,10 @@
             const replaceResult = await executeHistoryReplaceJob(replaceJob);
             removePendingInboxWrite(replaceJob.id);
             if (replaceResult && replaceResult.cancelled) {
-              if (lastHistoryId) dropSyncGaugeByHistory(lastHistoryId);
+              if (lastHistoryId) {
+                if (typeof cancelledDumpHandledIds !== 'undefined') cancelledDumpHandledIds.add(lastHistoryId);
+                dropSyncGaugeByHistory(lastHistoryId);
+              }
               return;
             }
             if (lastHistoryId && cancelledDumpHistoryIds.has(lastHistoryId)) {
@@ -33905,10 +34439,26 @@
               if (lastHistoryId) dropSyncGaugeByHistory(lastHistoryId);
               try {
                 await reverseHistoryReplaceOnServer(replaceJob);
+                if (typeof cancelledDumpHandledIds !== 'undefined') cancelledDumpHandledIds.add(lastHistoryId);
               } catch (e) {
                 console.warn('reverse cancelled history replace', e);
               }
               return;
+            }
+            if (lastHistoryId && typeof patchLoggedOperationPayload === 'function') {
+              const savedMatch = replaceResult && replaceResult.savedMatch;
+              const resolvedId = (savedMatch && savedMatch.id && !isTempId(savedMatch.id))
+                ? String(savedMatch.id)
+                : (replaceJob.preResolvedDumpId || (pendingReplace && pendingReplace.dumpId) || '');
+              const resolvedInbox = savedMatch && savedMatch.isInbox != null
+                ? !!savedMatch.isInbox
+                : (replaceJob.preResolvedDumpIsInbox != null ? !!replaceJob.preResolvedDumpIsInbox : effectiveIsInboxDest);
+              patchLoggedOperationPayload(lastHistoryId, {
+                dumpId: resolvedId && !isTempId(resolvedId) ? resolvedId : '',
+                dumpIsInbox: resolvedInbox,
+                newContent: replaceJob.newContent,
+                content: replaceJob.newContent
+              });
             }
             if (lastHistoryId) markHistoryOpApplied(lastHistoryId);
             if (status) {
@@ -33918,11 +34468,11 @@
                 'text-base mt-2 text-center font-bold text-emerald-400',
                 replaceJob.id
               );
-              setTimeout(() => {
-                if (status.textContent.includes('保存') || status.textContent.includes('移し')) status.textContent = '';
-              }, 3000);
             }
           } finally {
+            if (lastHistoryId && typeof pendingReplaceHistoryIds !== 'undefined') {
+              pendingReplaceHistoryIds.delete(lastHistoryId);
+            }
             pendingWriteRunningIds.delete(replaceJob.id);
             clearPendingWriteQueued(replaceJob.id);
             const cancelled = !!(lastHistoryId && cancelledDumpHistoryIds.has(lastHistoryId));
@@ -34247,14 +34797,15 @@
       if (knownDumpId) {
         const byId = await updateDumpByKnownId(knownDumpId, newContent, knownIsInbox);
         if (byId.success) {
+          const actualIsInbox = byId.isInbox != null ? !!byId.isInbox : knownIsInbox;
           const match = {
             id: knownDumpId,
             content: newContent,
-            folder: isInboxDest ? 'INBOX' : destFolder,
-            file: isInboxDest ? '未整理' : destFile,
-            isInbox: byId.isInbox != null ? byId.isInbox : isInboxDest
+            folder: actualIsInbox ? 'INBOX' : origFolder,
+            file: actualIsInbox ? '未整理' : origFile,
+            isInbox: actualIsInbox
           };
-          if (!destSame) {
+          if (!destSame || actualIsInbox !== isInboxDest) {
             await moveDumpMatchToDest(match, destFolder, destFile, isInboxDest);
           }
           patchStoredDumpById(knownDumpId, {
@@ -34360,9 +34911,10 @@
         updatedInPlace = true;
         keptId = String(hit.id);
         match = hit;
-        if (!destSame) {
+        if (!destSame || resolvedIsInbox !== isInboxDest) {
           await moveDumpMatchToDest({
             ...hit,
+            content: newContent,
             isInbox: resolvedIsInbox
           }, destFolder, destFile, isInboxDest);
         }
@@ -34735,13 +35287,31 @@
     const DUMP_LANE_LABEL_KEY = 'dump_lane_labels_v1';
     const DUMP_EXTRA_LANES_KEY = 'dump_extra_lanes_v1';
     const DUMP_LANES_UPDATED_AT_KEY = 'dump_extra_lanes_updated_at';
+    const DUMP_EXTRA_LANES_STATE_KEY = 'dump_extra_lanes_state_v2';
+    const DUMP_LANE_PENDING_RENAMES_KEY = 'dump_lane_pending_renames_v1';
+    const DUMP_LANE_PENDING_DELETES_KEY = 'dump_lane_pending_deletes_v1';
     const DUMP_LANES_CLOUD_FOLDER = '__SYSTEM__';
     const DUMP_LANES_CLOUD_FILE = 'dump_lanes';
     const DUMP_LANE_LABEL_DEFAULT = { inbox: 'INBOX', todo: 'やることリスト', log: 'ログ' };
     const DUMP_LANE_LABEL_SHORT = { inbox: 'INBOX', todo: 'やること', log: 'ログ' };
     const DUMP_LANE_LABEL_MAX = 16;
     const DUMP_EXTRA_LANE_MAX = 6;
+    const DUMP_LANE_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+    const DUMP_LANE_TOMBSTONE_MAX = 64;
+    const DUMP_LANE_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000];
+    const DUMP_BUILTIN_LANE_KEYS = ['inbox', 'todo', 'log'];
     const DUMP_EXTRA_LANE_TONES = ['emerald', 'rose', 'sky', 'lime', 'orange', 'teal'];
+    const DUMP_LANE_TONE_SWATCH = {
+      inbox: '#22d3ee',
+      todo: '#f59e0b',
+      log: '#a78bfa',
+      emerald: '#10b981',
+      rose: '#f43f5e',
+      sky: '#0ea5e9',
+      lime: '#84cc16',
+      orange: '#f97316',
+      teal: '#14b8a6'
+    };
     const DUMP_LANE_BUILTIN_CLASS = {
       inbox: 'dump-lane-btn bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(34,211,238,0.28)] border border-cyan-400/20',
       todo: 'dump-lane-btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm shadow-[0_0_16px_rgba(251,191,36,0.22)] border border-amber-300/25',
@@ -34749,6 +35319,10 @@
     };
     let dumpLaneCustomLabels = {};
     let dumpExtraLanes = [];
+    let dumpLanesDeletedMap = {};
+    let dumpLaneOrder = [];
+    let dumpLaneOrderUpdatedAt = '1970-01-01T00:00:00.000Z';
+    let dumpLanesInlineEditId = '';
 
     function dumpExtraLaneKey(id) {
       return 'x_' + id;
@@ -34774,85 +35348,490 @@
       return 'inbox';
     }
 
-    function sanitizeDumpExtraLaneList(raw) {
+    function sanitizeDumpExtraLaneName(name) {
+      let s = String(name || '');
+      if (typeof s.normalize === 'function') {
+        try { s = s.normalize('NFC'); } catch (_) { }
+      }
+      s = s
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return Array.from(s).slice(0, DUMP_LANE_LABEL_MAX).join('');
+    }
+
+    function canonicalDumpLaneNameKey(name) {
+      const s = sanitizeDumpExtraLaneName(name);
+      const norm = typeof s.normalize === 'function'
+        ? (() => { try { return s.normalize('NFKC'); } catch (_) { return s; } })()
+        : s;
+      return norm.toLowerCase();
+    }
+
+    function isReservedDumpExtraLaneName(name) {
+      const clean = sanitizeDumpExtraLaneName(name);
+      if (!clean) return true;
+      if (/[<>]/.test(clean)) return true;
+      if (clean.indexOf('📥') === 0 || clean.indexOf('🗑️') === 0 || clean.indexOf('__') === 0) return true;
+      if (clean.indexOf('ゴミ箱') >= 0) return true;
+      const canon = canonicalDumpLaneNameKey(clean);
+      return canon === 'inbox'
+        || canon === 'やることリスト'
+        || canon === 'ログ'
+        || canon === '__system__'
+        || canon === '未整理'
+        || canon === '削除履歴';
+    }
+
+    function normalizeDumpLaneIso(value, fallbackIso) {
+      const ms = new Date(value || 0).getTime();
+      if (Number.isFinite(ms) && ms > 0) return new Date(ms).toISOString();
+      const fb = new Date(fallbackIso || 0).getTime();
+      if (Number.isFinite(fb) && fb > 0) return new Date(fb).toISOString();
+      return '1970-01-01T00:00:00.000Z';
+    }
+
+    function pickNextDumpExtraLaneTone(lanes) {
+      const list = Array.isArray(lanes) ? lanes : dumpExtraLanes;
+      const used = new Set(
+        list.map((item) => item && item.tone).filter((t) => DUMP_EXTRA_LANE_TONES.includes(t))
+      );
+      const free = DUMP_EXTRA_LANE_TONES.find((t) => !used.has(t));
+      return free || DUMP_EXTRA_LANE_TONES[list.length % DUMP_EXTRA_LANE_TONES.length];
+    }
+
+    function sanitizeDumpExtraLaneList(raw, fallbackIso) {
       if (!Array.isArray(raw)) return [];
       const seen = new Set();
       const out = [];
-      raw.forEach((item) => {
+      const baseIso = normalizeDumpLaneIso(fallbackIso, '1970-01-01T00:00:00.000Z');
+      raw.forEach((item, idx) => {
         if (!item || out.length >= DUMP_EXTRA_LANE_MAX) return;
         const id = String(item.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
-        const name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
-        if (!id || !name || seen.has(id) || seen.has('n:' + name)) return;
-        if (name === 'INBOX' || name === 'やることリスト' || name === 'ログ' || name.indexOf('ゴミ箱') >= 0) return;
+        const name = sanitizeDumpExtraLaneName(item.name);
+        const canon = canonicalDumpLaneNameKey(name);
+        if (!id || !name || isReservedDumpExtraLaneName(name)) return;
+        if (seen.has(id) || seen.has('n:' + canon)) return;
         seen.add(id);
-        seen.add('n:' + name);
-        out.push({ id, name });
+        seen.add('n:' + canon);
+        const tone = DUMP_EXTRA_LANE_TONES.includes(item.tone)
+          ? item.tone
+          : DUMP_EXTRA_LANE_TONES[out.length % DUMP_EXTRA_LANE_TONES.length];
+        const createdAt = normalizeDumpLaneIso(item.createdAt || item.updatedAt, baseIso);
+        const updatedAt = normalizeDumpLaneIso(item.updatedAt || item.createdAt, createdAt);
+        const order = Number.isFinite(Number(item.order)) ? Number(item.order) : idx;
+        out.push({ id, name, tone, createdAt, updatedAt, order });
       });
       return out;
     }
 
-    function loadDumpExtraLanes() {
-      try {
-        return sanitizeDumpExtraLaneList(JSON.parse(localStorage.getItem(DUMP_EXTRA_LANES_KEY) || '[]'));
-      } catch (e) {
-        return [];
+    function sanitizeDumpLaneDeletedMap(raw, nowMs) {
+      const refNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+      const entries = [];
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        Object.keys(raw).forEach((rawId) => {
+          const id = String(rawId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+          const ms = new Date(raw[rawId] || 0).getTime();
+          if (!id || !Number.isFinite(ms) || ms <= 0) return;
+          if ((refNow - ms) > DUMP_LANE_TOMBSTONE_TTL_MS) return;
+          entries.push({ id, ms, iso: new Date(ms).toISOString() });
+        });
       }
+      entries.sort((a, b) => b.ms - a.ms || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
+      const out = {};
+      entries.slice(0, DUMP_LANE_TOMBSTONE_MAX).forEach((item) => {
+        out[item.id] = item.iso;
+      });
+      return out;
+    }
+
+    function defaultDumpLaneOrder(lanes) {
+      const extras = Array.isArray(lanes) ? lanes : dumpExtraLanes;
+      return DUMP_BUILTIN_LANE_KEYS.concat(extras.map((l) => dumpExtraLaneKey(l.id)));
+    }
+
+    function canonicalDefaultDumpLaneOrder(lanes) {
+      const extras = (Array.isArray(lanes) ? lanes : dumpExtraLanes).slice().sort((a, b) => {
+        const ca = new Date(a.createdAt || 0).getTime() || 0;
+        const cb = new Date(b.createdAt || 0).getTime() || 0;
+        if (ca !== cb) return ca - cb;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      return DUMP_BUILTIN_LANE_KEYS.concat(extras.map((l) => dumpExtraLaneKey(l.id)));
+    }
+
+    function sanitizeDumpLaneOrder(rawOrder, lanes) {
+      const validList = defaultDumpLaneOrder(lanes);
+      const validSet = new Set(validList);
+      const seen = new Set();
+      const out = [];
+      if (Array.isArray(rawOrder)) {
+        rawOrder.forEach((rawKey) => {
+          const key = String(rawKey || '');
+          if (!key || seen.has(key) || !validSet.has(key)) return;
+          seen.add(key);
+          out.push(key);
+        });
+      }
+      validList.forEach((key) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(key);
+      });
+      return out;
+    }
+
+    function alignExtraLanesToOrder(lanes, laneOrder) {
+      const list = Array.isArray(lanes) ? lanes : [];
+      const order = sanitizeDumpLaneOrder(laneOrder, list);
+      const posMap = new Map(order.map((k, i) => [k, i]));
+      return list.slice().sort((a, b) => {
+        const pa = posMap.has(dumpExtraLaneKey(a.id)) ? posMap.get(dumpExtraLaneKey(a.id)) : 999;
+        const pb = posMap.has(dumpExtraLaneKey(b.id)) ? posMap.get(dumpExtraLaneKey(b.id)) : 999;
+        return pa - pb;
+      }).map((lane, idx) => ({ ...lane, order: idx }));
+    }
+
+    function isDefaultDumpLaneOrder(order, lanes) {
+      const targetLanes = lanes !== undefined ? lanes : dumpExtraLanes;
+      const cur = sanitizeDumpLaneOrder(order !== undefined ? order : dumpLaneOrder, targetLanes);
+      const def = canonicalDefaultDumpLaneOrder(targetLanes);
+      if (cur.length !== def.length) return false;
+      for (let i = 0; i < cur.length; i++) {
+        if (cur[i] !== def[i]) return false;
+      }
+      return true;
     }
 
     let dumpLanesEditGen = 0;
     let dumpLanesDirty = false;
     let dumpLanesCloudTimer = 0;
+    let dumpLanesRetryTimer = 0;
+    let dumpLanesRetryAttempt = 0;
     let dumpLanesSyncPromise = null;
+    let dumpLanesResyncNeeded = false;
     let dumpLanesStoreReady = false;
+    let dumpLanesSyncStatus = 'idle';
+    let dumpLaneRenameFlushPromise = null;
+    let dumpLaneDeleteFlushPromise = null;
+    let dumpLanesInitialCloudSynced = false;
+    let dumpLaneInboxReconciledThisSession = false;
+    let dumpLaneInboxReconcilePromise = null;
+
+    function hasDumpAuthToken() {
+      if (window.dumpAuth && typeof window.dumpAuth.getAccessTokenSync === 'function') {
+        return !!window.dumpAuth.getAccessTokenSync();
+      }
+      return true;
+    }
 
     function dumpLanesLocalUpdatedAtMs() {
       const t = new Date(localStorage.getItem(DUMP_LANES_UPDATED_AT_KEY) || 0).getTime();
-      return Number.isFinite(t) ? t : 0;
+      return Number.isFinite(t) && t > 0 ? t : 0;
+    }
+
+    function loadDumpLanesLocalState() {
+      let stateUpdatedAt = dumpLanesLocalUpdatedAtMs();
+      const legacyIso = stateUpdatedAt ? new Date(stateUpdatedAt).toISOString() : '1970-01-01T00:00:00.000Z';
+      try {
+        const rawV2 = localStorage.getItem(DUMP_EXTRA_LANES_STATE_KEY);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          if (parsed && typeof parsed === 'object') {
+            const parsedMs = new Date(parsed.updatedAt || 0).getTime();
+            const updatedAtIso = Number.isFinite(parsedMs) && parsedMs > 0
+              ? new Date(parsedMs).toISOString()
+              : legacyIso;
+            const lanes = sanitizeDumpExtraLaneList(parsed.lanes, updatedAtIso);
+            const deleted = sanitizeDumpLaneDeletedMap(parsed.deleted);
+            const laneOrder = sanitizeDumpLaneOrder(parsed.laneOrder, lanes);
+            const orderUpdatedAt = normalizeDumpLaneIso(parsed.orderUpdatedAt, '1970-01-01T00:00:00.000Z');
+            return {
+              v: 2,
+              lanes,
+              deleted,
+              laneOrder,
+              orderUpdatedAt,
+              updatedAt: new Date(updatedAtIso).getTime(),
+              updatedAtIso,
+              dirty: !!parsed.dirty
+            };
+          }
+        }
+      } catch (_) { }
+      let legacyLanes = [];
+      try {
+        legacyLanes = sanitizeDumpExtraLaneList(JSON.parse(localStorage.getItem(DUMP_EXTRA_LANES_KEY) || '[]'), legacyIso);
+      } catch (_) {
+        legacyLanes = [];
+      }
+      return {
+        v: 2,
+        lanes: legacyLanes,
+        deleted: {},
+        laneOrder: defaultDumpLaneOrder(legacyLanes),
+        orderUpdatedAt: '1970-01-01T00:00:00.000Z',
+        updatedAt: stateUpdatedAt,
+        updatedAtIso: legacyIso,
+        dirty: false
+      };
+    }
+
+    function loadDumpExtraLanes() {
+      return loadDumpLanesLocalState().lanes;
+    }
+
+    function persistDumpLanesLocalState(opts) {
+      opts = opts || {};
+      const updatedAtIso = normalizeDumpLaneIso(opts.updatedAtIso, new Date().toISOString());
+      const dirty = opts.dirty !== undefined ? !!opts.dirty : !!dumpLanesDirty;
+      let lanes = sanitizeDumpExtraLaneList(dumpExtraLanes, updatedAtIso);
+      const deleted = sanitizeDumpLaneDeletedMap(dumpLanesDeletedMap);
+      const laneOrder = sanitizeDumpLaneOrder(opts.laneOrder !== undefined ? opts.laneOrder : dumpLaneOrder, lanes);
+      lanes = alignExtraLanesToOrder(lanes, laneOrder);
+      const orderUpdatedAt = normalizeDumpLaneIso(
+        opts.orderUpdatedAt !== undefined ? opts.orderUpdatedAt : dumpLaneOrderUpdatedAt,
+        '1970-01-01T00:00:00.000Z'
+      );
+      dumpExtraLanes = lanes;
+      dumpLanesDeletedMap = deleted;
+      dumpLaneOrder = laneOrder;
+      dumpLaneOrderUpdatedAt = orderUpdatedAt;
+      dumpLanesDirty = dirty;
+      const payload = {
+        v: 2,
+        updatedAt: updatedAtIso,
+        dirty,
+        lanes,
+        deleted,
+        laneOrder,
+        orderUpdatedAt
+      };
+      try {
+        localStorage.setItem(DUMP_EXTRA_LANES_STATE_KEY, JSON.stringify(payload));
+        localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(lanes));
+        localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, updatedAtIso);
+        return true;
+      } catch (e) {
+        console.warn('persistDumpLanesLocalState failed:', e);
+        setDumpExtraLaneFormStatus('端末ストレージの保存に失敗しました（クラウド同期を試行します）', 'error');
+        return false;
+      }
     }
 
     function saveDumpExtraLanes() {
       const now = new Date().toISOString();
-      try {
-        localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(dumpExtraLanes));
-        localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, now);
-      } catch (e) { }
       dumpLanesEditGen += 1;
-      dumpLanesDirty = true;
+      persistDumpLanesLocalState({ updatedAtIso: now, dirty: true });
+      dumpLanesSyncStatus = 'pending';
+      renderDumpExtraLanesSyncBadge();
       queueDumpLanesCloudSync();
     }
 
-    function applyDumpLanesFromCloud(lanes, updatedAtIso) {
-      dumpExtraLanes = sanitizeDumpExtraLaneList(lanes);
-      try {
-        localStorage.setItem(DUMP_EXTRA_LANES_KEY, JSON.stringify(dumpExtraLanes));
-        if (updatedAtIso) localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, updatedAtIso);
-      } catch (e) { }
-      dumpLanesDirty = false;
-      if (typeof refreshDumpLaneSurfaces === 'function') refreshDumpLaneSurfaces();
+    function applyDumpLanesFromCloud(lanes, updatedAtIso, opts) {
+      opts = opts || {};
+      const deleted = opts.deleted !== undefined ? opts.deleted : dumpLanesDeletedMap;
+      const keepDirty = opts.dirty !== undefined ? !!opts.dirty : false;
+      const sanitizedLanes = sanitizeDumpExtraLaneList(lanes, updatedAtIso);
+      const nextOrder = sanitizeDumpLaneOrder(
+        opts.laneOrder !== undefined ? opts.laneOrder : dumpLaneOrder,
+        sanitizedLanes
+      );
+      const nextOrderUpdatedAt = opts.orderUpdatedAt !== undefined
+        ? normalizeDumpLaneIso(opts.orderUpdatedAt, '1970-01-01T00:00:00.000Z')
+        : dumpLaneOrderUpdatedAt;
+      dumpExtraLanes = sanitizedLanes;
+      dumpLanesDeletedMap = sanitizeDumpLaneDeletedMap(deleted);
+      dumpLaneOrder = nextOrder;
+      dumpLaneOrderUpdatedAt = nextOrderUpdatedAt;
+      persistDumpLanesLocalState({
+        updatedAtIso,
+        dirty: keepDirty,
+        laneOrder: nextOrder,
+        orderUpdatedAt: nextOrderUpdatedAt
+      });
+      refreshDumpLaneSurfaces({ repaintLists: true });
     }
 
     function parseDumpLanesSnapshot(row) {
       if (!row || row.content == null) return null;
       try {
         const payload = JSON.parse(row.content);
-        const lanes = sanitizeDumpExtraLaneList(payload && payload.lanes);
-        const updatedAt = new Date(payload && payload.updatedAt).getTime();
-        if (!Number.isFinite(updatedAt)) return null;
+        if (!payload || typeof payload !== 'object') return null;
+        const updatedAt = new Date(payload.updatedAt).getTime();
+        if (!Number.isFinite(updatedAt) || updatedAt <= 0) return null;
+        const updatedAtIso = new Date(updatedAt).toISOString();
+        const lanes = sanitizeDumpExtraLaneList(payload.lanes, updatedAtIso);
+        const deleted = sanitizeDumpLaneDeletedMap(payload.deleted);
+        const hasExplicitOrder = Array.isArray(payload.laneOrder) && payload.laneOrder.length > 0;
+        const laneOrder = sanitizeDumpLaneOrder(payload.laneOrder, lanes);
+        const orderUpdatedAt = payload.orderUpdatedAt
+          ? normalizeDumpLaneIso(payload.orderUpdatedAt, '1970-01-01T00:00:00.000Z')
+          : (hasExplicitOrder ? updatedAtIso : '1970-01-01T00:00:00.000Z');
         return {
+          v: Number(payload.v) || 1,
           cloudId: row.id != null ? String(row.id) : '',
           lanes,
+          deleted,
+          laneOrder,
+          orderUpdatedAt,
           updatedAt,
-          updatedAtIso: new Date(updatedAt).toISOString()
+          updatedAtIso
         };
       } catch (e) {
         return null;
       }
     }
 
+    function dumpLaneStateSignature(state) {
+      const rawLanes = state && Array.isArray(state.lanes) ? state.lanes : [];
+      const lanes = rawLanes.map((l) => ({
+        id: l.id,
+        name: l.name,
+        tone: l.tone,
+        createdAt: l.createdAt,
+        updatedAt: l.updatedAt,
+        order: l.order
+      }));
+      const delObj = (state && state.deleted && typeof state.deleted === 'object') ? state.deleted : {};
+      const deleted = Object.keys(delObj).sort().map((k) => [k, delObj[k]]);
+      const laneOrder = sanitizeDumpLaneOrder(state && state.laneOrder, rawLanes);
+      return JSON.stringify({ lanes, deleted, laneOrder });
+    }
+
+    function mergeDumpLaneStates(localState, cloudState, nowMs) {
+      const refNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+      const localLanes = sanitizeDumpExtraLaneList(localState && localState.lanes, localState && localState.updatedAtIso);
+      const cloudLanes = cloudState ? sanitizeDumpExtraLaneList(cloudState.lanes, cloudState.updatedAtIso) : [];
+      const localDel = sanitizeDumpLaneDeletedMap(localState && localState.deleted, refNow);
+      const cloudDel = cloudState ? sanitizeDumpLaneDeletedMap(cloudState.deleted, refNow) : {};
+
+      const mergedDeleted = {};
+      const allDelIds = new Set([...Object.keys(localDel), ...Object.keys(cloudDel)]);
+      allDelIds.forEach((id) => {
+        const lMs = localDel[id] ? new Date(localDel[id]).getTime() : 0;
+        const cMs = cloudDel[id] ? new Date(cloudDel[id]).getTime() : 0;
+        const winMs = Math.max(lMs, cMs);
+        if (winMs > 0) mergedDeleted[id] = new Date(winMs).toISOString();
+      });
+
+      const localById = new Map(localLanes.map((l) => [l.id, l]));
+      const cloudById = new Map(cloudLanes.map((l) => [l.id, l]));
+      const allIds = new Set([...localById.keys(), ...cloudById.keys()]);
+      const candidates = [];
+
+      allIds.forEach((id) => {
+        const l = localById.get(id) || null;
+        const c = cloudById.get(id) || null;
+        let winner = null;
+        if (l && c) {
+          const lMs = new Date(l.updatedAt || l.createdAt || 0).getTime() || 0;
+          const cMs = new Date(c.updatedAt || c.createdAt || 0).getTime() || 0;
+          winner = cMs >= lMs ? { ...c } : { ...l };
+        } else {
+          winner = { ...(c || l) };
+        }
+        const winMs = new Date(winner.updatedAt || winner.createdAt || 0).getTime() || 0;
+        const delMs = mergedDeleted[id] ? new Date(mergedDeleted[id]).getTime() : 0;
+        if (delMs && delMs >= winMs) return;
+        if (delMs && winMs > delMs) delete mergedDeleted[id];
+        candidates.push(winner);
+      });
+
+      candidates.sort((a, b) => {
+        const oa = Number.isFinite(a.order) ? a.order : 0;
+        const ob = Number.isFinite(b.order) ? b.order : 0;
+        if (oa !== ob) return oa - ob;
+        const ca = new Date(a.createdAt || 0).getTime() || 0;
+        const cb = new Date(b.createdAt || 0).getTime() || 0;
+        if (ca !== cb) return ca - cb;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+
+      const byCanonName = new Map();
+      const deduped = [];
+      candidates.forEach((lane) => {
+        const canon = canonicalDumpLaneNameKey(lane.name);
+        if (!canon) return;
+        const existingIdx = byCanonName.get(canon);
+        if (existingIdx == null) {
+          byCanonName.set(canon, deduped.length);
+          deduped.push(lane);
+          return;
+        }
+        const prev = deduped[existingIdx];
+        const prevMs = new Date(prev.updatedAt || prev.createdAt || 0).getTime() || 0;
+        const curMs = new Date(lane.updatedAt || lane.createdAt || 0).getTime() || 0;
+        const replacePrev = curMs > prevMs || (curMs === prevMs && lane.id < prev.id);
+        if (replacePrev) {
+          deduped[existingIdx] = lane;
+        }
+      });
+
+      const localOrderMs = new Date((localState && localState.orderUpdatedAt) || 0).getTime() || 0;
+      const cloudOrderMs = new Date((cloudState && cloudState.orderUpdatedAt) || 0).getTime() || 0;
+      let winBaseOrder = [];
+      let winOrderMs = 0;
+      if (cloudState && cloudOrderMs > localOrderMs) {
+        winBaseOrder = cloudState.laneOrder;
+        winOrderMs = cloudOrderMs;
+      } else if (localOrderMs > 0) {
+        winBaseOrder = localState.laneOrder;
+        winOrderMs = localOrderMs;
+      } else if (cloudState && Array.isArray(cloudState.laneOrder) && cloudState.laneOrder.length) {
+        winBaseOrder = cloudState.laneOrder;
+        winOrderMs = cloudOrderMs;
+      } else if (localState && Array.isArray(localState.laneOrder) && localState.laneOrder.length) {
+        winBaseOrder = localState.laneOrder;
+        winOrderMs = localOrderMs;
+      }
+
+      const surviving = deduped.slice(0, DUMP_EXTRA_LANE_MAX);
+      const finalLaneOrder = sanitizeDumpLaneOrder(winBaseOrder, surviving);
+      const finalLanes = alignExtraLanesToOrder(surviving, finalLaneOrder);
+      const finalOrderUpdatedAt = winOrderMs > 0 ? new Date(winOrderMs).toISOString() : '1970-01-01T00:00:00.000Z';
+      const finalDeleted = sanitizeDumpLaneDeletedMap(mergedDeleted, refNow);
+      const localMs = (localState && localState.updatedAt) || 0;
+      const cloudMs = (cloudState && cloudState.updatedAt) || 0;
+      const mergedUpdatedAt = Math.max(localMs, cloudMs, refNow);
+      const mergedState = {
+        lanes: finalLanes,
+        deleted: finalDeleted,
+        laneOrder: finalLaneOrder,
+        orderUpdatedAt: finalOrderUpdatedAt,
+        updatedAt: mergedUpdatedAt,
+        updatedAtIso: new Date(mergedUpdatedAt).toISOString()
+      };
+      const localSig = dumpLaneStateSignature({
+        lanes: localLanes,
+        deleted: localDel,
+        laneOrder: sanitizeDumpLaneOrder(localState && localState.laneOrder, localLanes)
+      });
+      const cloudSig = cloudState
+        ? dumpLaneStateSignature({
+          lanes: cloudLanes,
+          deleted: cloudDel,
+          laneOrder: sanitizeDumpLaneOrder(cloudState.laneOrder, cloudLanes)
+        })
+        : '';
+      const mergedSig = dumpLaneStateSignature(mergedState);
+      return {
+        merged: mergedState,
+        changedLocal: mergedSig !== localSig,
+        changedCloud: !cloudState || Number(cloudState.v || 1) < 2 || mergedSig !== cloudSig
+      };
+    }
+
     async function ensureDumpLanesStore() {
-      if (dumpLanesStoreReady) return;
-      await callAPI('addConfigRecord', { folder: DUMP_LANES_CLOUD_FOLDER, file: DUMP_LANES_CLOUD_FILE }, { silent: true });
+      if (dumpLanesStoreReady) return true;
+      const res = await callAPI('addConfigRecord', { folder: DUMP_LANES_CLOUD_FOLDER, file: DUMP_LANES_CLOUD_FILE }, { silent: true });
+      if (isApiFailure(res)) {
+        throw new Error('dump_lanes_store_failed');
+      }
       dumpLanesStoreReady = true;
+      return true;
     }
 
     async function fetchCloudDumpLanes() {
@@ -34860,6 +35839,9 @@
         folder: DUMP_LANES_CLOUD_FOLDER,
         file: DUMP_LANES_CLOUD_FILE
       }, { silent: true });
+      if (items && !Array.isArray(items) && isApiFailure(items)) {
+        throw new Error('dump_lanes_fetch_failed');
+      }
       if (!Array.isArray(items) || !items.length) return null;
       const list = items.map(parseDumpLanesSnapshot).filter(Boolean)
         .sort((a, b) => b.updatedAt - a.updatedAt);
@@ -34868,56 +35850,608 @@
       return list[0];
     }
 
-    async function publishDumpLanes(prefetched) {
-      await ensureDumpLanesStore();
-      let localUpdatedAt = dumpLanesLocalUpdatedAtMs();
-      if (!localUpdatedAt) {
-        const nowIso = new Date().toISOString();
-        try { localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, nowIso); } catch (e) { }
-        localUpdatedAt = new Date(nowIso).getTime();
+    function clearDumpLanesRetryTimer() {
+      if (dumpLanesRetryTimer) {
+        clearTimeout(dumpLanesRetryTimer);
+        dumpLanesRetryTimer = 0;
       }
-      const existing = prefetched === undefined ? await fetchCloudDumpLanes() : prefetched;
-      if (existing && existing.updatedAt > localUpdatedAt && !dumpLanesDirty) {
-        applyDumpLanesFromCloud(existing.lanes, existing.updatedAtIso);
-        return;
+    }
+
+    function scheduleDumpLanesRetry() {
+      if (dumpLanesRetryTimer) return;
+      if (!hasDumpAuthToken()) return;
+      const delay = DUMP_LANE_RETRY_DELAYS_MS[Math.min(dumpLanesRetryAttempt, DUMP_LANE_RETRY_DELAYS_MS.length - 1)];
+      dumpLanesRetryAttempt = Math.min(dumpLanesRetryAttempt + 1, DUMP_LANE_RETRY_DELAYS_MS.length);
+      dumpLanesRetryTimer = setTimeout(() => {
+        dumpLanesRetryTimer = 0;
+        syncDumpLanes({ reason: 'retry' }).catch(() => { });
+      }, delay);
+    }
+
+    function renderDumpExtraLanesSyncBadge() {
+      const el = document.getElementById('dump-extra-lanes-sync-badge');
+      if (!el) return;
+      const pendingRenames = typeof hasPendingDumpLaneRenames === 'function' && hasPendingDumpLaneRenames();
+      const pendingDeletes = typeof hasPendingDumpLaneDeletes === 'function' && hasPendingDumpLaneDeletes();
+      let text = '同期済み';
+      let cls = 'text-emerald-300 border-emerald-700/50 bg-emerald-950/40';
+      if (dumpLanesSyncStatus === 'syncing') {
+        text = '同期中…';
+        cls = 'text-cyan-200 border-cyan-700/50 bg-cyan-950/40';
+      } else if (dumpLanesSyncStatus === 'error') {
+        text = '再同期待ち';
+        cls = 'text-rose-300 border-rose-700/60 bg-rose-950/50';
+      } else if (dumpLanesDirty || pendingRenames || pendingDeletes || dumpLanesSyncStatus === 'pending') {
+        text = '未同期あり';
+        cls = 'text-amber-300 border-amber-700/60 bg-amber-950/50';
       }
-      const updatedAt = new Date(Math.max(localUpdatedAt, Date.now())).toISOString();
-      try { localStorage.setItem(DUMP_LANES_UPDATED_AT_KEY, updatedAt); } catch (e) { }
-      const payload = JSON.stringify({ v: 1, updatedAt, lanes: dumpExtraLanes });
-      await upsertSystemSnapshotRecord({
-        cloudId: existing && existing.cloudId,
-        extraIds: existing && existing.extraIds,
+      el.textContent = text;
+      el.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border transition cursor-pointer ' + cls;
+    }
+
+    function loadPendingDumpLaneRenames() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DUMP_LANE_PENDING_RENAMES_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((item) => item && item.oldFolder && item.newFolder && item.oldFolder !== item.newFolder)
+          .map((item) => ({
+            oldFolder: String(item.oldFolder),
+            newFolder: String(item.newFolder),
+            createdAt: item.createdAt || new Date().toISOString()
+          }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function savePendingDumpLaneRenames(list) {
+      try {
+        localStorage.setItem(DUMP_LANE_PENDING_RENAMES_KEY, JSON.stringify(list || []));
+      } catch (e) {
+        console.warn('savePendingDumpLaneRenames failed:', e);
+      }
+      renderDumpExtraLanesSyncBadge();
+    }
+
+    function hasPendingDumpLaneRenames() {
+      return loadPendingDumpLaneRenames().length > 0;
+    }
+
+    function collapseDumpLaneRenameList(list, oldFolder, newFolder) {
+      const out = Array.isArray(list) ? list.map((j) => ({ ...j })) : [];
+      if (!oldFolder || !newFolder || oldFolder === newFolder) return out;
+      const existingIdx = out.findIndex((j) => j.newFolder === oldFolder);
+      if (existingIdx >= 0) {
+        if (out[existingIdx].oldFolder === newFolder) {
+          out.splice(existingIdx, 1);
+        } else {
+          out[existingIdx].newFolder = newFolder;
+          out[existingIdx].createdAt = new Date().toISOString();
+        }
+        return out;
+      }
+      out.push({ oldFolder, newFolder, createdAt: new Date().toISOString() });
+      return out;
+    }
+
+    function enqueueDumpLaneRename(oldFolder, newFolder) {
+      const next = collapseDumpLaneRenameList(loadPendingDumpLaneRenames(), oldFolder, newFolder);
+      savePendingDumpLaneRenames(next);
+      return next;
+    }
+
+    async function fallbackRenameDumpLaneFolderInCloud(oldFolder, newFolder, opts) {
+      const reqOpts = opts && opts.keepalive ? { silent: true, keepalive: true } : { silent: true };
+      const cfgRes = await callAPI('updateConfigRecord', {
+        oldFolder,
+        oldFile: '',
+        newFolder,
+        newFile: ''
+      }, reqOpts);
+      if (isApiFailure(cfgRes)) throw new Error('rename_config_failed');
+      await callAPI('addConfigRecord', { folder: newFolder, file: '未整理' }, reqOpts).catch(() => null);
+      const histItems = await callAPI('getFolderFileItems', {
         folder: DUMP_LANES_CLOUD_FOLDER,
-        file: DUMP_LANES_CLOUD_FILE,
-        content: payload
-      });
-      dumpLanesDirty = false;
+        file: 'input_history'
+      }, { silent: true });
+      if (Array.isArray(histItems)) {
+        const nowIso = new Date().toISOString();
+        for (const row of histItems) {
+          if (!row || !row.id || !row.content) continue;
+          let obj = null;
+          try { obj = JSON.parse(row.content); } catch (_) { obj = null; }
+          if (!obj || typeof obj !== 'object' || obj.deleted) continue;
+          const folder = String(obj.folder || '').replace(/^📥\s*/, '').trim();
+          if (folder !== oldFolder) continue;
+          const updated = JSON.stringify({ ...obj, folder: newFolder, updatedAt: nowIso });
+          const upd = await callAPI('updateDataRecord', { id: String(row.id), content: updated }, reqOpts);
+          if (isApiFailure(upd)) throw new Error('rename_history_row_failed');
+        }
+      }
     }
 
-    function queueDumpLanesCloudSync() {
-      if (dumpLanesCloudTimer) clearTimeout(dumpLanesCloudTimer);
-      dumpLanesCloudTimer = setTimeout(() => {
-        dumpLanesCloudTimer = 0;
-        publishDumpLanes().catch((err) => console.warn('dump lanes publish', err));
-      }, 400);
+    async function flushPendingDumpLaneRenames(opts) {
+      opts = opts || {};
+      if (!hasDumpAuthToken()) return false;
+      if (dumpLaneRenameFlushPromise) return dumpLaneRenameFlushPromise;
+      const initial = loadPendingDumpLaneRenames();
+      if (!initial.length) return true;
+      dumpLaneRenameFlushPromise = (async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          while (true) {
+            const queue = loadPendingDumpLaneRenames();
+            if (!queue.length) break;
+            const job = queue[0];
+            const res = await callAPI('renameDumpLaneFolder', {
+              oldFolder: job.oldFolder,
+              newFolder: job.newFolder
+            }, { silent: true, keepalive: !!opts.keepalive });
+            if (isApiFailure(res)) {
+              const msg = String((res && (res.error || res.message)) || '');
+              if (msg.indexOf('Unknown action') >= 0) {
+                await fallbackRenameDumpLaneFolderInCloud(job.oldFolder, job.newFolder, opts);
+              } else {
+                throw new Error(msg || 'rename_dump_lane_failed');
+              }
+            }
+            const latestQueue = loadPendingDumpLaneRenames();
+            const rest = latestQueue.filter((item, idx) => idx !== 0 || item.oldFolder !== job.oldFolder || item.newFolder !== job.newFolder);
+            savePendingDumpLaneRenames(rest);
+          }
+          if (typeof invalidateCloudInputHistoryCache === 'function') invalidateCloudInputHistoryCache();
+          if (typeof invalidateStoredItemsCache === 'function') invalidateStoredItemsCache();
+          return true;
+        } catch (err) {
+          console.warn('flushPendingDumpLaneRenames failed:', err);
+          return false;
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          dumpLaneRenameFlushPromise = null;
+          renderDumpExtraLanesSyncBadge();
+        }
+      })();
+      return dumpLaneRenameFlushPromise;
     }
 
-    async function syncDumpLanes() {
+    function loadPendingDumpLaneDeletes() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DUMP_LANE_PENDING_DELETES_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((item) => item && item.folder)
+          .map((item) => ({
+            folder: String(item.folder),
+            createdAt: item.createdAt || new Date().toISOString()
+          }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function savePendingDumpLaneDeletes(list) {
+      try {
+        localStorage.setItem(DUMP_LANE_PENDING_DELETES_KEY, JSON.stringify(list || []));
+      } catch (e) {
+        console.warn('savePendingDumpLaneDeletes failed:', e);
+      }
+      renderDumpExtraLanesSyncBadge();
+    }
+
+    function hasPendingDumpLaneDeletes() {
+      return loadPendingDumpLaneDeletes().length > 0;
+    }
+
+    function enqueueDumpLaneDelete(folder) {
+      const target = String(folder || '').replace(/^📥\s*/, '').trim();
+      if (!target) return [];
+      const cur = loadPendingDumpLaneDeletes();
+      if (!cur.some((item) => item.folder === target)) {
+        cur.push({ folder: target, createdAt: new Date().toISOString() });
+        savePendingDumpLaneDeletes(cur);
+      }
+      return cur;
+    }
+
+    function rewriteDumpExtraLaneToInbox(folderName) {
+      const target = String(folderName || '').replace(/^📥\s*/, '').trim();
+      if (!target) return [];
+      const now = new Date().toISOString();
+      const touched = [];
+      const seen = new Set();
+      const applyHistoryEntry = (entry) => {
+        if (!entry) return;
+        const folder = String(entry.folder || '').replace(/^📥\s*/, '').trim();
+        if (folder !== target) return;
+        entry.folder = 'INBOX';
+        entry.file = '未整理';
+        entry.dumpIsInbox = true;
+        entry.timestamp = now;
+        const mark = entry.id != null ? String(entry.id) : (typeof dumpContentKey === 'function' ? dumpContentKey(entry.content) : '');
+        if (mark && seen.has(mark)) return;
+        if (mark) seen.add(mark);
+        touched.push(entry);
+      };
+      try {
+        if (typeof getLocalInputHistory === 'function') getLocalInputHistory();
+        if (typeof localInputHistoryCache !== 'undefined' && Array.isArray(localInputHistoryCache)) {
+          localInputHistoryCache.forEach(applyHistoryEntry);
+          if (touched.length && typeof flushLocalInputHistoryCache === 'function') flushLocalInputHistoryCache();
+        }
+      } catch (err) {
+        console.warn('rewrite deleted extra lane history', err);
+      }
+      try {
+        if (typeof dumpedItemsStore !== 'undefined' && Array.isArray(dumpedItemsStore)) {
+          dumpedItemsStore.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === target) {
+              item.folder = '📥 INBOX';
+              item.file = '未整理';
+              item.isInbox = true;
+            }
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingDumpCache !== 'undefined' && Array.isArray(pendingDumpCache)) {
+          pendingDumpCache.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === target) {
+              item.folder = '📥 INBOX';
+              item.file = '未整理';
+              item.isInbox = true;
+            }
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof storedItemsCache === 'object' && storedItemsCache && Array.isArray(storedItemsCache.items)) {
+          storedItemsCache.items.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === target) {
+              item.folder = '📥 INBOX';
+              item.file = '未整理';
+              item.isInbox = true;
+            }
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof searchResults !== 'undefined' && Array.isArray(searchResults)) {
+          searchResults.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === target) {
+              item.folder = 'INBOX';
+              item.file = '未整理';
+              item.isInbox = true;
+            }
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingInputHistoryReplace !== 'undefined' && pendingInputHistoryReplace) {
+          const pf = String(pendingInputHistoryReplace.folder || '').replace(/^📥\s*/, '').trim();
+          if (pf === target) {
+            pendingInputHistoryReplace.folder = 'INBOX';
+            pendingInputHistoryReplace.file = '未整理';
+            pendingInputHistoryReplace.dumpIsInbox = true;
+          }
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingHistoryLaneMoves !== 'undefined' && pendingHistoryLaneMoves && typeof pendingHistoryLaneMoves.forEach === 'function') {
+          pendingHistoryLaneMoves.forEach((rec) => {
+            if (!rec) return;
+            if (String(rec.folder || '').replace(/^📥\s*/, '').trim() === target) {
+              rec.folder = 'INBOX';
+              rec.file = '未整理';
+              rec.dumpIsInbox = true;
+            }
+            if (rec.entry && String(rec.entry.folder || '').replace(/^📥\s*/, '').trim() === target) {
+              rec.entry.folder = 'INBOX';
+              rec.entry.file = '未整理';
+              rec.entry.dumpIsInbox = true;
+            }
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof configData === 'object' && configData && Object.prototype.hasOwnProperty.call(configData, target)) {
+          delete configData[target];
+        }
+      } catch (_) { }
+      try {
+        if (typeof getPendingInboxWrites === 'function' && typeof savePendingInboxWrites === 'function') {
+          const writes = getPendingInboxWrites();
+          let changed = false;
+          (writes || []).forEach((job) => {
+            if (!job) return;
+            const dest = String(job.destFolder || '').replace(/^📥\s*/, '').trim();
+            const direct = String(job.directFolder || '').replace(/^📥\s*/, '').trim();
+            if (dest === target || direct === target) {
+              job.destFolder = 'INBOX';
+              job.destFile = '未整理';
+              job.isInboxDest = true;
+              job.directFolder = '';
+              changed = true;
+            }
+            if (String(job.origFolder || '').replace(/^📥\s*/, '').trim() === target) {
+              job.origFolder = 'INBOX';
+              job.origFile = '未整理';
+              job.origInbox = true;
+              changed = true;
+            }
+          });
+          if (changed) savePendingInboxWrites(writes);
+        }
+      } catch (_) { }
+      return touched;
+    }
+
+    async function fallbackMoveDumpLaneFolderToInboxInCloud(folderName, opts) {
+      const reqOpts = opts && opts.keepalive ? { silent: true, keepalive: true } : { silent: true };
+      const files = new Set(['未整理']);
+      try {
+        const cfgList = await callAPI('getConfigList', {}, { silent: true });
+        if (Array.isArray(cfgList)) {
+          cfgList.forEach((row) => {
+            if (row && row.folder === folderName && row.file != null) files.add(String(row.file));
+          });
+        }
+      } catch (_) { }
+      const existingInboxKeys = new Set();
+      try {
+        const orgData = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+        if (orgData && Array.isArray(orgData.inbox)) {
+          orgData.inbox.forEach((row) => {
+            const k = typeof dumpContentKey === 'function' ? dumpContentKey(row && row.content) : String((row && row.content) || '').trim();
+            if (k) existingInboxKeys.add(k);
+          });
+        }
+      } catch (_) { }
+      const toMoveContents = [];
+      const dataIds = [];
+      for (const file of files) {
+        const rows = await callAPI('getFolderFileItems', { folder: folderName, file }, { silent: true });
+        if (Array.isArray(rows)) {
+          rows.forEach((row) => {
+            if (!row || row.id == null) return;
+            dataIds.push(String(row.id));
+            const raw = String(row.content || '');
+            const k = typeof dumpContentKey === 'function' ? dumpContentKey(raw) : raw.trim();
+            if (k && !existingInboxKeys.has(k)) {
+              existingInboxKeys.add(k);
+              toMoveContents.push(raw);
+            }
+          });
+        }
+        await callAPI('deleteConfigRecord', { folder: folderName, file }, reqOpts).catch(() => null);
+      }
+      if (toMoveContents.length) {
+        const addRes = await callAPI('addManyInbox', { contents: toMoveContents }, reqOpts);
+        if (isApiFailure(addRes)) throw new Error('fallback_move_inbox_add_failed');
+      }
+      if (dataIds.length) {
+        const delRes = await callAPI('deleteDataRecords', { ids: dataIds }, reqOpts);
+        if (isApiFailure(delRes)) throw new Error('fallback_move_inbox_del_failed');
+      }
+      const histItems = await callAPI('getFolderFileItems', {
+        folder: DUMP_LANES_CLOUD_FOLDER,
+        file: 'input_history'
+      }, { silent: true });
+      if (Array.isArray(histItems)) {
+        const nowIso = new Date().toISOString();
+        for (const row of histItems) {
+          if (!row || !row.id || !row.content) continue;
+          let obj = null;
+          try { obj = JSON.parse(row.content); } catch (_) { obj = null; }
+          if (!obj || typeof obj !== 'object' || obj.deleted) continue;
+          const folder = String(obj.folder || '').replace(/^📥\s*/, '').trim();
+          if (folder !== folderName) continue;
+          const updated = JSON.stringify({ ...obj, folder: 'INBOX', file: '未整理', updatedAt: nowIso });
+          const upd = await callAPI('updateDataRecord', { id: String(row.id), content: updated }, reqOpts);
+          if (isApiFailure(upd)) throw new Error('move_inbox_history_row_failed');
+        }
+      }
+    }
+
+    async function flushPendingDumpLaneDeletes(opts) {
+      opts = opts || {};
+      if (!hasDumpAuthToken()) return false;
+      if (dumpLaneDeleteFlushPromise) return dumpLaneDeleteFlushPromise;
+      const initial = loadPendingDumpLaneDeletes();
+      if (!initial.length) return true;
+      dumpLaneDeleteFlushPromise = (async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          while (true) {
+            const queue = loadPendingDumpLaneDeletes();
+            if (!queue.length) break;
+            const job = queue[0];
+            const res = await callAPI('moveDumpLaneFolderToInbox', {
+              folder: job.folder
+            }, { silent: true, keepalive: !!opts.keepalive });
+            if (isApiFailure(res)) {
+              const msg = String((res && (res.error || res.message)) || '');
+              if (msg.indexOf('Unknown action') >= 0) {
+                await fallbackMoveDumpLaneFolderToInboxInCloud(job.folder, opts);
+              } else {
+                throw new Error(msg || 'move_dump_lane_to_inbox_failed');
+              }
+            }
+            const latestQueue = loadPendingDumpLaneDeletes();
+            const rest = latestQueue.filter((item, idx) => idx !== 0 || item.folder !== job.folder);
+            savePendingDumpLaneDeletes(rest);
+          }
+          if (typeof invalidateCloudInputHistoryCache === 'function') invalidateCloudInputHistoryCache();
+          if (typeof invalidateStoredItemsCache === 'function') invalidateStoredItemsCache();
+          if (typeof updateBadge === 'function') updateBadge();
+          return true;
+        } catch (err) {
+          console.warn('flushPendingDumpLaneDeletes failed:', err);
+          return false;
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          dumpLaneDeleteFlushPromise = null;
+          renderDumpExtraLanesSyncBadge();
+        }
+      })();
+      return dumpLaneDeleteFlushPromise;
+    }
+
+    async function reconcileDumpLaneInboxDuplicatesIfNeeded() {
+      if (dumpLaneInboxReconciledThisSession || !hasDumpAuthToken()) return null;
+      if (dumpLaneInboxReconcilePromise) return dumpLaneInboxReconcilePromise;
+      if (typeof countPendingInboxWrites === 'function' && countPendingInboxWrites() > 0) return null;
+      if (hasPendingDumpLaneRenames() || hasPendingDumpLaneDeletes()) return null;
+      if (typeof pendingHistoryLaneMoves !== 'undefined' && pendingHistoryLaneMoves.size > 0) return null;
+      const folders = listDumpLaneSpecs()
+        .filter((s) => s && !s.isInbox && s.folder)
+        .map((s) => s.folder);
+      if (!folders.length) {
+        dumpLaneInboxReconciledThisSession = true;
+        return { success: true, movedCount: 0, dedupedCount: 0 };
+      }
+      dumpLaneInboxReconcilePromise = (async () => {
+        try {
+          const res = await callAPI('reconcileDumpLaneInboxDuplicates', { folders }, { silent: true });
+          const msg = String((res && (res.error || res.message)) || '');
+          if (msg.indexOf('Unknown action') >= 0) {
+            dumpLaneInboxReconciledThisSession = true;
+            return null;
+          }
+          if (isApiFailure(res)) return null;
+          dumpLaneInboxReconciledThisSession = true;
+          if ((res.movedCount || 0) > 0 || (res.dedupedCount || 0) > 0) {
+            if (typeof invalidateStoredItemsCache === 'function') invalidateStoredItemsCache();
+            if (typeof invalidateCloudInputHistoryCache === 'function') invalidateCloudInputHistoryCache();
+            if (typeof updateBadge === 'function') updateBadge();
+            if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
+              paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+            }
+            if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+            const searchMode = document.getElementById('search-mode');
+            if (searchMode && searchMode.classList.contains('active')
+              && currentSearchTabMode === 'search'
+              && typeof performSearch === 'function') {
+              performSearch({ silent: true });
+            }
+          }
+          return res;
+        } catch (err) {
+          console.warn('reconcileDumpLaneInboxDuplicatesIfNeeded failed:', err);
+          return null;
+        } finally {
+          dumpLaneInboxReconcilePromise = null;
+        }
+      })();
+      return dumpLaneInboxReconcilePromise;
+    }
+
+    async function syncDumpLanes(opts) {
+      opts = opts || {};
+      if (!hasDumpAuthToken()) return dumpExtraLanes;
       if (dumpLanesSyncPromise) {
+        dumpLanesResyncNeeded = true;
         try { await dumpLanesSyncPromise; } catch (_) { }
         return dumpExtraLanes;
       }
-      const startGen = dumpLanesEditGen;
+      clearDumpLanesRetryTimer();
+      dumpLanesSyncStatus = 'syncing';
+      renderDumpExtraLanesSyncBadge();
       dumpLanesSyncPromise = (async () => {
-        let cloud = null;
-        try { cloud = await fetchCloudDumpLanes(); } catch (_) { cloud = null; }
-        const editedDuringFetch = dumpLanesEditGen !== startGen;
-        const localUpdatedAt = dumpLanesLocalUpdatedAtMs();
-        if (cloud && cloud.updatedAt > localUpdatedAt && !editedDuringFetch && !dumpLanesDirty) {
-          applyDumpLanesFromCloud(cloud.lanes, cloud.updatedAtIso);
-        } else if (dumpLanesDirty || editedDuringFetch || (!cloud && dumpExtraLanes.length)) {
-          try { await publishDumpLanes(cloud); } catch (err) { console.warn('dump lanes publish', err); }
+        let hadError = false;
+        do {
+          dumpLanesResyncNeeded = false;
+          const startGen = dumpLanesEditGen;
+          try {
+            const renamedOk = await flushPendingDumpLaneRenames({ keepalive: !!opts.keepalive });
+            if (!renamedOk && hasPendingDumpLaneRenames()) {
+              hadError = true;
+            }
+            const deletedOk = await flushPendingDumpLaneDeletes({ keepalive: !!opts.keepalive });
+            if (!deletedOk && hasPendingDumpLaneDeletes()) {
+              hadError = true;
+            }
+            const cloud = await fetchCloudDumpLanes();
+            const currentLocal = {
+              lanes: dumpExtraLanes,
+              deleted: dumpLanesDeletedMap,
+              laneOrder: dumpLaneOrder,
+              orderUpdatedAt: dumpLaneOrderUpdatedAt,
+              updatedAt: dumpLanesLocalUpdatedAtMs(),
+              updatedAtIso: normalizeDumpLaneIso(localStorage.getItem(DUMP_LANES_UPDATED_AT_KEY), new Date().toISOString())
+            };
+            const { merged, changedLocal, changedCloud } = mergeDumpLaneStates(currentLocal, cloud);
+            const editedDuringFetch = dumpLanesEditGen !== startGen;
+            if (editedDuringFetch) {
+              dumpLanesResyncNeeded = true;
+              continue;
+            }
+            if (changedLocal) {
+              applyDumpLanesFromCloud(merged.lanes, merged.updatedAtIso, {
+                deleted: merged.deleted,
+                laneOrder: merged.laneOrder,
+                orderUpdatedAt: merged.orderUpdatedAt,
+                dirty: dumpLanesDirty || changedCloud
+              });
+            } else if ((new Date(merged.orderUpdatedAt).getTime() || 0) > (new Date(dumpLaneOrderUpdatedAt).getTime() || 0)) {
+              dumpLaneOrderUpdatedAt = merged.orderUpdatedAt;
+            }
+            const needPublish = dumpLanesDirty
+              || changedCloud
+              || (!cloud && (
+                dumpExtraLanes.length > 0
+                || Object.keys(dumpLanesDeletedMap).length > 0
+                || !isDefaultDumpLaneOrder(dumpLaneOrder, dumpExtraLanes)
+              ));
+            if (needPublish) {
+              const snapGen = dumpLanesEditGen;
+              await ensureDumpLanesStore();
+              const updatedAtIso = normalizeDumpLaneIso(merged.updatedAtIso, new Date().toISOString());
+              const payload = JSON.stringify({
+                v: 2,
+                updatedAt: updatedAtIso,
+                lanes: dumpExtraLanes,
+                deleted: dumpLanesDeletedMap,
+                laneOrder: dumpLaneOrder,
+                orderUpdatedAt: dumpLaneOrderUpdatedAt
+              });
+              await upsertSystemSnapshotRecord({
+                cloudId: cloud && cloud.cloudId,
+                extraIds: cloud && cloud.extraIds,
+                folder: DUMP_LANES_CLOUD_FOLDER,
+                file: DUMP_LANES_CLOUD_FILE,
+                content: payload,
+                keepalive: !!opts.keepalive
+              });
+              if (dumpLanesEditGen === snapGen) {
+                persistDumpLanesLocalState({ updatedAtIso, dirty: false });
+              } else {
+                dumpLanesResyncNeeded = true;
+              }
+            } else {
+              persistDumpLanesLocalState({ updatedAtIso: merged.updatedAtIso, dirty: false });
+            }
+          } catch (err) {
+            console.warn('syncDumpLanes failed:', err);
+            hadError = true;
+            break;
+          }
+        } while (dumpLanesResyncNeeded);
+
+        if (hadError) {
+          dumpLanesSyncStatus = 'error';
+          scheduleDumpLanesRetry();
+        } else {
+          dumpLanesInitialCloudSynced = true;
+          dumpLanesRetryAttempt = 0;
+          dumpLanesSyncStatus = (dumpLanesDirty || hasPendingDumpLaneRenames() || hasPendingDumpLaneDeletes()) ? 'pending' : 'synced';
+          if (!opts.keepalive && typeof runInBackground === 'function') {
+            runInBackground(() => reconcileDumpLaneInboxDuplicatesIfNeeded());
+          }
         }
+        renderDumpExtraLanesSyncBadge();
         return dumpExtraLanes;
       })();
       try {
@@ -34927,21 +36461,40 @@
       }
     }
 
+    async function publishDumpLanes(prefetched) {
+      return syncDumpLanes({ reason: 'publish', prefetched });
+    }
+
+    function queueDumpLanesCloudSync() {
+      if (dumpLanesCloudTimer) clearTimeout(dumpLanesCloudTimer);
+      dumpLanesCloudTimer = setTimeout(() => {
+        dumpLanesCloudTimer = 0;
+        syncDumpLanes({ reason: 'edit' }).catch((err) => console.warn('dump lanes publish', err));
+      }, 350);
+    }
+
     function listDumpLaneSpecs() {
-      const builtins = [
-        { key: 'inbox', folder: 'INBOX', isInbox: true, tone: 'inbox', builtin: true, id: '' },
-        { key: 'todo', folder: 'やることリスト', isInbox: false, tone: 'todo', builtin: true, id: '' },
-        { key: 'log', folder: 'ログ', isInbox: false, tone: 'log', builtin: true, id: '' }
-      ];
-      const extras = dumpExtraLanes.map((lane, index) => ({
-        key: dumpExtraLaneKey(lane.id),
-        id: lane.id,
-        folder: lane.name,
-        isInbox: false,
-        tone: DUMP_EXTRA_LANE_TONES[index % DUMP_EXTRA_LANE_TONES.length],
-        builtin: false
-      }));
-      return builtins.concat(extras);
+      const byKey = new Map([
+        ['inbox', { key: 'inbox', folder: 'INBOX', isInbox: true, tone: 'inbox', builtin: true, id: '' }],
+        ['todo', { key: 'todo', folder: 'やることリスト', isInbox: false, tone: 'todo', builtin: true, id: '' }],
+        ['log', { key: 'log', folder: 'ログ', isInbox: false, tone: 'log', builtin: true, id: '' }]
+      ]);
+      dumpExtraLanes.forEach((lane, index) => {
+        const key = dumpExtraLaneKey(lane.id);
+        byKey.set(key, {
+          key,
+          id: lane.id,
+          folder: lane.name,
+          isInbox: false,
+          tone: DUMP_EXTRA_LANE_TONES.includes(lane.tone)
+            ? lane.tone
+            : DUMP_EXTRA_LANE_TONES[index % DUMP_EXTRA_LANE_TONES.length],
+          builtin: false
+        });
+      });
+      return sanitizeDumpLaneOrder(dumpLaneOrder, dumpExtraLanes)
+        .map((key) => byKey.get(key))
+        .filter(Boolean);
     }
 
     function dumpLaneToneClass(lane) {
@@ -34963,17 +36516,19 @@
       return '';
     }
 
-    function sanitizeDumpExtraLaneName(name) {
-      return String(name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
-    }
-
     function dumpExtraLaneNameError(name, ignoreId) {
-      if (!name) return 'フォルダ名を入力してください';
-      if (name === 'INBOX' || name === '📥 INBOX' || name === 'やることリスト' || name === 'ログ' || name === '__SYSTEM__' || name.indexOf('ゴミ箱') >= 0) {
+      const clean = sanitizeDumpExtraLaneName(name);
+      if (!clean) return 'フォルダ名を入力してください';
+      if (isReservedDumpExtraLaneName(clean)) {
         return 'その名前は使えません';
       }
-      if (dumpExtraLanes.some((lane) => lane.name === name && lane.id !== ignoreId)) return '同じ名前のフォルダがあります';
-      if (['inbox', 'todo', 'log'].some((key) => dumpLaneLabel(key) === name)) return '標準の保存先と同じ名前です';
+      const canon = canonicalDumpLaneNameKey(clean);
+      if (dumpExtraLanes.some((lane) => lane.id !== ignoreId && canonicalDumpLaneNameKey(lane.name) === canon)) {
+        return '同じ名前のフォルダがあります';
+      }
+      if (['inbox', 'todo', 'log'].some((key) => canonicalDumpLaneNameKey(dumpLaneLabel(key)) === canon)) {
+        return '標準の保存先と同じ名前です';
+      }
       return '';
     }
 
@@ -34993,7 +36548,7 @@
         const raw = JSON.parse(localStorage.getItem(DUMP_LANE_LABEL_KEY) || '{}');
         const out = {};
         ['inbox', 'todo', 'log'].forEach((lane) => {
-          const name = String(raw && raw[lane] || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
+          const name = sanitizeDumpExtraLaneName(raw && raw[lane]);
           if (name && name !== DUMP_LANE_LABEL_DEFAULT[lane]) out[lane] = name;
         });
         return out;
@@ -35006,12 +36561,30 @@
       const key = normalizeDumpLaneKey(lane);
       const extra = findDumpExtraLane(key);
       if (extra) {
-        if (opts && opts.short && extra.name.length > 8) return extra.name.slice(0, 8);
+        if (opts && opts.short) {
+          const chars = Array.from(extra.name);
+          if (chars.length > 8) return chars.slice(0, 8).join('');
+        }
         return extra.name;
       }
       if (dumpLaneCustomLabels[key]) return dumpLaneCustomLabels[key];
       if (opts && opts.short) return DUMP_LANE_LABEL_SHORT[key] || DUMP_LANE_LABEL_DEFAULT[key] || key;
       return DUMP_LANE_LABEL_DEFAULT[key] || key;
+    }
+
+    function countDumpExtraLaneItems(folderName) {
+      const target = String(folderName || '').replace(/^📥\s*/, '').trim();
+      if (!target || typeof getLocalInputHistory !== 'function') return 0;
+      const entries = getLocalInputHistory();
+      if (!Array.isArray(entries)) return 0;
+      let count = 0;
+      entries.forEach((entry) => {
+        if (!entry) return;
+        if (typeof isInputHistoryTombstoned === 'function' && isInputHistoryTombstoned(entry)) return;
+        const folder = String(entry.folder || entry.destFolder || '').replace(/^📥\s*/, '').trim();
+        if (folder === target) count += 1;
+      });
+      return count;
     }
 
     function renderDumpLaneButtons() {
@@ -35036,6 +36609,7 @@
         btn.addEventListener('click', () => submitInbox(spec.key));
         host.appendChild(btn);
       });
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
     }
 
     function renderBlocksLaneTabs() {
@@ -35082,33 +36656,138 @@
       });
     }
 
+    function startInlineRenameDumpExtraLane(id) {
+      dumpLanesInlineEditId = String(id || '');
+      renderDumpExtraLaneSettings();
+      const input = document.getElementById('dump-extra-lane-inline-input');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function cancelInlineRenameDumpExtraLane() {
+      if (!dumpLanesInlineEditId) return;
+      dumpLanesInlineEditId = '';
+      renderDumpExtraLaneSettings();
+    }
+
+    function commitInlineRenameDumpExtraLane(id, rawValue) {
+      const lane = dumpExtraLanes.find((item) => item.id === id);
+      if (!lane) {
+        dumpLanesInlineEditId = '';
+        renderDumpExtraLaneSettings();
+        return false;
+      }
+      const next = sanitizeDumpExtraLaneName(rawValue);
+      const err = dumpExtraLaneNameError(next, id);
+      if (err) {
+        setDumpExtraLaneFormStatus(err, 'error');
+        return false;
+      }
+      dumpLanesInlineEditId = '';
+      return renameDumpExtraLane(id, next);
+    }
+
     function renderDumpExtraLaneSettings() {
       const list = document.getElementById('dump-extra-lane-list');
       const status = document.getElementById('dump-extra-lanes-status');
       const addBtn = document.getElementById('dump-extra-lane-add');
+      const resetBtn = document.getElementById('dump-lane-order-reset-btn');
       if (status) status.textContent = dumpExtraLanes.length ? ('標準3 + 追加' + dumpExtraLanes.length) : '標準3';
       if (addBtn) addBtn.disabled = dumpExtraLanes.length >= DUMP_EXTRA_LANE_MAX;
+      if (resetBtn) resetBtn.classList.toggle('hidden', isDefaultDumpLaneOrder());
+      renderDumpExtraLanesSyncBadge();
       if (!list) return;
       list.innerHTML = '';
-      listDumpLaneSpecs().forEach((spec) => {
+      const specs = listDumpLaneSpecs();
+      specs.forEach((spec, idx) => {
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
+        if (!spec.builtin && dumpLanesInlineEditId === spec.id) {
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.id = 'dump-extra-lane-inline-input';
+          input.maxLength = DUMP_LANE_LABEL_MAX;
+          input.value = spec.folder;
+          input.autocomplete = 'off';
+          input.className = 'min-w-0 flex-1 h-8 px-2.5 rounded-lg bg-black/60 border border-cyan-500/70 text-cyan-50 text-sm font-bold focus:outline-none focus:border-cyan-300';
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+              e.preventDefault();
+              commitInlineRenameDumpExtraLane(spec.id, input.value);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelInlineRenameDumpExtraLane();
+            }
+          });
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-[11px] font-extrabold text-white';
+          saveBtn.textContent = '保存';
+          saveBtn.addEventListener('click', () => commitInlineRenameDumpExtraLane(spec.id, input.value));
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] font-extrabold text-slate-300';
+          cancelBtn.textContent = '取消';
+          cancelBtn.addEventListener('click', () => cancelInlineRenameDumpExtraLane());
+          row.appendChild(input);
+          row.appendChild(saveBtn);
+          row.appendChild(cancelBtn);
+          list.appendChild(row);
+          return;
+        }
+        const moveGroup = document.createElement('div');
+        moveGroup.className = 'flex items-center gap-1 shrink-0';
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'w-7 h-8 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-xs font-black text-cyan-200 flex items-center justify-center active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed';
+        upBtn.textContent = '↑';
+        upBtn.disabled = idx === 0;
+        upBtn.title = '左（上）へ移動';
+        upBtn.setAttribute('aria-label', dumpLaneLabel(spec.key) + 'を左へ移動');
+        upBtn.addEventListener('click', () => moveDumpLaneOrder(spec.key, -1));
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'w-7 h-8 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-xs font-black text-cyan-200 flex items-center justify-center active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed';
+        downBtn.textContent = '↓';
+        downBtn.disabled = idx === specs.length - 1;
+        downBtn.title = '右（下）へ移動';
+        downBtn.setAttribute('aria-label', dumpLaneLabel(spec.key) + 'を右へ移動');
+        downBtn.addEventListener('click', () => moveDumpLaneOrder(spec.key, 1));
+        moveGroup.appendChild(upBtn);
+        moveGroup.appendChild(downBtn);
+        row.appendChild(moveGroup);
+        if (DUMP_LANE_TONE_SWATCH[spec.tone]) {
+          const dot = document.createElement('span');
+          dot.className = 'shrink-0 w-2.5 h-2.5 rounded-full';
+          dot.style.backgroundColor = DUMP_LANE_TONE_SWATCH[spec.tone];
+          row.appendChild(dot);
+        }
+        const info = document.createElement('div');
+        info.className = 'flex flex-col min-w-0 flex-1 leading-tight';
         const name = document.createElement('div');
-        name.className = 'min-w-0 flex-1 text-sm font-extrabold text-cyan-50 truncate';
+        name.className = 'text-sm font-extrabold text-cyan-50 truncate';
         name.textContent = dumpLaneLabel(spec.key);
         const meta = document.createElement('span');
-        meta.className = 'shrink-0 text-[10px] font-bold ' + (spec.builtin ? 'text-slate-500' : 'text-cyan-300');
-        meta.textContent = spec.builtin ? '標準' : '追加';
+        meta.className = 'text-[10px] font-bold ' + (spec.builtin ? 'text-slate-500' : 'text-cyan-300');
+        if (spec.builtin) {
+          meta.textContent = '標準';
+        } else {
+          const cnt = countDumpExtraLaneItems(spec.folder);
+          meta.textContent = cnt > 0 ? ('追加 · ' + cnt + '件') : '追加';
+        }
+        info.appendChild(name);
+        info.appendChild(meta);
         const ren = document.createElement('button');
         ren.type = 'button';
         ren.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-[11px] font-extrabold text-cyan-200';
         ren.textContent = '名前';
         ren.addEventListener('click', () => {
           if (spec.builtin) editDumpLaneLabel(spec.key);
-          else renameDumpExtraLanePrompt(spec.id);
+          else startInlineRenameDumpExtraLane(spec.id);
         });
-        row.appendChild(name);
-        row.appendChild(meta);
+        row.appendChild(info);
         row.appendChild(ren);
         if (!spec.builtin) {
           const del = document.createElement('button');
@@ -35141,7 +36820,21 @@
       });
     }
 
-    function refreshDumpLaneSurfaces() {
+    function refreshDumpLaneSurfaces(opts) {
+      opts = opts || {};
+      if (inputHistoryLaneFilter && !activeInputHistoryLaneFilter()) {
+        inputHistoryLaneFilter = '';
+      }
+      try {
+        if (typeof checkBlocksScrollByLane === 'object' && checkBlocksScrollByLane) {
+          Object.keys(checkBlocksScrollByLane).forEach((k) => {
+            if (!isKnownDumpLane(k)) delete checkBlocksScrollByLane[k];
+          });
+        }
+        if (typeof checkBlocksLane === 'string' && !isKnownDumpLane(checkBlocksLane)) {
+          checkBlocksLane = 'inbox';
+        }
+      } catch (_) { }
       renderDumpLaneButtons();
       renderBlocksLaneTabs();
       renderSearchBulkLaneButtons();
@@ -35149,13 +36842,24 @@
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       renderDumpExtraLaneSettings();
       if (typeof renderGanttTodoCandidates === 'function') renderGanttTodoCandidates();
+      if (opts.repaintLists) {
+        if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
+          paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+        }
+        if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+        const searchMode = document.getElementById('search-mode');
+        if (searchMode && searchMode.classList.contains('active') && typeof renderSearchResultsView === 'function' && searchResults && searchResults.length) {
+          renderSearchResultsView();
+        }
+      }
     }
 
     function saveDumpLaneLabel(lane, name) {
       const key = normalizeDumpLaneKey(lane);
       if (findDumpExtraLane(key)) return;
-      const next = String(name || '').replace(/\s+/g, ' ').trim().slice(0, DUMP_LANE_LABEL_MAX);
-      if (next && dumpExtraLanes.some((item) => item.name === next)) {
+      const next = sanitizeDumpExtraLaneName(name);
+      const canon = canonicalDumpLaneNameKey(next);
+      if (next && dumpExtraLanes.some((item) => canonicalDumpLaneNameKey(item.name) === canon)) {
         alert('追加フォルダと同じ名前です');
         return;
       }
@@ -35222,6 +36926,37 @@
         }
       } catch (_) { }
       try {
+        if (typeof storedItemsCache === 'object' && storedItemsCache && Array.isArray(storedItemsCache.items)) {
+          storedItemsCache.items.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === oldName) item.folder = newName;
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof searchResults !== 'undefined' && Array.isArray(searchResults)) {
+          searchResults.forEach((item) => {
+            const folder = String((item && item.folder) || '').replace(/^📥\s*/, '').trim();
+            if (folder === oldName) item.folder = newName;
+          });
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingInputHistoryReplace !== 'undefined' && pendingInputHistoryReplace) {
+          const pf = String(pendingInputHistoryReplace.folder || '').replace(/^📥\s*/, '').trim();
+          if (pf === oldName) pendingInputHistoryReplace.folder = newName;
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingHistoryLaneMoves !== 'undefined' && pendingHistoryLaneMoves && typeof pendingHistoryLaneMoves.forEach === 'function') {
+          pendingHistoryLaneMoves.forEach((rec) => {
+            if (!rec) return;
+            if (String(rec.folder || '').replace(/^📥\s*/, '').trim() === oldName) rec.folder = newName;
+            if (rec.entry && String(rec.entry.folder || '').replace(/^📥\s*/, '').trim() === oldName) rec.entry.folder = newName;
+          });
+        }
+      } catch (_) { }
+      try {
         if (typeof configData === 'object' && configData && configData[oldName] && !configData[newName]) {
           configData[newName] = configData[oldName];
           delete configData[oldName];
@@ -35237,6 +36972,10 @@
               job.destFolder = newName;
               changed = true;
             }
+            if (job.origFolder === oldName) {
+              job.origFolder = newName;
+              changed = true;
+            }
             if (job.directFolder === oldName) {
               job.directFolder = newName;
               changed = true;
@@ -35248,29 +36987,6 @@
       return touched;
     }
 
-    async function pushDumpExtraLaneFolderRename(entries, newName) {
-      if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
-      try {
-        for (const entry of entries || []) {
-          if (!entry) continue;
-          const id = entry.id != null ? String(entry.id) : '';
-          if (id && typeof isLocalOnlyHistoryId === 'function' && !isLocalOnlyHistoryId(id) && typeof encodeInputHistoryPayload === 'function') {
-            const payload = encodeInputHistoryPayload(entry.content, newName, entry.file || '未整理', entry.timestamp);
-            if (payload) {
-              try { await callAPI('updateDataRecord', { id, content: payload }, { silent: true }); } catch (err) {
-                console.warn('rename extra lane history row', err);
-              }
-            }
-          }
-        }
-        if (typeof callAPI === 'function') {
-          try { await callAPI('addConfigRecord', { folder: newName, file: '未整理' }, { silent: true }); } catch (_) { }
-        }
-      } finally {
-        if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
-      }
-    }
-
     function renameDumpExtraLane(id, rawName) {
       const lane = dumpExtraLanes.find((item) => item.id === id);
       if (!lane) return false;
@@ -35278,20 +36994,18 @@
       if (name === lane.name) return true;
       const err = dumpExtraLaneNameError(name, id);
       if (err) {
-        alert(err);
+        setDumpExtraLaneFormStatus(err, 'error');
         return false;
       }
       const oldName = lane.name;
       lane.name = name;
+      lane.updatedAt = new Date().toISOString();
+      enqueueDumpLaneRename(oldName, name);
+      rewriteDumpExtraLaneFolder(oldName, name);
       saveDumpExtraLanes();
-      const touched = rewriteDumpExtraLaneFolder(oldName, name);
-      refreshDumpLaneSurfaces();
-      if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
-        paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
-      }
-      if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
-      if (touched.length && typeof runInBackground === 'function') {
-        runInBackground(() => pushDumpExtraLaneFolderRename(touched, name));
+      refreshDumpLaneSurfaces({ repaintLists: true });
+      if (typeof runInBackground === 'function') {
+        runInBackground(() => flushPendingDumpLaneRenames());
       }
       setDumpExtraLaneFormStatus('「' + name + '」に変更しました', 'ok');
       return true;
@@ -35302,7 +37016,10 @@
       if (!lane) return;
       const next = window.prompt('フォルダ名を入力', lane.name);
       if (next == null) return;
-      renameDumpExtraLane(id, next);
+      if (!renameDumpExtraLane(id, next)) {
+        const err = dumpExtraLaneNameError(next, id);
+        if (err) alert(err);
+      }
     }
 
     function addDumpExtraLaneFromSettings() {
@@ -35317,33 +37034,93 @@
         setDumpExtraLaneFormStatus(err, 'error');
         return;
       }
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      dumpExtraLanes.push({ id: id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24), name });
+      const now = new Date().toISOString();
+      const rawId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const id = rawId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+      const tone = pickNextDumpExtraLaneTone(dumpExtraLanes);
+      dumpExtraLanes.push({
+        id,
+        name,
+        tone,
+        createdAt: now,
+        updatedAt: now,
+        order: dumpExtraLanes.length
+      });
+      dumpLaneOrder = sanitizeDumpLaneOrder(dumpLaneOrder.concat([dumpExtraLaneKey(id)]), dumpExtraLanes);
+      if (dumpLanesDeletedMap[id]) delete dumpLanesDeletedMap[id];
       saveDumpExtraLanes();
       if (input) input.value = '';
       refreshDumpLaneSurfaces();
       setDumpExtraLaneFormStatus('「' + name + '」を追加しました', 'ok');
     }
 
+    function moveDumpLaneOrder(laneKey, delta) {
+      const key = String(laneKey || '');
+      const step = Number(delta) < 0 ? -1 : 1;
+      const order = sanitizeDumpLaneOrder(dumpLaneOrder, dumpExtraLanes);
+      const idx = order.indexOf(key);
+      if (idx < 0) return false;
+      const nextIdx = idx + step;
+      if (nextIdx < 0 || nextIdx >= order.length) return false;
+      const moved = order.slice();
+      const tmp = moved[idx];
+      moved[idx] = moved[nextIdx];
+      moved[nextIdx] = tmp;
+      dumpLaneOrder = moved;
+      dumpLaneOrderUpdatedAt = new Date().toISOString();
+      saveDumpExtraLanes();
+      refreshDumpLaneSurfaces({ repaintLists: true });
+      setDumpExtraLaneFormStatus('「' + dumpLaneLabel(key) + '」の順番を変更しました', 'ok');
+      return true;
+    }
+
+    function resetDumpLaneOrder() {
+      if (isDefaultDumpLaneOrder()) return false;
+      dumpExtraLanes = dumpExtraLanes.slice().sort((a, b) => {
+        const ca = new Date(a.createdAt || 0).getTime() || 0;
+        const cb = new Date(b.createdAt || 0).getTime() || 0;
+        if (ca !== cb) return ca - cb;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      dumpLaneOrder = defaultDumpLaneOrder(dumpExtraLanes);
+      dumpLaneOrderUpdatedAt = new Date().toISOString();
+      saveDumpExtraLanes();
+      refreshDumpLaneSurfaces({ repaintLists: true });
+      setDumpExtraLaneFormStatus('フォルダの順番を初期順に戻しました', 'ok');
+      return true;
+    }
+
     function removeDumpExtraLane(id) {
       const lane = dumpExtraLanes.find((item) => item.id === id);
       if (!lane) return;
-      if (!confirm('「' + lane.name + '」のボタンを外します。\n保存済みのメモは消えません。登録チェックでは INBOX 側に表示されます。')) return;
+      const cnt = countDumpExtraLaneItems(lane.name);
+      const msg = cnt > 0
+        ? '「' + lane.name + '」を削除します（現在のメモ ' + cnt + '件）。\n保存済みのメモは消えず、INBOX に移動します。'
+        : '「' + lane.name + '」を削除します。\n保存済みのメモは消えず、INBOX に移動します。';
+      if (!confirm(msg)) return;
       const key = dumpExtraLaneKey(lane.id);
-      dumpExtraLanes = dumpExtraLanes.filter((item) => item.id !== id);
-      saveDumpExtraLanes();
+      const now = new Date().toISOString();
+      if (dumpLanesInlineEditId === lane.id) dumpLanesInlineEditId = '';
+      dumpExtraLanes = dumpExtraLanes
+        .filter((item) => item.id !== id)
+        .map((item, idx) => ({ ...item, order: idx }));
+      dumpLaneOrder = sanitizeDumpLaneOrder(dumpLaneOrder.filter((k) => k !== key), dumpExtraLanes);
+      dumpLanesDeletedMap[lane.id] = now;
       if (inputHistoryLaneFilter === key) inputHistoryLaneFilter = '';
       try {
+        if (typeof checkBlocksScrollByLane === 'object' && checkBlocksScrollByLane) {
+          delete checkBlocksScrollByLane[key];
+        }
         if (typeof checkBlocksLane === 'string' && checkBlocksLane === key) checkBlocksLane = 'inbox';
       } catch (_) { }
-      refreshDumpLaneSurfaces();
-      if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
-        paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+      enqueueDumpLaneDelete(lane.name);
+      rewriteDumpExtraLaneToInbox(lane.name);
+      saveDumpExtraLanes();
+      refreshDumpLaneSurfaces({ repaintLists: true });
+      if (typeof runInBackground === 'function') {
+        runInBackground(() => flushPendingDumpLaneDeletes());
       }
-      if (typeof renderCheckBlocksList === 'function') {
-        try { renderCheckBlocksList(); } catch (_) { }
-      }
-      setDumpExtraLaneFormStatus('「' + lane.name + '」を外しました', 'ok');
+      setDumpExtraLaneFormStatus('「' + lane.name + '」を削除し、メモを INBOX へ移動しました', 'ok');
     }
 
     function bindLaneLabelLongPress(btn, lane) {
@@ -35386,21 +37163,74 @@
       }, true);
     }
 
-    function initDumpLaneLabels() {
+    function initDumpLaneLabels(opts) {
+      opts = opts || {};
       try {
-        dumpExtraLanes = loadDumpExtraLanes();
+        if (opts.authenticated) {
+          dumpLanesStoreReady = false;
+          dumpLanesSyncPromise = null;
+          dumpLanesResyncNeeded = false;
+          dumpLaneRenameFlushPromise = null;
+          dumpLaneDeleteFlushPromise = null;
+          dumpLanesInitialCloudSynced = false;
+          dumpLaneInboxReconciledThisSession = false;
+          dumpLaneInboxReconcilePromise = null;
+          dumpLanesRetryAttempt = 0;
+          clearDumpLanesRetryTimer();
+          if (dumpLanesCloudTimer) {
+            clearTimeout(dumpLanesCloudTimer);
+            dumpLanesCloudTimer = 0;
+          }
+        }
+        const localState = loadDumpLanesLocalState();
+        dumpExtraLanes = localState.lanes;
+        dumpLanesDeletedMap = localState.deleted;
+        dumpLaneOrder = localState.laneOrder;
+        dumpLaneOrderUpdatedAt = localState.orderUpdatedAt;
+        dumpLanesDirty = !!localState.dirty;
+        dumpLanesSyncStatus = (dumpLanesDirty || hasPendingDumpLaneRenames() || hasPendingDumpLaneDeletes()) ? 'pending' : 'idle';
         dumpLaneCustomLabels = loadDumpLaneCustomLabels();
         refreshDumpLaneSurfaces();
+        if (opts.skipCloudSync || !hasDumpAuthToken()) return;
         if (typeof runInBackground === 'function') {
-          runInBackground(() => syncDumpLanes());
+          runInBackground(() => syncDumpLanes({ reason: 'boot' }));
         }
         if (!window.__dumpLanesSyncBound) {
           window.__dumpLanesSyncBound = true;
           document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') syncDumpLanes().catch(() => { });
+            if (document.visibilityState === 'visible') {
+              syncDumpLanes({ reason: 'visible' }).catch(() => { });
+            } else if (dumpLanesDirty || hasPendingDumpLaneRenames() || hasPendingDumpLaneDeletes()) {
+              syncDumpLanes({ reason: 'hide', keepalive: true }).catch(() => { });
+            }
+          });
+          window.addEventListener('online', () => {
+            dumpLanesRetryAttempt = 0;
+            clearDumpLanesRetryTimer();
+            syncDumpLanes({ reason: 'online' }).catch(() => { });
+          });
+          window.addEventListener('pagehide', () => {
+            if (dumpLanesDirty || hasPendingDumpLaneRenames() || hasPendingDumpLaneDeletes()) {
+              if (dumpLanesCloudTimer) {
+                clearTimeout(dumpLanesCloudTimer);
+                dumpLanesCloudTimer = 0;
+              }
+              syncDumpLanes({ reason: 'pagehide', keepalive: true }).catch(() => { });
+            }
+          });
+          window.addEventListener('storage', (e) => {
+            if (!e || (e.key !== DUMP_EXTRA_LANES_STATE_KEY && e.key !== DUMP_LANE_LABEL_KEY && e.key !== DUMP_LANE_PENDING_RENAMES_KEY && e.key !== DUMP_LANE_PENDING_DELETES_KEY)) return;
+            const reloaded = loadDumpLanesLocalState();
+            dumpExtraLanes = reloaded.lanes;
+            dumpLanesDeletedMap = reloaded.deleted;
+            dumpLaneOrder = reloaded.laneOrder;
+            dumpLaneOrderUpdatedAt = reloaded.orderUpdatedAt;
+            dumpLanesDirty = !!reloaded.dirty;
+            dumpLaneCustomLabels = loadDumpLaneCustomLabels();
+            refreshDumpLaneSurfaces({ repaintLists: true });
           });
           setInterval(() => {
-            if (document.visibilityState === 'visible') syncDumpLanes().catch(() => { });
+            if (document.visibilityState === 'visible') syncDumpLanes({ reason: 'poll' }).catch(() => { });
           }, 45000);
         }
       } catch (err) {
@@ -35410,7 +37240,8 @@
 
     function dumpLaneDest(lane) {
       const key = normalizeDumpLaneKey(lane);
-      const spec = listDumpLaneSpecs().find((item) => item.key === key) || listDumpLaneSpecs()[0];
+      const specs = listDumpLaneSpecs();
+      const spec = specs.find((item) => item.key === key) || specs.find((item) => item.key === 'inbox') || specs[0];
       return {
         lane: spec.key,
         folder: spec.folder,
@@ -35425,7 +37256,8 @@
       if (!folder || folder === 'INBOX') return 'inbox';
       if (folder === 'やることリスト') return 'todo';
       if (folder === 'ログ') return 'log';
-      const extra = dumpExtraLanes.find((lane) => lane.name === folder);
+      const canon = canonicalDumpLaneNameKey(folder);
+      const extra = dumpExtraLanes.find((lane) => lane.name === folder || canonicalDumpLaneNameKey(lane.name) === canon);
       if (extra) return dumpExtraLaneKey(extra.id);
       return 'inbox';
     }
@@ -35599,8 +37431,7 @@
         .trim();
     }
 
-    function scrubDumpImageArtifactsFromInput() {
-      const ta = document.getElementById('input-content');
+    function scrubDumpImageArtifactsFromTextarea(ta) {
       if (!ta) return;
       const prev = ta.value;
       const next = String(prev || '')
@@ -35610,6 +37441,10 @@
       if (next === prev) return;
       ta.value = next;
       try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+    }
+
+    function scrubDumpImageArtifactsFromInput() {
+      scrubDumpImageArtifactsFromTextarea(document.getElementById('input-content'));
     }
 
     function appendDumpImageTokens(text, urls) {
@@ -35790,6 +37625,8 @@
       wrap.innerHTML = '';
       if (!dumpComposeImages.length) {
         wrap.classList.remove('is-on');
+        if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+        if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
         return;
       }
       wrap.classList.add('is-on');
@@ -35818,6 +37655,7 @@
         chip.appendChild(rm);
         wrap.appendChild(chip);
       });
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
     }
 
@@ -36191,124 +38029,117 @@
       return appendDumpImageTokens(text, urls);
     }
 
-    function bindDumpComposeImageUi() {
-      if (bindDumpComposeImageUi._bound) return;
-      bindDumpComposeImageUi._bound = true;
-      scrubDumpImageArtifactsFromInput();
-      const ta = document.getElementById('input-content');
-      if (ta) {
-        ta.addEventListener('paste', (e) => {
-          const cd = e.clipboardData;
-          if (!cd || !cd.items) return;
-          const files = [];
-          const seen = new Set();
-          const pushFile = (f) => {
-            if (!f || String(f.type || '').indexOf('image/') !== 0) return;
-            // items と files で同一画像が二重に来るので size+type で除外
-            const key = String(f.type) + ':' + String(f.size || 0);
-            if (seen.has(key)) return;
-            seen.add(key);
-            files.push(f);
-          };
+    function bindTextareaImagePaste(ta, onImageFiles) {
+      if (!ta || typeof onImageFiles !== 'function') return;
+      ta.addEventListener('paste', (e) => {
+        const cd = e.clipboardData;
+        if (!cd || !cd.items) return;
+        const files = [];
+        const seen = new Set();
+        const pushFile = (f) => {
+          if (!f || String(f.type || '').indexOf('image/') !== 0) return;
+          // items と files で同一画像が二重に来るので size+type で除外
+          const key = String(f.type) + ':' + String(f.size || 0);
+          if (seen.has(key)) return;
+          seen.add(key);
+          files.push(f);
+        };
 
-          // 画像ソースは1系統だけ使う（HTML data URL と image/png を混ぜると同じ写真が2枚になる）
-          const customFiles = typeof readDumpClipboardImagesFromPaste === 'function'
-            ? readDumpClipboardImagesFromPaste(cd)
-            : [];
-          const html = String(cd.getData('text/html') || '');
-          const htmlFiles = (!customFiles.length && typeof filesFromHtmlClipboard === 'function')
-            ? filesFromHtmlClipboard(html)
-            : [];
-          if (customFiles.length) {
-            customFiles.forEach((f) => pushFile(f));
-          } else if (htmlFiles.length) {
-            htmlFiles.forEach((f) => pushFile(f));
-          } else {
-            let fromItems = 0;
-            for (let i = 0; i < cd.items.length; i++) {
-              const it = cd.items[i];
-              if (it && it.type && it.type.indexOf('image/') === 0) {
-                const before = files.length;
-                pushFile(it.getAsFile());
-                if (files.length > before) fromItems += 1;
-              }
-            }
-            if (!fromItems && cd.files && cd.files.length) {
-              Array.from(cd.files).forEach((f) => pushFile(f));
-            }
-          }
-          let plain = String(cd.getData('text/plain') || '');
-          if (plain && typeof stripDumpImageTokens === 'function') {
-            plain = stripDumpImageTokens(plain);
-          }
-
-          let customItem = null;
+        // 画像ソースは1系統だけ使う（HTML data URL と image/png を混ぜると同じ写真が2枚になる）
+        const customFiles = typeof readDumpClipboardImagesFromPaste === 'function'
+          ? readDumpClipboardImagesFromPaste(cd)
+          : [];
+        const html = String(cd.getData('text/html') || '');
+        const htmlFiles = (!customFiles.length && typeof filesFromHtmlClipboard === 'function')
+          ? filesFromHtmlClipboard(html)
+          : [];
+        if (customFiles.length) {
+          customFiles.forEach((f) => pushFile(f));
+        } else if (htmlFiles.length) {
+          htmlFiles.forEach((f) => pushFile(f));
+        } else {
+          let fromItems = 0;
           for (let i = 0; i < cd.items.length; i++) {
             const it = cd.items[i];
-            const t = String((it && it.type) || '');
-            if (t.indexOf('x-dump-images') >= 0 && typeof it.getAsString === 'function') {
-              customItem = it;
-              break;
+            if (it && it.type && it.type.indexOf('image/') === 0) {
+              const before = files.length;
+              pushFile(it.getAsFile());
+              if (files.length > before) fromItems += 1;
             }
           }
-
-          const insertPlain = () => {
-            if (!(plain && !isClipboardImageFileLabel(plain))) return;
-            const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
-            const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
-            const prev = ta.value;
-            ta.value = prev.slice(0, start) + plain + prev.slice(end);
-            const pos = start + plain.length;
-            try { ta.setSelectionRange(pos, pos); } catch (_) { }
-            try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
-          };
-
-          const htmlForDrive = String(cd.getData('text/html') || '');
-          const driveHtmlUrls = typeof listDriveImageUrlsFromHtml === 'function'
-            ? listDriveImageUrlsFromHtml(htmlForDrive)
-            : [];
-
-          // getData でカスタムが取れず item だけある → 非同期で全枚取得
-          if (customItem && !customFiles.length) {
-            e.preventDefault();
-            customItem.getAsString((str) => {
-              const extra = typeof filesFromDumpClipboardJson === 'function'
-                ? filesFromDumpClipboardJson(str)
-                : [];
-              if (extra.length) {
-                files.length = 0;
-                seen.clear();
-                extra.forEach((f) => pushFile(f));
-              }
-              insertPlain();
-              if (files.length) void addDumpComposeImageFiles(files);
-            });
-            return;
+          if (!fromItems && cd.files && cd.files.length) {
+            Array.from(cd.files).forEach((f) => pushFile(f));
           }
+        }
+        let plain = String(cd.getData('text/plain') || '');
+        if (plain && typeof stripDumpImageTokens === 'function') {
+          plain = stripDumpImageTokens(plain);
+        }
 
-          // HTML に Drive サムネだけある場合（他アプリ向けコピーの DUMP 再貼り付け）
-          if (!files.length && driveHtmlUrls.length && typeof filesFromDriveHtmlClipboard === 'function') {
-            e.preventDefault();
+        let customItem = null;
+        for (let i = 0; i < cd.items.length; i++) {
+          const it = cd.items[i];
+          const t = String((it && it.type) || '');
+          if (t.indexOf('x-dump-images') >= 0 && typeof it.getAsString === 'function') {
+            customItem = it;
+            break;
+          }
+        }
+
+        const insertPlain = () => {
+          if (!(plain && !isClipboardImageFileLabel(plain))) return;
+          const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+          const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
+          const prev = ta.value;
+          ta.value = prev.slice(0, start) + plain + prev.slice(end);
+          const pos = start + plain.length;
+          try { ta.setSelectionRange(pos, pos); } catch (_) { }
+          try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+        };
+
+        const htmlForDrive = String(cd.getData('text/html') || '');
+        const driveHtmlUrls = typeof listDriveImageUrlsFromHtml === 'function'
+          ? listDriveImageUrlsFromHtml(htmlForDrive)
+          : [];
+
+        // getData でカスタムが取れず item だけある → 非同期で全枚取得
+        if (customItem && !customFiles.length) {
+          e.preventDefault();
+          customItem.getAsString((str) => {
+            const extra = typeof filesFromDumpClipboardJson === 'function'
+              ? filesFromDumpClipboardJson(str)
+              : [];
+            if (extra.length) {
+              files.length = 0;
+              seen.clear();
+              extra.forEach((f) => pushFile(f));
+            }
             insertPlain();
-            void filesFromDriveHtmlClipboard(htmlForDrive).then((extra) => {
-              if (extra && extra.length) void addDumpComposeImageFiles(extra);
-            });
-            return;
-          }
+            if (files.length) void onImageFiles(files);
+          });
+          return;
+        }
 
-          if (!files.length) return;
+        // HTML に Drive サムネだけある場合（他アプリ向けコピーの DUMP 再貼り付け）
+        if (!files.length && driveHtmlUrls.length && typeof filesFromDriveHtmlClipboard === 'function') {
           e.preventDefault();
           insertPlain();
-          void addDumpComposeImageFiles(files);
-        });
-      }
-      const dropTargets = [
-        document.getElementById('dump-compose-shell'),
-        document.getElementById('capture-compose'),
-        document.getElementById('capture-overlay-panel'),
-        ta
-      ].filter(Boolean);
-      dropTargets.forEach((el) => {
+          void filesFromDriveHtmlClipboard(htmlForDrive).then((extra) => {
+            if (extra && extra.length) void onImageFiles(extra);
+          });
+          return;
+        }
+
+        if (!files.length) return;
+        e.preventDefault();
+        insertPlain();
+        void onImageFiles(files);
+      });
+    }
+
+    function bindImageDropTargets(targets, onImageFiles) {
+      if (typeof onImageFiles !== 'function') return;
+      (targets || []).filter(Boolean).forEach((el) => {
         el.addEventListener('dragover', (e) => {
           if (!e.dataTransfer) return;
           const types = Array.from(e.dataTransfer.types || []);
@@ -36325,15 +38156,38 @@
           if (!images.length) return;
           e.preventDefault();
           e.stopPropagation();
-          void addDumpComposeImageFiles(images);
+          void onImageFiles(images);
         });
       });
+    }
+
+    function bindDumpComposeImageUi() {
+      if (bindDumpComposeImageUi._bound) return;
+      bindDumpComposeImageUi._bound = true;
+      scrubDumpImageArtifactsFromInput();
+      const ta = document.getElementById('input-content');
+      if (ta) {
+        bindTextareaImagePaste(ta, addDumpComposeImageFiles);
+      }
+      const dropTargets = [
+        document.getElementById('dump-compose-shell'),
+        document.getElementById('capture-compose'),
+        document.getElementById('capture-overlay-panel'),
+        ta
+      ].filter(Boolean);
+      bindImageDropTargets(dropTargets, addDumpComposeImageFiles);
+      if (typeof bindCheckBlockImageUi === 'function') bindCheckBlockImageUi();
     }
 
     const SUBMIT_INBOX_COOLDOWN_MS = 750;
     let lastSubmitInboxTapAt = 0;
     let lastDumpSubmissionSig = '';
     let lastDumpSubmissionAt = 0;
+
+    function resetLastDumpSubmissionGuard() {
+      lastDumpSubmissionSig = '';
+      lastDumpSubmissionAt = 0;
+    }
 
     async function submitInbox(lane) {
       const tapNow = Date.now();
@@ -36392,7 +38246,7 @@
 
       const chunks = splitDumpContent(rawContent);
       if (chunks.length === 0) {
-        if (textarea) clearInboxInputAfterDump(textarea, rawContent, { focus: true });
+        if (textarea) clearInboxInputAfterDump(textarea, rawContent, { focus: false });
         return;
       }
 
@@ -36429,7 +38283,7 @@
       const dumpSig = `${laneDest.lane}|${destFolder}|${destFile}|${addedChunks.join('\u0000')}`;
       if (dumpSig === lastDumpSubmissionSig && (tapNow - lastDumpSubmissionAt < 5000)) {
         console.warn('Duplicate dump submission ignored within 5s:', dumpSig);
-        if (textarea) clearInboxInputAfterDump(textarea, rawContent, { focus: true });
+        if (textarea) clearInboxInputAfterDump(textarea, rawContent, { focus: false });
         return;
       }
       lastDumpSubmissionSig = dumpSig;
@@ -36439,7 +38293,7 @@
       isSubmittingInbox = true;
       submitInboxBusyStartedAt = Date.now();
       try {
-        clearInboxInputAfterDump(textarea, rawContent, { focus: true });
+        clearInboxInputAfterDump(textarea, rawContent, { focus: false });
         if (directFolder && localStorage.getItem('setting_keep_direct_destination') !== 'true') {
           document.getElementById('direct-folder').value = '';
           void onDirectFolderChange();
@@ -36452,7 +38306,7 @@
       lastDupCheckMs = Math.max(0, ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - dupCheckStart);
 
       if (addedChunks.length === 0) {
-        clearInboxInputAfterDump(textarea, rawContent, { focus: true });
+        clearInboxInputAfterDump(textarea, rawContent, { focus: false });
         status.textContent = '保存する内容がありません';
         status.className = 'text-base mt-2 text-center font-bold text-yellow-400';
         setTimeout(() => {
@@ -36520,8 +38374,8 @@
 
       let label = `✓ ${addedChunks.length}件を受け付けました`;
       if (replacedDupChunks.length > 0) label += ` (同一 ${replacedDupChunks.length}件は過去を削除して更新)`;
-      const undoHtml = lastHistoryId
-        ? `<button onclick="document.getElementById('input-status').innerHTML=''; undoOperation('${lastHistoryId}', true)" class="mt-1 px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-normal rounded-full border border-gray-600 transition-colors shadow-lg active:scale-95 inline-flex items-center gap-1"><span class="text-lg leading-none -mt-0.5">↺</span> 取り消す</button>`
+      const undoHtml = lastHistoryId && typeof syncUndoButtonHtml === 'function'
+        ? syncUndoButtonHtml(lastHistoryId)
         : '';
       const dumpChars = addedChunks.reduce((n, c) => n + String(c || '').length, 0);
 
@@ -36978,6 +38832,7 @@
         resumePendingInboxWrites({ silent: true });
       }
       syncInputTabHistoryLock();
+      syncDumpLaneSparkle();
       updateSkipInputTopUI();
       if (opts.isBoot) {
         if (input) input.scrollTop = 0;
@@ -37086,6 +38941,21 @@
       return !!(typeof dumpComposeImages !== 'undefined' && dumpComposeImages.length);
     }
 
+    function isDumpLaneSparkleActive() {
+      if (hasInputContentDraft()) return true;
+      const ta = document.getElementById('input-content');
+      return !!(typeof inputContentComposing !== 'undefined' && inputContentComposing && ta && document.activeElement === ta);
+    }
+
+    function syncDumpLaneSparkle() {
+      const bar = document.getElementById('capture-dump-bar');
+      if (!bar) return;
+      const active = isDumpLaneSparkleActive();
+      if (bar.classList.contains('is-draft-sparkle') !== active) {
+        bar.classList.toggle('is-draft-sparkle', active);
+      }
+    }
+
     function isInputHistoryLoadLocked() {
       if (pendingInputHistoryReplace) return false;
       return hasInputContentDraft();
@@ -37105,6 +38975,7 @@
         if (el.classList.contains('is-history-locked') === locked) return;
         el.classList.toggle('is-history-locked', locked);
       });
+      syncDumpLaneSparkle();
     }
 
     function syncInputTabHistoryLock() {
@@ -38081,17 +39952,20 @@
       restoreLiveInputDraftSync();
       if (typeof bindInputContentCompositionWatch === 'function') bindInputContentCompositionWatch();
       const handleDraftSync = (reason) => {
+        syncDumpLaneSparkle();
         syncInputTabHistoryLock();
         onLiveInputDraftChanged({ reason });
       };
       ta.addEventListener('input', () => handleDraftSync('input'));
       ta.addEventListener('change', () => handleDraftSync('change'));
       ta.addEventListener('blur', () => {
+        syncDumpLaneSparkle();
         if (!pendingInputHistoryReplace && !inputContentComposing) {
           onLiveInputDraftChanged({ immediateCloud: true, reason: 'blur' });
         }
       });
       if (typeof ensureTextUndo === 'function') ensureTextUndo(ta);
+      syncDumpLaneSparkle();
     }
 
     function normalizeOverlapText(s) {
@@ -38731,6 +40605,14 @@
       if (!match || !match.content) return null;
       const content = match.content;
       const matchId = match.id != null && match.id !== '' ? String(match.id) : '';
+      const isInbox = !!(match.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(match.folder)));
+      const oldFolder = isInbox
+        ? 'INBOX'
+        : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(match.folder) : (match.folder || 'INBOX'));
+      const oldFile = isInbox ? '未整理' : (match.file || '未整理');
+      if (typeof unshieldDumpContentFromTrash === 'function') {
+        unshieldDumpContentFromTrash(content);
+      }
       // 削除中に届く古い取得結果（ゴミ箱移動前の読み取り）で復活させない
       rememberRecentDumpTrash({ ids: matchId ? [matchId] : [], contents: [content] });
       // 同じ本文の登録チェックも消す（非表示だけだと再起動・他端末で戻る）
@@ -38754,6 +40636,16 @@
           if (matchId && String(r.id) === matchId) return false;
           return !dumpContentEquals(r.content, content);
         });
+      }
+      if (typeof organizerDataShared !== 'undefined' && organizerDataShared) {
+        if (organizerDataShared.data && Array.isArray(organizerDataShared.data.inbox)) {
+          organizerDataShared.data.inbox = organizerDataShared.data.inbox.filter((r) => {
+            if (!r) return false;
+            if (matchId && r.id != null && String(r.id) === matchId) return false;
+            return !dumpContentEquals(r.content, content);
+          });
+        }
+        organizerDataShared.fetchedAt = 0;
       }
       if (typeof pendingDumpCache !== 'undefined' && Array.isArray(pendingDumpCache)) {
         pendingDumpCache = pendingDumpCache.filter((r) => {
@@ -38785,12 +40677,15 @@
       });
       // 進行中の重複再スキャンがゴミ箱前の結果で復活させるのを止める
       if (typeof inputTabDupToken === 'number') inputTabDupToken += 1;
-      return { historyId };
+      return { historyId, isInbox, oldFolder, oldFile, matchId };
     }
 
-    async function trashDupMatchReliably(match) {
+    async function trashDupMatchReliably(match, outTrashedIds) {
       if (!match || !match.content) return false;
       const content = match.content;
+      if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) {
+        return true;
+      }
       const matchId = match.id != null && match.id !== '' && !(typeof isTempId === 'function' && isTempId(match.id))
         ? String(match.id)
         : '';
@@ -38798,6 +40693,17 @@
       if (typeof flushInboxWriteChain === 'function') {
         try { await flushInboxWriteChain(); } catch (_) { }
       }
+      if (!matchId && typeof waitForPendingDumpWrites === 'function') {
+        try { await waitForPendingDumpWrites(content, 5000); } catch (_) { }
+      }
+      if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) {
+        return true;
+      }
+      const isInbox = !!(match.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(match.folder)));
+      const normFolder = isInbox
+        ? null
+        : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(match.folder) : (match.folder || null));
+      const normFile = isInbox ? null : (match.file || '未整理');
       let ok = false;
       const trashedIds = [];
       if (matchId) {
@@ -38806,31 +40712,45 @@
           content,
           folder: match.folder,
           file: match.file,
-          isInbox: !!(match.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(match.folder)))
+          isInbox
         }));
         if (!ok && typeof resolveDumpByIdFresh === 'function') {
           try {
             const fresh = await resolveDumpByIdFresh(matchId, null);
             if (fresh && fresh.id) {
+              if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) {
+                return true;
+              }
               ok = !!(await trashDumpMatch(fresh));
             }
           } catch (e) { }
         }
-        if (ok) trashedIds.push(matchId);
+        if (ok) {
+          trashedIds.push(matchId);
+          if (Array.isArray(outTrashedIds)) outTrashedIds.push(matchId);
+        }
       }
       // 同本文の別コピーもまとめてゴミ箱へ（IDずれ／片方だけ残るのを防ぐ）
       let leftover = false;
+      let scanFailed = false;
       try {
         if (typeof findExactDumpHitsOnServer === 'function') {
           const hits = await findExactDumpHitsOnServer(content, {
             inbox: true,
+            folder: normFolder,
+            file: normFile,
             anywhere: true
           });
           for (let i = 0; i < (hits || []).length; i++) {
             const hit = hits[i];
             if (!hit || hit.id == null) continue;
+            if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) {
+              return true;
+            }
             if (await trashDumpMatch(hit)) {
-              trashedIds.push(String(hit.id));
+              const hitId = String(hit.id);
+              trashedIds.push(hitId);
+              if (Array.isArray(outTrashedIds)) outTrashedIds.push(hitId);
               ok = true;
             } else {
               leftover = true;
@@ -38838,30 +40758,49 @@
           }
         }
       } catch (e) {
+        scanFailed = true;
         console.warn('trashDupMatchReliably content scan failed', e);
       }
       if (trashedIds.length) rememberRecentDumpTrash({ ids: trashedIds, contents: [content] });
       if (leftover) return false;
-      return ok || !matchId;
+      if (ok) return true;
+      return !matchId && !scanFailed;
     }
 
     /** 重複情報の削除をクラウドへ反映（直列・再試行）。保存一覧の取り直しはゴミ箱移動の後 */
-    async function syncDupMatchDeleteToCloud(match, purged) {
+    async function syncDupMatchDeleteToCloud(match, purged, opts) {
       if (!match || !match.content) return false;
+      opts = opts || {};
       const content = match.content;
       const matchId = match.id != null && match.id !== '' ? String(match.id) : '';
+      const realMatchId = matchId && !(typeof isTempId === 'function' && isTempId(matchId)) ? matchId : '';
+      const isInbox = purged && purged.isInbox != null
+        ? !!purged.isInbox
+        : !!(match.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(match.folder)));
       const historyId = purged && purged.historyId ? purged.historyId : '';
       let synced = true;
       try {
         await enqueueInputHistoryDeleteSync(async () => {
-          const ok = await trashDupMatchReliably(match);
+          if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) return;
+          const trashedIds = [];
+          const ok = await trashDupMatchReliably(match, trashedIds);
           if (!ok) throw new Error('dup_trash');
+          if (opts.deleteLogId && trashedIds.length && !realMatchId && typeof patchLoggedOperationPayload === 'function') {
+            patchLoggedOperationPayload(opts.deleteLogId, { id: trashedIds[0] });
+          }
+          if (typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(content)) return;
           await removeInputHistoryEntry(historyId, content);
         }, {
           label: '重複削除',
           onFinalFail: () => {
             if (typeof queuePendingInputHistoryDelete === 'function') {
-              queuePendingInputHistoryDelete(historyId, content);
+              queuePendingInputHistoryDelete(historyId, content, {
+                trashDump: true,
+                dumpId: realMatchId,
+                folder: match.folder || '',
+                file: match.file || '',
+                isInbox
+              });
             }
             showInputHistoryDeleteStatus(
               '削除は端末に反映済みです。クラウド同期は後で再試行されます',
@@ -38871,6 +40810,9 @@
         });
       } catch (e) {
         synced = false;
+      }
+      if (typeof organizerDataShared !== 'undefined' && organizerDataShared) {
+        organizerDataShared.fetchedAt = 0;
       }
       invalidateStoredItemsCache({
         ids: matchId ? [matchId] : [],
@@ -38888,18 +40830,39 @@
       const preview = String(stored.content || '').trim().slice(0, 40);
       if (!confirm(`保存済みの重複・類似データをゴミ箱へ移しますか？\n登録チェックからも消えます。\n\n${preview}${preview.length >= 40 ? '…' : ''}`)) return;
       let purged = null;
+      let deleteLogId = null;
       try {
         purged = purgeDupMatchFromLocalUi(stored);
+        const rawId = stored.id != null && stored.id !== '' ? String(stored.id) : '';
+        const realStoredId = rawId && !(typeof isTempId === 'function' && isTempId(rawId)) ? rawId : '';
+        const isInbox = purged && purged.isInbox != null
+          ? !!purged.isInbox
+          : !!(stored.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(stored.folder)));
+        const oldFolder = (purged && purged.oldFolder)
+          || (isInbox ? 'INBOX' : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(stored.folder) : (stored.folder || 'INBOX')));
+        const oldFile = (purged && purged.oldFile) || (isInbox ? '未整理' : (stored.file || '未整理'));
+        if (isInbox && typeof bumpBadgeOptimistic === 'function') {
+          bumpBadgeOptimistic(-1);
+        }
+        deleteLogId = logOperation('DELETE', '重複情報（保存済み）から削除', {
+          oldFolder,
+          oldFile,
+          newFolder: '🗑️ ゴミ箱',
+          newFile: '削除履歴',
+          content: stored.content,
+          id: realStoredId || null,
+          historyId: (purged && purged.historyId) || null
+        });
         if (pair && pair.newKey && pair.oldKey) {
           dismissInputTabOverlapPair(pair.newKey, pair.oldKey);
         } else {
-          paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : []);
+          paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], { force: true });
         }
         if (typeof syncInputTabDupBadgesInDom === 'function') syncInputTabDupBadgesInDom();
       } catch (e) {
         console.error('Failed to purge stored match locally', e);
       }
-      await syncDupMatchDeleteToCloud(stored, purged);
+      await syncDupMatchDeleteToCloud(stored, purged, { deleteLogId });
     }
 
     function buildInputTabFavLookup() {
@@ -39082,6 +41045,10 @@
         const host = recent || list;
         if (host && frag.childNodes.length) host.insertBefore(frag, host.firstChild);
       }
+      const hasRemainingCards = !!(list.querySelector('[data-history-card]') || (recent && recent.querySelector('[data-history-card]')));
+      if (!visibleAdded.length && !hasRemainingCards) {
+        return false;
+      }
       const visible = syncInputTabHistoryPaintSigFromLocal();
       syncInputTabHistoryLock();
       if (!opts.skipDupSchedule) scheduleInputTabDupEnrichment(visible);
@@ -39183,9 +41150,21 @@
 
       if (visible.length === 0) {
         const label = inputHistoryLaneShortLabel(laneFilter);
-        list.innerHTML = label
-          ? '<div data-history-empty="1" class="text-center py-6 text-cyan-700/80 text-sm font-bold">' + label + ' の登録チェックはまだありません</div>'
-          : '<div data-history-empty="1" class="text-center py-6 text-cyan-700/80 text-sm font-bold">まだ登録チェックはありません<br><span class="text-xs text-cyan-800/80 mt-1 inline-block">DUMPするとここに残り、重複・類似も表示されます</span></div>';
+        list.innerHTML = '';
+        const emptyEl = document.createElement('div');
+        emptyEl.setAttribute('data-history-empty', '1');
+        emptyEl.className = 'text-center py-6 text-cyan-700/80 text-sm font-bold';
+        if (label) {
+          emptyEl.textContent = label + ' の登録チェックはまだありません';
+        } else {
+          emptyEl.textContent = 'まだ登録チェックはありません';
+          emptyEl.appendChild(document.createElement('br'));
+          const sub = document.createElement('span');
+          sub.className = 'text-xs text-cyan-800/80 mt-1 inline-block';
+          sub.textContent = 'DUMPするとここに残り、重複・類似も表示されます';
+          emptyEl.appendChild(sub);
+        }
+        list.appendChild(emptyEl);
         syncInputTabHistoryLock();
         if (!paintOpts.skipDupSchedule) {
           inputTabDupMap = Object.create(null);
@@ -39278,9 +41257,74 @@
     let checkBlocksExpandState = null;
     let checkBlocksLane = 'inbox';
     let checkBlockDrag = null;
+    const checkBlocksScrollByLane = Object.create(null);
+    let checkBlocksRestoringScroll = false;
+    let checkBlocksScrollRestoreSeq = 0;
+    let checkBlocksUserScrolledSinceRender = false;
+
+    function isCheckBlocksListVisible(list) {
+      if (!list || !isCheckBlocksModeActive()) return false;
+      const listView = document.getElementById('check-blocks-list-view');
+      if (listView && (listView.classList.contains('hidden') || listView.style.display === 'none')) return false;
+      return list.clientHeight > 0;
+    }
+
+    function getSavedCheckBlocksScrollTop(lane) {
+      const targetLane = (typeof lane === 'string' && lane) ? lane : (checkBlocksLane || 'inbox');
+      return Math.max(0, Number(checkBlocksScrollByLane[targetLane]) || 0);
+    }
+
+    function recordCheckBlocksScrollTop(lane, top) {
+      const targetLane = (typeof lane === 'string' && lane) ? lane : (checkBlocksLane || 'inbox');
+      checkBlocksScrollByLane[targetLane] = Math.max(0, Number(top) || 0);
+    }
+
+    function markCheckBlocksUserScrolled() {
+      checkBlocksRestoringScroll = false;
+      checkBlocksUserScrolledSinceRender = true;
+    }
+
+    function saveCheckBlocksScrollTop(lane) {
+      const list = document.getElementById('check-blocks-list');
+      if (!list) return;
+      if (typeof list._stopWheelGlide === 'function') list._stopWheelGlide();
+      if (!isCheckBlocksListVisible(list)) return;
+      recordCheckBlocksScrollTop(lane, list.scrollTop);
+    }
+
+    function applyCheckBlocksScrollTop(list, desiredTop) {
+      if (!list) return;
+      const max = Math.max(0, list.scrollHeight - list.clientHeight);
+      const nextTop = Math.max(0, Math.min(Number(desiredTop) || 0, max));
+      const seq = ++checkBlocksScrollRestoreSeq;
+      checkBlocksRestoringScroll = true;
+      if (typeof list._syncWheelGlide === 'function') list._syncWheelGlide(nextTop);
+      else list.scrollTop = nextTop;
+      requestAnimationFrame(() => {
+        if (seq === checkBlocksScrollRestoreSeq) checkBlocksRestoringScroll = false;
+      });
+    }
+
+    function restoreCheckBlocksScrollTop(lane) {
+      const list = document.getElementById('check-blocks-list');
+      if (!list) return;
+      checkBlocksUserScrolledSinceRender = false;
+      applyCheckBlocksScrollTop(list, getSavedCheckBlocksScrollTop(lane));
+    }
 
     function setCheckBlocksLane(lane) {
-      checkBlocksLane = isKnownDumpLane(lane) ? String(lane) : 'inbox';
+      const nextLane = isKnownDumpLane(lane) ? String(lane) : 'inbox';
+      const prevLane = checkBlocksLane || 'inbox';
+      if (nextLane === prevLane) {
+        document.querySelectorAll('.blocks-lane-tab').forEach((btn) => {
+          const on = btn.getAttribute('data-blocks-lane') === prevLane;
+          btn.classList.toggle('is-active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        return;
+      }
+      saveCheckBlocksScrollTop(prevLane);
+      checkBlocksLane = nextLane;
       document.querySelectorAll('.blocks-lane-tab').forEach((btn) => {
         const on = btn.getAttribute('data-blocks-lane') === checkBlocksLane;
         btn.classList.toggle('is-active', on);
@@ -39346,15 +41390,47 @@
         target = list.scrollTop;
       };
 
+      list._stopWheelGlide = stopGlide;
+      list._syncWheelGlide = (nextTop) => {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        selfScroll = true;
+        list.scrollTop = nextTop;
+        target = list.scrollTop;
+        selfScroll = false;
+      };
+
       // スクロールバー／タッチ操作中に慣性へ引き戻されないようにする
-      list.addEventListener('pointerdown', () => stopGlide(), { passive: true });
-      list.addEventListener('scroll', () => {
-        if (selfScroll) return;
+      list.addEventListener('pointerdown', () => {
+        markCheckBlocksUserScrolled();
         stopGlide();
       }, { passive: true });
+      list.addEventListener('touchstart', () => {
+        markCheckBlocksUserScrolled();
+      }, { passive: true });
+      list.addEventListener('scroll', () => {
+        if (!selfScroll) stopGlide();
+        if (!checkBlocksRestoringScroll && isCheckBlocksListVisible(list)) {
+          checkBlocksUserScrolledSinceRender = true;
+          recordCheckBlocksScrollTop(checkBlocksLane, list.scrollTop);
+        }
+      }, { passive: true });
+      list.addEventListener('load', (e) => {
+        if (!e || !e.target || e.target.tagName !== 'IMG') return;
+        if (checkBlocksUserScrolledSinceRender || !isCheckBlocksListVisible(list)) return;
+        const saved = getSavedCheckBlocksScrollTop(checkBlocksLane);
+        if (saved <= 0) return;
+        const wanted = Math.min(saved, Math.max(0, list.scrollHeight - list.clientHeight));
+        if (Math.abs(list.scrollTop - wanted) > 1) {
+          applyCheckBlocksScrollTop(list, saved);
+        }
+      }, true);
 
       list.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) return;
+        markCheckBlocksUserScrolled();
         const max = Math.max(0, list.scrollHeight - list.clientHeight);
         if (max <= 0) return;
         let dy = e.deltaY;
@@ -39372,12 +41448,14 @@
           if (Math.abs(diff) < 0.6) {
             selfScroll = true;
             list.scrollTop = target;
+            if (isCheckBlocksListVisible(list)) recordCheckBlocksScrollTop(checkBlocksLane, list.scrollTop);
             selfScroll = false;
             raf = 0;
             return;
           }
           selfScroll = true;
           list.scrollTop += diff * 0.34;
+          if (isCheckBlocksListVisible(list)) recordCheckBlocksScrollTop(checkBlocksLane, list.scrollTop);
           selfScroll = false;
           raf = requestAnimationFrame(step);
         };
@@ -39390,17 +41468,25 @@
       closeCheckBlockMenu();
       const list = document.getElementById('check-blocks-list');
       if (!list) return;
+      if (typeof list._stopWheelGlide === 'function') list._stopWheelGlide();
+      checkBlocksRestoringScroll = true;
       const entries = getCheckBlocksEntries();
       if (!entries.length) {
         const label = dumpLaneDest(checkBlocksLane).label;
         const laneClass = dumpLaneToneClass(checkBlocksLane);
-        list.innerHTML = '<div class="check-blocks-empty text-center py-10 font-bold text-sm border-2 border-dashed rounded-2xl ' + laneClass + '">' + label + 'はまだありません</div>';
+        list.innerHTML = '';
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'check-blocks-empty text-center py-10 font-bold text-sm border-2 border-dashed rounded-2xl ' + laneClass;
+        emptyEl.textContent = label + 'はまだありません';
+        list.appendChild(emptyEl);
+        restoreCheckBlocksScrollTop(checkBlocksLane);
         return;
       }
       list.innerHTML = '';
       entries.forEach((entry) => {
         list.appendChild(createCheckBlockCard(entry));
       });
+      restoreCheckBlocksScrollTop(checkBlocksLane);
     }
 
     let checkBlockMenuEl = null;
@@ -39461,11 +41547,15 @@
     function createCheckBlockCard(entry) {
       const card = document.createElement('div');
       const laneClass = dumpLaneToneClass(checkBlocksLane);
-      card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] ' + laneClass;
+      const rawContent = String((entry && entry.content) || '');
+      const hasImage = (typeof listDumpImageUrls === 'function' && listDumpImageUrls(rawContent).length > 0)
+        || /📷‹dimg-[A-Za-z0-9-]+›/.test(rawContent);
+      card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] '
+        + laneClass + (hasImage ? ' has-image' : '');
       const body = document.createElement('div');
       body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed font-mono';
-      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(body, entry.content || '');
-      else body.textContent = String(entry.content || '');
+      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(body, rawContent);
+      else body.textContent = rawContent;
       const actions = document.createElement('div');
       actions.className = 'check-block-actions';
       actions.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -39505,6 +41595,7 @@
       bindCheckBlockDrag(card, entry);
       card.addEventListener('click', (e) => {
         if (e.target.closest('.check-block-actions')) return;
+        if (e.target.closest('.dump-content-image-copy-btn, .dump-content-image-link, .dump-content-image-wrap.is-pending-upload')) return;
         if (card.dataset.suppressClick === '1') {
           e.preventDefault();
           e.stopPropagation();
@@ -39657,6 +41748,7 @@
       ensureCheckBlockScrollLockListeners();
       card.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest('.dump-content-image-copy-btn, .dump-content-image-link')) return;
         if (checkBlockDrag) cancelCheckBlockDrag();
         const drag = {
           pointerId: e.pointerId,
@@ -39802,6 +41894,13 @@
     function moveCheckBlockToLane(entry, lane) {
       const dest = dumpLaneDest(lane);
       if (!entry || historyEntryLane(entry) === dest.lane) return;
+      const origFolder = typeof normalizeHistoryFolder === 'function'
+        ? normalizeHistoryFolder(entry.folder || entry.destFolder)
+        : (String(entry.folder || 'INBOX').replace(/^📥\s*/, '').trim() || 'INBOX');
+      const origFile = entry.file || '未整理';
+      const origIsInbox = entry.dumpIsInbox != null
+        ? !!entry.dumpIsInbox
+        : (typeof historyDestIsInbox === 'function' ? historyDestIsInbox(origFolder) : (!origFolder || origFolder === 'INBOX'));
       const now = new Date().toISOString();
       const rec = rememberPendingHistoryLaneMove(entry, dest, now);
       if (rec.contentKey && typeof inputHistorySuppressedContents !== 'undefined') {
@@ -39815,6 +41914,14 @@
       );
       if (typeof cacheLocalInputHistory === 'function') cacheLocalInputHistory(next);
       if (typeof flushLocalInputHistoryCache === 'function') flushLocalInputHistoryCache();
+      const dumpIdLocal = entry.dumpId && !(typeof isTempId === 'function' && isTempId(entry.dumpId)) ? String(entry.dumpId) : '';
+      if (dumpIdLocal && typeof patchStoredDumpById === 'function') {
+        patchStoredDumpById(dumpIdLocal, {
+          folder: rec.dumpIsInbox ? 'INBOX' : rec.folder,
+          file: rec.file,
+          isInbox: rec.dumpIsInbox
+        });
+      }
       renderCheckBlocksList();
       if (typeof paintInputTabHistory === 'function') {
         paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], { skipDupSchedule: true });
@@ -39826,20 +41933,80 @@
         const latest = latestId || latestCk;
         if (!latest || latest.gen !== rec.gen) return;
         try {
+          let historySynced = false;
           const id = rec.id;
           if (id && typeof isLocalOnlyHistoryId === 'function' && !isLocalOnlyHistoryId(id) && typeof encodeInputHistoryPayload === 'function') {
             const payload = encodeInputHistoryPayload(entry.content, rec.folder, rec.file, rec.timestamp);
             if (payload) {
-              await callAPI('updateDataRecord', { id, content: payload }, { silent: true });
+              const updRes = await callAPI('updateDataRecord', { id, content: payload }, { silent: true });
+              if (!isApiFailure(updRes)) historySynced = true;
             }
           }
-          const dumpId = entry.dumpId && !(typeof isTempId === 'function' && isTempId(entry.dumpId)) ? String(entry.dumpId) : '';
+          if (!historySynced && typeof publishInputHistoryLane === 'function') {
+            try {
+              await publishInputHistoryLane(entry.content, rec.folder, rec.file);
+              historySynced = true;
+            } catch (histErr) {
+              console.warn('publishInputHistoryLane fallback', histErr);
+            }
+          }
+          if (!historySynced && typeof enqueueInputHistoryCloudSync === 'function') {
+            enqueueInputHistoryCloudSync([entry.content], rec.folder, rec.file);
+          }
+          let dumpId = dumpIdLocal;
+          let resolvedMatch = null;
+          if (!dumpId && typeof resolveInputHistoryItem === 'function') {
+            try {
+              resolvedMatch = await resolveInputHistoryItem({
+                content: entry.content,
+                folder: origFolder,
+                file: origFile,
+                dumpId: entry.dumpId
+              });
+              if (!resolvedMatch && typeof findExactDumpHitsOnServer === 'function') {
+                const hits = await findExactDumpHitsOnServer(entry.content, {
+                  inbox: true,
+                  folder: origIsInbox ? null : origFolder,
+                  file: origIsInbox ? null : origFile,
+                  anywhere: true
+                });
+                if (hits && hits.length) resolvedMatch = hits[0];
+              }
+              if (resolvedMatch && resolvedMatch.id && !(typeof isTempId === 'function' && isTempId(resolvedMatch.id))) {
+                dumpId = String(resolvedMatch.id);
+              }
+            } catch (lookupErr) {
+              console.warn('move check block resolve dumpId failed', lookupErr);
+            }
+          }
           if (dumpId) {
-            await callAPI('moveInboxItem', {
-              id: dumpId,
-              folder: rec.dumpIsInbox ? 'INBOX' : rec.folder,
-              file: rec.file
-            }, { silent: true });
+            const matchObj = resolvedMatch
+              ? { ...resolvedMatch, id: dumpId, content: entry.content }
+              : {
+                id: dumpId,
+                folder: origFolder,
+                file: origFile,
+                isInbox: origIsInbox,
+                content: entry.content
+              };
+            let movedOk = false;
+            if (typeof moveDumpMatchToDest === 'function') {
+              movedOk = await moveDumpMatchToDest(matchObj, rec.folder, rec.file, rec.dumpIsInbox);
+            } else {
+              const mvRes = await callAPI('moveInboxItem', {
+                id: dumpId,
+                folder: rec.dumpIsInbox ? 'INBOX' : rec.folder,
+                file: rec.file
+              }, { silent: true });
+              movedOk = !isApiFailure(mvRes);
+            }
+            if (movedOk && typeof bindDumpIdsToContents === 'function') {
+              bindDumpIdsToContents([{ id: dumpId, content: entry.content, isInbox: rec.dumpIsInbox }], {
+                folder: rec.folder,
+                file: rec.file,
+                isInbox: rec.dumpIsInbox
+              });
+            }
           }
         } catch (err) {
           console.warn('move check block lane', err);
@@ -39852,6 +42019,7 @@
     }
 
     function setCheckBlocksExpandVisible(show) {
+      if (show) saveCheckBlocksScrollTop();
       const listView = document.getElementById('check-blocks-list-view');
       const expandView = document.getElementById('check-blocks-expand-view');
       // flex と hidden が同居すると Tailwind の順序で display:flex が勝ち、一覧が残る
@@ -39894,10 +42062,175 @@
       styleFavoriteButton(favBtn, !!on);
     }
 
+    let checkBlockImages = [];
+
+    function checkBlockImagesSignature(list) {
+      return (list || []).map((img) => img && (img.remoteUrl || img.id || '')).filter(Boolean).join('\n');
+    }
+
+    function paintCheckBlockImages() {
+      const wrap = document.getElementById('check-blocks-compose-images');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      if (!checkBlockImages.length) {
+        wrap.classList.remove('is-on');
+        return;
+      }
+      wrap.classList.add('is-on');
+      checkBlockImages.forEach((img, index) => {
+        const chip = document.createElement('div');
+        chip.className = 'dump-compose-image-chip';
+        chip.title = '添付写真 ' + (index + 1) + '（タップで拡大）';
+        const imgUrl = img.blobUrl || img.remoteUrl || img.dataUrl || '';
+        const preview = document.createElement('img');
+        preview.src = imgUrl;
+        preview.alt = '添付写真 ' + (index + 1);
+        preview.draggable = false;
+        chip.addEventListener('click', () => {
+          openDumpImageModal(imgUrl);
+        });
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', '写真を外す');
+        rm.textContent = '×';
+        rm.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          removeCheckBlockImage(img.id);
+        };
+        chip.appendChild(preview);
+        chip.appendChild(rm);
+        wrap.appendChild(chip);
+      });
+    }
+
+    function clearCheckBlockImages(opts) {
+      opts = opts || {};
+      if (!opts.keepBlobs) {
+        checkBlockImages.forEach((img) => {
+          if (img && img.blobUrl && String(img.blobUrl).indexOf('blob:') === 0) {
+            try { URL.revokeObjectURL(img.blobUrl); } catch (_) { }
+          }
+        });
+      }
+      checkBlockImages = [];
+      paintCheckBlockImages();
+    }
+
+    function removeCheckBlockImage(id) {
+      const idx = checkBlockImages.findIndex((x) => x && x.id === id);
+      if (idx < 0) return;
+      const img = checkBlockImages[idx];
+      if (img && img.blobUrl && String(img.blobUrl).indexOf('blob:') === 0) {
+        try { URL.revokeObjectURL(img.blobUrl); } catch (_) { }
+      }
+      checkBlockImages.splice(idx, 1);
+      paintCheckBlockImages();
+    }
+
+    function hydrateCheckBlockImagesFromContent(content) {
+      clearCheckBlockImages();
+      const src = String(content || '');
+      listDumpImageUrls(src).forEach((url) => {
+        checkBlockImages.push({
+          id: makeDumpComposeImageId(),
+          blobUrl: url,
+          remoteUrl: url,
+          fileName: 'photo.jpg',
+          mimeType: 'image/jpeg'
+        });
+      });
+      if (typeof listDumpImagePlaceholders === 'function') {
+        listDumpImagePlaceholders(src).forEach((pid) => {
+          const cached = localPendingImagesMap.get(pid);
+          if (cached) {
+            checkBlockImages.push({ ...cached });
+          }
+        });
+      }
+      paintCheckBlockImages();
+      return stripDumpImageTokens(src);
+    }
+
+    function pickCheckBlockImages() {
+      const input = document.getElementById('check-blocks-image-input');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+
+    function onCheckBlockImageInputChange(input) {
+      const files = input && input.files ? Array.from(input.files) : [];
+      if (files.length) void addCheckBlockImageFiles(files);
+      if (input) input.value = '';
+    }
+
+    async function addCheckBlockImageFiles(files) {
+      const editor = document.getElementById('check-blocks-editor');
+      scrubDumpImageArtifactsFromTextarea(editor);
+      const list = Array.from(files || []).filter((f) => f && String(f.type || '').indexOf('image/') === 0);
+      if (!list.length) return;
+      const room = DUMP_COMPOSE_IMAGE_MAX - checkBlockImages.length;
+      if (room <= 0) {
+        alert('写真は最大' + DUMP_COMPOSE_IMAGE_MAX + '枚までです');
+        return;
+      }
+      const take = list.slice(0, room);
+      if (list.length > room) {
+        alert('写真は最大' + DUMP_COMPOSE_IMAGE_MAX + '枚までです（残り' + room + '枚のみ追加）');
+      }
+      for (const file of take) {
+        try {
+          const compressed = await compressDumpImageBlob(file);
+          let blobUrl = '';
+          try { blobUrl = URL.createObjectURL(file); } catch (_) { }
+          checkBlockImages.push({
+            id: makeDumpComposeImageId(),
+            blobUrl: blobUrl || compressed.dataUrl,
+            dataUrl: compressed.dataUrl,
+            remoteUrl: '',
+            fileName: 'dump.jpg',
+            mimeType: compressed.mimeType
+          });
+        } catch (err) {
+          console.warn('check block image compress failed', err);
+          alert(err && err.message === 'too_large_after_compress'
+            ? '写真が大きすぎて追加できませんでした'
+            : 'この画像は追加できませんでした');
+        }
+      }
+      paintCheckBlockImages();
+      const statusEl = document.getElementById('check-blocks-expand-status');
+      if (statusEl && statusEl.textContent && (statusEl.textContent.includes('入力') || statusEl.textContent.includes('追加'))) {
+        setCheckBlocksExpandStatus('');
+      }
+      if (editor) {
+        try { editor.focus({ preventScroll: true }); } catch (_) {
+          try { editor.focus(); } catch (__) { }
+        }
+      }
+    }
+
+    function bindCheckBlockImageUi() {
+      if (bindCheckBlockImageUi._bound) return;
+      const editor = document.getElementById('check-blocks-editor');
+      const expandView = document.getElementById('check-blocks-expand-view');
+      if (!editor && !expandView) return;
+      bindCheckBlockImageUi._bound = true;
+      if (editor) {
+        bindTextareaImagePaste(editor, addCheckBlockImageFiles);
+      }
+      bindImageDropTargets([expandView, editor], addCheckBlockImageFiles);
+    }
+
     function copyCheckBlockExpand() {
       const editor = document.getElementById('check-blocks-editor');
       const btn = document.getElementById('check-blocks-expand-copy');
-      copyTextToClipboard(editor ? editor.value : '', btn);
+      const remoteUrls = checkBlockImages.map((img) => img && img.remoteUrl).filter(Boolean);
+      const text = remoteUrls.length && typeof appendDumpImageTokens === 'function'
+        ? appendDumpImageTokens(editor ? editor.value : '', remoteUrls)
+        : (editor ? editor.value : '');
+      copyTextToClipboard(text, btn);
     }
 
     function clearCheckBlockExpand() {
@@ -39905,11 +42238,12 @@
       if (!state || state.mode !== 'new') return;
       const editor = document.getElementById('check-blocks-editor');
       if (!editor) return;
-      if (!String(editor.value || '').trim()) {
+      if (!String(editor.value || '').trim() && !checkBlockImages.length) {
         setCheckBlocksExpandStatus('');
         return;
       }
       editor.value = '';
+      clearCheckBlockImages();
       if (typeof textUndoReset === 'function') textUndoReset(editor);
       setCheckBlocksExpandStatus('入力をクリアしました', 'ok');
       try { editor.focus({ preventScroll: true }); } catch (_) { }
@@ -39923,6 +42257,8 @@
     }
 
     function openCheckBlockNew() {
+      bindCheckBlockImageUi();
+      clearCheckBlockImages();
       if (!checkBlocksExpandState && typeof pushAppNavLocation === 'function' && typeof getAppLocationKey === 'function') {
         pushAppNavLocation(getAppLocationKey());
       }
@@ -39940,13 +42276,20 @@
 
     function openCheckBlockEdit(entry) {
       if (!entry) return;
+      bindCheckBlockImageUi();
       if (!checkBlocksExpandState && typeof pushAppNavLocation === 'function' && typeof getAppLocationKey === 'function') {
         pushAppNavLocation(getAppLocationKey());
       }
-      checkBlocksExpandState = { mode: 'edit', entry: { ...entry } };
+      const textOnly = hydrateCheckBlockImagesFromContent(entry.content || '');
+      checkBlocksExpandState = {
+        mode: 'edit',
+        entry: { ...entry },
+        initialText: textOnly,
+        initialImagesSig: checkBlockImagesSignature(checkBlockImages)
+      };
       const editor = document.getElementById('check-blocks-editor');
       if (editor) {
-        editor.value = String(entry.content || '');
+        editor.value = textOnly;
         if (typeof textUndoReset === 'function') textUndoReset(editor);
         editor.focus({ preventScroll: true });
       }
@@ -39961,13 +42304,14 @@
       const state = checkBlocksExpandState;
       if (!opts.silent && state && editor) {
         const current = String(editor.value || '');
-        const original = state.mode === 'edit' ? String((state.entry && state.entry.content) || '') : '';
         const dirty = state.mode === 'new'
-          ? !!current.trim()
-          : current !== original;
+          ? (!!current.trim() || checkBlockImages.length > 0)
+          : (current !== (state.initialText != null ? state.initialText : '')
+            || checkBlockImagesSignature(checkBlockImages) !== (state.initialImagesSig || ''));
         if (dirty && !confirm('編集内容を破棄して一覧へ戻りますか？')) return false;
       }
       checkBlocksExpandState = null;
+      clearCheckBlockImages();
       setCheckBlocksExpandStatus('');
       setCheckBlocksExpandVisible(false);
       if (isCheckBlocksModeActive()) renderCheckBlocksList();
@@ -39978,17 +42322,34 @@
       const state = checkBlocksExpandState;
       const editor = document.getElementById('check-blocks-editor');
       if (!state || !editor) return;
-      const content = String(editor.value || '').trim();
-      if (!content) {
-        setCheckBlocksExpandStatus('内容を入力してください', 'error');
+      const rawTyped = String(editor.value || '');
+      if (!rawTyped.trim() && !checkBlockImages.length) {
+        setCheckBlocksExpandStatus('内容または写真を追加してください', 'error');
         return;
       }
+      const imagesToUpload = checkBlockImages.map((img) => ({ ...img }));
+      const pendingUploadImages = imagesToUpload.filter((img) => img && !img.remoteUrl);
+      const content = imagesToUpload.length
+        ? appendDumpImagePlaceholders(stripDumpImageTokens(rawTyped), imagesToUpload).trim()
+        : rawTyped.trim();
+      if (!content) {
+        setCheckBlocksExpandStatus('内容または写真を追加してください', 'error');
+        return;
+      }
+      const registeredPendingIds = [];
       try {
+        pendingUploadImages.forEach((img) => {
+          if (!localPendingImagesMap.has(img.id)) {
+            localPendingImagesMap.set(img.id, img);
+            registeredPendingIds.push(img.id);
+          }
+        });
         if (state.mode === 'new') {
-          queueCheckBlockAsNewDump(content);
+          queueCheckBlockAsNewDump(content, pendingUploadImages);
         } else {
-          queueCheckBlockAsReplace(state.entry, content);
+          queueCheckBlockAsReplace(state.entry, content, pendingUploadImages);
         }
+        clearCheckBlockImages({ keepBlobs: pendingUploadImages.length > 0 });
         // ローカル反映だけ待ってすぐ一覧へ（クラウド同期は裏で）
         checkBlocksExpandState = null;
         setCheckBlocksExpandStatus('');
@@ -39998,12 +42359,13 @@
           paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
         }
       } catch (e) {
+        registeredPendingIds.forEach((id) => localPendingImagesMap.delete(id));
         console.warn('saveCheckBlockExpand failed', e);
         setCheckBlocksExpandStatus('保存に失敗しました', 'error');
       }
     }
 
-    function queueCheckBlockAsNewDump(content) {
+    function queueCheckBlockAsNewDump(content, pendingImages) {
       const chunks = typeof splitDumpContent === 'function' ? splitDumpContent(content) : [content];
       const addedChunks = (chunks || []).filter((c) => c && String(c).trim());
       if (!addedChunks.length) throw new Error('empty');
@@ -40011,6 +42373,9 @@
       const destFolder = laneDest.folder;
       const destFile = laneDest.file;
       const isInboxDest = laneDest.isInbox;
+      const images = Array.isArray(pendingImages) && pendingImages.length
+        ? pendingImages.map((img) => ({ ...img }))
+        : [];
       appendLocalInputHistory(addedChunks, destFolder, destFile);
       const optimisticItems = addedChunks.map((c) => ({
         id: makeTempId(),
@@ -40023,11 +42388,17 @@
       }));
       rememberDumpedItems(optimisticItems);
       if (isInboxDest && typeof bumpBadgeOptimistic === 'function') bumpBadgeOptimistic(addedChunks.length);
-      const historyId = logOperation('ADD', `${addedChunks.length}件を INBOX に追加`, {
-        folder: destFolder,
-        file: destFile,
-        contents: addedChunks
-      });
+      const historyId = logOperation(
+        'ADD',
+        isInboxDest
+          ? `${addedChunks.length}件を INBOX に追加`
+          : `${addedChunks.length}件を ${destFolder} > ${destFile} に追加`,
+        {
+          folder: destFolder,
+          file: destFile,
+          contents: addedChunks
+        }
+      );
       const dumpJob = {
         id: makePendingWriteId(),
         type: 'dump_add',
@@ -40038,7 +42409,8 @@
         isInboxDest,
         directFolder: '',
         historyId,
-        pendingReplaceId: ''
+        pendingReplaceId: '',
+        pendingImages: images.length ? images : undefined
       };
       addPendingInboxWrite(dumpJob);
       markPendingWriteQueued(dumpJob.id);
@@ -40048,9 +42420,12 @@
         addSyncGaugeJob(inputStatus, {
           id: dumpJob.id,
           historyId,
-          label: `✓ ${addedChunks.length}件を受け付けました`,
-          estimateMs: syncGaugeEstimateMs(dumpChars),
-          count: addedChunks.length
+          label: images.length
+            ? `✓ ${addedChunks.length}件を受け付けました (写真アップロード中)`
+            : `✓ ${addedChunks.length}件を受け付けました`,
+          estimateMs: syncGaugeEstimateMs(dumpChars) + (images.length * 4500),
+          count: addedChunks.length,
+          undoHtml: historyId && typeof syncUndoButtonHtml === 'function' ? syncUndoButtonHtml(historyId) : ''
         });
       }
       enqueueInboxWrite(async () => {
@@ -40088,13 +42463,16 @@
       });
     }
 
-    function queueCheckBlockAsReplace(entry, newContent) {
+    function queueCheckBlockAsReplace(entry, newContent, pendingImages) {
       if (!entry) throw new Error('no_entry');
       const oldContent = String(entry.content || '').trim();
       const folder = historyDestIsInbox(entry.folder) ? 'INBOX' : (entry.folder || 'INBOX');
       const file = entry.file || '未整理';
       const isInboxDest = historyDestIsInbox(folder);
       if (dumpContentEquals(newContent, oldContent)) return;
+      const images = Array.isArray(pendingImages) && pendingImages.length
+        ? pendingImages.map((img) => ({ ...img }))
+        : [];
       let historyId = entry.id;
       if (!historyId) {
         historyId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -40140,7 +42518,8 @@
         preResolvedDumpId: pendingReplace.dumpId && !isTempId(pendingReplace.dumpId)
           ? String(pendingReplace.dumpId)
           : '',
-        preResolvedDumpIsInbox: pendingReplace.dumpIsInbox
+        preResolvedDumpIsInbox: pendingReplace.dumpIsInbox,
+        pendingImages: images.length ? images : undefined
       };
       addPendingInboxWrite(replaceJob);
       markPendingWriteQueued(replaceJob.id);
@@ -40155,15 +42534,16 @@
         } finally {
           pendingWriteRunningIds.delete(replaceJob.id);
           clearPendingWriteQueued(replaceJob.id);
+          const finalContent = String(replaceJob.newContent || newContent || '').trim();
           // 旧本文の suppress/tombstone を維持したまま再確定
           upsertLocalInputHistoryReplace({
             fromId: pendingReplace.id,
             toId: pendingReplace.id,
             oldContent,
-            newContent,
+            newContent: finalContent,
             folder,
             file,
-            persistTombstone: !dumpContentEquals(oldContent, newContent)
+            persistTombstone: !dumpContentEquals(oldContent, finalContent)
           });
           if (typeof paintInputTabHistory === 'function') {
             paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
@@ -40191,6 +42571,7 @@
       );
       if (!stillThere) {
         checkBlocksExpandState = null;
+        clearCheckBlockImages();
         setCheckBlocksExpandVisible(false);
         renderCheckBlocksList();
       }
@@ -40389,10 +42770,30 @@
       const preview = String(match.content || '').trim().slice(0, 40);
       if (!confirm(`この重複情報をゴミ箱へ移しますか？\n登録チェックからも消えます。\n\n${preview}${preview.length >= 40 ? '…' : ''}`)) return;
       const matchId = match.id != null && match.id !== '' ? String(match.id) : '';
+      const realMatchId = matchId && !(typeof isTempId === 'function' && isTempId(matchId)) ? matchId : null;
       const content = match.content;
       let purged = null;
+      let deleteLogId = null;
       try {
         purged = purgeDupMatchFromLocalUi(match);
+        const isInbox = purged && purged.isInbox != null
+          ? !!purged.isInbox
+          : !!(match.isInbox || (typeof historyDestIsInbox === 'function' && historyDestIsInbox(match.folder)));
+        const oldFolder = (purged && purged.oldFolder)
+          || (isInbox ? 'INBOX' : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(match.folder) : (match.folder || 'INBOX')));
+        const oldFile = (purged && purged.oldFile) || (isInbox ? '未整理' : (match.file || '未整理'));
+        if (isInbox && typeof bumpBadgeOptimistic === 'function') {
+          bumpBadgeOptimistic(-1);
+        }
+        deleteLogId = logOperation('DELETE', '重複情報から削除', {
+          oldFolder,
+          oldFile,
+          newFolder: '🗑️ ゴミ箱',
+          newFile: '削除履歴',
+          content,
+          id: realMatchId,
+          historyId: (purged && purged.historyId) || null
+        });
         inputDupModalMatches = inputDupModalMatches.filter((m, i) => {
           if (!m) return false;
           if (idx != null && i === idx) return false;
@@ -40409,14 +42810,16 @@
         const scroller = document.getElementById('input-tab-history-scroll') || document.getElementById('input-tab-history-list');
         const scrollTop = scroller ? scroller.scrollTop : 0;
         paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+          force: true,
           skipDupSchedule: true
         });
+        if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
         if (scroller) scroller.scrollTop = scrollTop;
         if (inputDupModalMatches.length === 0) closeInputDupModal();
       } catch (e) {
         console.error('Failed to purge dup match locally', e);
       }
-      await syncDupMatchDeleteToCloud(match, purged);
+      await syncDupMatchDeleteToCloud(match, purged, { deleteLogId });
     }
 
     function setInputHistoryReplaceHint(visible) {
@@ -40428,6 +42831,7 @@
       if (cancelBtn) cancelBtn.classList.toggle('hidden', !visible);
       if (typeof updateDirectSaveButton === 'function') updateDirectSaveButton();
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
     }
 
     function isEditingInputHistoryEntry(entry) {
@@ -40513,12 +42917,14 @@
         return;
       }
       const prevInput = textarea.value;
+      inputContentComposing = false;
       textarea.value = '';
       if (typeof clearDumpComposeImages === 'function') clearDumpComposeImages({ skipDraftSync: true });
       if (!pendingInputHistoryReplace && typeof clearLiveInputDraft === 'function') {
         clearLiveInputDraft({ immediateCloud: true });
       }
       if (typeof textUndoRemember === 'function') textUndoRemember(textarea, prevInput);
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
       paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : []);
       const status = document.getElementById('input-status');
@@ -41038,10 +43444,37 @@
             console.warn('flush pending history deletes', e);
           }
         }
+        // 未完了のフォルダ名変更を先に流す（古いフォルダ名のクラウド履歴で上書きしない）
+        if (typeof flushPendingDumpLaneRenames === 'function') {
+          try { await flushPendingDumpLaneRenames({ silent: true }); } catch (e) {
+            console.warn('flush pending dump lane renames', e);
+          }
+        }
+        if (typeof hasPendingDumpLaneRenames === 'function' && hasPendingDumpLaneRenames()) {
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
+          }
+          return getLocalInputHistory();
+        }
+        if (typeof flushPendingDumpLaneDeletes === 'function') {
+          try { await flushPendingDumpLaneDeletes({ silent: true }); } catch (e) {
+            console.warn('flush pending dump lane deletes', e);
+          }
+        }
+        if (typeof hasPendingDumpLaneDeletes === 'function' && hasPendingDumpLaneDeletes()) {
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
+          }
+          return getLocalInputHistory();
+        }
         if (force && typeof invalidateCloudInputHistoryCache === 'function') {
           invalidateCloudInputHistoryCache();
         }
-        const cloud = await fetchCloudInputHistory({ force });
+        const needLaneSync = (!dumpLanesInitialCloudSynced || !!dumpLanesSyncPromise) && typeof syncDumpLanes === 'function';
+        const [cloud] = await Promise.all([
+          fetchCloudInputHistory({ force }),
+          needLaneSync ? syncDumpLanes({ reason: 'history_sync' }).catch(() => null) : Promise.resolve(null)
+        ]);
         // fetch 待ちのあいだに編集が始まった場合はマージせずローカル優先
         if (inputHistoryCloudSyncPaused > 0 || (typeof pendingHistoryLaneMoves !== 'undefined' && pendingHistoryLaneMoves.size > 0)) {
           if (typeof paintInputTabHistory === 'function') {
@@ -43054,16 +45487,18 @@
           if (content === originalContent) {
             const res = await callAPI('moveInboxItem', { id, folder, file }, { silent: true });
             if (res && res.error) throw new Error('move');
-            logOperation('MOVE', `INBOXから ${folder} > ${file} へ移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: folder, newFile: file, content: content });
+            logOperation('MOVE', `INBOXから ${folder} > ${file} へ移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: folder, newFile: file, content: content, dumpId: String(id || ''), dumpIsInbox: false });
           } else {
             const batchRes = await callBatch([
               { action: 'addDataRecord', folder, file, content },
               { action: 'moveInboxItem', id, folder: '🗑️ ゴミ箱', file: '削除履歴' }
             ], { silent: true });
             if (batchRes && (batchRes.error || batchRes.success === false)) throw new Error('move');
-            logOperation('MOVE_EDIT', `INBOXから ${folder} > ${file} へ編集して移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: folder, newFile: file, oldContent: originalContent, content: content });
+            const newId = batchRes && Array.isArray(batchRes.results) && batchRes.results[0] && batchRes.results[0].id ? String(batchRes.results[0].id) : '';
+            logOperation('MOVE_EDIT', `INBOXから ${folder} > ${file} へ編集して移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: folder, newFile: file, oldContent: originalContent, content: content, dumpId: newId, dumpIsInbox: false });
           }
         } else {
+          let movedId = String(id || '');
           if (content === originalContent) {
             const res = await callAPI('moveDataRecord', { id, folder, file }, { silent: true });
             if (res && res.error) throw new Error('move');
@@ -43073,8 +45508,11 @@
               { action: 'deleteDataRecord', id }
             ], { silent: true });
             if (batchRes && (batchRes.error || batchRes.success === false)) throw new Error('move');
+            if (batchRes && Array.isArray(batchRes.results) && batchRes.results[0] && batchRes.results[0].id) {
+              movedId = String(batchRes.results[0].id);
+            }
           }
-          logOperation('MOVE', `${organizeSourceType} から ${folder} > ${file} へ移動`, { oldFolder: organizeSourceType, oldFile: "未整理", newFolder: folder, newFile: file, content: content });
+          logOperation('MOVE', `${organizeSourceType} から ${folder} > ${file} へ移動`, { oldFolder: organizeSourceType, oldFile: "未整理", newFolder: folder, newFile: file, content: content, dumpId: movedId, dumpIsInbox: false });
         }
         await purgeInboxExactDuplicatesIfEnabled();
         updateBadge();
@@ -44256,11 +46694,11 @@
         if (fromInbox) {
           const res = await callAPI('moveInboxItem', { id: targetId, folder: newFolder, file: newFile }, { silent: true });
           if (res && res.error) throw new Error('move');
-          logOperation('MOVE', `INBOXから ${newFolder} > ${newFile} へ移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: newFolder, newFile: newFile, content: content });
+          logOperation('MOVE', `INBOXから ${newFolder} > ${newFile} へ移動`, { oldFolder: "INBOX", oldFile: "未整理", newFolder: newFolder, newFile: newFile, content: content, dumpId: String(targetId || ''), dumpIsInbox: false });
         } else {
           const res = await callAPI('moveDataRecord', { id: targetId, folder: newFolder, file: newFile }, { silent: true });
           if (res && res.error) throw new Error('move');
-          logOperation('MOVE', `${oldFolder} から ${newFolder} > ${newFile} へ移動`, { oldFolder, oldFile, newFolder: newFolder, newFile: newFile, content: content });
+          logOperation('MOVE', `${oldFolder} から ${newFolder} > ${newFile} へ移動`, { oldFolder, oldFile, newFolder: newFolder, newFile: newFile, content: content, dumpId: String(targetId || ''), dumpIsInbox: false });
         }
         updateBadge();
       }, {
@@ -44580,7 +47018,9 @@
           folder: writeInbox ? 'INBOX' : folder,
           file: writeInbox ? '未整理' : file,
           oldContent,
-          newContent
+          newContent,
+          dumpId: keptId && !isTempId(keptId) ? String(keptId) : '',
+          dumpIsInbox: writeInbox
         });
         if (btn) btn.textContent = prevLabel || '💾 保存';
         finishReviewEditSaveCycle();
@@ -44892,7 +47332,7 @@
         );
       } catch (e) { }
     }
-    function queuePendingInputHistoryDelete(historyId, content) {
+    function queuePendingInputHistoryDelete(historyId, content, extra) {
       const id = historyId != null ? String(historyId) : '';
       const contentKey = dumpContentKey(content);
       if (!id && !contentKey) return;
@@ -44901,12 +47341,20 @@
         if (contentKey && dumpContentKey(e.content) === contentKey) return false;
         return true;
       });
-      next.push({
+      const entry = {
         id: id && !isLocalOnlyHistoryId(id) ? id : '',
         content: content || '',
         contentKey,
         queuedAt: new Date().toISOString()
-      });
+      };
+      if (extra && extra.trashDump) {
+        entry.trashDump = true;
+        if (extra.dumpId) entry.dumpId = String(extra.dumpId);
+        if (extra.folder) entry.folder = String(extra.folder);
+        if (extra.file) entry.file = String(extra.file);
+        if (extra.isInbox != null) entry.isInbox = !!extra.isInbox;
+      }
+      next.push(entry);
       savePendingInputHistoryDeletes(next);
     }
     function clearPendingInputHistoryDelete(historyId, content) {
@@ -44951,6 +47399,18 @@
           continue;
         }
         try {
+          if (item.trashDump && item.content && typeof trashDupMatchReliably === 'function') {
+            if (!(typeof isDumpContentShieldedFromTrash === 'function' && isDumpContentShieldedFromTrash(item.content))) {
+              const trashed = await trashDupMatchReliably({
+                id: item.dumpId || '',
+                content: item.content,
+                folder: item.folder || '',
+                file: item.file || '',
+                isInbox: !!item.isInbox
+              });
+              if (!trashed) throw new Error('pending_dup_trash');
+            }
+          }
           await syncInputHistoryDeleteToCloud(item.id, item.content || item.contentKey);
           clearPendingInputHistoryDelete(item.id, item.content || item.contentKey);
         } catch (e) {
@@ -49644,7 +52104,8 @@
       const folder = String(item.folder || '').replace(/^📥\s*/, '').trim();
       if (folder === 'やることリスト') return 'todo';
       if (folder === 'ログ') return 'log';
-      const extra = dumpExtraLanes.find((lane) => lane.name === folder);
+      const canon = canonicalDumpLaneNameKey(folder);
+      const extra = dumpExtraLanes.find((lane) => lane.name === folder || canonicalDumpLaneNameKey(lane.name) === canon);
       if (extra) return dumpExtraLaneKey(extra.id);
       return '';
     }
@@ -50187,10 +52648,16 @@
         if (isDumpContentShieldedFromTrash(deletedContent)) return;
         if (isInbox) {
           const res = await callAPI('moveInboxItem', { id: targetId, folder: '🗑️ ゴミ箱', file: '削除履歴' }, { silent: true });
-          if (res && res.error) throw new Error('delete');
+          if (isApiFailure(res)) {
+            const ok = await trashDumpMatch({ id: targetId, content: deletedContent, folder, file, isInbox });
+            if (!ok) throw new Error('delete');
+          }
         } else {
           const res = await callAPI('moveDataRecord', { id: targetId, folder: '🗑️ ゴミ箱', file: '削除履歴' }, { silent: true });
-          if (res && res.error) throw new Error('delete');
+          if (isApiFailure(res)) {
+            const ok = await trashDumpMatch({ id: targetId, content: deletedContent, folder, file, isInbox });
+            if (!ok) throw new Error('delete');
+          }
         }
         if (isDumpContentShieldedFromTrash(deletedContent)) return;
         invalidateStoredItemsCache({ ids: [targetId], contents: [deletedContent] });
@@ -50738,4 +53205,4 @@
         })
         .catch((err) => console.warn('SW register failed', err));
     }
-    initDumpLaneLabels();
+    initDumpLaneLabels({ skipCloudSync: true });

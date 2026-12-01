@@ -46,6 +46,38 @@ create table if not exists public.user_sync_meta (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.sleep_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  goal_minutes integer not null default 450 check (goal_minutes between 180 and 720),
+  min_auto_minutes integer not null default 120 check (min_auto_minutes between 30 and 480),
+  merge_gap_minutes integer not null default 30 check (merge_gap_minutes between 0 and 120),
+  active_sleep_start timestamptz,
+  active_sleep_source text,
+  last_screen_off_at timestamptz,
+  last_event_at timestamptz,
+  last_event_type text,
+  last_event_detail text,
+  webhook_token text not null unique default (replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 16)),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.sleep_records (
+  id text primary key default (gen_random_uuid())::text,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  duration_minutes integer not null check (duration_minutes > 0 and duration_minutes <= 1440),
+  awake_minutes integer not null default 0 check (awake_minutes >= 0 and awake_minutes < 1440),
+  wake_date date not null,
+  source text not null default 'manual',
+  quality smallint check (quality is null or (quality >= 1 and quality <= 5)),
+  memo text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  is_deleted boolean not null default false,
+  constraint sleep_records_valid_span check (end_at > start_at)
+);
+
 -- Idempotent column & constraint migration for existing tables
 alter table public.inbox
   add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
@@ -64,7 +96,7 @@ begin
   alter table public.config_records
     add constraint config_records_user_folder_file_key unique (user_id, folder, file);
 exception
-  when duplicate_object then null;
+  when duplicate_object or duplicate_table then null;
 end $$;
 
 -- =========================================================
@@ -77,6 +109,15 @@ immutable
 set search_path = public
 as $$
   select btrim(coalesce(val, ''), E' \t\r\n\f\v\u00a0\u3000');
+$$;
+
+create or replace function public.generate_sleep_webhook_token()
+returns text
+language sql
+volatile
+set search_path = public
+as $$
+  select replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 16);
 $$;
 
 create or replace function public.format_jst_date(ts timestamptz)
@@ -136,7 +177,7 @@ begin
   if jsonb_typeof(v_obj->'v') <> 'number' or jsonb_typeof(v_obj->'updatedAt') <> 'string' then
     return false;
   end if;
-  return (v_obj ?| array['library', 'tasks', 'favorites', 'profiles', 'startAt', 'masters', 'intakes', 'routines']);
+  return (v_obj ?| array['library', 'tasks', 'favorites', 'profiles', 'startAt', 'masters', 'intakes', 'routines', 'lanes']);
 end;
 $$;
 
@@ -179,6 +220,12 @@ create index if not exists data_records_user_created_at_idx
 create index if not exists config_records_user_active_id_idx
   on public.config_records (user_id, id)
   where (not is_deleted);
+create index if not exists sleep_records_user_active_end_idx
+  on public.sleep_records (user_id, end_at desc)
+  where (not is_deleted);
+create index if not exists sleep_records_user_active_wake_date_idx
+  on public.sleep_records (user_id, wake_date desc)
+  where (not is_deleted);
 
 -- =========================================================
 -- 4. RLS & Grants (Strict per-user isolation; zero anon access)
@@ -188,6 +235,8 @@ alter table public.data_records enable row level security;
 alter table public.config_records enable row level security;
 alter table public.sync_meta enable row level security;
 alter table public.user_sync_meta enable row level security;
+alter table public.sleep_settings enable row level security;
+alter table public.sleep_records enable row level security;
 
 drop policy if exists "inbox_anon_auth_all" on public.inbox;
 drop policy if exists "data_records_anon_auth_all" on public.data_records;
@@ -270,11 +319,49 @@ create policy "user_sync_meta_user_delete"
   on public.user_sync_meta for delete to authenticated
   using ((select auth.uid()) = user_id);
 
-revoke all on table public.inbox, public.data_records, public.config_records, public.sync_meta, public.user_sync_meta from public, anon, authenticated;
+drop policy if exists "sleep_settings_user_select" on public.sleep_settings;
+drop policy if exists "sleep_settings_user_insert" on public.sleep_settings;
+drop policy if exists "sleep_settings_user_update" on public.sleep_settings;
+drop policy if exists "sleep_settings_user_delete" on public.sleep_settings;
+
+create policy "sleep_settings_user_select"
+  on public.sleep_settings for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "sleep_settings_user_insert"
+  on public.sleep_settings for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "sleep_settings_user_update"
+  on public.sleep_settings for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+create policy "sleep_settings_user_delete"
+  on public.sleep_settings for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "sleep_records_user_select" on public.sleep_records;
+drop policy if exists "sleep_records_user_insert" on public.sleep_records;
+drop policy if exists "sleep_records_user_update" on public.sleep_records;
+drop policy if exists "sleep_records_user_delete" on public.sleep_records;
+
+create policy "sleep_records_user_select"
+  on public.sleep_records for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "sleep_records_user_insert"
+  on public.sleep_records for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "sleep_records_user_update"
+  on public.sleep_records for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+create policy "sleep_records_user_delete"
+  on public.sleep_records for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+revoke all on table public.inbox, public.data_records, public.config_records, public.sync_meta, public.user_sync_meta, public.sleep_settings, public.sleep_records from public, anon, authenticated;
 revoke usage, select on all sequences in schema public from public, anon;
 
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.inbox, public.data_records, public.config_records, public.user_sync_meta to authenticated;
+grant select, insert, update, delete on public.inbox, public.data_records, public.config_records, public.user_sync_meta, public.sleep_settings, public.sleep_records to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
 -- =========================================================
@@ -493,6 +580,101 @@ create trigger trg_config_records_touch_sync_meta
   after insert or update or delete on public.config_records
   for each statement execute function public.touch_sync_meta();
 
+drop trigger if exists trg_sleep_settings_touch_sync_meta on public.sleep_settings;
+create trigger trg_sleep_settings_touch_sync_meta
+  after insert or update or delete on public.sleep_settings
+  for each statement execute function public.touch_sync_meta();
+
+drop trigger if exists trg_sleep_records_touch_sync_meta on public.sleep_records;
+create trigger trg_sleep_records_touch_sync_meta
+  after insert or update or delete on public.sleep_records
+  for each statement execute function public.touch_sync_meta();
+
+create or replace function public.parse_timestamptz_safe(val text)
+returns timestamptz
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_trimmed text;
+begin
+  v_trimmed := public.js_trim(val);
+  if v_trimmed = '' then
+    return null;
+  end if;
+  return v_trimmed::timestamptz;
+exception when others then
+  return null;
+end;
+$$;
+
+create or replace function public.parse_jsonb_object_safe(val text)
+returns jsonb
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_trimmed text;
+  v_parsed jsonb;
+begin
+  v_trimmed := public.js_trim(val);
+  if v_trimmed = '' or left(v_trimmed, 1) <> '{' then
+    return null;
+  end if;
+  v_parsed := v_trimmed::jsonb;
+  if jsonb_typeof(v_parsed) <> 'object' then
+    return null;
+  end if;
+  return v_parsed;
+exception when others then
+  return null;
+end;
+$$;
+
+create or replace function public.sleep_settings_to_jsonb(s public.sleep_settings)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'goalMinutes', s.goal_minutes,
+    'minAutoMinutes', s.min_auto_minutes,
+    'mergeGapMinutes', s.merge_gap_minutes,
+    'activeSleepStart', s.active_sleep_start,
+    'activeSleepSource', s.active_sleep_source,
+    'lastScreenOffAt', s.last_screen_off_at,
+    'lastEventAt', s.last_event_at,
+    'lastEventType', s.last_event_type,
+    'lastEventDetail', s.last_event_detail,
+    'webhookToken', s.webhook_token,
+    'updatedAt', s.updated_at
+  );
+$$;
+
+create or replace function public.sleep_record_to_jsonb(r public.sleep_records)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'id', r.id,
+    'startAt', r.start_at,
+    'endAt', r.end_at,
+    'durationMinutes', r.duration_minutes,
+    'awakeMinutes', r.awake_minutes,
+    'wakeDate', to_char(r.wake_date, 'YYYY-MM-DD'),
+    'source', r.source,
+    'quality', r.quality,
+    'memo', coalesce(r.memo, ''),
+    'createdAt', r.created_at,
+    'updatedAt', r.updated_at
+  );
+$$;
+
 -- =========================================================
 -- 7. RPC Entrypoints (dump_api_single / dump_api)
 -- =========================================================
@@ -531,6 +713,25 @@ declare
   v_include_system boolean;
   v_include_trash boolean;
   v_cfg_row record;
+  v_data_count int := 0;
+  v_history_count int := 0;
+  v_moved_count int := 0;
+  v_deduped_count int := 0;
+  v_folders text[];
+  v_hist_row record;
+  v_obj jsonb;
+  v_hist_folder text;
+  v_now_iso text;
+  v_sleep_cfg public.sleep_settings%rowtype;
+  v_sleep_rec public.sleep_records%rowtype;
+  v_start_at timestamptz;
+  v_end_at timestamptz;
+  v_awake_min int;
+  v_total_min int;
+  v_duration_min int;
+  v_quality smallint;
+  v_limit int;
+  v_sleep_records jsonb;
 begin
   v_uid := auth.uid();
   if v_uid is null then
@@ -1019,6 +1220,352 @@ begin
 
     return jsonb_build_object('success', true);
 
+  elsif v_action = 'renameDumpLaneFolder' then
+    v_old_folder := public.js_trim(params->>'oldFolder');
+    v_new_folder := public.js_trim(params->>'newFolder');
+    if v_old_folder = '' or v_new_folder = '' or v_old_folder = v_new_folder then
+      return jsonb_build_object('success', false, 'error', 'invalid_folder');
+    end if;
+    if lower(v_old_folder) in ('inbox', '__system__', '未整理', '削除履歴')
+       or v_old_folder in ('📥 INBOX', 'やることリスト', 'ログ')
+       or position('ゴミ箱' in v_old_folder) > 0
+       or left(v_old_folder, 2) = '__' then
+      return jsonb_build_object('success', false, 'error', 'invalid_folder');
+    end if;
+    if lower(v_new_folder) in ('inbox', '__system__', '未整理', '削除履歴')
+       or v_new_folder in ('📥 INBOX', 'やることリスト', 'ログ')
+       or position('ゴミ箱' in v_new_folder) > 0
+       or left(v_new_folder, 2) = '__'
+       or v_new_folder ~ '[<>]'
+       or left(v_new_folder, 1) in ('📥', '🗑️') then
+      return jsonb_build_object('success', false, 'error', 'invalid_folder');
+    end if;
+
+    for v_cfg_row in
+      select id, folder, file
+      from public.config_records
+      where user_id = v_uid
+        and not is_deleted
+        and folder = v_old_folder
+      order by id asc
+    loop
+      update public.config_records
+      set is_deleted = true
+      where id = v_cfg_row.id
+        and user_id = v_uid;
+
+      insert into public.config_records (user_id, folder, file, is_deleted)
+      values (v_uid, v_new_folder, coalesce(v_cfg_row.file, ''), false)
+      on conflict (user_id, folder, file) do update
+        set is_deleted = false;
+    end loop;
+
+    insert into public.config_records (user_id, folder, file, is_deleted)
+    values (v_uid, v_new_folder, '未整理', false)
+    on conflict (user_id, folder, file) do update
+      set is_deleted = false;
+
+    update public.data_records
+    set folder = v_new_folder
+    where user_id = v_uid
+      and not is_deleted
+      and folder = v_old_folder;
+    get diagnostics v_data_count = row_count;
+
+    v_now_iso := to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    for v_hist_row in
+      select id, content
+      from public.data_records
+      where user_id = v_uid
+        and not is_deleted
+        and folder = '__SYSTEM__'
+        and file = 'input_history'
+      order by seq asc
+    loop
+      begin
+        v_obj := public.js_trim(v_hist_row.content)::jsonb;
+      exception when others then
+        continue;
+      end;
+      if v_obj is null or jsonb_typeof(v_obj) <> 'object' then
+        continue;
+      end if;
+      if coalesce((v_obj->>'deleted')::boolean, false) then
+        continue;
+      end if;
+      v_hist_folder := public.js_trim(regexp_replace(coalesce(v_obj->>'folder', ''), '^📥\s*', ''));
+      if v_hist_folder = v_old_folder then
+        update public.data_records
+        set content = (v_obj || jsonb_build_object('folder', v_new_folder, 'updatedAt', v_now_iso))::text,
+            created_at = now()
+        where id = v_hist_row.id
+          and user_id = v_uid;
+        v_history_count := v_history_count + 1;
+      end if;
+    end loop;
+
+    return jsonb_build_object(
+      'success', true,
+      'dataCount', coalesce(v_data_count, 0),
+      'historyCount', coalesce(v_history_count, 0)
+    );
+
+  elsif v_action = 'moveDumpLaneFolderToInbox' then
+    v_old_folder := public.js_trim(params->>'folder');
+    if v_old_folder = ''
+       or lower(v_old_folder) in ('inbox', '__system__', '未整理', '削除履歴')
+       or v_old_folder in ('📥 INBOX', 'やることリスト', 'ログ')
+       or position('ゴミ箱' in v_old_folder) > 0
+       or left(v_old_folder, 2) = '__' then
+      return jsonb_build_object('success', false, 'error', 'invalid_folder');
+    end if;
+
+    update public.config_records
+    set is_deleted = true
+    where user_id = v_uid
+      and not is_deleted
+      and folder = v_old_folder;
+
+    with candidates as (
+      select distinct on (public.js_trim(dat.content))
+        dat.id,
+        dat.created_at,
+        dat.content
+      from public.data_records dat
+      where dat.user_id = v_uid
+        and not dat.is_deleted
+        and dat.folder = v_old_folder
+        and public.js_trim(dat.content) <> ''
+        and not exists (
+          select 1
+          from public.inbox ibx
+          where ibx.user_id = v_uid
+            and not ibx.is_deleted
+            and public.js_trim(ibx.content) = public.js_trim(dat.content)
+        )
+      order by public.js_trim(dat.content), dat.seq desc
+    ),
+    inserted as (
+      insert into public.inbox (id, user_id, created_at, content, is_deleted)
+      select c.id, v_uid, c.created_at, c.content, false
+      from candidates c
+      on conflict (id) do update
+        set created_at = excluded.created_at,
+            content = excluded.content,
+            is_deleted = false
+        where public.inbox.user_id = v_uid
+      returning id
+    )
+    select count(*)::int into v_moved_count from inserted;
+
+    update public.data_records
+    set is_deleted = true
+    where user_id = v_uid
+      and not is_deleted
+      and folder = v_old_folder;
+
+    v_now_iso := to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    for v_hist_row in
+      select id, content
+      from public.data_records
+      where user_id = v_uid
+        and not is_deleted
+        and folder = '__SYSTEM__'
+        and file = 'input_history'
+      order by seq asc
+    loop
+      v_obj := public.parse_jsonb_object_safe(v_hist_row.content);
+      if v_obj is null then
+        continue;
+      end if;
+      if coalesce((v_obj->>'deleted')::boolean, false) then
+        continue;
+      end if;
+      v_hist_folder := public.js_trim(regexp_replace(coalesce(v_obj->>'folder', ''), '^📥\s*', ''));
+      if v_hist_folder = v_old_folder then
+        update public.data_records
+        set content = (v_obj || jsonb_build_object('folder', 'INBOX', 'file', '未整理', 'updatedAt', v_now_iso))::text,
+            created_at = now()
+        where id = v_hist_row.id
+          and user_id = v_uid;
+        v_history_count := v_history_count + 1;
+      end if;
+    end loop;
+
+    return jsonb_build_object(
+      'success', true,
+      'movedCount', coalesce(v_moved_count, 0),
+      'historyCount', coalesce(v_history_count, 0)
+    );
+
+  elsif v_action = 'reconcileDumpLaneInboxDuplicates' then
+    select coalesce(array_agg(distinct f), '{}'::text[])
+    into v_folders
+    from (
+      select public.js_trim(arr_t.elem) as f
+      from jsonb_array_elements_text(
+        case when jsonb_typeof(params->'folders') = 'array' then params->'folders' else '[]'::jsonb end
+      ) as arr_t(elem)
+    ) s
+    where s.f <> ''
+      and lower(s.f) not in ('inbox', '__system__', '未整理', '削除履歴')
+      and s.f <> '📥 INBOX'
+      and position('ゴミ箱' in s.f) = 0
+      and left(s.f, 2) <> '__';
+
+    if coalesce(array_length(v_folders, 1), 0) = 0 then
+      return jsonb_build_object('success', true, 'movedCount', 0, 'dedupedCount', 0);
+    end if;
+
+    with parsed_hist as (
+      select
+        public.js_trim(obj->>'content') as content_key,
+        public.js_trim(regexp_replace(coalesce(obj->>'folder', ''), '^📥\s*', '')) as hist_folder,
+        coalesce(public.parse_timestamptz_safe(obj->>'updatedAt'), created_at) as sort_at,
+        seq
+      from (
+        select
+          public.parse_jsonb_object_safe(content) as obj,
+          created_at,
+          seq
+        from public.data_records
+        where user_id = v_uid
+          and not is_deleted
+          and folder = '__SYSTEM__'
+          and file = 'input_history'
+      ) raw_hist
+      where obj is not null
+        and not coalesce((obj->>'deleted')::boolean, false)
+        and public.js_trim(obj->>'content') <> ''
+    ),
+    latest_hist as (
+      select distinct on (content_key)
+        content_key,
+        hist_folder
+      from parsed_hist
+      order by content_key, sort_at desc, seq desc
+    ),
+    deduped as (
+      update public.inbox ibx
+      set is_deleted = true
+      where ibx.user_id = v_uid
+        and not ibx.is_deleted
+        and public.js_trim(ibx.content) <> ''
+        and exists (
+          select 1
+          from public.data_records dat
+          where dat.user_id = v_uid
+            and not dat.is_deleted
+            and dat.folder = any(v_folders)
+            and public.js_trim(dat.content) = public.js_trim(ibx.content)
+        )
+        and not exists (
+          select 1
+          from latest_hist lh
+          where lh.content_key = public.js_trim(ibx.content)
+            and (lower(lh.hist_folder) = 'inbox' or lh.hist_folder = '')
+        )
+      returning ibx.id
+    )
+    select count(*)::int into v_deduped_count from deduped;
+
+    with parsed_hist as (
+      select
+        public.js_trim(obj->>'content') as content_key,
+        public.js_trim(regexp_replace(coalesce(obj->>'folder', ''), '^📥\s*', '')) as hist_folder,
+        coalesce(public.parse_timestamptz_safe(obj->>'updatedAt'), created_at) as sort_at,
+        seq
+      from (
+        select
+          public.parse_jsonb_object_safe(content) as obj,
+          created_at,
+          seq
+        from public.data_records
+        where user_id = v_uid
+          and not is_deleted
+          and folder = '__SYSTEM__'
+          and file = 'input_history'
+      ) raw_hist
+      where obj is not null
+        and not coalesce((obj->>'deleted')::boolean, false)
+        and public.js_trim(obj->>'content') <> ''
+    ),
+    latest_hist as (
+      select distinct on (content_key)
+        content_key,
+        hist_folder
+      from parsed_hist
+      order by content_key, sort_at desc, seq desc
+    ),
+    to_move_all as (
+      select
+        ibx.id,
+        ibx.seq,
+        ibx.created_at,
+        ibx.content,
+        public.js_trim(ibx.content) as content_key,
+        lh.hist_folder as target_folder
+      from public.inbox ibx
+      join latest_hist lh on lh.content_key = public.js_trim(ibx.content)
+      where ibx.user_id = v_uid
+        and not ibx.is_deleted
+        and lh.hist_folder = any(v_folders)
+        and not exists (
+          select 1
+          from public.data_records dat
+          where dat.user_id = v_uid
+            and not dat.is_deleted
+            and dat.folder = lh.hist_folder
+            and public.js_trim(dat.content) = public.js_trim(ibx.content)
+        )
+    ),
+    to_move_one as (
+      select distinct on (content_key)
+        id,
+        created_at,
+        content,
+        content_key,
+        target_folder
+      from to_move_all
+      order by content_key, seq desc
+    ),
+    ensured_cfg as (
+      insert into public.config_records (user_id, folder, file, is_deleted)
+      select distinct v_uid, target_folder, '未整理', false
+      from to_move_one
+      on conflict (user_id, folder, file) do update
+        set is_deleted = false
+    ),
+    inserted as (
+      insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+      select m.id, v_uid, m.created_at, m.target_folder, '未整理', m.content, false
+      from to_move_one m
+      on conflict (id) do update
+        set created_at = excluded.created_at,
+            folder = excluded.folder,
+            file = excluded.file,
+            content = excluded.content,
+            is_deleted = false
+        where public.data_records.user_id = v_uid
+      returning id
+    ),
+    marked as (
+      update public.inbox ibx
+      set is_deleted = true
+      from to_move_all m
+      where ibx.id = m.id
+        and ibx.user_id = v_uid
+        and not ibx.is_deleted
+      returning ibx.id
+    )
+    select count(*)::int into v_moved_count from marked;
+
+    return jsonb_build_object(
+      'success', true,
+      'movedCount', coalesce(v_moved_count, 0),
+      'dedupedCount', coalesce(v_deduped_count, 0)
+    );
+
   elsif v_action = 'getFolderFileItems' then
     v_folder := coalesce(params->>'folder', '');
     v_file := coalesce(params->>'file', '');
@@ -1246,6 +1793,279 @@ begin
       'stamp', coalesce(v_stamp, '0')
     );
 
+  elsif v_action = 'getSleepState' then
+    insert into public.sleep_settings (user_id, webhook_token)
+    values (v_uid, public.generate_sleep_webhook_token())
+    on conflict (user_id) do nothing;
+
+    select * into v_sleep_cfg
+    from public.sleep_settings
+    where user_id = v_uid;
+
+    v_limit := greatest(1, least(1000, coalesce(nullif(params->>'limit', '')::int, 400)));
+    select coalesce(
+      jsonb_agg(public.sleep_record_to_jsonb(r) order by r.end_at desc),
+      '[]'::jsonb
+    )
+    into v_sleep_records
+    from (
+      select *
+      from public.sleep_records
+      where user_id = v_uid
+        and not is_deleted
+      order by end_at desc
+      limit v_limit
+    ) r;
+
+    return jsonb_build_object(
+      'success', true,
+      'settings', public.sleep_settings_to_jsonb(v_sleep_cfg),
+      'records', coalesce(v_sleep_records, '[]'::jsonb)
+    );
+
+  elsif v_action = 'upsertSleepRecord' then
+    v_id := nullif(public.js_trim(params->>'id'), '');
+    v_start_at := public.parse_timestamptz_safe(params->>'startAt');
+    v_end_at := public.parse_timestamptz_safe(params->>'endAt');
+    if v_start_at is null or v_end_at is null or v_end_at <= v_start_at then
+      return jsonb_build_object('success', false, 'error', 'invalid_span');
+    end if;
+
+    v_total_min := round(extract(epoch from (v_end_at - v_start_at)) / 60.0)::int;
+    if v_total_min < 1 or v_total_min > 1440 then
+      return jsonb_build_object('success', false, 'error', 'span_out_of_range');
+    end if;
+
+    v_awake_min := greatest(0, least(v_total_min - 1, coalesce(nullif(params->>'awakeMinutes', '')::int, 0)));
+    v_duration_min := greatest(1, least(1440, v_total_min - v_awake_min));
+    v_quality := case
+      when nullif(params->>'quality', '') is null then null
+      else greatest(1, least(5, (params->>'quality')::int))::smallint
+    end;
+
+    if v_id is null then
+      v_id := gen_random_uuid()::text;
+      insert into public.sleep_records (
+        id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+        wake_date, source, quality, memo, is_deleted, updated_at
+      )
+      values (
+        v_id,
+        v_uid,
+        v_start_at,
+        v_end_at,
+        v_duration_min,
+        v_awake_min,
+        (v_end_at at time zone 'Asia/Tokyo')::date,
+        coalesce(nullif(public.js_trim(params->>'source'), ''), 'manual'),
+        v_quality,
+        coalesce(params->>'memo', ''),
+        false,
+        now()
+      )
+      returning * into v_sleep_rec;
+    else
+      update public.sleep_records
+      set start_at = v_start_at,
+          end_at = v_end_at,
+          duration_minutes = v_duration_min,
+          awake_minutes = v_awake_min,
+          wake_date = (v_end_at at time zone 'Asia/Tokyo')::date,
+          source = coalesce(nullif(public.js_trim(params->>'source'), ''), source),
+          quality = v_quality,
+          memo = coalesce(params->>'memo', ''),
+          is_deleted = false,
+          updated_at = now()
+      where id = v_id
+        and user_id = v_uid
+      returning * into v_sleep_rec;
+
+      if v_sleep_rec.id is null then
+        insert into public.sleep_records (
+          id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+          wake_date, source, quality, memo, is_deleted, updated_at
+        )
+        values (
+          v_id,
+          v_uid,
+          v_start_at,
+          v_end_at,
+          v_duration_min,
+          v_awake_min,
+          (v_end_at at time zone 'Asia/Tokyo')::date,
+          coalesce(nullif(public.js_trim(params->>'source'), ''), 'manual'),
+          v_quality,
+          coalesce(params->>'memo', ''),
+          false,
+          now()
+        )
+        on conflict (id) do nothing
+        returning * into v_sleep_rec;
+      end if;
+    end if;
+
+    if v_sleep_rec.id is null then
+      return jsonb_build_object('success', false, 'error', 'not_found');
+    end if;
+    return jsonb_build_object('success', true, 'record', public.sleep_record_to_jsonb(v_sleep_rec));
+
+  elsif v_action = 'deleteSleepRecord' then
+    v_id := nullif(public.js_trim(params->>'id'), '');
+    if v_id is null then
+      return jsonb_build_object('success', false, 'error', 'invalid');
+    end if;
+    update public.sleep_records
+    set is_deleted = true,
+        updated_at = now()
+    where id = v_id
+      and user_id = v_uid
+      and not is_deleted;
+    return jsonb_build_object('success', true, 'deleted', found, 'id', v_id);
+
+  elsif v_action = 'startSleepTimer' then
+    v_start_at := coalesce(public.parse_timestamptz_safe(params->>'startAt'), now());
+    insert into public.sleep_settings (
+      user_id, active_sleep_start, active_sleep_source, webhook_token, updated_at
+    )
+    values (
+      v_uid,
+      v_start_at,
+      coalesce(nullif(public.js_trim(params->>'source'), ''), 'timer'),
+      public.generate_sleep_webhook_token(),
+      now()
+    )
+    on conflict (user_id) do update
+      set active_sleep_start = excluded.active_sleep_start,
+          active_sleep_source = excluded.active_sleep_source,
+          updated_at = now()
+    returning * into v_sleep_cfg;
+
+    return jsonb_build_object('success', true, 'settings', public.sleep_settings_to_jsonb(v_sleep_cfg));
+
+  elsif v_action = 'cancelSleepTimer' then
+    update public.sleep_settings
+    set active_sleep_start = null,
+        active_sleep_source = null,
+        updated_at = now()
+    where user_id = v_uid
+    returning * into v_sleep_cfg;
+
+    if v_sleep_cfg.user_id is null then
+      insert into public.sleep_settings (user_id, webhook_token)
+      values (v_uid, public.generate_sleep_webhook_token())
+      on conflict (user_id) do nothing;
+      select * into v_sleep_cfg from public.sleep_settings where user_id = v_uid;
+    end if;
+
+    return jsonb_build_object('success', true, 'settings', public.sleep_settings_to_jsonb(v_sleep_cfg));
+
+  elsif v_action = 'finishSleepTimer' then
+    insert into public.sleep_settings (user_id, webhook_token)
+    values (v_uid, public.generate_sleep_webhook_token())
+    on conflict (user_id) do nothing;
+
+    select * into v_sleep_cfg
+    from public.sleep_settings
+    where user_id = v_uid
+    for update;
+
+    v_start_at := coalesce(v_sleep_cfg.active_sleep_start, public.parse_timestamptz_safe(params->>'startAt'));
+    if v_start_at is null then
+      return jsonb_build_object('success', false, 'error', 'no_active_timer');
+    end if;
+
+    v_end_at := coalesce(public.parse_timestamptz_safe(params->>'endAt'), now());
+    if v_end_at <= v_start_at then
+      return jsonb_build_object('success', false, 'error', 'too_short');
+    end if;
+
+    v_total_min := round(extract(epoch from (v_end_at - v_start_at)) / 60.0)::int;
+    if v_total_min < 1 then
+      return jsonb_build_object('success', false, 'error', 'too_short');
+    end if;
+    if v_total_min > 1440 then
+      return jsonb_build_object('success', false, 'error', 'too_long');
+    end if;
+
+    v_quality := case
+      when nullif(params->>'quality', '') is null then null
+      else greatest(1, least(5, (params->>'quality')::int))::smallint
+    end;
+
+    insert into public.sleep_records (
+      id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+      wake_date, source, quality, memo, is_deleted, updated_at
+    )
+    values (
+      gen_random_uuid()::text,
+      v_uid,
+      v_start_at,
+      v_end_at,
+      greatest(1, least(1440, v_total_min)),
+      0,
+      (v_end_at at time zone 'Asia/Tokyo')::date,
+      coalesce(nullif(v_sleep_cfg.active_sleep_source, ''), 'timer'),
+      v_quality,
+      coalesce(params->>'memo', ''),
+      false,
+      now()
+    )
+    returning * into v_sleep_rec;
+
+    update public.sleep_settings
+    set active_sleep_start = null,
+        active_sleep_source = null,
+        updated_at = now()
+    where user_id = v_uid
+    returning * into v_sleep_cfg;
+
+    return jsonb_build_object(
+      'success', true,
+      'record', public.sleep_record_to_jsonb(v_sleep_rec),
+      'settings', public.sleep_settings_to_jsonb(v_sleep_cfg)
+    );
+
+  elsif v_action = 'updateSleepSettings' then
+    insert into public.sleep_settings (user_id, webhook_token)
+    values (v_uid, public.generate_sleep_webhook_token())
+    on conflict (user_id) do nothing;
+
+    update public.sleep_settings
+    set goal_minutes = case
+          when nullif(params->>'goalMinutes', '') is null then goal_minutes
+          else greatest(180, least(720, (params->>'goalMinutes')::int))
+        end,
+        min_auto_minutes = case
+          when nullif(params->>'minAutoMinutes', '') is null then min_auto_minutes
+          else greatest(30, least(480, (params->>'minAutoMinutes')::int))
+        end,
+        merge_gap_minutes = case
+          when nullif(params->>'mergeGapMinutes', '') is null then merge_gap_minutes
+          else greatest(0, least(120, (params->>'mergeGapMinutes')::int))
+        end,
+        updated_at = now()
+    where user_id = v_uid
+    returning * into v_sleep_cfg;
+
+    return jsonb_build_object('success', true, 'settings', public.sleep_settings_to_jsonb(v_sleep_cfg));
+
+  elsif v_action = 'rotateSleepWebhookToken' then
+    insert into public.sleep_settings (user_id, webhook_token)
+    values (v_uid, public.generate_sleep_webhook_token())
+    on conflict (user_id) do nothing;
+
+    update public.sleep_settings
+    set webhook_token = public.generate_sleep_webhook_token(),
+        updated_at = now()
+    where user_id = v_uid
+    returning * into v_sleep_cfg;
+
+    return jsonb_build_object(
+      'success', true,
+      'webhookToken', v_sleep_cfg.webhook_token,
+      'settings', public.sleep_settings_to_jsonb(v_sleep_cfg)
+    );
+
   else
     return jsonb_build_object('error', 'Unknown action: ' || coalesce(v_action, ''));
   end if;
@@ -1296,14 +2116,420 @@ begin
 end;
 $$;
 
+create or replace function public.sleep_webhook_ingest(
+  p_token text,
+  p_event text,
+  p_payload jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_token text;
+  v_event text;
+  v_cfg public.sleep_settings%rowtype;
+  v_at timestamptz;
+  v_raw_at text;
+  v_gap_min int;
+  v_prev public.sleep_records%rowtype;
+  v_rec public.sleep_records%rowtype;
+  v_merge_gap int;
+  v_total_span int;
+  v_merged boolean := false;
+  v_start_at timestamptz;
+  v_end_at timestamptz;
+  v_quality smallint;
+  v_source text;
+  v_detail text;
+begin
+  v_token := public.js_trim(p_token);
+  if v_token = '' or length(v_token) < 32 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_token', 'status', 401);
+  end if;
+
+  v_event := lower(public.js_trim(p_event));
+  if v_event = '' then
+    return jsonb_build_object('ok', false, 'error', 'missing_event', 'status', 400);
+  end if;
+
+  select * into v_cfg
+  from public.sleep_settings
+  where webhook_token = v_token
+  for update;
+
+  if v_cfg.user_id is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid_token', 'status', 401);
+  end if;
+
+  v_raw_at := public.js_trim(coalesce(p_payload->>'at', ''));
+  if v_raw_at <> '' then
+    v_at := public.parse_timestamptz_safe(v_raw_at);
+    if v_at is null then
+      return jsonb_build_object('ok', false, 'error', 'invalid_timestamp', 'status', 400);
+    end if;
+  else
+    v_at := now();
+  end if;
+
+  if v_event = 'ping' then
+    v_detail := '接続テスト成功 (' || to_char(v_at at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ')';
+    update public.sleep_settings
+    set last_event_at = now(),
+        last_event_type = 'ping',
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object('ok', true, 'event', 'ping', 'at', v_at);
+
+  elsif v_event = 'screen_off' then
+    v_detail := '画面オフ記録 (' || to_char(v_at at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ')';
+    update public.sleep_settings
+    set last_screen_off_at = v_at,
+        last_event_at = now(),
+        last_event_type = 'screen_off',
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object('ok', true, 'event', 'screen_off', 'lastScreenOffAt', v_at);
+
+  elsif v_event in ('screen_on', 'unlock') then
+    if v_cfg.last_screen_off_at is null or v_at <= v_cfg.last_screen_off_at then
+      v_detail := '画面オフ時刻が未記録のためスキップ';
+      update public.sleep_settings
+      set last_event_at = now(),
+          last_event_type = v_event,
+          last_event_detail = v_detail,
+          updated_at = now()
+      where user_id = v_cfg.user_id;
+
+      insert into public.user_sync_meta (user_id, stamp, updated_at)
+      values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+      on conflict (user_id) do update
+        set stamp = excluded.stamp,
+            updated_at = excluded.updated_at;
+
+      return jsonb_build_object('ok', true, 'event', v_event, 'recorded', false, 'reason', 'no_screen_off');
+    end if;
+
+    v_gap_min := round(extract(epoch from (v_at - v_cfg.last_screen_off_at)) / 60.0)::int;
+    if v_gap_min < v_cfg.min_auto_minutes or v_gap_min > 1080 then
+      v_detail := format('範囲外のためスキップ (%s分 / 閾値 %s分〜)', v_gap_min, v_cfg.min_auto_minutes);
+      update public.sleep_settings
+      set last_screen_off_at = null,
+          last_event_at = now(),
+          last_event_type = v_event,
+          last_event_detail = v_detail,
+          updated_at = now()
+      where user_id = v_cfg.user_id;
+
+      insert into public.user_sync_meta (user_id, stamp, updated_at)
+      values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+      on conflict (user_id) do update
+        set stamp = excluded.stamp,
+            updated_at = excluded.updated_at;
+
+      return jsonb_build_object('ok', true, 'event', v_event, 'recorded', false, 'reason', 'out_of_range', 'gapMinutes', v_gap_min);
+    end if;
+
+    select * into v_prev
+    from public.sleep_records
+    where user_id = v_cfg.user_id
+      and not is_deleted
+      and source = 'auto_screen'
+      and end_at <= v_cfg.last_screen_off_at
+    order by end_at desc
+    limit 1;
+
+    if v_prev.id is not null then
+      v_merge_gap := round(extract(epoch from (v_cfg.last_screen_off_at - v_prev.end_at)) / 60.0)::int;
+      v_total_span := round(extract(epoch from (v_at - v_prev.start_at)) / 60.0)::int;
+      if v_merge_gap >= 0 and v_merge_gap <= v_cfg.merge_gap_minutes and v_total_span > 0 and v_total_span <= 1080 then
+        update public.sleep_records
+        set end_at = v_at,
+            awake_minutes = least(1439, coalesce(awake_minutes, 0) + v_merge_gap),
+            duration_minutes = greatest(1, least(1440, v_total_span - least(1439, coalesce(awake_minutes, 0) + v_merge_gap))),
+            wake_date = (v_at at time zone 'Asia/Tokyo')::date,
+            updated_at = now()
+        where id = v_prev.id
+          and user_id = v_cfg.user_id
+        returning * into v_rec;
+        v_merged := true;
+      end if;
+    end if;
+
+    if not v_merged then
+      insert into public.sleep_records (
+        id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+        wake_date, source, quality, memo, is_deleted, updated_at
+      )
+      values (
+        gen_random_uuid()::text,
+        v_cfg.user_id,
+        v_cfg.last_screen_off_at,
+        v_at,
+        greatest(1, least(1440, v_gap_min)),
+        0,
+        (v_at at time zone 'Asia/Tokyo')::date,
+        'auto_screen',
+        null,
+        coalesce(p_payload->>'memo', ''),
+        false,
+        now()
+      )
+      returning * into v_rec;
+    end if;
+
+    v_detail := format(
+      '%s (%s〜%s / %s分)',
+      case when v_merged then '直前の睡眠と結合記録' else '自動睡眠を記録' end,
+      to_char(v_rec.start_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      to_char(v_rec.end_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      v_rec.duration_minutes
+    );
+
+    update public.sleep_settings
+    set last_screen_off_at = null,
+        last_event_at = now(),
+        last_event_type = v_event,
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object(
+      'ok', true,
+      'event', v_event,
+      'recorded', true,
+      'merged', v_merged,
+      'id', v_rec.id,
+      'durationMinutes', v_rec.duration_minutes
+    );
+
+  elsif v_event = 'sleep_start' then
+    v_detail := '就寝開始受信 (' || to_char(v_at at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ')';
+    update public.sleep_settings
+    set active_sleep_start = v_at,
+        active_sleep_source = 'auto_event',
+        last_event_at = now(),
+        last_event_type = 'sleep_start',
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object('ok', true, 'event', 'sleep_start', 'activeSleepStart', v_at);
+
+  elsif v_event = 'sleep_end' then
+    v_start_at := coalesce(v_cfg.active_sleep_start, v_cfg.last_screen_off_at);
+    if v_start_at is null or v_at <= v_start_at then
+      v_detail := '開始時刻が未記録のためスキップ';
+      update public.sleep_settings
+      set last_event_at = now(),
+          last_event_type = 'sleep_end',
+          last_event_detail = v_detail,
+          updated_at = now()
+      where user_id = v_cfg.user_id;
+
+      insert into public.user_sync_meta (user_id, stamp, updated_at)
+      values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+      on conflict (user_id) do update
+        set stamp = excluded.stamp,
+            updated_at = excluded.updated_at;
+
+      return jsonb_build_object('ok', true, 'event', 'sleep_end', 'recorded', false, 'reason', 'no_start');
+    end if;
+
+    v_gap_min := round(extract(epoch from (v_at - v_start_at)) / 60.0)::int;
+    if v_gap_min < 15 or v_gap_min > 1080 then
+      v_detail := format('範囲外のためスキップ (%s分)', v_gap_min);
+      update public.sleep_settings
+      set active_sleep_start = null,
+          active_sleep_source = null,
+          last_screen_off_at = null,
+          last_event_at = now(),
+          last_event_type = 'sleep_end',
+          last_event_detail = v_detail,
+          updated_at = now()
+      where user_id = v_cfg.user_id;
+
+      insert into public.user_sync_meta (user_id, stamp, updated_at)
+      values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+      on conflict (user_id) do update
+        set stamp = excluded.stamp,
+            updated_at = excluded.updated_at;
+
+      return jsonb_build_object('ok', true, 'event', 'sleep_end', 'recorded', false, 'reason', 'out_of_range', 'gapMinutes', v_gap_min);
+    end if;
+
+    insert into public.sleep_records (
+      id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+      wake_date, source, quality, memo, is_deleted, updated_at
+    )
+    values (
+      gen_random_uuid()::text,
+      v_cfg.user_id,
+      v_start_at,
+      v_at,
+      greatest(1, least(1440, v_gap_min)),
+      0,
+      (v_at at time zone 'Asia/Tokyo')::date,
+      'auto_event',
+      null,
+      coalesce(p_payload->>'memo', ''),
+      false,
+      now()
+    )
+    returning * into v_rec;
+
+    v_detail := format(
+      'イベント睡眠を記録 (%s〜%s / %s分)',
+      to_char(v_rec.start_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      to_char(v_rec.end_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      v_rec.duration_minutes
+    );
+
+    update public.sleep_settings
+    set active_sleep_start = null,
+        active_sleep_source = null,
+        last_screen_off_at = null,
+        last_event_at = now(),
+        last_event_type = 'sleep_end',
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object(
+      'ok', true,
+      'event', 'sleep_end',
+      'recorded', true,
+      'id', v_rec.id,
+      'durationMinutes', v_rec.duration_minutes
+    );
+
+  elsif v_event = 'record' then
+    v_start_at := public.parse_timestamptz_safe(coalesce(nullif(p_payload->>'startAt', ''), p_payload->>'start'));
+    v_end_at := public.parse_timestamptz_safe(coalesce(nullif(p_payload->>'endAt', ''), p_payload->>'end'));
+    if v_start_at is null or v_end_at is null or v_end_at <= v_start_at then
+      return jsonb_build_object('ok', false, 'error', 'invalid_span', 'status', 400);
+    end if;
+
+    v_gap_min := round(extract(epoch from (v_end_at - v_start_at)) / 60.0)::int;
+    if v_gap_min < 1 or v_gap_min > 1440 then
+      return jsonb_build_object('ok', false, 'error', 'span_out_of_range', 'status', 400);
+    end if;
+
+    v_quality := case
+      when nullif(p_payload->>'quality', '') is null then null
+      else greatest(1, least(5, (p_payload->>'quality')::int))::smallint
+    end;
+    v_source := coalesce(nullif(public.js_trim(p_payload->>'source'), ''), 'auto_event');
+
+    insert into public.sleep_records (
+      id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+      wake_date, source, quality, memo, is_deleted, updated_at
+    )
+    values (
+      gen_random_uuid()::text,
+      v_cfg.user_id,
+      v_start_at,
+      v_end_at,
+      greatest(1, least(1440, v_gap_min)),
+      0,
+      (v_end_at at time zone 'Asia/Tokyo')::date,
+      v_source,
+      v_quality,
+      coalesce(p_payload->>'memo', ''),
+      false,
+      now()
+    )
+    returning * into v_rec;
+
+    v_detail := format(
+      '直接送信を記録 (%s〜%s / %s分)',
+      to_char(v_rec.start_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      to_char(v_rec.end_at at time zone 'Asia/Tokyo', 'HH24:MI'),
+      v_rec.duration_minutes
+    );
+
+    update public.sleep_settings
+    set last_event_at = now(),
+        last_event_type = 'record',
+        last_event_detail = v_detail,
+        updated_at = now()
+    where user_id = v_cfg.user_id;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object(
+      'ok', true,
+      'event', 'record',
+      'recorded', true,
+      'id', v_rec.id,
+      'durationMinutes', v_rec.duration_minutes
+    );
+
+  else
+    return jsonb_build_object('ok', false, 'error', 'unknown_event', 'status', 400);
+  end if;
+end;
+$$;
+
 revoke all on function public.touch_sync_meta() from public, anon, authenticated;
 revoke all on function public.dump_api_single(jsonb) from public, anon;
 revoke all on function public.dump_api(jsonb) from public, anon;
+revoke all on function public.sleep_webhook_ingest(text, text, jsonb) from public;
+revoke all on function public.generate_sleep_webhook_token() from public, anon;
+revoke all on function public.parse_timestamptz_safe(text) from public, anon;
+revoke all on function public.parse_jsonb_object_safe(text) from public, anon;
+revoke all on function public.sleep_settings_to_jsonb(public.sleep_settings) from public, anon;
+revoke all on function public.sleep_record_to_jsonb(public.sleep_records) from public, anon;
 
 grant execute on function public.js_trim(text) to authenticated;
 grant execute on function public.format_jst_date(timestamptz) to authenticated;
 grant execute on function public.is_excluded_data_location(text) to authenticated;
 grant execute on function public.is_system_snapshot_trash_row(text, text, text) to authenticated;
+grant execute on function public.generate_sleep_webhook_token() to authenticated;
+grant execute on function public.parse_timestamptz_safe(text) to authenticated;
+grant execute on function public.parse_jsonb_object_safe(text) to authenticated;
+grant execute on function public.sleep_settings_to_jsonb(public.sleep_settings) to authenticated;
+grant execute on function public.sleep_record_to_jsonb(public.sleep_records) to authenticated;
 grant execute on function public.touch_sync_meta() to authenticated;
 grant execute on function public.dump_api_single(jsonb) to authenticated;
 grant execute on function public.dump_api(jsonb) to authenticated;
+grant execute on function public.sleep_webhook_ingest(text, text, jsonb) to anon, authenticated;

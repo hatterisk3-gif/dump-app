@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v500';
+const CACHE_NAME = 'dump-app-v513';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -19,7 +19,8 @@ const ASSETS = [
   './js/dump-auth.js',
   './js/dump-boot.js',
   './js/app.js',
-  './js/supplement.js'
+  './js/supplement.js',
+  './js/sleep.js'
 ];
 
 // レイアウト・認証用 CDN（オペーク応答も cache.put できるよう専用扱い）
@@ -289,6 +290,7 @@ async function flushPendingWritesFromCache() {
     const seen = new Set();
     const contents = [];
     const dumpJobIds = new Set();
+    const folderJobs = [];
     const replaceJobs = [];
     data.writes.forEach((job) => {
       if (!job || job.keepaliveSent) return;
@@ -297,6 +299,20 @@ async function flushPendingWritesFromCache() {
         return;
       }
       if (job.type !== 'dump_add') return;
+      const destFolder = String(job.destFolder || '').replace(/^📥\s*/, '').trim();
+      const isInboxDest = job.isInboxDest !== false && (!destFolder || destFolder === 'INBOX');
+      if (!isInboxDest && destFolder) {
+        const parts = (job.addedChunks || []).map((c) => String(c || '').trim()).filter(Boolean);
+        if (parts.length) {
+          folderJobs.push({
+            id: job.id,
+            destFolder: destFolder,
+            destFile: job.destFile || '未整理',
+            parts: parts
+          });
+        }
+        return;
+      }
       let addedAny = false;
       (job.addedChunks || []).forEach((c) => {
         const raw = String(c || '').trim();
@@ -323,6 +339,42 @@ async function flushPendingWritesFromCache() {
           .catch(() => false)
       );
     }
+    folderJobs.forEach((job) => {
+      const nowIso = new Date().toISOString();
+      const ops = [
+        { action: 'addConfigRecord', folder: job.destFolder, file: job.destFile },
+        {
+          action: 'addManyDataRecords',
+          items: job.parts.map((content) => ({
+            folder: job.destFolder,
+            file: job.destFile,
+            content: content
+          }))
+        },
+        {
+          action: 'addManyDataRecords',
+          items: job.parts.map((content) => ({
+            folder: '__SYSTEM__',
+            file: 'input_history',
+            content: JSON.stringify({
+              content: content,
+              folder: job.destFolder,
+              file: job.destFile,
+              updatedAt: nowIso
+            })
+          }))
+        }
+      ];
+      tasks.push(
+        postGas(data.gasUrl, { action: 'batch', ops: ops }, data.supabaseRpcUrl, data.supabaseAnonKey, data.supabaseAccessToken)
+          .then((ok) => {
+            if (ok && job.id != null) {
+              sentJobIds.add(String(job.id));
+            }
+          })
+          .catch(() => false)
+      );
+    });
     replaceJobs.slice(0, 3).forEach((job) => {
       const newContent = String(job.newContent || '').trim();
       if (!newContent) return;

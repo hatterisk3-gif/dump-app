@@ -7,3 +7,4 @@ node_modules/
 line_image_*
 tmp_*
 watch.js
+supabase/.temp/

@@ -85,6 +85,9 @@
       purgeInboxExactDuplicates: ['inbox'],
       deleteConfigRecord: ['config_records'],
       updateConfigRecord: ['config_records'],
+      renameDumpLaneFolder: ['config_records'],
+      moveDumpLaneFolderToInbox: ['data_records', 'config_records'],
+      reconcileDumpLaneInboxDuplicates: ['inbox'],
       purgeSystemTrash: ['data_records'],
       batch: ['inbox', 'config_records']
     };
@@ -144,8 +147,16 @@
       'addManyDataRecords',
       'updateInbox',
       'updateDataRecord',
+      'renameDumpLaneFolder',
+      'moveDumpLaneFolderToInbox',
       'trashItems',
-      'trashExactContents'
+      'trashExactContents',
+      'upsertSleepRecord',
+      'deleteSleepRecord',
+      'startSleepTimer',
+      'finishSleepTimer',
+      'cancelSleepTimer',
+      'updateSleepSettings'
     ]);
     const KEEPALIVE_BODY_MAX = 60000;
     const DEFAULT_API_TIMEOUT_MS = 20000;
@@ -303,7 +314,55 @@
 
     let syncGauge = null;
     const SYNC_GAUGE_HANDOFF_MS = 4000;
+    const UNDO_BANNER_DURATION_MS = 10000;
+    const DONE_STATUS_DURATION_MS = 2800;
     const handedOffSyncJobIds = new Set();
+    let inputStatusClearToken = 0;
+    let inputStatusClearTimer = null;
+
+    function bumpInputStatusClearToken() {
+      inputStatusClearToken += 1;
+      if (inputStatusClearTimer) {
+        clearTimeout(inputStatusClearTimer);
+        inputStatusClearTimer = null;
+      }
+      return inputStatusClearToken;
+    }
+
+    function scheduleInputStatusAutoClear(el, token, durationMs) {
+      if (inputStatusClearTimer) {
+        clearTimeout(inputStatusClearTimer);
+        inputStatusClearTimer = null;
+      }
+      const ms = Math.max(0, Number(durationMs) || 0);
+      if (!el || !ms) return;
+      inputStatusClearTimer = setTimeout(() => {
+        inputStatusClearTimer = null;
+        if (token !== inputStatusClearToken) return;
+        if (el && el.isConnected) el.textContent = '';
+      }, ms);
+    }
+
+    function renderInputStatusBanner(el, text, className, undoHtml, durationMs) {
+      if (!el || !el.isConnected) return;
+      const token = bumpInputStatusClearToken();
+      el.className = className || 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400';
+      if (undoHtml) {
+        el.innerHTML =
+          '<span class="sync-done-row inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">'
+          + '<span class="sync-done-text"></span>'
+          + '<span class="sync-undo-slot">' + undoHtml + '</span>'
+          + '</span>';
+        const textEl = el.querySelector('.sync-done-text');
+        if (textEl) textEl.textContent = text || '';
+      } else {
+        el.textContent = text || '';
+      }
+      const clearAfterMs = durationMs != null
+        ? durationMs
+        : (undoHtml ? UNDO_BANNER_DURATION_MS : DONE_STATUS_DURATION_MS);
+      scheduleInputStatusAutoClear(el, token, clearAfterMs);
+    }
 
     function syncGaugeEstimateMs(textLength) {
       const n = Math.max(0, Number(textLength) || 0);
@@ -325,14 +384,17 @@
       }
       const msg = '✓ ' + g.accepted + '件を端末に保存済み（裏で同期中）';
       const el = g.el;
-      if (el && el.isConnected) {
-        el.className = 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400';
-        el.textContent = msg;
-        setTimeout(() => {
-          if (el && el.textContent === msg) el.textContent = '';
-        }, 1800);
-      }
+      const undoHtml = g.undoHtml || '';
       if (syncGauge === g) syncGauge = null;
+      if (el && el.isConnected) {
+        renderInputStatusBanner(
+          el,
+          msg,
+          'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400',
+          undoHtml,
+          undoHtml ? UNDO_BANNER_DURATION_MS : 2500
+        );
+      }
     }
 
     function paintSyncGauge() {
@@ -350,15 +412,29 @@
           return '<span class="sync-eta-seg' + (j.failed ? ' is-failed' : '') + '" style="flex-grow:' + grow + '" data-sync-job="' + j.id + '"><span class="sync-eta-seg-fill"></span></span>';
         }).join('');
         g.el.className = 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400';
-        g.el.innerHTML =
-          '<span class="sync-eta">'
-          + '<span class="sync-eta-label"></span>'
-          + '<span class="sync-eta-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' + segs + '</span>'
-          + '<span class="sync-eta-remain"></span>'
-          + '</span>'
-          + (g.undoHtml || '');
+        const existingEta = g.el.querySelector('.sync-eta');
+        const existingUndoSlot = g.el.querySelector('.sync-undo-slot');
+        if (!existingEta || !existingUndoSlot) {
+          g.el.innerHTML =
+            '<span class="sync-eta">'
+            + '<span class="sync-eta-label"></span>'
+            + '<span class="sync-eta-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' + segs + '</span>'
+            + '<span class="sync-eta-remain"></span>'
+            + '</span>'
+            + '<span class="sync-undo-slot"></span>';
+          g.renderedUndoHtml = null;
+        } else {
+          const trackEl = existingEta.querySelector('.sync-eta-track');
+          if (trackEl) trackEl.innerHTML = segs;
+        }
         const labelEl = g.el.querySelector('.sync-eta-label');
         if (labelEl) labelEl.textContent = g.label || '';
+        const nextUndo = g.undoHtml || '';
+        if (g.renderedUndoHtml !== nextUndo) {
+          const undoSlot = g.el.querySelector('.sync-undo-slot');
+          if (undoSlot) undoSlot.innerHTML = nextUndo;
+          g.renderedUndoHtml = nextUndo;
+        }
       }
       let remainMs = 0;
       let doneMs = 0;
@@ -435,6 +511,7 @@
         accepted: 0,
         label: '',
         undoHtml: '',
+        renderedUndoHtml: null,
         paintSig: '',
         sealToken: 0,
         hadFailure: false,
@@ -454,14 +531,18 @@
       paintSyncGauge();
       const token = ++g.sealToken;
       const text = doneText || ('✓ ' + g.accepted + '件の保存が完了しました');
+      const allFailed = !!(g.hadFailure && g.jobs.length > 0 && g.jobs.every((j) => j.failed));
+      const undoHtml = allFailed ? '' : (g.undoHtml || '');
       setTimeout(() => {
         if (syncGauge !== g || g.sealToken !== token || g.jobs.some((j) => !j.done)) return;
-        g.el.className = className || 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400';
-        g.el.textContent = text;
         syncGauge = null;
-        setTimeout(() => {
-          if (g.el && g.el.textContent === text) g.el.textContent = '';
-        }, 2800);
+        renderInputStatusBanner(
+          g.el,
+          text,
+          className || 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-400',
+          undoHtml,
+          undoHtml ? UNDO_BANNER_DURATION_MS : DONE_STATUS_DURATION_MS
+        );
       }, 280);
     }
 
@@ -469,6 +550,7 @@
     function addSyncGaugeJob(el, opts) {
       if (!el) return '';
       opts = opts || {};
+      bumpInputStatusClearToken();
       const g = ensureSyncGauge(el);
       g.sealToken += 1;
       if (!g.timer) g.timer = setInterval(paintSyncGauge, 200);
@@ -849,18 +931,19 @@
     }
 
     /** __SYSTEM__ スナップショットのインプレース更新（ゴミ箱肥大化防止） */
-    async function upsertSystemSnapshotRecord({ cloudId, extraIds, folder, file, content }) {
+    async function upsertSystemSnapshotRecord({ cloudId, extraIds, folder, file, content, keepalive }) {
       const targetId = cloudId ? String(cloudId) : '';
       const extras = Array.isArray(extraIds)
         ? extraIds.map((id) => String(id || '')).filter((id) => id && id !== targetId)
         : [];
+      const reqOpts = keepalive ? { silent: true, keepalive: true } : { silent: true };
       if (targetId) {
         const upd = await callAPI('updateDataRecord', {
           id: targetId,
           folder,
           file,
           content
-        }, { silent: true });
+        }, reqOpts);
         if (upd && upd.success && !upd.error) {
           if (extras.length) {
             callAPI('deleteDataRecords', { ids: extras }, { silent: true }).catch(() => { });
@@ -871,7 +954,7 @@
           throw new Error('system_snapshot_update_failed');
         }
       }
-      const addRes = await callAPI('addDataRecord', { folder, file, content }, { silent: true });
+      const addRes = await callAPI('addDataRecord', { folder, file, content }, reqOpts);
       if (!addRes || !addRes.success || !addRes.id) {
         throw new Error('system_snapshot_add_failed');
       }
@@ -1015,6 +1098,10 @@
       }
       if (tab === 'tree-mode' && typeof syncTreeLibrary === 'function') {
         await syncTreeLibrary({ render: true });
+        return;
+      }
+      if (tab === 'sleep-mode' && typeof syncSleepData === 'function') {
+        await syncSleepData({ render: true });
       }
     }
 
@@ -1042,6 +1129,9 @@
       }
       if (typeof syncSuppleData === 'function') {
         tasks.push(syncSuppleData({ render: tab === 'supplement-mode' && !silent }));
+      }
+      if (typeof syncSleepData === 'function') {
+        tasks.push(syncSleepData({ render: tab === 'sleep-mode' && !silent }));
       }
       if (typeof syncTreeLibrary === 'function') {
         // ツリー編集中／未送信は deep sync で上書きしない
@@ -1104,6 +1194,9 @@
         }
         const tab = getActiveTabId();
         const fastTasks = [syncOrganizerQuick({ fresh: force || isManual })];
+        if (typeof syncDumpLanes === 'function') {
+          fastTasks.push(syncDumpLanes({ force: force || isManual, reason: options.reason || 'sync' }).catch(() => null));
+        }
         if (typeof syncLiveInputDraftWithCloud === 'function') {
           fastTasks.push(syncLiveInputDraftWithCloud({ reason: options.reason || 'sync' }).catch(() => false));
         }
@@ -1446,11 +1539,25 @@
     let inboxWriteChain = Promise.resolve();
     let inboxWriteRunning = 0;
     const cancelledDumpHistoryIds = new Set();
+    const cancelledDumpHandledIds = new Set();
+    const pendingReplaceHistoryIds = new Set();
+    const liveOperationPayloadPatch = new Map();
     function enqueueInboxWrite(task, { onError, historyId } = {}) {
       const run = async () => {
         inboxWriteRunning++;
         try {
-          if (historyId && cancelledDumpHistoryIds.has(historyId)) return;
+          if (historyId && cancelledDumpHistoryIds.has(historyId)) {
+            cancelledDumpHandledIds.add(historyId);
+            try {
+              getPendingInboxWrites().forEach((j) => {
+                if (j && j.historyId === historyId) {
+                  removePendingInboxWrite(j.id);
+                  clearPendingWriteQueued(j.id);
+                }
+              });
+            } catch (_) { }
+            return;
+          }
           return await task();
         } finally {
           inboxWriteRunning = Math.max(0, inboxWriteRunning - 1);
@@ -1466,7 +1573,6 @@
       });
     }
     async function flushInboxWriteChain() {
-      if (inboxWriteRunning > 0) return;
       await inboxWriteChain;
     }
 
@@ -1567,11 +1673,24 @@
     const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
     let pendingWriteSyncTimer = null;
 
+    function normalizePendingDumpFolder(folder) {
+      return String(folder || '').replace(/^📥\s*/, '').trim();
+    }
+
+    function isPendingDumpJobInbox(job) {
+      if (!job) return true;
+      if (job.directFolder) return false;
+      if (job.isInboxDest === false) return false;
+      const folder = normalizePendingDumpFolder(job.destFolder);
+      if (folder && folder !== 'INBOX') return false;
+      return true;
+    }
+
     function collectKeepaliveDumpChunks(writes) {
       const chunks = [];
       const jobIds = [];
       (writes || []).forEach((job) => {
-        if (!job || job.type !== 'dump_add' || job.directFolder) return;
+        if (!job || job.type !== 'dump_add' || !isPendingDumpJobInbox(job)) return;
         // 実行中は callAPI(keepalive) に任せる（ここで重ねると二重化）
         if (pendingWriteRunningIds.has(job.id)) return;
         if (job._keepaliveSent) return;
@@ -1597,7 +1716,7 @@
       try {
         const writes = getPendingInboxWrites().filter((j) => {
           if (!j) return false;
-          if (j.type === 'dump_add' && !j.directFolder) return true;
+          if (j.type === 'dump_add') return true;
           if (j.type === 'history_replace') return true;
           return false;
         });
@@ -1626,10 +1745,14 @@
                 keepaliveSent: !!j._keepaliveSent
               };
             }
+            const isInbox = isPendingDumpJobInbox(j);
             return {
               id: j.id,
               type: j.type,
               addedChunks: (j.addedChunks || []).slice(),
+              isInboxDest: isInbox,
+              destFolder: isInbox ? 'INBOX' : (j.directFolder || normalizePendingDumpFolder(j.destFolder) || 'INBOX'),
+              destFile: isInbox ? '未整理' : (j.destFile || '未整理'),
               keepaliveSent: !!j._keepaliveSent
             };
           })
@@ -1823,44 +1946,72 @@
         || (job.pendingReplace && job.pendingReplace.dumpId && !isTempId(job.pendingReplace.dumpId)
           ? String(job.pendingReplace.dumpId)
           : '');
+      let currentIsInbox = !!job.isInboxDest;
       const oldContent = String(job.oldContent || '').trim();
       const newContent = String(job.newContent || '').trim();
       const contentUnchanged = dumpContentEquals(oldContent, newContent);
 
-      if (!dumpId && typeof findExactDumpHitsOnServer === 'function') {
+      const lookupLiveMatch = async () => {
+        if (typeof findExactDumpHitsOnServer !== 'function') return null;
         try {
           const hits = await findExactDumpHitsOnServer(newContent || oldContent, {
-            inbox: !!job.isInboxDest,
+            inbox: true,
             folder: job.isInboxDest ? null : job.destFolder,
             file: job.isInboxDest ? null : job.destFile,
             anywhere: true
           });
-          if (hits && hits[0] && hits[0].id && !isTempId(hits[0].id)) {
-            dumpId = String(hits[0].id);
-          }
+          if (hits && hits[0] && hits[0].id && !isTempId(hits[0].id)) return hits[0];
         } catch (e) {
           console.warn('reverse dumpId lookup failed', e);
+        }
+        return null;
+      };
+
+      if (!dumpId) {
+        const hit = await lookupLiveMatch();
+        if (hit) {
+          dumpId = String(hit.id);
+          currentIsInbox = !!(hit.isInbox || historyDestIsInbox(hit.folder));
         }
       }
 
       if (dumpId) {
         if (!contentUnchanged && oldContent) {
-          await updateDumpByKnownId(dumpId, oldContent, !!job.origInbox);
+          const upd = await updateDumpByKnownId(dumpId, oldContent, currentIsInbox);
+          if (upd && upd.success) {
+            currentIsInbox = !!upd.isInbox;
+          } else {
+            const hit = await lookupLiveMatch();
+            if (hit) {
+              dumpId = String(hit.id);
+              currentIsInbox = !!(hit.isInbox || historyDestIsInbox(hit.folder));
+              await updateDumpByKnownId(dumpId, oldContent, currentIsInbox);
+            }
+          }
         }
         if (job.destChanged && typeof moveDumpMatchToDest === 'function') {
-          await moveDumpMatchToDest(
+          let moved = await moveDumpMatchToDest(
             {
               id: dumpId,
               content: oldContent || newContent,
-              isInbox: !!job.isInboxDest,
-              folder: job.destFolder,
-              file: job.destFile
+              isInbox: currentIsInbox,
+              folder: currentIsInbox ? 'INBOX' : job.destFolder,
+              file: currentIsInbox ? '未整理' : job.destFile
             },
             job.origFolder,
             job.origFile,
             !!job.origInbox
           );
+          if (!moved) {
+            const hit = await lookupLiveMatch();
+            if (hit) {
+              await moveDumpMatchToDest(hit, job.origFolder, job.origFile, !!job.origInbox);
+            }
+          }
         }
+      }
+      if (!contentUnchanged && oldContent) {
+        await revokeInputHistoryTombstonesForContents([oldContent]);
       }
       const histId = job.pendingReplace && job.pendingReplace.id;
       if (histId && typeof isLocalOnlyHistoryId === 'function' && !isLocalOnlyHistoryId(histId)
@@ -1874,11 +2025,21 @@
         if (payload) {
           await callAPI('updateDataRecord', { id: String(histId), content: payload }, { silent: true });
         }
+      } else if (typeof replaceCloudInputHistoryEntry === 'function' && (oldContent || newContent)) {
+        await replaceCloudInputHistoryEntry(
+          null,
+          newContent || oldContent,
+          oldContent || newContent,
+          job.origFolder || 'INBOX',
+          job.origFile || '未整理',
+          { createIfMissing: false, skipPaint: true }
+        ).catch(() => { });
       }
     }
 
     async function executeHistoryReplaceJob(job) {
       if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) {
+        cancelledDumpHandledIds.add(job.historyId);
         return { cancelled: true };
       }
       if (job.pendingImages && job.pendingImages.length) {
@@ -1892,6 +2053,12 @@
           if (byId) {
             job.newContent = replaceDumpImagePlaceholders(job.newContent, byId);
             replaceImagePlaceholdersInLocalHistoryAndCache(byId);
+            if (job.historyId) {
+              patchLoggedOperationPayload(job.historyId, {
+                newContent: job.newContent,
+                content: job.newContent
+              });
+            }
           }
           job.pendingImages.forEach((img) => {
             if (img && img.blobUrl && String(img.blobUrl).indexOf('blob:') === 0) {
@@ -1902,6 +2069,10 @@
           delete job.pendingImages;
           if (typeof updateSyncGaugeImageProgress === 'function') {
             updateSyncGaugeImageProgress(job.id, '保存中…');
+          }
+          if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) {
+            cancelledDumpHandledIds.add(job.historyId);
+            return { cancelled: true };
           }
         } catch (imgErr) {
           console.warn('Background history replace image upload failed', imgErr);
@@ -1995,14 +2166,16 @@
             })();
           }
           await finalizeInputHistoryReplaceCloud(oldContent, newContent, pendingReplace, destFolder, destFile);
-          if (job.destChanged && typeof moveDumpMatchToDest === 'function') {
+          const actualIsInbox = byId.isInbox != null ? !!byId.isInbox : !!resolvedIsInbox;
+          if ((job.destChanged || actualIsInbox !== isInboxDest) && typeof moveDumpMatchToDest === 'function') {
             try {
               await moveDumpMatchToDest(
                 {
                   id: resolvedDumpId,
-                  isInbox: job.origInbox,
-                  folder: job.origFolder,
-                  file: job.origFile
+                  isInbox: actualIsInbox,
+                  folder: actualIsInbox ? 'INBOX' : job.origFolder,
+                  file: actualIsInbox ? '未整理' : job.origFile,
+                  content: newContent
                 },
                 destFolder,
                 destFile,
@@ -2260,7 +2433,10 @@
     }
 
     async function executeDumpAddJob(job) {
-      if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) return;
+      if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) {
+        cancelledDumpHandledIds.add(job.historyId);
+        return { cancelled: true };
+      }
       if (job.pendingImages && job.pendingImages.length) {
         try {
           const byId = await uploadPendingImagesForJob(job.pendingImages, (info) => {
@@ -2275,6 +2451,11 @@
               job.replaceDupChunks = job.replaceDupChunks.map((chunk) => replaceDumpImagePlaceholders(chunk, byId));
             }
             replaceImagePlaceholdersInLocalHistoryAndCache(byId);
+            if (job.historyId) {
+              patchLoggedOperationPayload(job.historyId, {
+                contents: (job.addedChunks || []).slice()
+              });
+            }
           }
           job.pendingImages.forEach((img) => {
             if (img && img.blobUrl && String(img.blobUrl).indexOf('blob:') === 0) {
@@ -2285,6 +2466,10 @@
           delete job.pendingImages;
           if (typeof updateSyncGaugeImageProgress === 'function') {
             updateSyncGaugeImageProgress(job.id, '保存中…');
+          }
+          if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) {
+            cancelledDumpHandledIds.add(job.historyId);
+            return { cancelled: true };
           }
         } catch (imgErr) {
           console.warn('Background dump add image upload failed', imgErr);
@@ -2302,17 +2487,19 @@
       } catch (_) { }
       let addedChunks = (job.addedChunks || []).filter((c) => c && String(c).trim());
       if (!addedChunks.length) throw new Error('invalid_job');
-      const destFolder = job.destFolder || 'INBOX';
-      const destFile = job.destFile || '未整理';
-      const isInboxDest = !!job.isInboxDest;
       const directFolder = job.directFolder || '';
+      const isInboxDest = isPendingDumpJobInbox(job);
+      const destFile = isInboxDest ? '未整理' : (job.destFile || '未整理');
+      const targetFolder = isInboxDest ? '' : (directFolder || normalizePendingDumpFolder(job.destFolder));
+      const destFolder = targetFolder || 'INBOX';
+      const writesToDataRecords = !!targetFolder;
       const originalChunks = addedChunks.slice();
       const replaceDupKeys = new Set(
         (job.replaceDupChunks || []).map((c) => dumpContentKey(c)).filter(Boolean)
       );
-      const scope = directFolder
-        ? { inbox: false, folder: directFolder, file: destFile, anywhere: false }
-        : { inbox: isInboxDest, folder: isInboxDest ? null : destFolder, file: isInboxDest ? null : destFile, anywhere: false };
+      const scope = writesToDataRecords
+        ? { inbox: false, folder: targetFolder, file: destFile, anywhere: false }
+        : { inbox: true, folder: null, file: null, anywhere: false };
       // 初回はローカル重複チェック済みなので、受信箱の全件取得を待たない。
       // 再送や、閉じる直前に送った分の確認があるときだけサーバー既存を見る。
       const needServerDupCheck = Number(job.attempts) > 0 || !!job._keepaliveSent;
@@ -2339,9 +2526,9 @@
               'resume_bind_ids'
             ).catch(() => []);
             bindDumpIdsToContents(pairs, {
-              folder: destFolder,
-              file: destFile,
-              isInbox: isInboxDest
+              folder: writesToDataRecords ? targetFolder : 'INBOX',
+              file: writesToDataRecords ? destFile : '未整理',
+              isInbox: !writesToDataRecords
             });
           } catch (e) {
             console.warn('bind ids for already-synced dump failed', e);
@@ -2371,16 +2558,16 @@
       let historyStoreOpIndex = -1;
       let historyWriteOpIndex = -1;
 
-      if (directFolder) {
-        if (!configData[directFolder]) configData[directFolder] = [];
-        if (!configData[directFolder].includes(destFile)) {
-          configData[directFolder].push(destFile);
-          ops.push({ action: 'addConfigRecord', folder: directFolder, file: destFile });
+      if (writesToDataRecords) {
+        if (!configData[targetFolder]) configData[targetFolder] = [];
+        if (!configData[targetFolder].includes(destFile)) {
+          configData[targetFolder].push(destFile);
+          ops.push({ action: 'addConfigRecord', folder: targetFolder, file: destFile });
         }
         mainOpIndex = ops.length;
         ops.push({
           action: 'addManyDataRecords',
-          items: addedChunks.map((content) => ({ folder: directFolder, file: destFile, content }))
+          items: addedChunks.map((content) => ({ folder: targetFolder, file: destFile, content }))
         });
       } else {
         mainOpIndex = ops.length;
@@ -2423,7 +2610,15 @@
         }
       }
 
-      if (directFolder) {
+      if (job.historyId) {
+        patchLoggedOperationPayload(job.historyId, {
+          contents: addedChunks.slice(),
+          dumpIds: returnedIds.slice(),
+          storedInInbox: !writesToDataRecords
+        });
+      }
+
+      if (writesToDataRecords) {
         // purge は本体完了後に裏で（同期中を伸ばさない）
         runInBackground(async () => {
           try { await purgeInboxExactDuplicatesIfEnabled(); } catch (_) { }
@@ -2431,8 +2626,22 @@
       }
 
       if (job.historyId && cancelledDumpHistoryIds.has(job.historyId)) {
-        const matches = await findExactItemsForUndo(destFolder, destFile, addedChunks);
+        let matches = [];
+        if (returnedIds.length === addedChunks.length && returnedIds.every((id) => id && !isTempId(id))) {
+          matches = addedChunks.map((content, i) => ({
+            id: String(returnedIds[i]),
+            content,
+            isInbox: !writesToDataRecords
+          }));
+        }
+        if (!matches.length) {
+          matches = await findExactItemsForUndo(destFolder, destFile, addedChunks);
+        }
         if (matches.length) await trashItemsForUndo(matches);
+        if (historySyncedInBatch) {
+          await deleteCloudInputHistoryByContents(addedChunks);
+        }
+        cancelledDumpHandledIds.add(job.historyId);
         return { cancelled: true, purgedInboxCount, replacedDupCount };
       }
 
@@ -2443,12 +2652,12 @@
           pairs = addedChunks.map((content, i) => ({
             id: returnedIds[i],
             content,
-            isInbox: isInboxDest
+            isInbox: !writesToDataRecords
           }));
           bindDumpIdsToContents(pairs, {
-            folder: destFolder,
-            file: destFile,
-            isInbox: isInboxDest
+            folder: writesToDataRecords ? targetFolder : 'INBOX',
+            file: writesToDataRecords ? destFile : '未整理',
+            isInbox: !writesToDataRecords
           });
         } else {
           // IDが返らない旧GAS向け。本体完了を待たせない
@@ -2460,9 +2669,9 @@
                 'resolve_ids'
               ).catch(() => []);
               bindDumpIdsToContents(found, {
-                folder: destFolder,
-                file: destFile,
-                isInbox: isInboxDest
+                folder: writesToDataRecords ? targetFolder : 'INBOX',
+                file: writesToDataRecords ? destFile : '未整理',
+                isInbox: !writesToDataRecords
               });
             } catch (e) {
               console.warn('bindDumpIds after dump failed', e);
@@ -2596,6 +2805,37 @@
       return sent;
     }
 
+    function tryKeepaliveNonInboxDumpJobs(writes) {
+      let sent = 0;
+      for (const job of writes || []) {
+        if (!job || job.type !== 'dump_add' || isPendingDumpJobInbox(job)) continue;
+        if (pendingWriteRunningIds.has(job.id) || job._keepaliveSent) continue;
+        const parts = (job.addedChunks || []).filter((c) => c && String(c).trim());
+        if (!parts.length) continue;
+        const targetFolder = job.directFolder || normalizePendingDumpFolder(job.destFolder);
+        if (!targetFolder || targetFolder === 'INBOX') continue;
+        const destFile = job.destFile || '未整理';
+        const ops = [
+          { action: 'addConfigRecord', folder: targetFolder, file: destFile },
+          {
+            action: 'addManyDataRecords',
+            items: parts.map((content) => ({ folder: targetFolder, file: destFile, content }))
+          }
+        ];
+        const historyItems = typeof buildInputHistoryCloudItems === 'function'
+          ? buildInputHistoryCloudItems(parts, targetFolder, destFile)
+          : [];
+        if (historyItems.length) {
+          ops.push({ action: 'addManyDataRecords', items: historyItems });
+        }
+        if (!dispatchKeepalivePost({ action: 'batch', ops })) continue;
+        markPendingWritesKeepaliveSent([job.id]);
+        sent += 1;
+        if (sent >= 4) break;
+      }
+      return sent;
+    }
+
     function tryKeepalivePendingInboxWrite() {
       if (!GAS_API_URL && !SUPABASE_RPC_URL) return 0;
       let sent = tryKeepaliveHistoryReplaceJobs();
@@ -2607,6 +2847,7 @@
         }
         return sent;
       }
+      sent += tryKeepaliveNonInboxDumpJobs(writes);
       const { contents, jobIds } = collectKeepaliveDumpChunks(writes);
       if (!contents.length || !jobIds.length) {
         if (sent) {
@@ -2620,7 +2861,7 @@
         if (body.length > KEEPALIVE_BODY_MAX) {
           // 大きい場合は先頭ジョブだけ分割送信
           for (const job of writes) {
-            if (!job || job.type !== 'dump_add' || job.directFolder) continue;
+            if (!job || job.type !== 'dump_add' || !isPendingDumpJobInbox(job)) continue;
             if (pendingWriteRunningIds.has(job.id) || job._keepaliveSent) continue;
             const parts = (job.addedChunks || []).filter((c) => c && String(c).trim());
             if (!parts.length) continue;
@@ -2750,33 +2991,35 @@
       const remaining = wanted.slice();
       const found = [];
       if (!remaining.length) return found;
-      if (isUndoInboxDest(folder)) {
-        const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
-        const inbox = (data && Array.isArray(data.inbox)) ? data.inbox : [];
-        for (let i = inbox.length - 1; i >= 0 && remaining.length; i--) {
-          const item = inbox[i];
+      const takeFromList = (list, isInbox) => {
+        for (let i = list.length - 1; i >= 0 && remaining.length; i--) {
+          const item = list[i];
           if (!item || item.id == null || item.content == null) continue;
           let idx = -1;
           for (let j = remaining.length - 1; j >= 0; j--) {
             if (dumpContentEquals(remaining[j], item.content)) { idx = j; break; }
           }
           if (idx < 0) continue;
-          found.push({ id: String(item.id), content: item.content, isInbox: true });
+          found.push({ id: String(item.id), content: item.content, isInbox: !!isInbox });
           remaining.splice(idx, 1);
         }
+      };
+      if (isUndoInboxDest(folder)) {
+        const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+        const inbox = (data && Array.isArray(data.inbox)) ? data.inbox : [];
+        takeFromList(inbox, true);
       } else {
         const items = await callAPI('getFolderFileItems', {
           folder,
           file: file || '未整理'
         }, { silent: true });
         const list = Array.isArray(items) ? items : [];
-        for (let i = list.length - 1; i >= 0 && remaining.length; i--) {
-          const item = list[i];
-          if (!item || item.id == null || item.content == null) continue;
-          const idx = remaining.lastIndexOf(String(item.content));
-          if (idx < 0) continue;
-          found.push({ id: String(item.id), content: item.content, isInbox: false });
-          remaining.splice(idx, 1);
+        takeFromList(list, false);
+        // やることリスト／ログ／追加レーンも実データは public.inbox に入ることがあるためフォールバック検索
+        if (remaining.length) {
+          const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+          const inbox = (data && Array.isArray(data.inbox)) ? data.inbox : [];
+          takeFromList(inbox, true);
         }
       }
       return found;
@@ -2795,7 +3038,52 @@
       if (!ops.length) return { trashed: 0 };
       const res = await callBatch(ops, { silent: true });
       if (isApiFailure(res)) throw new Error('undo_trash');
-      return { trashed: inboxMoves.length + dataDeletes.length };
+      const results = Array.isArray(res && res.results) ? res.results : [];
+      const hasCounts = results.length > 0 && results.every((r) => r && typeof r.count === 'number');
+      const trashed = hasCounts
+        ? results.reduce((sum, r) => sum + (Number(r.count) || 0), 0)
+        : (inboxMoves.length + dataDeletes.length);
+      return { trashed };
+    }
+    async function deleteCloudInputHistoryByContents(contents) {
+      const remaining = (contents || []).map((c) => String(c || '')).filter((c) => dumpContentKey(c));
+      if (!remaining.length) return 0;
+      try {
+        const items = await callAPI('getFolderFileItems', {
+          folder: '__SYSTEM__',
+          file: 'input_history'
+        }, { silent: true });
+        const list = Array.isArray(items) ? items : [];
+        const ids = [];
+        for (let i = list.length - 1; i >= 0 && remaining.length; i--) {
+          const row = list[i];
+          if (!row || row.id == null || row.content == null) continue;
+          const parsed = typeof parseInputHistoryCloudRow === 'function'
+            ? parseInputHistoryCloudRow(row)
+            : null;
+          if (parsed && parsed.tombstone) continue;
+          const rowContent = parsed && parsed.content != null ? parsed.content : row.content;
+          let idx = -1;
+          for (let j = remaining.length - 1; j >= 0; j--) {
+            if (dumpContentEquals(remaining[j], rowContent)) { idx = j; break; }
+          }
+          if (idx < 0) continue;
+          ids.push(String(row.id));
+          remaining.splice(idx, 1);
+        }
+        if (ids.length === 1) {
+          await callAPI('deleteDataRecord', { id: ids[0] }, { silent: true });
+        } else if (ids.length > 1) {
+          await callAPI('deleteDataRecords', { ids }, { silent: true });
+        }
+        if (ids.length && typeof invalidateCloudInputHistoryCache === 'function') {
+          invalidateCloudInputHistoryCache();
+        }
+        return ids.length;
+      } catch (e) {
+        console.warn('deleteCloudInputHistoryByContents failed', e);
+        return 0;
+      }
     }
     function stripLocalHistoryForUndo(folder, file, contents) {
       const drop = new Set((contents || []).map((c) => String(c)));
@@ -2895,9 +3183,57 @@
       return id;
     }
 
+    function getLoggedOperationById(historyId) {
+      if (!historyId) return null;
+      try {
+        const history = JSON.parse(localStorage.getItem('operation_history') || '[]');
+        return history.find((h) => h && h.id === historyId) || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function patchLoggedOperationPayload(historyId, patch) {
+      if (!historyId || !patch || typeof patch !== 'object') return;
+      const key = String(historyId);
+      const prevLive = liveOperationPayloadPatch.get(key) || {};
+      liveOperationPayloadPatch.set(key, { ...prevLive, ...patch });
+      try {
+        const history = JSON.parse(localStorage.getItem('operation_history') || '[]');
+        let changed = false;
+        const next = history.map((h) => {
+          if (!h || h.id !== historyId) return h;
+          changed = true;
+          return { ...h, payload: { ...(h.payload || {}), ...patch } };
+        });
+        if (changed) {
+          localStorage.setItem('operation_history', JSON.stringify(next));
+          refreshOperationHistoryIfVisible();
+        }
+      } catch (_) { }
+    }
+
+    function getMergedUndoPayload(op, historyId) {
+      const base = (op && op.payload) || {};
+      const live = historyId ? liveOperationPayloadPatch.get(String(historyId)) : null;
+      return live ? { ...base, ...live } : base;
+    }
+
+    function handleSyncUndoClick(historyId, btnEl) {
+      if (btnEl) {
+        if (btnEl.dataset && btnEl.dataset.undoTriggered === '1') return;
+        if (btnEl.dataset) btnEl.dataset.undoTriggered = '1';
+        btnEl.disabled = true;
+      }
+      bumpInputStatusClearToken();
+      const status = document.getElementById('input-status');
+      if (status) status.innerHTML = '';
+      undoOperation(historyId, true);
+    }
+
     function syncUndoButtonHtml(historyId) {
       if (!historyId) return '';
-      return `<button type="button" onclick="document.getElementById('input-status').innerHTML=''; undoOperation('${historyId}', true)" class="mt-1 px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-normal rounded-full border border-gray-600 transition-colors shadow-lg active:scale-95 inline-flex items-center gap-1"><span class="text-lg leading-none -mt-0.5">↺</span> 取り消す</button>`;
+      return `<button type="button" onmousedown="event.preventDefault()" style="touch-action:manipulation" onclick="handleSyncUndoClick('${historyId}', this)" class="mt-1 px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-normal rounded-full border border-gray-600 transition-colors shadow-lg active:scale-95 inline-flex items-center gap-1"><span class="text-lg leading-none -mt-0.5">↺</span> 取り消す</button>`;
     }
 
     const appliedHistoryOpIds = new Set();
@@ -2949,18 +3285,30 @@
       if (gaugeKept) return;
       const status = document.getElementById('input-status');
       if (status) {
+        const clearToken = bumpInputStatusClearToken();
         status.className = 'text-base mt-2 text-center text-emerald-400 font-bold drop-shadow-md';
         status.textContent = '操作を取り消し、入力内容を復元しました';
-        setTimeout(() => {
-          if (status.textContent.includes('取り消し')) status.textContent = '';
-        }, 2500);
+        scheduleInputStatusAutoClear(status, clearToken, 2500);
       }
     }
 
     function applyOptimisticUndoAdd(op, historyId, skipConfirm) {
-      const p = op.payload;
+      const p = getMergedUndoPayload(op, historyId);
       cancelledDumpHistoryIds.add(historyId);
       const gaugeKept = typeof dropSyncGaugeByHistory === 'function' && dropSyncGaugeByHistory(historyId);
+      try {
+        getPendingInboxWrites().forEach((j) => {
+          if (!j) return;
+          if (historyId && j.historyId === historyId) {
+            removePendingInboxWrite(j.id);
+            clearPendingWriteQueued(j.id);
+            pendingWriteRunningIds.delete(j.id);
+          }
+        });
+      } catch (_) { }
+      if (typeof resetLastDumpSubmissionGuard === 'function') {
+        resetLastDumpSubmissionGuard();
+      }
       if (typeof forgetDumpedItemsByContents === 'function') {
         forgetDumpedItemsByContents(p.contents || []);
       }
@@ -3014,13 +3362,38 @@
     }
 
     async function syncUndoAddToServer(op, historyId) {
-      const p = op.payload;
       await flushInboxWriteChain();
+      if (cancelledDumpHandledIds.has(historyId)) {
+        cancelledDumpHandledIds.delete(historyId);
+        cancelledDumpHistoryIds.delete(historyId);
+        liveOperationPayloadPatch.delete(String(historyId));
+        if (typeof updateBadge === 'function') updateBadge();
+        return;
+      }
       if (!cancelledDumpHistoryIds.has(historyId)) return;
-      const matches = await findExactItemsForUndo(p.folder, p.file, p.contents || []);
-      if (matches.length) await trashItemsForUndo(matches);
+      const p = getMergedUndoPayload(op, historyId);
+      const contents = p.contents || [];
+      let trashedCount = 0;
+      const rawIds = Array.isArray(p.dumpIds) ? p.dumpIds.filter((id) => id && !isTempId(id)) : [];
+      if (rawIds.length) {
+        const isInbox = p.storedInInbox != null ? !!p.storedInInbox : isUndoInboxDest(p.folder);
+        const byIds = rawIds.map((id, i) => ({
+          id: String(id),
+          content: contents[i] || '',
+          isInbox
+        }));
+        const res = await trashItemsForUndo(byIds);
+        trashedCount = Number(res && res.trashed) || 0;
+      }
+      if (trashedCount < contents.length) {
+        const matches = await findExactItemsForUndo(p.folder, p.file, contents);
+        if (matches.length) await trashItemsForUndo(matches);
+      }
+      await deleteCloudInputHistoryByContents(contents);
       if (typeof updateBadge === 'function') updateBadge();
       cancelledDumpHistoryIds.delete(historyId);
+      cancelledDumpHandledIds.delete(historyId);
+      liveOperationPayloadPatch.delete(String(historyId));
     }
 
     function deleteContentsFromUndoPayload(p) {
@@ -3330,6 +3703,19 @@
           }
           const moved = await moveDumpMatchToDest(match, origFolder, origFile, isOrigInbox);
           if (!moved) throw new Error('undo_move_failed');
+          if (isMoveEdit && contentToRestore && !dumpContentEquals(contentToSearch, contentToRestore)) {
+            await revokeInputHistoryTombstonesForContents([contentToRestore]);
+          }
+          if (typeof replaceCloudInputHistoryEntry === 'function' && (p.historyEntryId || contentToRestore)) {
+            await replaceCloudInputHistoryEntry(
+              p.historyEntryId || null,
+              contentToSearch,
+              contentToRestore,
+              isOrigInbox ? 'INBOX' : origFolder,
+              isOrigInbox ? '未整理' : origFile,
+              { createIfMissing: false, skipPaint: true }
+            ).catch(() => { });
+          }
           if (typeof updateBadge === 'function') updateBadge();
           return;
         }
@@ -3344,6 +3730,19 @@
               anywhere: false
             });
             if (origHits && origHits.length > 0) {
+              if (isMoveEdit && contentToRestore && !dumpContentEquals(contentToSearch, contentToRestore)) {
+                await revokeInputHistoryTombstonesForContents([contentToRestore]);
+              }
+              if (typeof replaceCloudInputHistoryEntry === 'function' && (p.historyEntryId || contentToRestore)) {
+                await replaceCloudInputHistoryEntry(
+                  p.historyEntryId || null,
+                  contentToSearch,
+                  contentToRestore,
+                  isOrigInbox ? 'INBOX' : origFolder,
+                  isOrigInbox ? '未整理' : origFile,
+                  { createIfMissing: false, skipPaint: true }
+                ).catch(() => { });
+              }
               if (typeof updateBadge === 'function') updateBadge();
               return;
             }
@@ -3361,6 +3760,19 @@
         if (isApiFailure(batchRes) || (batchRes && batchRes.success === false)) {
           throw new Error('undo_move');
         }
+        if (isMoveEdit && contentToRestore && !dumpContentEquals(contentToSearch, contentToRestore)) {
+          await revokeInputHistoryTombstonesForContents([contentToRestore]);
+        }
+        if (typeof replaceCloudInputHistoryEntry === 'function' && (p.historyEntryId || contentToRestore)) {
+          await replaceCloudInputHistoryEntry(
+            p.historyEntryId || null,
+            contentToSearch,
+            contentToRestore,
+            isOrigInbox ? 'INBOX' : origFolder,
+            isOrigInbox ? '未整理' : origFile,
+            { createIfMissing: false, skipPaint: true }
+          ).catch(() => { });
+        }
         if (typeof updateBadge === 'function') updateBadge();
         return;
       }
@@ -3368,46 +3780,83 @@
         const destFolder = p.folder || 'INBOX';
         const destFile = p.file || '未整理';
         const isInbox = undoRestoreDestIsInbox(destFolder, destFile);
+        const restoreCloudHistoryAfterEditUndo = async () => {
+          await revokeInputHistoryTombstonesForContents([p.oldContent]);
+          if (typeof replaceCloudInputHistoryEntry === 'function' && (p.historyEntryId || p.oldContent)) {
+            await replaceCloudInputHistoryEntry(
+              p.historyEntryId || null,
+              p.newContent,
+              p.oldContent,
+              isInbox ? 'INBOX' : destFolder,
+              isInbox ? '未整理' : destFile,
+              { createIfMissing: false, skipPaint: true }
+            ).catch(() => { });
+          }
+        };
 
         // IDがあれば上書き更新で戻す（新規追加による二重化を防止）
         if (p.dumpId && !isTempId(p.dumpId)) {
           const byId = await updateDumpByKnownId(p.dumpId, p.oldContent, isInbox);
           if (byId && byId.success) {
+            await restoreCloudHistoryAfterEditUndo();
             if (typeof updateBadge === 'function') updateBadge();
             return;
           }
         }
 
-        const keyword = typeof searchKeywordForDump === 'function'
-          ? searchKeywordForDump(p.newContent)
-          : String(p.newContent || '').slice(0, 80);
-        const results = keyword
-          ? await callAPI('searchData', { keyword }, { silent: true })
-          : [];
+        let match = null;
+        if (typeof findExactDumpHitsOnServer === 'function') {
+          try {
+            const hits = await findExactDumpHitsOnServer(p.newContent, {
+              inbox: isInbox,
+              folder: isInbox ? null : destFolder,
+              file: isInbox ? null : destFile,
+              anywhere: true
+            });
+            if (hits && hits.length > 0) {
+              match = hits.find((h) => {
+                const hf = normalizeHistoryFolder(h.folder);
+                const pf = normalizeHistoryFolder(destFolder);
+                return hf === pf && (h.file || '未整理') === destFile;
+              }) || hits[0];
+            }
+          } catch (e) {
+            console.warn('findExactDumpHitsOnServer for undo edit failed', e);
+          }
+        }
+        if (!match) {
+          const keyword = typeof searchKeywordForDump === 'function'
+            ? searchKeywordForDump(p.newContent)
+            : String(p.newContent || '').slice(0, 80);
+          const results = keyword
+            ? await callAPI('searchData', { keyword }, { silent: true })
+            : [];
+          if (results && results.length > 0) {
+            match = results.find((r) => {
+              if (!r || !dumpContentEquals(r.content, p.newContent)) return false;
+              const rf = typeof normalizeHistoryFolder === 'function'
+                ? normalizeHistoryFolder(r.folder)
+                : String(r.folder || '');
+              const pf = typeof normalizeHistoryFolder === 'function'
+                ? normalizeHistoryFolder(p.folder)
+                : String(p.folder || '');
+              return rf === pf && (r.file || '未整理') === (p.file || '未整理');
+            }) || null;
+          }
+        }
         const ops = [];
-        if (results && results.length > 0) {
-          const match = results.find((r) => {
-            if (!r || !dumpContentEquals(r.content, p.newContent)) return false;
-            const rf = typeof normalizeHistoryFolder === 'function'
-              ? normalizeHistoryFolder(r.folder)
-              : String(r.folder || '');
-            const pf = typeof normalizeHistoryFolder === 'function'
-              ? normalizeHistoryFolder(p.folder)
-              : String(p.folder || '');
-            return rf === pf && (r.file || '未整理') === (p.file || '未整理');
-          });
-          if (match) {
-            // 見つかったらID上書きを試行
-            const byId = await updateDumpByKnownId(match.id, p.oldContent, !!match.isInbox);
-            if (byId && byId.success) {
-              if (typeof updateBadge === 'function') updateBadge();
-              return;
-            }
-            if (match.isInbox) {
-              ops.push({ action: 'moveInboxItems', items: [{ id: match.id, folder: '🗑️ ゴミ箱', file: '削除履歴' }] });
-            } else {
-              ops.push({ action: 'deleteDataRecords', ids: [match.id] });
-            }
+        if (match) {
+          // 見つかったらID上書きを試行
+          const byId = await updateDumpByKnownId(match.id, p.oldContent, !!match.isInbox);
+          if (byId && byId.success) {
+            await restoreCloudHistoryAfterEditUndo();
+            if (typeof updateBadge === 'function') updateBadge();
+            return;
+          }
+          if (match.isInbox) {
+            ops.push({ action: 'moveInboxItems', items: [{ id: match.id, folder: '🗑️ ゴミ箱', file: '削除履歴' }] });
+          } else {
+            ops.push({ action: 'deleteDataRecords', ids: [match.id] });
           }
         }
         if (undoRestoreDestIsInbox(p.folder, p.file)) {
@@ -3419,6 +3868,7 @@
         if (isApiFailure(batchRes) || (batchRes && batchRes.success === false)) {
           throw new Error('undo_edit');
         }
+        await restoreCloudHistoryAfterEditUndo();
         if (typeof updateBadge === 'function') updateBadge();
       }
     }
@@ -3438,6 +3888,7 @@
       } else {
         const status = document.getElementById('input-status');
         if (status) {
+          bumpInputStatusClearToken();
           status.className = 'text-base mt-2 text-center text-cyan-300/90 font-bold drop-shadow-md';
           status.textContent = '取り消し中...';
         }
@@ -3454,6 +3905,8 @@
             await syncUndoAddToServer(op, historyId);
           } catch (err) {
             cancelledDumpHistoryIds.delete(historyId);
+            cancelledDumpHandledIds.delete(historyId);
+            liveOperationPayloadPatch.delete(String(historyId));
             restoreOperationHistoryEntry(op, opIndex);
             rollbackOptimisticUndoAdd(op, historyId, skipConfirm);
             refreshOperationHistoryIfVisible();
@@ -3473,11 +3926,10 @@
             else {
               const status = document.getElementById('input-status');
               if (status) {
+                const clearToken = bumpInputStatusClearToken();
                 status.className = 'text-base mt-2 text-center text-emerald-400 font-bold drop-shadow-md';
                 status.textContent = '削除を取り消しました';
-                setTimeout(() => {
-                  if (status.textContent.includes('取り消')) status.textContent = '';
-                }, 2500);
+                scheduleInputStatusAutoClear(status, clearToken, 2500);
               }
             }
           } catch (err) {
@@ -3492,27 +3944,41 @@
       }
 
       if (op.type === 'MOVE' || op.type === 'MOVE_EDIT' || op.type === 'EDIT') {
+        const hadPendingReplace = !!(historyId && pendingReplaceHistoryIds.has(historyId));
         applyOptimisticUndoHistoryLaneMove(op, historyId, skipConfirm);
         runInBackground(async () => {
           try {
-            if (historyOpWasApplied(historyId)) {
-              await syncUndoOtherToServer(op);
+            if (hadPendingReplace) {
+              await flushInboxWriteChain();
             }
-            clearHistoryOpApplied(historyId);
+            if (cancelledDumpHandledIds.has(historyId)) {
+              cancelledDumpHandledIds.delete(historyId);
+              cancelledDumpHistoryIds.delete(historyId);
+              liveOperationPayloadPatch.delete(String(historyId));
+              clearHistoryOpApplied(historyId);
+            } else {
+              const mergedOp = { ...op, payload: getMergedUndoPayload(op, historyId) };
+              await syncUndoOtherToServer(mergedOp);
+              cancelledDumpHistoryIds.delete(historyId);
+              cancelledDumpHandledIds.delete(historyId);
+              liveOperationPayloadPatch.delete(String(historyId));
+              clearHistoryOpApplied(historyId);
+            }
             if (!skipConfirm) alert('操作を取り消しました。');
             else {
               const status = document.getElementById('input-status');
               if (status && !String(status.innerHTML || '').includes('取り消す')) {
                 const msg = op.type === 'EDIT' ? '編集を取り消しました' : '場所の移動を取り消しました';
+                const clearToken = bumpInputStatusClearToken();
                 status.className = 'text-base mt-2 text-center text-emerald-400 font-bold drop-shadow-md';
                 status.textContent = msg;
-                setTimeout(() => {
-                  if (status.textContent.includes('取り消')) status.textContent = '';
-                }, 2500);
+                scheduleInputStatusAutoClear(status, clearToken, 2500);
               }
             }
           } catch (err) {
             cancelledDumpHistoryIds.delete(historyId);
+            cancelledDumpHandledIds.delete(historyId);
+            liveOperationPayloadPatch.delete(String(historyId));
             restoreOperationHistoryEntry(op, opIndex);
             refreshOperationHistoryIfVisible();
             console.error('undo failed', err);
@@ -3536,7 +4002,7 @@
     }
 
     function applyOptimisticUndoHistoryLaneMove(op, historyId, skipConfirm) {
-      const p = (op && op.payload) || {};
+      const p = getMergedUndoPayload(op, historyId);
       if (historyId) cancelledDumpHistoryIds.add(historyId);
       const gaugeKept = typeof dropSyncGaugeByHistory === 'function' && dropSyncGaugeByHistory(historyId);
       try {
@@ -3626,11 +4092,10 @@
       if (skipConfirm && !gaugeKept) {
         const status = document.getElementById('input-status');
         if (status) {
+          const clearToken = bumpInputStatusClearToken();
           status.className = 'text-base mt-2 text-center text-emerald-400 font-bold drop-shadow-md';
           status.textContent = op.type === 'EDIT' ? '編集を取り消しました' : '場所の移動を取り消しました';
-          setTimeout(() => {
-            if (status.textContent.includes('取り消')) status.textContent = '';
-          }, 2500);
+          scheduleInputStatusAutoClear(status, clearToken, 2500);
         }
       }
     }

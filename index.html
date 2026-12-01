@@ -10,7 +10,8 @@
   <link rel="preload" href="./js/dump-auth.js" as="script">
   <link rel="preload" href="./js/dump-boot.js" as="script">
   <link rel="preload" href="./js/app.js" as="script">
-  <meta name="theme-color" content="#030509" id="meta-theme-color">
+  <link rel="preload" href="./js/sleep.js" as="script">
+  <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-startup-image" href="splash-dark.png"
@@ -35,22 +36,32 @@
     html,
     body {
       margin: 0;
-      background: #030509;
+      background: #0b0e14;
     }
 
     html.theme-light,
     html.theme-light body {
-      background: #e8eef5;
+      background: #f2f5f9;
     }
 
     html.theme-soft,
     html.theme-soft body {
-      background: #17130f;
+      background: #151210;
     }
 
     html.theme-soft-light,
     html.theme-soft-light body {
-      background: #f7f3ec;
+      background: #f4efe6;
+    }
+
+    html.theme-emerald,
+    html.theme-emerald body {
+      background: #091110;
+    }
+
+    html.theme-sage,
+    html.theme-sage body {
+      background: #edf3f0;
     }
 
     #boot-splash {
@@ -59,7 +70,7 @@
       padding: 48px;
       box-sizing: border-box;
       z-index: 2147483647;
-      background: #030509;
+      background: radial-gradient(circle at 50% 38%, #151c2a 0%, #0b0e14 72%);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -73,15 +84,23 @@
     }
 
     html.theme-light #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #dbeafe 0%, #e8eef5 72%);
+      background: radial-gradient(circle at 50% 42%, #e3ebf6 0%, #f2f5f9 72%);
     }
 
     html.theme-soft #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #2f261d 0%, #17130f 72%);
+      background: radial-gradient(circle at 50% 42%, #29211b 0%, #151210 72%);
     }
 
     html.theme-soft-light #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #f3e6d0 0%, #f7f3ec 72%);
+      background: radial-gradient(circle at 50% 42%, #ede3d3 0%, #f4efe6 72%);
+    }
+
+    html.theme-emerald #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #112421 0%, #091110 72%);
+    }
+
+    html.theme-sage #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #dce8e2 0%, #edf3f0 72%);
     }
 
     #boot-splash.splash-out {
@@ -102,7 +121,7 @@
       font-weight: 900;
       letter-spacing: 0.45em;
       padding-left: 0.45em;
-      color: #67e8f9;
+      color: #6ea8fe;
       font-family: ui-sans-serif, system-ui, sans-serif;
     }
 
@@ -123,8 +142,8 @@
       inset: 0;
       z-index: 2147483000;
       overflow-y: auto;
-      background: radial-gradient(circle at 50% 18%, rgba(34, 211, 238, 0.16) 0%, #030509 62%);
-      color: #f8fafc;
+      background: radial-gradient(circle at 50% 18%, rgba(110, 168, 254, 0.14) 0%, #0b0e14 64%);
+      color: #eef2f7;
       padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
     }
 
@@ -133,62 +152,95 @@
     }
 
     #auth-screen .auth-card {
-      background: rgba(11, 16, 33, 0.9);
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(34, 211, 238, 0.12);
-    }
-
-    html.theme-light #auth-screen {
-      background: radial-gradient(circle at 50% 18%, #dbeafe 0%, #e8eef5 68%);
-      color: #0f172a;
-    }
-
-    html.theme-light #auth-screen .auth-card {
-      background: rgba(255, 255, 255, 0.94);
-      border-color: rgba(14, 116, 144, 0.22);
-      color: #0f172a;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
-    }
-
-    html.theme-light #auth-screen .auth-muted {
-      color: #475569 !important;
-    }
-
-    html.theme-light #auth-screen .auth-input {
-      background: #f8fafc !important;
-      color: #0f172a !important;
-      border-color: rgba(148, 163, 184, 0.55) !important;
+      background: rgba(17, 22, 33, 0.94);
+      border: 1px solid rgba(110, 168, 254, 0.24);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
     }
 
     html.theme-soft #auth-screen {
-      background: radial-gradient(circle at 50% 18%, #2f261d 0%, #17130f 68%);
+      background: radial-gradient(circle at 50% 18%, rgba(229, 181, 103, 0.14) 0%, #151210 68%);
+      color: #f2e8da;
     }
 
     html.theme-soft #auth-screen .auth-card {
-      background: rgba(31, 25, 20, 0.94);
-      border-color: rgba(245, 158, 11, 0.26);
+      background: rgba(32, 27, 23, 0.95);
+      border-color: rgba(229, 181, 103, 0.26);
+    }
+
+    html.theme-emerald #auth-screen {
+      background: radial-gradient(circle at 50% 18%, rgba(52, 211, 153, 0.13) 0%, #091110 68%);
+      color: #ecf7f3;
+    }
+
+    html.theme-emerald #auth-screen .auth-card {
+      background: rgba(15, 27, 25, 0.95);
+      border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    html[data-theme-tone="light"] #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #e3ebf6 0%, #f2f5f9 68%);
+      color: #0f172a;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-card {
+      background: rgba(255, 255, 255, 0.96);
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+      box-shadow: 0 20px 48px rgba(15, 23, 42, 0.1);
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-muted {
+      color: #475569 !important;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-input {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: rgba(148, 163, 184, 0.5) !important;
     }
 
     html.theme-soft-light #auth-screen {
-      background: radial-gradient(circle at 50% 18%, #f3e6d0 0%, #f7f3ec 68%);
-      color: #292524;
+      background: radial-gradient(circle at 50% 18%, #ede3d3 0%, #f4efe6 68%);
+      color: #2c251d;
     }
 
     html.theme-soft-light #auth-screen .auth-card {
-      background: rgba(255, 252, 247, 0.95);
-      border-color: rgba(180, 83, 9, 0.22);
-      color: #292524;
-      box-shadow: 0 20px 50px rgba(41, 37, 36, 0.1);
+      background: rgba(252, 250, 245, 0.97);
+      border-color: rgba(120, 96, 68, 0.2);
+      color: #2c251d;
+      box-shadow: 0 20px 48px rgba(44, 37, 29, 0.08);
     }
 
     html.theme-soft-light #auth-screen .auth-muted {
-      color: #57534e !important;
+      color: #615547 !important;
     }
 
     html.theme-soft-light #auth-screen .auth-input {
-      background: #faf6ef !important;
-      color: #292524 !important;
-      border-color: rgba(168, 162, 158, 0.55) !important;
+      background: #fffdf9 !important;
+      color: #2c251d !important;
+      border-color: rgba(120, 96, 68, 0.28) !important;
+    }
+
+    html.theme-sage #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #dce8e2 0%, #edf3f0 68%);
+      color: #132420;
+    }
+
+    html.theme-sage #auth-screen .auth-card {
+      background: rgba(251, 253, 252, 0.97);
+      border-color: rgba(15, 118, 110, 0.2);
+      color: #132420;
+      box-shadow: 0 20px 48px rgba(19, 36, 32, 0.08);
+    }
+
+    html.theme-sage #auth-screen .auth-muted {
+      color: #425d56 !important;
+    }
+
+    html.theme-sage #auth-screen .auth-input {
+      background: #ffffff !important;
+      color: #132420 !important;
+      border-color: rgba(15, 118, 110, 0.28) !important;
     }
 
     html:not([data-ui-ready="1"]) body > :not(#boot-splash),
@@ -218,8 +270,14 @@
 
     #app-bottom-nav > div {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       height: 5rem;
+    }
+
+    #app-bottom-nav button.text-cyan-300,
+    #app-bottom-nav button.is-active {
+      color: var(--t-accent, #6ea8fe);
+      filter: none;
     }
 
     #memo-sub-nav {
@@ -242,7 +300,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v500';
+    window.__DUMP_BUILD__ = 'v513';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -285,26 +343,25 @@
       document.documentElement.classList.add('lightweight-mode');
     }
     (function () {
+      var ALLOWED_THEMES = {
+        'dark': { tone: 'dark', meta: '#0b0e14' },
+        'light': { tone: 'light', meta: '#f2f5f9' },
+        'soft': { tone: 'dark', meta: '#151210' },
+        'soft-light': { tone: 'light', meta: '#f4efe6' },
+        'emerald': { tone: 'dark', meta: '#091110' },
+        'sage': { tone: 'light', meta: '#edf3f0' }
+      };
       var theme = 'dark';
       try {
         var savedTheme = localStorage.getItem('setting_color_theme');
-        if (savedTheme === 'light' || savedTheme === 'soft' || savedTheme === 'soft-light') theme = savedTheme;
+        if (savedTheme && Object.prototype.hasOwnProperty.call(ALLOWED_THEMES, savedTheme)) theme = savedTheme;
       } catch (e) { }
-      document.documentElement.classList.add(
-        theme === 'light' ? 'theme-light'
-          : (theme === 'soft' ? 'theme-soft'
-            : (theme === 'soft-light' ? 'theme-soft-light' : 'theme-dark'))
-      );
+      var info = ALLOWED_THEMES[theme] || ALLOWED_THEMES.dark;
+      document.documentElement.classList.add('theme-' + theme);
       document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.themeTone = info.tone;
       var meta = document.getElementById('meta-theme-color');
-      if (meta) {
-        meta.setAttribute(
-          'content',
-          theme === 'light' ? '#e8eef5'
-            : (theme === 'soft' ? '#17130f'
-              : (theme === 'soft-light' ? '#f7f3ec' : '#030509'))
-        );
-      }
+      if (meta) meta.setAttribute('content', info.meta);
     })();
   </script>
   <!-- Tailwind は defer（同期だと CDN 不通時に body まで到達せず起動不能） -->
@@ -429,884 +486,757 @@
       cursor: not-allowed;
     }
 
-    /* ===== ライト / ダーク テーマ ===== */
+    /* ===== カラーテーマ（6テーマ・CSSトークン設計） ===== */
+    :root,
     html.theme-dark {
       color-scheme: dark;
+      --t-bg: #0b0e14;
+      --t-bg-alt: #0f141e;
+      --t-surface: rgba(17, 22, 33, 0.92);
+      --t-surface-solid: #111621;
+      --t-surface-2: rgba(24, 31, 46, 0.90);
+      --t-nav-bg: rgba(13, 17, 26, 0.93);
+      --t-input-bg: rgba(12, 16, 25, 0.94);
+      --t-border: rgba(148, 163, 184, 0.16);
+      --t-border-strong: rgba(110, 168, 254, 0.36);
+      --t-text: #eef2f7;
+      --t-text-muted: #9aa7bc;
+      --t-text-subtle: #6b7a90;
+      --t-accent: #6ea8fe;
+      --t-accent-strong: #93c5fd;
+      --t-accent-soft: rgba(110, 168, 254, 0.14);
+      --t-accent-border: rgba(110, 168, 254, 0.36);
+      --t-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --t-nav-shadow: 0 -8px 28px rgba(0, 0, 0, 0.36);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #151c2a 0%, #0b0e14 72%);
+      --t-loader-bg: rgba(11, 14, 20, 0.94);
+      --t-space-opacity: 0.24;
+      --t-space-filter: saturate(0.55) brightness(0.88);
+      --t-shell-bg: linear-gradient(165deg, #101624 0%, #0b0e14 55%, #090c12 100%);
+      --t-wheel-bg: rgba(12, 16, 25, 0.72);
+      --t-wheel-border: rgba(110, 168, 254, 0.26);
+      --t-wheel-hl-bg: rgba(110, 168, 254, 0.14);
+      --t-wheel-hl-border: rgba(110, 168, 254, 0.44);
+      --t-wheel-text: rgba(154, 167, 188, 0.72);
+      --t-wheel-selected: #eef2f7;
+      --t-tree-bg: #0b0e14;
+      --t-tree-stage-grad: linear-gradient(180deg, #0f141e, #0b0e14);
+      --t-tree-ruler-bg: rgba(13, 17, 26, 0.96);
+      --t-tree-ruler-text: rgba(147, 197, 253, 0.88);
+      --t-tree-node-bg: rgba(17, 22, 33, 0.96);
+      --t-tree-node-border: rgba(148, 163, 184, 0.38);
+      --t-tree-drawer-bg: rgba(15, 20, 30, 0.98);
+      --t-tree-card-bg: rgba(11, 14, 20, 0.88);
     }
 
     html.theme-light {
       color-scheme: light;
+      --t-bg: #f2f5f9;
+      --t-bg-alt: #e8edf4;
+      --t-surface: rgba(255, 255, 255, 0.95);
+      --t-surface-solid: #ffffff;
+      --t-surface-2: #f8fafc;
+      --t-nav-bg: rgba(255, 255, 255, 0.96);
+      --t-input-bg: #ffffff;
+      --t-border: rgba(15, 23, 42, 0.11);
+      --t-border-strong: rgba(29, 78, 216, 0.30);
+      --t-text: #0f172a;
+      --t-text-muted: #475569;
+      --t-text-subtle: #64748b;
+      --t-accent: #1d4ed8;
+      --t-accent-strong: #1e40af;
+      --t-accent-soft: rgba(29, 78, 216, 0.10);
+      --t-accent-border: rgba(29, 78, 216, 0.28);
+      --t-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --t-nav-shadow: 0 -8px 26px rgba(15, 23, 42, 0.07);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #e3ebf6 0%, #f2f5f9 72%);
+      --t-loader-bg: rgba(242, 245, 249, 0.95);
+      --t-space-opacity: 0.08;
+      --t-space-filter: saturate(0.35) brightness(1.45) contrast(0.9);
+      --t-shell-bg: linear-gradient(165deg, #f8fafc 0%, #f2f5f9 55%, #e8edf4 100%);
+      --t-wheel-bg: rgba(241, 245, 249, 0.94);
+      --t-wheel-border: rgba(29, 78, 216, 0.22);
+      --t-wheel-hl-bg: rgba(29, 78, 216, 0.10);
+      --t-wheel-hl-border: rgba(29, 78, 216, 0.35);
+      --t-wheel-text: rgba(71, 85, 105, 0.68);
+      --t-wheel-selected: #1e40af;
+      --t-tree-bg: #eef2f7;
+      --t-tree-stage-grad: linear-gradient(180deg, #f8fafc, #edf2f7);
+      --t-tree-ruler-bg: rgba(241, 245, 249, 0.97);
+      --t-tree-ruler-text: #1e40af;
+      --t-tree-node-bg: #ffffff;
+      --t-tree-node-border: rgba(29, 78, 216, 0.32);
+      --t-tree-drawer-bg: rgba(255, 255, 255, 0.98);
+      --t-tree-card-bg: #f8fafc;
     }
 
     html.theme-soft {
       color-scheme: dark;
+      --t-bg: #151210;
+      --t-bg-alt: #1c1714;
+      --t-surface: rgba(32, 27, 23, 0.93);
+      --t-surface-solid: #201b17;
+      --t-surface-2: rgba(43, 36, 30, 0.90);
+      --t-nav-bg: rgba(25, 21, 18, 0.94);
+      --t-input-bg: rgba(22, 18, 15, 0.94);
+      --t-border: rgba(229, 181, 103, 0.18);
+      --t-border-strong: rgba(229, 181, 103, 0.38);
+      --t-text: #f2e8da;
+      --t-text-muted: #b8a792;
+      --t-text-subtle: #8b7b67;
+      --t-accent: #e5b567;
+      --t-accent-strong: #f3cf8d;
+      --t-accent-soft: rgba(229, 181, 103, 0.15);
+      --t-accent-border: rgba(229, 181, 103, 0.36);
+      --t-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --t-nav-shadow: 0 -8px 28px rgba(0, 0, 0, 0.36);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #29211b 0%, #151210 72%);
+      --t-loader-bg: rgba(21, 18, 16, 0.94);
+      --t-space-opacity: 0.14;
+      --t-space-filter: saturate(0.28) hue-rotate(-34deg) brightness(0.68);
+      --t-shell-bg: linear-gradient(165deg, #1d1814 0%, #151210 55%, #110e0c 100%);
+      --t-wheel-bg: rgba(22, 18, 15, 0.78);
+      --t-wheel-border: rgba(229, 181, 103, 0.28);
+      --t-wheel-hl-bg: rgba(229, 181, 103, 0.15);
+      --t-wheel-hl-border: rgba(229, 181, 103, 0.45);
+      --t-wheel-text: rgba(184, 167, 146, 0.72);
+      --t-wheel-selected: #f3cf8d;
+      --t-tree-bg: #151210;
+      --t-tree-stage-grad: linear-gradient(180deg, #1c1714, #151210);
+      --t-tree-ruler-bg: rgba(25, 21, 18, 0.97);
+      --t-tree-ruler-text: #f3cf8d;
+      --t-tree-node-bg: rgba(32, 27, 23, 0.96);
+      --t-tree-node-border: rgba(229, 181, 103, 0.38);
+      --t-tree-drawer-bg: rgba(28, 23, 20, 0.98);
+      --t-tree-card-bg: rgba(22, 18, 15, 0.9);
     }
 
     html.theme-soft-light {
       color-scheme: light;
+      --t-bg: #f4efe6;
+      --t-bg-alt: #ebe3d5;
+      --t-surface: rgba(252, 250, 245, 0.96);
+      --t-surface-solid: #fcfaf5;
+      --t-surface-2: #f8f4ec;
+      --t-nav-bg: rgba(252, 250, 245, 0.97);
+      --t-input-bg: #fffdf9;
+      --t-border: rgba(120, 96, 68, 0.17);
+      --t-border-strong: rgba(154, 91, 37, 0.32);
+      --t-text: #2c251d;
+      --t-text-muted: #615547;
+      --t-text-subtle: #857666;
+      --t-accent: #9a5b25;
+      --t-accent-strong: #7c4417;
+      --t-accent-soft: rgba(154, 91, 37, 0.12);
+      --t-accent-border: rgba(154, 91, 37, 0.30);
+      --t-shadow: 0 10px 28px rgba(44, 37, 29, 0.08);
+      --t-nav-shadow: 0 -8px 26px rgba(44, 37, 29, 0.07);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #ede3d3 0%, #f4efe6 72%);
+      --t-loader-bg: rgba(244, 239, 230, 0.95);
+      --t-space-opacity: 0.07;
+      --t-space-filter: saturate(0.22) hue-rotate(-28deg) brightness(1.35) contrast(0.9);
+      --t-shell-bg: linear-gradient(165deg, #faf6ef 0%, #f4efe6 55%, #ebe3d5 100%);
+      --t-wheel-bg: rgba(248, 244, 236, 0.94);
+      --t-wheel-border: rgba(154, 91, 37, 0.28);
+      --t-wheel-hl-bg: rgba(154, 91, 37, 0.12);
+      --t-wheel-hl-border: rgba(154, 91, 37, 0.42);
+      --t-wheel-text: rgba(97, 85, 71, 0.65);
+      --t-wheel-selected: #7c4417;
+      --t-tree-bg: #efe8dc;
+      --t-tree-stage-grad: linear-gradient(180deg, #fcfaf5, #efe8dc);
+      --t-tree-ruler-bg: rgba(244, 239, 230, 0.97);
+      --t-tree-ruler-text: #7c4417;
+      --t-tree-node-bg: #fffdf9;
+      --t-tree-node-border: rgba(154, 91, 37, 0.36);
+      --t-tree-drawer-bg: rgba(252, 250, 245, 0.98);
+      --t-tree-card-bg: #f8f4ec;
     }
 
-    html.theme-light body {
-      background: #e8eef5 !important;
-      color: #0f172a !important;
+    html.theme-emerald {
+      color-scheme: dark;
+      --t-bg: #091110;
+      --t-bg-alt: #0e1a18;
+      --t-surface: rgba(15, 27, 25, 0.93);
+      --t-surface-solid: #0f1b19;
+      --t-surface-2: rgba(21, 37, 34, 0.90);
+      --t-nav-bg: rgba(11, 20, 19, 0.94);
+      --t-input-bg: rgba(10, 19, 18, 0.94);
+      --t-border: rgba(52, 211, 153, 0.17);
+      --t-border-strong: rgba(52, 211, 153, 0.38);
+      --t-text: #ecf7f3;
+      --t-text-muted: #96b5ac;
+      --t-text-subtle: #64847b;
+      --t-accent: #34d399;
+      --t-accent-strong: #6ee7b7;
+      --t-accent-soft: rgba(52, 211, 153, 0.14);
+      --t-accent-border: rgba(52, 211, 153, 0.36);
+      --t-shadow: 0 12px 32px rgba(0, 0, 0, 0.40);
+      --t-nav-shadow: 0 -8px 28px rgba(0, 0, 0, 0.38);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #112421 0%, #091110 72%);
+      --t-loader-bg: rgba(9, 17, 16, 0.94);
+      --t-space-opacity: 0.20;
+      --t-space-filter: saturate(0.5) hue-rotate(-32deg) brightness(0.84);
+      --t-shell-bg: linear-gradient(165deg, #0f1c1a 0%, #091110 55%, #070d0c 100%);
+      --t-wheel-bg: rgba(10, 19, 18, 0.76);
+      --t-wheel-border: rgba(52, 211, 153, 0.26);
+      --t-wheel-hl-bg: rgba(52, 211, 153, 0.14);
+      --t-wheel-hl-border: rgba(52, 211, 153, 0.44);
+      --t-wheel-text: rgba(150, 181, 172, 0.72);
+      --t-wheel-selected: #6ee7b7;
+      --t-tree-bg: #091110;
+      --t-tree-stage-grad: linear-gradient(180deg, #0e1a18, #091110);
+      --t-tree-ruler-bg: rgba(11, 20, 19, 0.97);
+      --t-tree-ruler-text: #6ee7b7;
+      --t-tree-node-bg: rgba(15, 27, 25, 0.96);
+      --t-tree-node-border: rgba(52, 211, 153, 0.38);
+      --t-tree-drawer-bg: rgba(13, 24, 22, 0.98);
+      --t-tree-card-bg: rgba(10, 19, 18, 0.9);
     }
 
-    html.theme-light #space-background {
-      opacity: 0.28;
-      filter: saturate(0.45) brightness(1.55) contrast(0.92);
+    html.theme-sage {
+      color-scheme: light;
+      --t-bg: #edf3f0;
+      --t-bg-alt: #e1ebe6;
+      --t-surface: rgba(251, 253, 252, 0.96);
+      --t-surface-solid: #fbfdfc;
+      --t-surface-2: #f3f8f6;
+      --t-nav-bg: rgba(250, 253, 251, 0.97);
+      --t-input-bg: #ffffff;
+      --t-border: rgba(15, 118, 110, 0.15);
+      --t-border-strong: rgba(15, 118, 110, 0.32);
+      --t-text: #132420;
+      --t-text-muted: #425d56;
+      --t-text-subtle: #68827b;
+      --t-accent: #0f766e;
+      --t-accent-strong: #115e59;
+      --t-accent-soft: rgba(15, 118, 110, 0.11);
+      --t-accent-border: rgba(15, 118, 110, 0.30);
+      --t-shadow: 0 10px 28px rgba(19, 36, 32, 0.08);
+      --t-nav-shadow: 0 -8px 26px rgba(19, 36, 32, 0.07);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #dce8e2 0%, #edf3f0 72%);
+      --t-loader-bg: rgba(237, 243, 240, 0.95);
+      --t-space-opacity: 0.07;
+      --t-space-filter: saturate(0.3) hue-rotate(-22deg) brightness(1.38) contrast(0.9);
+      --t-shell-bg: linear-gradient(165deg, #f5faf7 0%, #edf3f0 55%, #e1ebe6 100%);
+      --t-wheel-bg: rgba(243, 248, 246, 0.94);
+      --t-wheel-border: rgba(15, 118, 110, 0.24);
+      --t-wheel-hl-bg: rgba(15, 118, 110, 0.11);
+      --t-wheel-hl-border: rgba(15, 118, 110, 0.38);
+      --t-wheel-text: rgba(66, 93, 86, 0.65);
+      --t-wheel-selected: #115e59;
+      --t-tree-bg: #e6efeb;
+      --t-tree-stage-grad: linear-gradient(180deg, #fbfdfc, #e6efeb);
+      --t-tree-ruler-bg: rgba(237, 243, 240, 0.97);
+      --t-tree-ruler-text: #115e59;
+      --t-tree-node-bg: #ffffff;
+      --t-tree-node-border: rgba(15, 118, 110, 0.34);
+      --t-tree-drawer-bg: rgba(251, 253, 252, 0.98);
+      --t-tree-card-bg: #f3f8f6;
     }
 
-    html.theme-light #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #dbeafe 0%, #e8eef5 72%) !important;
+    /* ===== 共通構造トークン適用 ===== */
+    html body {
+      background: var(--t-bg) !important;
+      color: var(--t-text) !important;
     }
 
-    html.theme-light .boot-logo {
-      color: #0e7490;
-      text-shadow: 0 0 18px rgba(14, 116, 144, 0.35);
+    #space-background {
+      opacity: var(--t-space-opacity);
+      filter: var(--t-space-filter);
     }
 
-    html.theme-light #global-loader {
-      background: rgba(232, 238, 245, 0.94) !important;
+    #boot-splash {
+      background: var(--t-splash-bg) !important;
     }
 
-    html.theme-light #global-loader-text {
-      color: #0e7490 !important;
+    .boot-logo {
+      color: var(--t-accent);
+      text-shadow: none;
     }
 
-    html.theme-soft body {
-      background: #17130f !important;
-      color: #f6ead8 !important;
+    #global-loader {
+      background: var(--t-loader-bg) !important;
     }
 
-    html.theme-soft #space-background {
-      opacity: 0.16;
-      filter: saturate(0.3) hue-rotate(-34deg) brightness(0.66) contrast(1.05);
+    #global-loader-text {
+      color: var(--t-accent-strong) !important;
+      filter: none !important;
+      text-shadow: none !important;
     }
 
-    html.theme-soft #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #2f261d 0%, #17130f 72%) !important;
+    .tab-content {
+      background: var(--t-surface) !important;
+      border-color: var(--t-border) !important;
+      box-shadow: var(--t-shadow) !important;
+      color: var(--t-text) !important;
     }
 
-    html.theme-soft .boot-logo {
-      color: #f4c97f;
-      text-shadow: 0 0 16px rgba(244, 201, 127, 0.28);
+    #app-bottom-nav,
+    #memo-sub-nav {
+      background: var(--t-nav-bg) !important;
+      border-color: var(--t-border) !important;
+      box-shadow: var(--t-nav-shadow) !important;
     }
 
-    html.theme-soft #global-loader {
-      background: rgba(23, 19, 15, 0.94) !important;
+    #review-bulk-action-bar,
+    #search-bulk-action-bar {
+      background: var(--t-nav-bg) !important;
+      border-color: var(--t-border-strong) !important;
+      box-shadow: var(--t-shadow) !important;
     }
 
-    html.theme-soft #global-loader-text {
-      color: #f1c27d !important;
+    #cross-device-sync-btn {
+      background: var(--t-nav-bg) !important;
+      color: var(--t-accent) !important;
+      border-color: var(--t-accent-border) !important;
+      box-shadow: var(--t-shadow) !important;
     }
 
-    /* 目にやさしい（白）: 暖色の紙白。ブルーライト感を抑えた明るい版 */
-    html.theme-soft-light body {
-      background: #f7f3ec !important;
-      color: #3d3429 !important;
+    #app-bottom-nav button,
+    #memo-sub-nav button {
+      color: var(--t-text-subtle) !important;
+      background: transparent;
     }
 
-    html.theme-soft-light #space-background {
-      opacity: 0.12;
-      filter: saturate(0.25) hue-rotate(-28deg) brightness(1.35) contrast(0.9);
+    #app-bottom-nav button.text-cyan-300,
+    #app-bottom-nav button.is-active,
+    #memo-sub-nav button.text-cyan-300,
+    #memo-sub-nav button.is-active,
+    #tab-memo-mode.text-cyan-300 {
+      color: var(--t-accent) !important;
+      background: var(--t-accent-soft) !important;
+      border-radius: 0.85rem;
+      filter: none !important;
     }
 
-    html.theme-soft-light #boot-splash {
-      background: radial-gradient(circle at 50% 42%, #f3e6d0 0%, #f7f3ec 72%) !important;
+    /* ===== ダーク系3テーマ共通リマップ（ネオンシアン抑制＋面階層統一） ===== */
+    html[data-theme-tone="dark"] [class*="bg-[#0b1021]"],
+    html[data-theme-tone="dark"] [class*="bg-[#0b1329]"],
+    html[data-theme-tone="dark"] [class*="bg-[#070a14]"],
+    html[data-theme-tone="dark"] [class*="bg-[#030509]"],
+    html[data-theme-tone="dark"] [class*="bg-[#02040a]"] {
+      background-color: var(--t-surface) !important;
     }
 
-    html.theme-soft-light .boot-logo {
-      color: #9a6b2f;
-      text-shadow: 0 0 14px rgba(154, 107, 47, 0.2);
+    html[data-theme-tone="dark"] [class*="bg-black/40"],
+    html[data-theme-tone="dark"] [class*="bg-black/5"],
+    html[data-theme-tone="dark"] [class*="bg-slate-950"],
+    html[data-theme-tone="dark"] [class*="bg-cyan-950"] {
+      background-color: var(--t-surface-2) !important;
     }
 
-    html.theme-soft-light #global-loader {
-      background: rgba(247, 243, 236, 0.95) !important;
+    html[data-theme-tone="dark"] [class*="border-cyan-9"],
+    html[data-theme-tone="dark"] [class*="border-cyan-8"],
+    html[data-theme-tone="dark"] [class*="border-cyan-7"],
+    html[data-theme-tone="dark"] [class*="border-cyan-6"],
+    html[data-theme-tone="dark"] [class*="border-cyan-5"],
+    html[data-theme-tone="dark"] [class*="border-cyan-4"] {
+      border-color: var(--t-border-strong) !important;
     }
 
-    html.theme-soft-light #global-loader-text {
-      color: #9a6b2f !important;
+    html[data-theme-tone="dark"] [class*="text-cyan-300"],
+    html[data-theme-tone="dark"] [class*="text-cyan-200"],
+    html[data-theme-tone="dark"] [class*="text-cyan-400"] {
+      color: var(--t-accent) !important;
     }
 
-    html.theme-light .tab-content {
-      background: rgba(255, 255, 255, 0.88) !important;
-      border-color: rgba(14, 116, 144, 0.22) !important;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08) !important;
-      color: #0f172a;
+    html[data-theme-tone="dark"] [class*="text-cyan-50"],
+    html[data-theme-tone="dark"] [class*="text-cyan-100"] {
+      color: var(--t-text) !important;
     }
 
-    html.theme-light #app-bottom-nav,
-    html.theme-light #memo-sub-nav {
-      background: rgba(255, 255, 255, 0.94) !important;
-      border-color: rgba(14, 116, 144, 0.2) !important;
-      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08) !important;
+    html[data-theme-tone="dark"] [class*="text-cyan-100/70"],
+    html[data-theme-tone="dark"] [class*="text-cyan-400/80"],
+    html[data-theme-tone="dark"] [class*="text-cyan-500/80"],
+    html[data-theme-tone="dark"] [class*="text-slate-300"],
+    html[data-theme-tone="dark"] [class*="text-slate-400"] {
+      color: var(--t-text-muted) !important;
     }
 
-    html.theme-light #cross-device-sync-btn {
-      background: rgba(255, 255, 255, 0.95) !important;
-      color: #0e7490 !important;
-      border-color: rgba(14, 116, 144, 0.35) !important;
-      box-shadow: 0 4px 16px rgba(14, 116, 144, 0.15) !important;
+    html[data-theme-tone="dark"] [class*="text-cyan-700"],
+    html[data-theme-tone="dark"] [class*="text-cyan-900"] {
+      color: var(--t-text-subtle) !important;
     }
 
-    html.theme-light #review-bulk-action-bar,
-    html.theme-light #search-bulk-action-bar {
-      background: rgba(255, 255, 255, 0.96) !important;
-      border-color: rgba(14, 116, 144, 0.28) !important;
+    html[data-theme-tone="dark"] [class*="shadow-[0_0_"] {
+      box-shadow: var(--t-shadow);
     }
 
-    html.theme-soft .tab-content,
-    html.theme-soft #app-bottom-nav,
-    html.theme-soft #memo-sub-nav,
-    html.theme-soft #review-bulk-action-bar,
-    html.theme-soft #search-bulk-action-bar {
-      background: rgba(35, 29, 23, 0.9) !important;
-      border-color: rgba(219, 177, 110, 0.25) !important;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
-      color: #f6ead8 !important;
+    html[data-theme-tone="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    html[data-theme-tone="dark"] textarea,
+    html[data-theme-tone="dark"] select {
+      background-color: var(--t-input-bg) !important;
+      color: var(--t-text) !important;
+      border-color: var(--t-border-strong) !important;
     }
 
-    html.theme-soft #cross-device-sync-btn {
-      background: rgba(35, 29, 23, 0.94) !important;
-      color: #f7cf92 !important;
-      border-color: rgba(219, 177, 110, 0.4) !important;
-      box-shadow: 0 4px 14px rgba(219, 177, 110, 0.16) !important;
+    html[data-theme-tone="dark"] input::placeholder,
+    html[data-theme-tone="dark"] textarea::placeholder {
+      color: var(--t-text-subtle) !important;
     }
 
-    html.theme-soft [class*="text-cyan-"],
+    /* ウォームダーク（目にやさしい）は寒色系ユーティリティも暖色に調和させる */
     html.theme-soft [class*="text-sky-"],
     html.theme-soft [class*="text-indigo-"],
     html.theme-soft [class*="text-violet-"] {
       color: #e8c997 !important;
     }
 
-    html.theme-soft [class*="border-cyan-"],
     html.theme-soft [class*="border-sky-"],
     html.theme-soft [class*="border-indigo-"],
     html.theme-soft [class*="border-violet-"] {
-      border-color: rgba(219, 177, 110, 0.34) !important;
+      border-color: rgba(229, 181, 103, 0.34) !important;
     }
 
-    html.theme-soft [class*="bg-cyan-95"],
     html.theme-soft [class*="bg-indigo-95"],
     html.theme-soft [class*="bg-violet-95"] {
-      background-color: rgba(54, 42, 30, 0.68) !important;
+      background-color: rgba(54, 42, 30, 0.72) !important;
     }
 
-    html.theme-soft input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    html.theme-soft textarea,
-    html.theme-soft select {
-      background-color: rgba(24, 20, 16, 0.92) !important;
-      color: #f6ead8 !important;
-      border-color: rgba(219, 177, 110, 0.35) !important;
+    html.theme-soft button[class*="bg-sky-600"],
+    html.theme-soft button[class*="bg-sky-700"],
+    html.theme-soft button[class*="bg-cyan-600"],
+    html.theme-soft button[class*="bg-indigo-600"],
+    html.theme-soft button[class*="bg-rose-600"],
+    html.theme-soft button[class*="bg-emerald-600"],
+    html.theme-soft button[class*="from-sky-600"],
+    html.theme-soft button[class*="from-indigo-600"],
+    html.theme-soft button[class*="from-rose-600"],
+    html.theme-soft button[class*="from-emerald-600"],
+    html.theme-soft button[class*="from-amber-500"],
+    html.theme-soft button[class*="from-amber-600"] {
+      color: #fff8ee !important;
+      border-color: rgba(229, 181, 103, 0.45) !important;
     }
 
-    html.theme-soft input::placeholder,
-    html.theme-soft textarea::placeholder {
-      color: #b8a58b !important;
+    html.theme-soft button[class*="bg-sky-600"] [class*="text-"],
+    html.theme-soft button[class*="bg-sky-700"] [class*="text-"],
+    html.theme-soft button[class*="from-sky-600"] [class*="text-"],
+    html.theme-soft button[class*="from-indigo-600"] [class*="text-"],
+    html.theme-soft button[class*="from-rose-600"] [class*="text-"],
+    html.theme-soft button[class*="from-emerald-600"] [class*="text-"],
+    html.theme-soft button[class*="from-amber-500"] [class*="text-"],
+    html.theme-soft button[class*="from-amber-600"] [class*="text-"] {
+      color: #fff8ee !important;
     }
 
-    html.theme-soft-light .tab-content,
-    html.theme-soft-light #app-bottom-nav,
-    html.theme-soft-light #memo-sub-nav,
-    html.theme-soft-light #review-bulk-action-bar,
-    html.theme-soft-light #search-bulk-action-bar {
-      background: rgba(255, 252, 247, 0.94) !important;
-      border-color: rgba(168, 132, 82, 0.28) !important;
-      box-shadow: 0 10px 28px rgba(61, 52, 41, 0.08) !important;
-      color: #3d3429 !important;
+    html.theme-soft button[class*="bg-sky-900"],
+    html.theme-soft button[class*="bg-cyan-900"],
+    html.theme-soft button[class*="bg-slate-900"],
+    html.theme-soft button[class*="bg-slate-800"] {
+      color: #fff6e4 !important;
+      border-color: rgba(229, 181, 103, 0.45) !important;
     }
 
-    html.theme-soft-light #cross-device-sync-btn {
-      background: rgba(255, 252, 247, 0.96) !important;
-      color: #9a6b2f !important;
-      border-color: rgba(168, 132, 82, 0.4) !important;
-      box-shadow: 0 4px 14px rgba(154, 107, 47, 0.12) !important;
+    html.theme-soft button[class*="bg-sky-900"] [class*="text-"],
+    html.theme-soft button[class*="bg-cyan-900"] [class*="text-"],
+    html.theme-soft button[class*="bg-slate-900"] [class*="text-"],
+    html.theme-soft button[class*="bg-slate-800"] [class*="text-"] {
+      color: #fff6e4 !important;
     }
 
-    html.theme-soft-light [class*="text-cyan-"],
-    html.theme-soft-light [class*="text-sky-"],
-    html.theme-soft-light [class*="text-indigo-"],
-    html.theme-soft-light [class*="text-violet-"] {
-      color: #8b6430 !important;
+    /* ===== ライト系3テーマ共通リマップ（白磁／暖紙／セージ） ===== */
+    html[data-theme-tone="light"] [class*="bg-black/"],
+    html[data-theme-tone="light"] [class*="bg-[#0b1021]"],
+    html[data-theme-tone="light"] [class*="bg-[#0b1329]"],
+    html[data-theme-tone="light"] [class*="bg-[#070a14]"],
+    html[data-theme-tone="light"] [class*="bg-[#030509]"],
+    html[data-theme-tone="light"] [class*="bg-[#02040a]"],
+    html[data-theme-tone="light"] [class*="bg-slate-950"],
+    html[data-theme-tone="light"] [class*="bg-slate-900"],
+    html[data-theme-tone="light"] [class*="bg-cyan-950"],
+    html[data-theme-tone="light"] [class*="bg-indigo-950"],
+    html[data-theme-tone="light"] [class*="bg-violet-950"],
+    html[data-theme-tone="light"] [class*="bg-rose-950"],
+    html[data-theme-tone="light"] [class*="bg-amber-950"],
+    html[data-theme-tone="light"] [class*="bg-emerald-950"] {
+      background-color: var(--t-surface) !important;
     }
 
-    html.theme-soft-light [class*="border-cyan-"],
-    html.theme-soft-light [class*="border-sky-"],
-    html.theme-soft-light [class*="border-indigo-"],
-    html.theme-soft-light [class*="border-violet-"] {
-      border-color: rgba(168, 132, 82, 0.32) !important;
+    html[data-theme-tone="light"] .fixed.inset-0[class*="bg-black/"] {
+      background-color: rgba(15, 23, 42, 0.46) !important;
     }
 
-    html.theme-soft-light [class*="bg-cyan-95"],
-    html.theme-soft-light [class*="bg-indigo-95"],
-    html.theme-soft-light [class*="bg-violet-95"] {
-      background-color: rgba(243, 230, 208, 0.72) !important;
+    html[data-theme-tone="light"] [class*="from-cyan-950"],
+    html[data-theme-tone="light"] [class*="from-indigo-950"],
+    html[data-theme-tone="light"] [class*="via-indigo-950"],
+    html[data-theme-tone="light"] [class*="to-slate-950"],
+    html[data-theme-tone="light"] [class*="from-slate-950"] {
+      background-image: linear-gradient(135deg, var(--t-surface-2) 0%, var(--t-bg-alt) 100%) !important;
     }
 
-    html.theme-soft-light [class*="bg-black/"],
-    html.theme-soft-light [class*="bg-[#0b1021]"],
-    html.theme-soft-light [class*="bg-[#0b1329]"],
-    html.theme-soft-light [class*="bg-[#070a14]"],
-    html.theme-soft-light [class*="bg-[#030509]"],
-    html.theme-soft-light [class*="bg-[#02040a]"],
-    html.theme-soft-light [class*="bg-slate-950"],
-    html.theme-soft-light [class*="bg-cyan-950"],
-    html.theme-soft-light [class*="bg-indigo-950"],
-    html.theme-soft-light [class*="bg-violet-950"],
-    html.theme-soft-light [class*="bg-rose-950"],
-    html.theme-soft-light [class*="bg-amber-950"],
-    html.theme-soft-light [class*="bg-emerald-950"] {
-      background-color: rgba(255, 252, 247, 0.9) !important;
+    html[data-theme-tone="light"] [class*="border-cyan-"],
+    html[data-theme-tone="light"] [class*="border-sky-"],
+    html[data-theme-tone="light"] [class*="border-slate-700"],
+    html[data-theme-tone="light"] [class*="border-slate-600"],
+    html[data-theme-tone="light"] [class*="border-indigo-9"],
+    html[data-theme-tone="light"] [class*="border-violet-8"],
+    html[data-theme-tone="light"] [class*="border-rose-9"],
+    html[data-theme-tone="light"] [class*="border-amber-8"] {
+      border-color: var(--t-border-strong) !important;
     }
 
-    html.theme-soft-light [class*="from-cyan-950"],
-    html.theme-soft-light [class*="from-indigo-950"],
-    html.theme-soft-light [class*="via-indigo-950"],
-    html.theme-soft-light [class*="to-slate-950"],
-    html.theme-soft-light [class*="from-slate-950"] {
-      background-image: linear-gradient(135deg, #faf6ef 0%, #f3e8d6 48%, #f7f3ec 100%) !important;
-    }
-
-    html.theme-soft-light [class*="border-cyan-900"],
-    html.theme-soft-light [class*="border-cyan-800"],
-    html.theme-soft-light [class*="border-slate-700"],
-    html.theme-soft-light [class*="border-slate-600"],
-    html.theme-soft-light [class*="border-indigo-900"],
-    html.theme-soft-light [class*="border-violet-800"],
-    html.theme-soft-light [class*="border-rose-900"],
-    html.theme-soft-light [class*="border-amber-800"] {
-      border-color: rgba(168, 132, 82, 0.3) !important;
-    }
-
-    html.theme-soft-light .text-white,
-    html.theme-soft-light [class*="text-cyan-50"],
-    html.theme-soft-light [class*="text-cyan-100"],
-    html.theme-soft-light [class*="text-slate-50"],
-    html.theme-soft-light [class*="text-slate-100"] {
-      color: #3d3429 !important;
-    }
-
-    html.theme-soft-light [class*="bg-gradient"].text-white,
-    html.theme-soft-light [class*="from-rose"].text-white,
-    html.theme-soft-light [class*="from-red"].text-white,
-    html.theme-soft-light [class*="from-indigo"].text-white,
-    html.theme-soft-light [class*="from-purple"].text-white,
-    html.theme-soft-light [class*="from-cyan-5"].text-white,
-    html.theme-soft-light [class*="from-emerald"].text-white,
-    html.theme-soft-light button[class*="bg-cyan-5"].text-white,
-    html.theme-soft-light button[class*="bg-rose"].text-white,
-    html.theme-soft-light button[class*="bg-indigo"].text-white {
-      color: #ffffff !important;
-    }
-
-    html.theme-soft-light [class*="text-cyan-200"],
-    html.theme-soft-light [class*="text-cyan-300"] {
-      color: #8b6430 !important;
-    }
-
-    html.theme-soft-light [class*="text-cyan-400"] {
-      color: #a67938 !important;
-    }
-
-    html.theme-soft-light [class*="text-slate-300"],
-    html.theme-soft-light [class*="text-slate-400"],
-    html.theme-soft-light [class*="text-cyan-100/70"],
-    html.theme-soft-light [class*="text-cyan-400/80"] {
-      color: #6b5d4d !important;
-    }
-
-    html.theme-soft-light [class*="text-slate-500"] {
-      color: #857564 !important;
-    }
-
-    html.theme-soft-light [class*="text-cyan-900"] {
-      color: #6b4a22 !important;
-    }
-
-    html.theme-soft-light [class*="drop-shadow"],
-    html.theme-soft-light [class*="shadow-[0_0"] {
-      text-shadow: none;
-    }
-
-    html.theme-soft-light #app-bottom-nav button.text-cyan-300,
-    html.theme-soft-light #memo-sub-nav .memo-sub-btn.text-cyan-300,
-    html.theme-soft-light #tab-memo-mode.text-cyan-300 {
-      color: #8b6430 !important;
-      filter: none;
-    }
-
-    html.theme-soft-light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    html.theme-soft-light textarea,
-    html.theme-soft-light select {
-      background-color: #fffcf7 !important;
-      color: #3d3429 !important;
-      border-color: rgba(168, 132, 82, 0.35) !important;
-    }
-
-    html.theme-soft-light input::placeholder,
-    html.theme-soft-light textarea::placeholder {
-      color: #a89880 !important;
-    }
-
-    html.theme-soft-light #tree-canvas-wrap {
-      background: #f1ebe1 !important;
-      border-color: rgba(168, 132, 82, 0.28) !important;
-    }
-
-    html.theme-soft-light .tree-ruler,
-    html.theme-soft-light .tree-ruler-corner {
-      background: rgba(243, 235, 224, 0.96);
-      color: #8a5a2a;
-      border-color: rgba(168, 132, 82, 0.28);
-    }
-
-    html.theme-soft-light #tree-stage {
-      background-color: #f3ebe0 !important;
-      background-image:
-        repeating-linear-gradient(to bottom,
-          transparent 0,
-          transparent calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(140, 118, 90, 0.22) calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(140, 118, 90, 0.22) calc(var(--tree-row-h, 180px) / 2 + 0.5px),
-          transparent calc(var(--tree-row-h, 180px) / 2 + 0.5px),
-          transparent var(--tree-row-h, 180px)),
-        repeating-linear-gradient(to right,
-          transparent 0,
-          transparent calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(140, 118, 90, 0.22) calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(140, 118, 90, 0.22) calc(var(--tree-col-w, 180px) / 2 + 0.5px),
-          transparent calc(var(--tree-col-w, 180px) / 2 + 0.5px),
-          transparent var(--tree-col-w, 180px)),
-        linear-gradient(180deg, #fffcf7, #f3ebe0) !important;
-      background-size:
-        var(--tree-col-w, 180px) var(--tree-row-h, 180px),
-        var(--tree-col-w, 180px) var(--tree-row-h, 180px),
-        auto !important;
-      background-position:
-        var(--tree-pad, 42px) var(--tree-pad, 42px),
-        var(--tree-pad, 42px) var(--tree-pad, 42px),
-        0 0 !important;
-      background-repeat: repeat, repeat, no-repeat !important;
-    }
-
-    html.theme-soft-light .tree-node {
-      background: #fffcf7 !important;
-      color: #3d3429 !important;
-      border-color: rgba(168, 132, 82, 0.4) !important;
-    }
-
-    html.theme-soft-light .tree-node.is-linked-from {
-      background: #d1fae5 !important;
-      color: #064e3b !important;
-      border-color: #059669 !important;
-    }
-
-    html.theme-soft-light .tree-node.is-linked-to {
-      background: #fff1d6 !important;
-      color: #7c2d12 !important;
-      border-color: #c2410c !important;
-    }
-
-    html.theme-soft-light .tree-node.is-linked-from.is-linked-to {
-      background: linear-gradient(135deg, #d1fae5 50%, #fff1d6 50%) !important;
-      color: #1c1917 !important;
-      border-color: #059669 !important;
-    }
-
-    /* 暗い面・カードを明るい面へ */
-    html.theme-light [class*="bg-black/"],
-    html.theme-light [class*="bg-[#0b1021]"],
-    html.theme-light [class*="bg-[#0b1329]"],
-    html.theme-light [class*="bg-[#070a14]"],
-    html.theme-light [class*="bg-[#030509]"],
-    html.theme-light [class*="bg-[#02040a]"],
-    html.theme-light [class*="bg-slate-950"],
-    html.theme-light [class*="bg-cyan-950"],
-    html.theme-light [class*="bg-indigo-950"],
-    html.theme-light [class*="bg-violet-950"],
-    html.theme-light [class*="bg-rose-950"],
-    html.theme-light [class*="bg-amber-950"],
-    html.theme-light [class*="bg-emerald-950"] {
-      background-color: rgba(255, 255, 255, 0.82) !important;
-    }
-
-    html.theme-light [class*="from-cyan-950"],
-    html.theme-light [class*="from-indigo-950"],
-    html.theme-light [class*="via-indigo-950"],
-    html.theme-light [class*="to-slate-950"],
-    html.theme-light [class*="from-slate-950"] {
-      background-image: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 48%, #f8fafc 100%) !important;
-    }
-
-    html.theme-light [class*="border-cyan-900"],
-    html.theme-light [class*="border-cyan-800"],
-    html.theme-light [class*="border-slate-700"],
-    html.theme-light [class*="border-slate-600"],
-    html.theme-light [class*="border-indigo-900"],
-    html.theme-light [class*="border-violet-800"],
-    html.theme-light [class*="border-rose-900"],
-    html.theme-light [class*="border-amber-800"] {
-      border-color: rgba(14, 116, 144, 0.28) !important;
-    }
-
-    html.theme-light .text-white,
-    html.theme-light [class*="text-cyan-50"],
-    html.theme-light [class*="text-cyan-100"],
-    html.theme-light [class*="text-slate-50"],
-    html.theme-light [class*="text-slate-100"] {
-      color: #0f172a !important;
+    html[data-theme-tone="light"] .text-white,
+    html[data-theme-tone="light"] [class*="text-cyan-50"],
+    html[data-theme-tone="light"] [class*="text-cyan-100"],
+    html[data-theme-tone="light"] [class*="text-slate-50"],
+    html[data-theme-tone="light"] [class*="text-slate-100"],
+    html[data-theme-tone="light"] [class*="text-slate-200"] {
+      color: var(--t-text) !important;
     }
 
     /* グラデーション等の強調ボタンは白文字を維持 */
-    html.theme-light [class*="bg-gradient"].text-white,
-    html.theme-light [class*="from-rose"].text-white,
-    html.theme-light [class*="from-red"].text-white,
-    html.theme-light [class*="from-indigo"].text-white,
-    html.theme-light [class*="from-purple"].text-white,
-    html.theme-light [class*="from-cyan-5"].text-white,
-    html.theme-light [class*="from-emerald"].text-white,
-    html.theme-light button[class*="bg-cyan-5"].text-white,
-    html.theme-light button[class*="bg-rose"].text-white,
-    html.theme-light button[class*="bg-indigo"].text-white {
+    html[data-theme-tone="light"] [class*="bg-gradient"].text-white,
+    html[data-theme-tone="light"] [class*="from-rose"].text-white,
+    html[data-theme-tone="light"] [class*="from-red"].text-white,
+    html[data-theme-tone="light"] [class*="from-indigo"].text-white,
+    html[data-theme-tone="light"] [class*="from-purple"].text-white,
+    html[data-theme-tone="light"] [class*="from-cyan-5"].text-white,
+    html[data-theme-tone="light"] [class*="from-emerald"].text-white,
+    html[data-theme-tone="light"] button[class*="bg-cyan-5"].text-white,
+    html[data-theme-tone="light"] button[class*="bg-cyan-6"].text-white,
+    html[data-theme-tone="light"] button[class*="bg-rose"].text-white,
+    html[data-theme-tone="light"] button[class*="bg-indigo"].text-white,
+    html[data-theme-tone="light"] button[class*="bg-emerald"].text-white {
       color: #ffffff !important;
     }
 
-    html.theme-light [class*="text-cyan-200"],
-    html.theme-light [class*="text-cyan-300"] {
-      color: #0e7490 !important;
+    html[data-theme-tone="light"] [class*="text-cyan-200"],
+    html[data-theme-tone="light"] [class*="text-cyan-300"],
+    html[data-theme-tone="light"] [class*="text-cyan-400"] {
+      color: var(--t-accent) !important;
     }
 
-    html.theme-light [class*="text-cyan-400"] {
-      color: #0891b2 !important;
+    html[data-theme-tone="light"] [class*="text-slate-300"],
+    html[data-theme-tone="light"] [class*="text-slate-400"],
+    html[data-theme-tone="light"] [class*="text-cyan-100/70"],
+    html[data-theme-tone="light"] [class*="text-cyan-400/80"],
+    html[data-theme-tone="light"] [class*="text-cyan-500/80"] {
+      color: var(--t-text-muted) !important;
     }
 
-    html.theme-light [class*="text-slate-300"],
-    html.theme-light [class*="text-slate-400"],
-    html.theme-light [class*="text-cyan-100/70"],
-    html.theme-light [class*="text-cyan-400/80"] {
-      color: #475569 !important;
+    html[data-theme-tone="light"] [class*="text-slate-500"],
+    html[data-theme-tone="light"] [class*="text-cyan-700"] {
+      color: var(--t-text-subtle) !important;
     }
 
-    html.theme-light [class*="text-slate-500"] {
-      color: #64748b !important;
+    html[data-theme-tone="light"] [class*="text-cyan-900"] {
+      color: var(--t-accent-strong) !important;
     }
 
-    html.theme-light [class*="text-cyan-900"] {
-      color: #155e75 !important;
-    }
-
-    html.theme-light [class*="drop-shadow"],
-    html.theme-light [class*="shadow-[0_0"] {
+    html[data-theme-tone="light"] [class*="drop-shadow"],
+    html[data-theme-tone="light"] [class*="shadow-[0_0"] {
       text-shadow: none;
+      box-shadow: var(--t-shadow);
     }
 
-    html.theme-light #app-bottom-nav button.text-cyan-300,
-    html.theme-light #memo-sub-nav .memo-sub-btn.text-cyan-300,
-    html.theme-light #tab-memo-mode.text-cyan-300 {
-      color: #0e7490 !important;
-      filter: none;
+    html[data-theme-tone="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    html[data-theme-tone="light"] textarea,
+    html[data-theme-tone="light"] select {
+      background-color: var(--t-input-bg) !important;
+      color: var(--t-text) !important;
+      border-color: var(--t-border-strong) !important;
     }
 
-    html.theme-light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    html.theme-light textarea,
-    html.theme-light select {
-      background-color: #ffffff !important;
-      color: #0f172a !important;
-      border-color: rgba(14, 116, 144, 0.3) !important;
+    html[data-theme-tone="light"] input::placeholder,
+    html[data-theme-tone="light"] textarea::placeholder {
+      color: var(--t-text-subtle) !important;
     }
 
-    html.theme-light input::placeholder,
-    html.theme-light textarea::placeholder {
-      color: #94a3b8 !important;
+    html[data-theme-tone="light"] [class*="text-sky-"],
+    html[data-theme-tone="light"] [class*="text-blue-"] {
+      color: #0369a1 !important;
     }
 
-    html.theme-light #tree-canvas-wrap {
-      background: #f1f5f9 !important;
-      border-color: rgba(14, 116, 144, 0.25) !important;
-    }
-
-    html.theme-light .tree-ruler,
-    html.theme-light .tree-ruler-corner {
-      background: rgba(241, 245, 249, 0.96);
-      color: #0e7490;
-      border-color: rgba(14, 116, 144, 0.2);
-    }
-
-    html.theme-light #tree-stage {
-      background-color: #eef2f7 !important;
-      background-image:
-        repeating-linear-gradient(to bottom,
-          transparent 0,
-          transparent calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(100, 116, 139, 0.2) calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(100, 116, 139, 0.2) calc(var(--tree-row-h, 180px) / 2 + 0.5px),
-          transparent calc(var(--tree-row-h, 180px) / 2 + 0.5px),
-          transparent var(--tree-row-h, 180px)),
-        repeating-linear-gradient(to right,
-          transparent 0,
-          transparent calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(100, 116, 139, 0.2) calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(100, 116, 139, 0.2) calc(var(--tree-col-w, 180px) / 2 + 0.5px),
-          transparent calc(var(--tree-col-w, 180px) / 2 + 0.5px),
-          transparent var(--tree-col-w, 180px)),
-        linear-gradient(180deg, #f8fafc, #eef2f7) !important;
-      background-size:
-        var(--tree-col-w, 180px) var(--tree-row-h, 180px),
-        var(--tree-col-w, 180px) var(--tree-row-h, 180px),
-        auto !important;
-      background-position:
-        var(--tree-pad, 42px) var(--tree-pad, 42px),
-        var(--tree-pad, 42px) var(--tree-pad, 42px),
-        0 0 !important;
-      background-repeat: repeat, repeat, no-repeat !important;
-    }
-
-    html.theme-light .tree-node {
-      background: #ffffff !important;
-      color: #0f172a !important;
-      border-color: rgba(14, 116, 144, 0.35) !important;
-    }
-
-    html.theme-light .tree-node.is-linked-from {
-      background: #d1fae5 !important;
-      color: #064e3b !important;
-      border-color: #059669 !important;
-    }
-
-    html.theme-light .tree-node.is-linked-to {
-      background: #fff4d6 !important;
-      color: #7c2d12 !important;
-      border-color: #d97706 !important;
-    }
-
-    html.theme-light .tree-node.is-linked-from.is-linked-to {
-      background: linear-gradient(135deg, #d1fae5 50%, #fff4d6 50%) !important;
-      color: #1c1917 !important;
-      border-color: #059669 !important;
-    }
-
-    html.theme-light .theme-choice-btn.is-active {
-      background: #ecfeff !important;
-      border-color: #0891b2 !important;
-      color: #0e7490 !important;
-      box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.2);
-    }
-
-    html.theme-dark .theme-choice-btn.is-active {
-      background: rgba(8, 51, 68, 0.7) !important;
-      border-color: rgba(34, 211, 238, 0.55) !important;
-      color: #a5f3fc !important;
-      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.18);
-    }
-
-    html.theme-soft .theme-choice-btn.is-active {
-      background: rgba(64, 45, 27, 0.72) !important;
-      border-color: rgba(245, 200, 129, 0.58) !important;
-      color: #f8d9ab !important;
-      box-shadow: 0 0 0 2px rgba(245, 200, 129, 0.2);
-    }
-
-    html.theme-soft-light .theme-choice-btn.is-active {
-      background: #f3e6d0 !important;
-      border-color: #b8843a !important;
-      color: #6b4a22 !important;
-      box-shadow: 0 0 0 2px rgba(184, 132, 58, 0.22);
-    }
-
-    .theme-choice-btn {
-      flex: 1 1 calc(50% - 0.25rem);
-      min-width: 5.5rem;
-      height: 2.5rem;
-      border-radius: 0.75rem;
-      font-size: 12px !important;
-      font-weight: 800;
-      border: 1px solid rgba(100, 116, 139, 0.45);
-      background: rgba(15, 23, 42, 0.35);
-      color: #cbd5e1;
-      transition: 0.15s ease;
-    }
-
-    html.theme-light .theme-choice-btn {
-      background: #f8fafc;
-      color: #334155;
-      border-color: rgba(100, 116, 139, 0.35);
-    }
-
-    html.theme-soft .theme-choice-btn {
-      background: rgba(21, 18, 15, 0.92);
-      color: #d8c3a4;
-      border-color: rgba(184, 148, 97, 0.45);
-    }
-
-    html.theme-soft-light .theme-choice-btn {
-      background: #fffcf7;
-      color: #5c4e3f;
-      border-color: rgba(168, 132, 82, 0.35);
-    }
-
-    /* ライト / 目にやさしい: 明るい面の上でもボタンと文字が判別できる色 */
-    html.theme-light [class*="text-sky-"],
-    html.theme-light [class*="text-blue-"] {
-      color: #075985 !important;
-    }
-
-    html.theme-light [class*="text-amber-"],
-    html.theme-light [class*="text-yellow-"],
-    html.theme-light [class*="text-orange-"] {
+    html[data-theme-tone="light"] [class*="text-amber-"],
+    html[data-theme-tone="light"] [class*="text-yellow-"],
+    html[data-theme-tone="light"] [class*="text-orange-"] {
       color: #9a3412 !important;
     }
 
-    html.theme-light [class*="text-rose-"],
-    html.theme-light [class*="text-red-"],
-    html.theme-light [class*="text-pink-"] {
+    html[data-theme-tone="light"] [class*="text-rose-"],
+    html[data-theme-tone="light"] [class*="text-red-"],
+    html[data-theme-tone="light"] [class*="text-pink-"] {
       color: #9f1239 !important;
     }
 
-    html.theme-light [class*="text-emerald-"],
-    html.theme-light [class*="text-green-"],
-    html.theme-light [class*="text-teal-"] {
+    html[data-theme-tone="light"] [class*="text-emerald-"],
+    html[data-theme-tone="light"] [class*="text-green-"],
+    html[data-theme-tone="light"] [class*="text-teal-"] {
       color: #047857 !important;
     }
 
-    html.theme-light [class*="text-violet-"],
-    html.theme-light [class*="text-purple-"],
-    html.theme-light [class*="text-fuchsia-"] {
+    html[data-theme-tone="light"] [class*="text-violet-"],
+    html[data-theme-tone="light"] [class*="text-purple-"],
+    html[data-theme-tone="light"] [class*="text-fuchsia-"] {
       color: #6d28d9 !important;
     }
 
-    html.theme-soft-light [class*="text-amber-"],
-    html.theme-soft-light [class*="text-yellow-"],
-    html.theme-soft-light [class*="text-orange-"] {
-      color: #9a3412 !important;
-    }
-
-    html.theme-soft-light [class*="text-rose-"],
-    html.theme-soft-light [class*="text-red-"],
-    html.theme-soft-light [class*="text-pink-"] {
-      color: #9f1239 !important;
-    }
-
-    html.theme-soft-light [class*="text-emerald-"],
-    html.theme-soft-light [class*="text-green-"],
-    html.theme-soft-light [class*="text-teal-"] {
-      color: #047857 !important;
-    }
-
-    html.theme-soft-light [class*="text-fuchsia-"] {
-      color: #9d174d !important;
-    }
-
-    html.theme-light button[class*="bg-sky-600"],
-    html.theme-light button[class*="bg-sky-700"],
-    html.theme-light button[class*="bg-cyan-500"],
-    html.theme-light button[class*="bg-cyan-600"],
-    html.theme-light button[class*="bg-cyan-700"],
-    html.theme-light button[class*="bg-indigo-600"],
-    html.theme-light button[class*="bg-indigo-700"],
-    html.theme-light button[class*="bg-rose-600"],
-    html.theme-light button[class*="bg-rose-700"],
-    html.theme-light button[class*="bg-emerald-500"],
-    html.theme-light button[class*="bg-emerald-600"],
-    html.theme-light button[class*="bg-emerald-700"],
-    html.theme-light button[class*="bg-amber-500"],
-    html.theme-light button[class*="bg-amber-600"],
-    html.theme-light button[class*="from-sky-600"],
-    html.theme-light button[class*="from-sky-500"],
-    html.theme-light button[class*="from-cyan-600"],
-    html.theme-light button[class*="from-cyan-700"],
-    html.theme-light button[class*="from-indigo-600"],
-    html.theme-light button[class*="from-indigo-500"],
-    html.theme-light button[class*="from-rose-600"],
-    html.theme-light button[class*="from-rose-500"],
-    html.theme-light button[class*="from-emerald-600"],
-    html.theme-light button[class*="from-emerald-500"],
-    html.theme-light button[class*="from-amber-600"],
-    html.theme-light button[class*="from-amber-500"],
-    html.theme-light button[class*="from-violet-600"],
-    html.theme-light button[class*="from-fuchsia-600"],
-    html.theme-light button[class*="from-fuchsia-700"],
-    html.theme-light button[class*="from-teal-500"],
-    html.theme-light button[class*="from-teal-600"],
-    html.theme-soft-light button[class*="bg-sky-600"],
-    html.theme-soft-light button[class*="bg-sky-700"],
-    html.theme-soft-light button[class*="bg-cyan-500"],
-    html.theme-soft-light button[class*="bg-cyan-600"],
-    html.theme-soft-light button[class*="bg-cyan-700"],
-    html.theme-soft-light button[class*="bg-indigo-600"],
-    html.theme-soft-light button[class*="bg-indigo-700"],
-    html.theme-soft-light button[class*="bg-rose-600"],
-    html.theme-soft-light button[class*="bg-rose-700"],
-    html.theme-soft-light button[class*="bg-emerald-500"],
-    html.theme-soft-light button[class*="bg-emerald-600"],
-    html.theme-soft-light button[class*="bg-emerald-700"],
-    html.theme-soft-light button[class*="bg-amber-500"],
-    html.theme-soft-light button[class*="bg-amber-600"],
-    html.theme-soft-light button[class*="from-sky-600"],
-    html.theme-soft-light button[class*="from-sky-500"],
-    html.theme-soft-light button[class*="from-cyan-600"],
-    html.theme-soft-light button[class*="from-cyan-700"],
-    html.theme-soft-light button[class*="from-indigo-600"],
-    html.theme-soft-light button[class*="from-indigo-500"],
-    html.theme-soft-light button[class*="from-rose-600"],
-    html.theme-soft-light button[class*="from-rose-500"],
-    html.theme-soft-light button[class*="from-emerald-600"],
-    html.theme-soft-light button[class*="from-emerald-500"],
-    html.theme-soft-light button[class*="from-amber-600"],
-    html.theme-soft-light button[class*="from-amber-500"],
-    html.theme-soft-light button[class*="from-violet-600"],
-    html.theme-soft-light button[class*="from-fuchsia-600"],
-    html.theme-soft-light button[class*="from-fuchsia-700"],
-    html.theme-soft-light button[class*="from-teal-500"],
-    html.theme-soft-light button[class*="from-teal-600"] {
+    html[data-theme-tone="light"] button[class*="bg-sky-600"],
+    html[data-theme-tone="light"] button[class*="bg-sky-700"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-500"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-600"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-700"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-600"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-700"],
+    html[data-theme-tone="light"] button[class*="bg-rose-600"],
+    html[data-theme-tone="light"] button[class*="bg-rose-700"],
+    html[data-theme-tone="light"] button[class*="bg-emerald-500"],
+    html[data-theme-tone="light"] button[class*="bg-emerald-600"],
+    html[data-theme-tone="light"] button[class*="bg-emerald-700"],
+    html[data-theme-tone="light"] button[class*="from-sky-600"],
+    html[data-theme-tone="light"] button[class*="from-sky-500"],
+    html[data-theme-tone="light"] button[class*="from-cyan-600"],
+    html[data-theme-tone="light"] button[class*="from-cyan-700"],
+    html[data-theme-tone="light"] button[class*="from-indigo-600"],
+    html[data-theme-tone="light"] button[class*="from-indigo-500"],
+    html[data-theme-tone="light"] button[class*="from-rose-600"],
+    html[data-theme-tone="light"] button[class*="from-rose-500"],
+    html[data-theme-tone="light"] button[class*="from-emerald-600"],
+    html[data-theme-tone="light"] button[class*="from-emerald-500"],
+    html[data-theme-tone="light"] button[class*="from-violet-600"],
+    html[data-theme-tone="light"] button[class*="from-fuchsia-600"],
+    html[data-theme-tone="light"] button[class*="from-fuchsia-700"],
+    html[data-theme-tone="light"] button[class*="from-teal-500"],
+    html[data-theme-tone="light"] button[class*="from-teal-600"] {
       color: #ffffff !important;
     }
 
-    html.theme-light button[class*="bg-sky-600"] [class*="text-"],
-    html.theme-light button[class*="bg-sky-700"] [class*="text-"],
-    html.theme-light button[class*="bg-cyan-600"] [class*="text-"],
-    html.theme-light button[class*="bg-indigo-600"] [class*="text-"],
-    html.theme-light button[class*="bg-rose-600"] [class*="text-"],
-    html.theme-light button[class*="bg-rose-700"] [class*="text-"],
-    html.theme-light button[class*="bg-emerald-600"] [class*="text-"],
-    html.theme-light button[class*="bg-amber-600"] [class*="text-"],
-    html.theme-light button[class*="from-sky-600"] [class*="text-"],
-    html.theme-light button[class*="from-sky-500"] [class*="text-"],
-    html.theme-light button[class*="from-cyan-600"] [class*="text-"],
-    html.theme-light button[class*="from-indigo-600"] [class*="text-"],
-    html.theme-light button[class*="from-rose-600"] [class*="text-"],
-    html.theme-light button[class*="from-emerald-600"] [class*="text-"],
-    html.theme-light button[class*="from-amber-500"] [class*="text-"],
-    html.theme-light button[class*="from-amber-600"] [class*="text-"],
-    html.theme-light button[class*="from-violet-600"] [class*="text-"],
-    html.theme-light button[class*="from-fuchsia-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-sky-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-sky-700"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-cyan-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-indigo-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-rose-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-rose-700"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-emerald-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-amber-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-sky-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-sky-500"] [class*="text-"],
-    html.theme-soft-light button[class*="from-cyan-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-indigo-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-rose-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-emerald-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-amber-500"] [class*="text-"],
-    html.theme-soft-light button[class*="from-amber-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-violet-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-fuchsia-600"] [class*="text-"] {
+    html[data-theme-tone="light"] button[class*="bg-sky-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-sky-700"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-rose-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-rose-700"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-emerald-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-sky-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-sky-500"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-cyan-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-indigo-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-rose-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-emerald-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-violet-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-fuchsia-600"] [class*="text-"] {
       color: #ffffff !important;
     }
 
-    html.theme-light button[class*="bg-amber-500"],
-    html.theme-light button[class*="bg-amber-600"],
-    html.theme-light button[class*="from-amber-500"],
-    html.theme-light button[class*="from-amber-600"],
-    html.theme-light button[class*="bg-amber-500"] [class*="text-"],
-    html.theme-light button[class*="bg-amber-600"] [class*="text-"],
-    html.theme-light button[class*="from-amber-500"] [class*="text-"],
-    html.theme-light button[class*="from-amber-600"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-amber-500"],
-    html.theme-soft-light button[class*="bg-amber-600"],
-    html.theme-soft-light button[class*="from-amber-500"],
-    html.theme-soft-light button[class*="from-amber-600"],
-    html.theme-soft-light button[class*="bg-amber-500"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-amber-600"] [class*="text-"],
-    html.theme-soft-light button[class*="from-amber-500"] [class*="text-"],
-    html.theme-soft-light button[class*="from-amber-600"] [class*="text-"] {
+    html[data-theme-tone="light"] button[class*="bg-amber-500"],
+    html[data-theme-tone="light"] button[class*="bg-amber-600"],
+    html[data-theme-tone="light"] button[class*="from-amber-500"],
+    html[data-theme-tone="light"] button[class*="from-amber-600"],
+    html[data-theme-tone="light"] button[class*="bg-amber-500"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-amber-600"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-amber-500"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="from-amber-600"] [class*="text-"] {
       color: #7c2d12 !important;
     }
 
-    html.theme-light button[class*="bg-sky-800"],
-    html.theme-light button[class*="bg-sky-900"],
-    html.theme-light button[class*="bg-cyan-800"],
-    html.theme-light button[class*="bg-cyan-900"],
-    html.theme-light button[class*="bg-indigo-800"],
-    html.theme-light button[class*="bg-indigo-900"],
-    html.theme-light button[class*="bg-slate-800"],
-    html.theme-light button[class*="bg-slate-900"],
-    html.theme-soft-light button[class*="bg-sky-800"],
-    html.theme-soft-light button[class*="bg-sky-900"],
-    html.theme-soft-light button[class*="bg-cyan-800"],
-    html.theme-soft-light button[class*="bg-cyan-900"],
-    html.theme-soft-light button[class*="bg-indigo-800"],
-    html.theme-soft-light button[class*="bg-indigo-900"],
-    html.theme-soft-light button[class*="bg-slate-800"],
-    html.theme-soft-light button[class*="bg-slate-900"] {
-      background-color: #f0f9ff !important;
-      color: #0c4a6e !important;
-      border-color: #0284c7 !important;
+    html[data-theme-tone="light"] button[class*="bg-sky-800"],
+    html[data-theme-tone="light"] button[class*="bg-sky-900"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-800"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-900"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-800"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-900"],
+    html[data-theme-tone="light"] button[class*="bg-slate-800"],
+    html[data-theme-tone="light"] button[class*="bg-slate-900"] {
+      background-color: var(--t-surface-2) !important;
+      color: var(--t-accent-strong) !important;
+      border-color: var(--t-accent-border) !important;
     }
 
-    html.theme-soft-light button[class*="bg-sky-800"],
-    html.theme-soft-light button[class*="bg-sky-900"],
-    html.theme-soft-light button[class*="bg-cyan-800"],
-    html.theme-soft-light button[class*="bg-cyan-900"],
-    html.theme-soft-light button[class*="bg-indigo-800"],
-    html.theme-soft-light button[class*="bg-indigo-900"],
-    html.theme-soft-light button[class*="bg-slate-800"],
-    html.theme-soft-light button[class*="bg-slate-900"] {
-      background-color: #fff8ee !important;
-      color: #7c3a12 !important;
-      border-color: #c2410c !important;
+    html[data-theme-tone="light"] button[class*="bg-sky-800"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-sky-900"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-800"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-cyan-900"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-800"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-indigo-900"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-slate-800"] [class*="text-"],
+    html[data-theme-tone="light"] button[class*="bg-slate-900"] [class*="text-"] {
+      color: var(--t-accent-strong) !important;
     }
 
-    html.theme-light button[class*="bg-sky-800"] [class*="text-"],
-    html.theme-light button[class*="bg-sky-900"] [class*="text-"],
-    html.theme-light button[class*="bg-cyan-800"] [class*="text-"],
-    html.theme-light button[class*="bg-cyan-900"] [class*="text-"],
-    html.theme-light button[class*="bg-indigo-800"] [class*="text-"],
-    html.theme-light button[class*="bg-indigo-900"] [class*="text-"],
-    html.theme-light button[class*="bg-slate-800"] [class*="text-"],
-    html.theme-light button[class*="bg-slate-900"] [class*="text-"] {
-      color: #0c4a6e !important;
+    /* ===== 道標・禁欲フルスクリーンのライト系調和 ===== */
+    html[data-theme-tone="light"] .fortune-home-bg {
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -5%, var(--t-accent-soft), transparent 55%),
+        linear-gradient(180deg, var(--t-bg) 0%, var(--t-bg-alt) 100%) !important;
     }
 
-    html.theme-soft-light button[class*="bg-sky-800"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-sky-900"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-cyan-800"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-cyan-900"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-indigo-800"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-indigo-900"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-slate-800"] [class*="text-"],
-    html.theme-soft-light button[class*="bg-slate-900"] [class*="text-"] {
-      color: #7c3a12 !important;
+    html[data-theme-tone="light"] .fortune-home-brand {
+      color: var(--t-text) !important;
     }
 
-    html.theme-light .fortune-hub-unified,
-    html.theme-soft-light .fortune-hub-unified {
+    html[data-theme-tone="light"] .fortune-home-kicker {
+      color: var(--t-accent) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-home-lead,
+    html[data-theme-tone="light"] .fortune-home-kanshi-date,
+    html[data-theme-tone="light"] .fortune-home-kanshi-role,
+    html[data-theme-tone="light"] .fortune-home-status {
+      color: var(--t-text-muted) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-home-kanshi {
+      background: var(--t-surface) !important;
+      border-color: var(--t-border-strong) !important;
+      box-shadow: var(--t-shadow) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-home-kanshi-label {
+      color: var(--t-accent-strong) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-home-kanshi-ganzi {
+      background: var(--t-surface-2) !important;
+      border-color: var(--t-border) !important;
+      color: var(--t-text) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-bg {
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -5%, rgba(225, 29, 72, 0.08), transparent 55%),
+        linear-gradient(180deg, var(--t-bg) 0%, var(--t-bg-alt) 100%) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero {
+      background: var(--t-surface) !important;
+      border-color: rgba(225, 29, 72, 0.28) !important;
+      box-shadow: var(--t-shadow) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero-label,
+    html[data-theme-tone="light"] .abstinence-home-hero-unit {
+      color: #be123c !important;
+    }
+
+    /* ===== 道標ハブカード ===== */
+    html[data-theme-tone="light"] .fortune-hub-unified {
       background: #fff7ed !important;
       color: #9a3412 !important;
       border-color: #ea580c !important;
     }
 
-    html.theme-light .fortune-hub-sanmei,
-    html.theme-soft-light .fortune-hub-sanmei {
+    html[data-theme-tone="light"] .fortune-hub-sanmei {
       background: #ecfeff !important;
       color: #0f766e !important;
       border-color: #0f766e !important;
     }
 
-    html.theme-light .fortune-hub-ziwei,
-    html.theme-soft-light .fortune-hub-ziwei {
+    html[data-theme-tone="light"] .fortune-hub-ziwei {
       background: #fdf2f8 !important;
       color: #9d174d !important;
       border-color: #db2777 !important;
     }
 
-    html.theme-light .fortune-hub-bazi,
-    html.theme-soft-light .fortune-hub-bazi {
+    html[data-theme-tone="light"] .fortune-hub-bazi {
       background: #ecfdf5 !important;
       color: #047857 !important;
       border-color: #059669 !important;
     }
 
-    html.theme-light .fortune-quick-open,
-    html.theme-soft-light .fortune-quick-open {
-      background: linear-gradient(135deg, #fff7ed, #ecfeff) !important;
+    html[data-theme-tone="light"] .fortune-quick-open {
+      background: linear-gradient(135deg, #fff7ed, var(--t-surface-2)) !important;
       color: #9a3412 !important;
       border-color: #d97706 !important;
     }
@@ -1341,88 +1271,82 @@
       border-color: #e8b86d !important;
     }
 
-    html.theme-soft button[class*="bg-sky-600"],
-    html.theme-soft button[class*="bg-sky-700"],
-    html.theme-soft button[class*="bg-cyan-600"],
-    html.theme-soft button[class*="bg-indigo-600"],
-    html.theme-soft button[class*="bg-rose-600"],
-    html.theme-soft button[class*="bg-emerald-600"],
-    html.theme-soft button[class*="from-sky-600"],
-    html.theme-soft button[class*="from-indigo-600"],
-    html.theme-soft button[class*="from-rose-600"],
-    html.theme-soft button[class*="from-emerald-600"],
-    html.theme-soft button[class*="from-amber-500"],
-    html.theme-soft button[class*="from-amber-600"] {
-      color: #fff8ee !important;
-      border-color: rgba(244, 201, 127, 0.55) !important;
-    }
-
-    html.theme-soft button[class*="bg-sky-600"] [class*="text-"],
-    html.theme-soft button[class*="bg-sky-700"] [class*="text-"],
-    html.theme-soft button[class*="from-sky-600"] [class*="text-"],
-    html.theme-soft button[class*="from-indigo-600"] [class*="text-"],
-    html.theme-soft button[class*="from-rose-600"] [class*="text-"],
-    html.theme-soft button[class*="from-emerald-600"] [class*="text-"],
-    html.theme-soft button[class*="from-amber-500"] [class*="text-"],
-    html.theme-soft button[class*="from-amber-600"] [class*="text-"] {
-      color: #fff8ee !important;
-    }
-
-    html.theme-soft button[class*="bg-sky-900"],
-    html.theme-soft button[class*="bg-cyan-900"],
-    html.theme-soft button[class*="bg-slate-900"],
-    html.theme-soft button[class*="bg-slate-800"] {
-      color: #fff6e4 !important;
-      border-color: rgba(244, 201, 127, 0.5) !important;
-    }
-
-    html.theme-soft button[class*="bg-sky-900"] [class*="text-"],
-    html.theme-soft button[class*="bg-cyan-900"] [class*="text-"],
-    html.theme-soft button[class*="bg-slate-900"] [class*="text-"],
-    html.theme-soft button[class*="bg-slate-800"] [class*="text-"] {
-      color: #fff6e4 !important;
-    }
-
-    html.theme-light #app-bottom-nav button,
-    html.theme-light #memo-sub-nav button {
-      color: #475569 !important;
-      background: transparent;
-    }
-
-    html.theme-light #app-bottom-nav button.text-cyan-300,
-    html.theme-light #memo-sub-nav button.text-cyan-300,
-    html.theme-light #tab-memo-mode.text-cyan-300 {
-      color: #0f766e !important;
-      background: rgba(15, 118, 110, 0.12);
+    /* ===== 設定画面 テーマ選択カード ===== */
+    .theme-choice-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.25rem;
+      min-width: 0;
+      padding: 0.6rem 0.7rem;
       border-radius: 0.85rem;
+      font-size: 12px !important;
+      font-weight: 800;
+      line-height: 1.2;
+      text-align: left;
+      border: 1.5px solid var(--t-border);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
     }
 
-    html.theme-soft #app-bottom-nav button,
-    html.theme-soft #memo-sub-nav button {
-      color: #cbb89a !important;
-      background: transparent;
+    .theme-choice-btn:active {
+      transform: scale(0.97);
     }
 
-    html.theme-soft #app-bottom-nav button.text-cyan-300,
-    html.theme-soft #memo-sub-nav button.text-cyan-300,
-    html.theme-soft #tab-memo-mode.text-cyan-300 {
-      color: #fff8ee !important;
-      background: rgba(244, 201, 127, 0.18);
-      border-radius: 0.85rem;
+    .theme-choice-btn.is-active {
+      background: var(--t-accent-soft) !important;
+      border-color: var(--t-accent) !important;
+      color: var(--t-accent-strong) !important;
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
     }
 
-    html.theme-soft-light #app-bottom-nav button,
-    html.theme-soft-light #memo-sub-nav button {
-      color: #6b5d4d !important;
-      background: transparent;
+    .theme-swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 0.28rem;
+      width: 100%;
     }
 
-    html.theme-soft-light #app-bottom-nav button.text-cyan-300,
-    html.theme-soft-light #memo-sub-nav button.text-cyan-300,
-    html.theme-soft-light #tab-memo-mode.text-cyan-300 {
-      color: #7c3a12 !important;
-      background: rgba(154, 107, 47, 0.18);
-      border-radius: 0.85rem;
+    .theme-swatch-dot {
+      width: 0.72rem;
+      height: 0.72rem;
+      border-radius: 999px;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+      flex-shrink: 0;
+    }
+
+    .theme-swatch-check {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 900;
+      opacity: 0;
+      color: var(--t-accent);
+    }
+
+    .theme-choice-btn.is-active .theme-swatch-check {
+      opacity: 1;
+    }
+
+    .theme-choice-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: inherit;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .theme-choice-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     /* スマホフォーカス時のズームを完全に防止し、文字をクッキリさせる */
@@ -1454,15 +1378,16 @@
     }
 
     #dump-compose-shell {
-      border: 2px solid rgba(8, 145, 178, 0.45);
+      border: 1.5px solid var(--t-border-strong);
       border-radius: 0.9rem;
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--t-input-bg);
       padding: 0.45rem 0.5rem 0.55rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     #dump-compose-shell:focus-within {
-      border-color: rgba(34, 211, 238, 0.75);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 3px var(--t-accent-soft);
     }
 
     #dump-compose-shell #input-content {
@@ -1492,7 +1417,7 @@
       flex-wrap: wrap;
       margin-top: 0.35rem;
       padding-top: 0.35rem;
-      border-top: 1px solid rgba(8, 145, 178, 0.25);
+      border-top: 1px solid var(--t-border);
     }
 
     .dump-compose-image-chip {
@@ -1501,17 +1426,17 @@
       height: 4.5rem;
       border-radius: 0.85rem;
       overflow: hidden;
-      border: 1px solid rgba(34, 211, 238, 0.45);
-      background: #02040a;
+      border: 1px solid var(--t-accent-border);
+      background: var(--t-bg);
       flex: 0 0 auto;
       cursor: pointer;
       transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .dump-compose-image-chip:hover {
-      border-color: rgba(34, 211, 238, 0.95);
+      border-color: var(--t-accent);
       transform: scale(1.05);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
     }
 
     .dump-compose-image-chip:active {
@@ -1548,9 +1473,9 @@
       height: 2rem;
       padding: 0 0.65rem;
       border-radius: 999px;
-      border: 1px solid rgba(34, 211, 238, 0.4);
-      background: rgba(8, 47, 73, 0.55);
-      color: #a5f3fc;
+      border: 1px solid var(--t-accent-border);
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
       font-size: 0.7rem;
       font-weight: 800;
     }
@@ -1733,7 +1658,7 @@
     #capture-overlay.is-keyboard-open #capture-dump-bar {
       margin-top: 0.35rem;
       padding: 0.35rem calc(0.65rem + 1px) 0.1rem;
-      border-top: 1px solid rgba(8, 51, 68, 0.7);
+      border-top: 1px solid var(--t-border);
       background: transparent;
     }
 
@@ -1824,7 +1749,7 @@
       flex: 0 0 auto;
       position: relative;
       z-index: 40;
-      background: linear-gradient(180deg, transparent 0%, rgba(2, 4, 10, 0.92) 28%, rgba(2, 4, 10, 0.98) 100%);
+      background: linear-gradient(180deg, transparent 0%, var(--t-surface-solid) 32%, var(--t-surface-solid) 100%);
       padding: 0.35rem calc(0.75rem + 1px) 0.15rem;
       pointer-events: auto;
     }
@@ -1951,6 +1876,187 @@
       background: linear-gradient(90deg, #0d9488, #0f766e);
       border-color: rgba(94, 234, 212, 0.4);
       box-shadow: 0 0 16px rgba(20, 184, 166, 0.22);
+    }
+
+    #submit-inbox-btn,
+    #capture-dump-bar .dump-lane-btn[data-dump-lane="inbox"] {
+      --lane-sparkle-glow: rgba(56, 189, 248, 0.82);
+    }
+
+    #submit-todo-btn,
+    #capture-dump-bar .dump-lane-btn[data-dump-lane="todo"] {
+      --lane-sparkle-glow: rgba(251, 191, 36, 0.85);
+    }
+
+    #submit-log-btn,
+    #capture-dump-bar .dump-lane-btn[data-dump-lane="log"] {
+      --lane-sparkle-glow: rgba(217, 70, 239, 0.82);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="emerald"] {
+      --lane-sparkle-glow: rgba(52, 211, 153, 0.82);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="rose"] {
+      --lane-sparkle-glow: rgba(251, 113, 133, 0.82);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="sky"] {
+      --lane-sparkle-glow: rgba(56, 189, 248, 0.82);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="lime"] {
+      --lane-sparkle-glow: rgba(163, 230, 53, 0.82);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="orange"] {
+      --lane-sparkle-glow: rgba(251, 146, 60, 0.85);
+    }
+
+    #capture-dump-bar .dump-lane-btn.dump-lane-extra[data-lane-tone="teal"] {
+      --lane-sparkle-glow: rgba(45, 212, 191, 0.82);
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn {
+      border-color: rgba(255, 255, 255, 0.78) !important;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.3), 0 0 22px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.7)), inset 0 0 12px rgba(255, 255, 255, 0.24);
+      filter: brightness(1.08) saturate(1.14);
+      animation: dumpLaneSparkleGlow 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn.is-lane-filter {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.96), 0 0 14px rgba(255, 255, 255, 0.38), 0 0 24px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.72)), inset 0 0 12px rgba(255, 255, 255, 0.26);
+      animation: dumpLaneSparkleGlowCurrent 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      background: linear-gradient(112deg, transparent 18%, rgba(255, 255, 255, 0.14) 36%, rgba(255, 255, 255, 0.82) 49%, rgba(254, 249, 195, 0.45) 55%, rgba(255, 255, 255, 0.12) 64%, transparent 82%);
+      transform: translateX(-140%);
+      animation: dumpLaneSheenSweep 1.95s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cpath d='M16 4L18.2 10.8L25 13L18.2 15.2L16 22L13.8 15.2L7 13L13.8 10.8Z' fill='%23ffffff' fill-opacity='0.96'/%3E%3Cpath d='M62 19L63.5 23.5L68 25L63.5 26.5L62 31L60.5 26.5L56 25L60.5 23.5Z' fill='%23fef08a' fill-opacity='0.95'/%3E%3Cpath d='M102 6L104.2 12.8L111 15L104.2 17.2L102 24L99.8 17.2L93 15L99.8 12.8Z' fill='%23e0f2fe' fill-opacity='0.96'/%3E%3Cpath d='M36 28L37.4 32.6L42 34L37.4 35.4L36 40L34.6 35.4L30 34L34.6 32.6Z' fill='%23ffffff' fill-opacity='0.9'/%3E%3Cpath d='M86 30L87.3 33.7L91 35L87.3 36.3L86 40L84.7 36.3L81 35L84.7 33.7Z' fill='%23fef9c3' fill-opacity='0.92'/%3E%3Ccircle cx='46' cy='10' r='1.7' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='78' cy='11' r='1.5' fill='%23bae6fd' fill-opacity='0.9'/%3E%3Ccircle cx='12' cy='37' r='1.4' fill='%23fef08a' fill-opacity='0.88'/%3E%3Ccircle cx='110' cy='38' r='1.6' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneTwinkle 1.35s ease-in-out infinite alternate;
+      will-change: opacity, transform;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(2),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(2)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(2):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 0.22s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(3),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(3)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(3):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 0.44s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(4),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(4)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(4):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 0.66s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(5),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(5)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(5):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 0.88s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(6),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(6)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(6):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 1.1s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(7),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(7)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(7):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 1.32s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(8),
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(8)::before,
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(8):not(.is-current-lane):not(.is-lane-filter)::after {
+      animation-delay: 1.54s;
+    }
+
+    @keyframes dumpLaneSparkleGlow {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(255, 255, 255, 0.25), 0 0 18px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.65)), inset 0 0 10px rgba(255, 255, 255, 0.18);
+        filter: brightness(1.06) saturate(1.1);
+      }
+      50% {
+        box-shadow: 0 0 16px rgba(255, 255, 255, 0.55), 0 0 28px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.9)), inset 0 0 16px rgba(255, 255, 255, 0.34);
+        filter: brightness(1.18) saturate(1.22);
+      }
+    }
+
+    @keyframes dumpLaneSparkleGlowCurrent {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 12px rgba(255, 255, 255, 0.32), 0 0 20px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.68)), inset 0 0 10px rgba(255, 255, 255, 0.2);
+        filter: brightness(1.06) saturate(1.1);
+      }
+      50% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 1), 0 0 18px rgba(255, 255, 255, 0.6), 0 0 30px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.92)), inset 0 0 16px rgba(255, 255, 255, 0.34);
+        filter: brightness(1.18) saturate(1.22);
+      }
+    }
+
+    @keyframes dumpLaneSheenSweep {
+      0% {
+        transform: translateX(-140%);
+      }
+      55%, 100% {
+        transform: translateX(140%);
+      }
+    }
+
+    @keyframes dumpLaneTwinkle {
+      0% {
+        opacity: 0.28;
+        transform: scale(0.95);
+      }
+      50% {
+        opacity: 0.95;
+        transform: scale(1.03);
+      }
+      100% {
+        opacity: 0.45;
+        transform: scale(0.98);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #capture-dump-bar.is-draft-sparkle .dump-lane-btn,
+      #capture-dump-bar.is-draft-sparkle .dump-lane-btn::before,
+      #capture-dump-bar.is-draft-sparkle .dump-lane-btn::after {
+        animation: none !important;
+      }
+
+      #capture-dump-bar.is-draft-sparkle .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+        opacity: 0.55;
+      }
     }
 
     .blocks-lane-tab[data-lane-tone="emerald"],
@@ -2119,11 +2225,47 @@
       overscroll-behavior: contain;
     }
 
+    #check-blocks-compose-images {
+      display: none;
+      gap: 0.45rem;
+      padding: 0.35rem 1rem 0.45rem;
+      flex-wrap: wrap;
+      align-items: center;
+      flex-shrink: 0;
+      max-height: 10.5rem;
+      overflow-y: auto;
+    }
+
+    #check-blocks-compose-images.is-on {
+      display: flex;
+    }
+
+    #check-blocks-compose-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      padding: 0.45rem 1rem;
+      border-top: 1px solid rgba(8, 145, 178, 0.25);
+      flex-shrink: 0;
+    }
+
     .check-block-card-body {
       flex: 1 1 auto;
       min-width: 0;
       overflow: hidden;
       max-height: 8.5em;
+    }
+
+    #check-blocks-list .check-block-card.has-image .check-block-card-body {
+      display: block;
+      -webkit-line-clamp: unset;
+      max-height: none;
+      overflow: visible;
+    }
+
+    #check-blocks-list .check-block-card.has-image .dump-content-image {
+      max-height: 120px;
     }
 
     .check-block-actions {
@@ -2617,6 +2759,42 @@
     #input-tab-history .ith-lane-badge.is-lane-tone-lime { color: #ecfccb; background: rgba(54, 83, 20, 0.9); border-color: rgba(190, 242, 100, 0.55); }
     #input-tab-history .ith-lane-badge.is-lane-tone-orange { color: #ffedd5; background: rgba(124, 45, 18, 0.9); border-color: rgba(253, 186, 116, 0.55); }
     #input-tab-history .ith-lane-badge.is-lane-tone-teal { color: #ccfbf1; background: rgba(19, 78, 74, 0.9); border-color: rgba(94, 234, 212, 0.55); }
+
+    #check-blocks-list .check-block-card.is-lane-tone-emerald .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-emerald .check-block-icon-btn {
+      color: rgba(209, 250, 229, 0.94);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    #check-blocks-list .check-block-card.is-lane-tone-rose .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-rose .check-block-icon-btn {
+      color: rgba(255, 228, 230, 0.94);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    #check-blocks-list .check-block-card.is-lane-tone-sky .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-sky .check-block-icon-btn {
+      color: rgba(224, 242, 254, 0.94);
+      border-color: rgba(125, 211, 252, 0.45);
+    }
+
+    #check-blocks-list .check-block-card.is-lane-tone-lime .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-lime .check-block-icon-btn {
+      color: rgba(236, 252, 203, 0.94);
+      border-color: rgba(190, 242, 100, 0.45);
+    }
+
+    #check-blocks-list .check-block-card.is-lane-tone-orange .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-orange .check-block-icon-btn {
+      color: rgba(255, 237, 213, 0.94);
+      border-color: rgba(253, 186, 116, 0.5);
+    }
+
+    #check-blocks-list .check-block-card.is-lane-tone-teal .check-block-card-body,
+    #check-blocks-list .check-block-card.is-lane-tone-teal .check-block-icon-btn {
+      color: rgba(204, 251, 241, 0.94);
+      border-color: rgba(94, 234, 212, 0.45);
+    }
 
     #check-blocks-list .check-blocks-empty.is-lane-tone-emerald,
     #check-blocks-list .check-blocks-empty.is-lane-tone-rose,
@@ -3116,7 +3294,10 @@
     .pause-animations #boot-splash-preview-overlay,
     .pause-animations #boot-splash-preview-overlay *,
     .pause-animations #boot-splash-preview-overlay *::before,
-    .pause-animations #boot-splash-preview-overlay *::after {
+    .pause-animations #boot-splash-preview-overlay *::after,
+    .pause-animations #capture-dump-bar.is-draft-sparkle .dump-lane-btn,
+    .pause-animations #capture-dump-bar.is-draft-sparkle .dump-lane-btn::before,
+    .pause-animations #capture-dump-bar.is-draft-sparkle .dump-lane-btn::after {
       animation-play-state: running !important;
     }
 
@@ -3151,7 +3332,7 @@
 
     html.capture-overlay-open #capture-overlay {
       isolation: isolate;
-      background: #02040a !important;
+      background: var(--t-bg) !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
@@ -3161,7 +3342,7 @@
     html.capture-overlay-open #input-tab-history,
     html.capture-overlay-open #input-tab-history-scroll,
     html.capture-overlay-open #input-tab-history-list {
-      background: #0b1021 !important;
+      background: var(--t-surface-solid) !important;
     }
 
     #input-tab-history-list details>summary::-webkit-details-marker {
@@ -3727,7 +3908,7 @@
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
-      background: linear-gradient(165deg, #0c1224 0%, #070a14 45%, #050810 100%);
+      background: var(--t-shell-bg) !important;
       border: none;
       border-radius: 0;
       box-shadow: none;
@@ -3741,10 +3922,10 @@
       z-index: 25;
       padding: 0.65rem 0.85rem 0.7rem;
       padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-      background: rgba(7, 10, 20, 0.94);
+      background: var(--t-nav-bg);
       backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.18);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      border-bottom: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
     }
 
     #fortune-mode .fortune-hub-wrap {
@@ -4001,8 +4182,8 @@
     .fortune-wheel-group {
       position: relative;
       border-radius: 14px;
-      background: rgba(2, 6, 23, 0.58);
-      border: 1px solid rgba(56, 189, 248, 0.24);
+      background: var(--t-wheel-bg);
+      border: 1px solid var(--t-wheel-border);
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
@@ -4016,9 +4197,9 @@
       height: 36px;
       transform: translateY(-50%);
       border-radius: 10px;
-      background: rgba(56, 189, 248, 0.14);
-      border-top: 1px solid rgba(56, 189, 248, 0.45);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.45);
+      background: var(--t-wheel-hl-bg);
+      border-top: 1px solid var(--t-wheel-hl-border);
+      border-bottom: 1px solid var(--t-wheel-hl-border);
       pointer-events: none;
       z-index: 1;
     }
@@ -4069,67 +4250,17 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 15px;
       font-weight: 700;
-      color: rgba(148, 163, 184, 0.72);
+      color: var(--t-wheel-text);
       transform: scale(0.92);
       transition: color 0.12s ease, transform 0.12s ease;
       cursor: pointer;
     }
 
     .fortune-wheel-item.is-selected {
-      color: #e0f2fe;
+      color: var(--t-wheel-selected);
       font-size: 17px;
       font-weight: 800;
       transform: scale(1.06);
-    }
-
-    html.theme-light .fortune-wheel-group {
-      background: rgba(241, 245, 249, 0.92);
-      border-color: rgba(14, 116, 144, 0.25);
-    }
-
-    html.theme-light .fortune-wheel-highlight {
-      background: rgba(14, 116, 144, 0.12);
-      border-color: rgba(14, 116, 144, 0.4);
-    }
-
-    html.theme-light .fortune-wheel-item {
-      color: rgba(71, 85, 105, 0.65);
-    }
-
-    html.theme-light .fortune-wheel-item.is-selected {
-      color: #0e7490;
-    }
-
-    html.theme-soft .fortune-wheel-group {
-      background: rgba(24, 20, 16, 0.75);
-      border-color: rgba(219, 177, 110, 0.3);
-    }
-
-    html.theme-soft .fortune-wheel-highlight {
-      background: rgba(219, 177, 110, 0.14);
-      border-color: rgba(219, 177, 110, 0.45);
-    }
-
-    html.theme-soft .fortune-wheel-item.is-selected {
-      color: #fef3c7;
-    }
-
-    html.theme-soft-light .fortune-wheel-group {
-      background: rgba(247, 243, 236, 0.92);
-      border-color: rgba(168, 132, 82, 0.3);
-    }
-
-    html.theme-soft-light .fortune-wheel-highlight {
-      background: rgba(168, 132, 82, 0.14);
-      border-color: rgba(168, 132, 82, 0.45);
-    }
-
-    html.theme-soft-light .fortune-wheel-item {
-      color: rgba(92, 77, 60, 0.6);
-    }
-
-    html.theme-soft-light .fortune-wheel-item.is-selected {
-      color: #784f1d;
     }
 
     .fortune-slider-btn {
@@ -4667,7 +4798,7 @@
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
       scrollbar-gutter: stable;
-      background: linear-gradient(165deg, #140a12 0%, #0a0814 45%, #06050c 100%);
+      background: var(--t-shell-bg) !important;
       border: none;
       border-radius: 0;
       box-shadow: none;
@@ -4832,12 +4963,14 @@
     }
 
     body:has(#modal-supple-intake:not(.hidden)) #supple-fab-add,
+    body:has(#modal-supple-meal:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-master:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-scanner:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock-adjust:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-intake-confirm:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-intake:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-supple-meal:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-master:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-scanner:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-stock:not(.hidden)) #app-bottom-nav,
@@ -4852,6 +4985,7 @@
 
     /* サプリモーダルの hidden は display: none !important を保証 */
     #modal-supple-intake.hidden,
+    #modal-supple-meal.hidden,
     #modal-supple-master.hidden,
     #modal-supple-scanner.hidden,
     #modal-supple-stock.hidden,
@@ -4862,6 +4996,7 @@
 
     /* サプリタブ以外ではサプリ関連モーダルを強制非表示 */
     body:not(:has(#supplement-mode.active)) #modal-supple-intake,
+    body:not(:has(#supplement-mode.active)) #modal-supple-meal,
     body:not(:has(#supplement-mode.active)) #modal-supple-master,
     body:not(:has(#supplement-mode.active)) #modal-supple-scanner,
     body:not(:has(#supplement-mode.active)) #modal-supple-stock,
@@ -4872,6 +5007,7 @@
 
     /* サプリ記録・マスタ登録モーダルの全画面展開（モバイル） */
     #modal-supple-intake,
+    #modal-supple-meal,
     #modal-supple-master,
     #modal-supple-stock {
       position: fixed;
@@ -4879,6 +5015,7 @@
     }
 
     #modal-supple-intake>div,
+    #modal-supple-meal>div,
     #modal-supple-master>div,
     #modal-supple-stock>div,
     #modal-supple-stock-adjust>div,
@@ -4892,6 +5029,7 @@
     @media (max-width: 639px) {
 
       #modal-supple-intake,
+      #modal-supple-meal,
       #modal-supple-master,
       #modal-supple-stock {
         top: 0 !important;
@@ -4904,6 +5042,7 @@
       }
 
       #modal-supple-intake>div,
+      #modal-supple-meal>div,
       #modal-supple-master>div,
       #modal-supple-stock>div {
         height: 100% !important;
@@ -4950,11 +5089,43 @@
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
       scrollbar-gutter: stable;
-      background: linear-gradient(165deg, #061118 0%, #040c12 45%, #02040a 100%);
+      background: var(--t-shell-bg) !important;
       border: none;
       border-radius: 0;
       box-shadow: none;
       padding: 0;
+    }
+
+    .supple-seg-btn.is-active-meal {
+      background-color: rgba(217, 119, 6, 0.88) !important;
+      color: #ffffff !important;
+    }
+
+    .supple-seg-btn.is-active-supple {
+      background-color: rgba(5, 150, 105, 0.88) !important;
+      color: #ffffff !important;
+    }
+
+    .supple-seg-btn.is-active-all {
+      background-color: var(--t-accent-soft) !important;
+      color: var(--t-accent-strong) !important;
+      border: 1px solid var(--t-accent-border);
+    }
+
+    html[data-theme-tone="light"] .supple-seg-btn.is-active-meal {
+      background-color: #d97706 !important;
+      color: #ffffff !important;
+    }
+
+    html[data-theme-tone="light"] .supple-seg-btn.is-active-supple {
+      background-color: #059669 !important;
+      color: #ffffff !important;
+    }
+
+    html[data-theme-tone="light"] .supple-seg-btn.is-active-all {
+      background-color: var(--t-accent) !important;
+      color: #ffffff !important;
+      border-color: transparent;
     }
 
     .supple-laser {
@@ -4982,6 +5153,112 @@
       }
     }
 
+    /* ===== 睡眠タブ（全6テーマ対応） ===== */
+    #sleep-mode.active~#cross-device-sync-btn,
+    body:has(#sleep-mode.active) #cross-device-sync-btn {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    body:not(:has(#sleep-mode.active)) #modal-sleep-edit,
+    body:not(:has(#sleep-mode.active)) #modal-sleep-settings {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    body:has(#modal-sleep-edit:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-sleep-settings:not(.hidden)) #app-bottom-nav {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #sleep-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow-y: auto;
+      overflow-x: clip;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scrollbar-gutter: stable;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #sleep-mode .sleep-header {
+      background: var(--t-nav-bg);
+      border-bottom: 1px solid var(--t-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    #sleep-mode .sleep-card,
+    .sleep-modal-panel {
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+      color: var(--t-text);
+    }
+
+    #sleep-mode .sleep-subcard,
+    .sleep-subcard {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+    }
+
+    #sleep-mode .sleep-muted,
+    .sleep-muted {
+      color: var(--t-text-muted);
+    }
+
+    #sleep-mode .sleep-subtle,
+    .sleep-subtle {
+      color: var(--t-text-subtle);
+    }
+
+    .sleep-input {
+      background: var(--t-input-bg);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    .sleep-input:focus {
+      outline: none;
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
+    }
+
+    .sleep-seg-wrap {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .sleep-seg-btn {
+      color: var(--t-text-muted);
+    }
+
+    .sleep-seg-btn.is-active {
+      background: var(--t-accent);
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .sleep-quality-btn.is-selected {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent-strong);
+    }
+
     #qr-mode.active {
       position: fixed;
       left: 0;
@@ -4990,7 +5267,7 @@
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow: hidden;
-      background: #02040a;
+      background: var(--t-bg) !important;
       border: none;
       border-radius: 0;
       box-shadow: none;
@@ -5080,14 +5357,10 @@
       position: sticky;
       top: 0;
       z-index: 12;
-      background: rgba(11, 16, 33, 0.96);
+      background: var(--t-nav-bg);
       backdrop-filter: blur(10px);
       padding-bottom: 0.2rem;
       margin-bottom: 0.25rem;
-    }
-
-    html.theme-light #tree-mode .tree-chrome {
-      background: rgba(255, 255, 255, 0.94);
     }
 
     #tree-mode .tree-chrome-head {
@@ -5113,7 +5386,7 @@
       padding: 0;
       border: none;
       background: transparent;
-      color: rgba(148, 163, 184, 0.95) !important;
+      color: var(--t-text-muted) !important;
       font-size: 9px !important;
       line-height: 1.2;
       font-weight: 700;
@@ -5121,11 +5394,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
       pointer-events: none;
-    }
-
-    html.theme-light #tree-hint {
-      background: transparent;
-      color: #64748b !important;
     }
 
     #tree-board {
@@ -5150,15 +5418,15 @@
     .tree-ruler-corner {
       flex: 0 0 28px;
       width: 28px;
-      background: rgba(8, 14, 28, 0.96);
+      background: var(--t-tree-ruler-bg);
     }
 
     .tree-ruler {
       overflow: hidden;
       pointer-events: none;
       position: relative;
-      background: rgba(8, 14, 28, 0.96);
-      color: rgba(165, 243, 252, 0.88);
+      background: var(--t-tree-ruler-bg);
+      color: var(--t-tree-ruler-text);
       font-size: 10px;
       font-weight: 800;
       line-height: 1;
@@ -5170,23 +5438,23 @@
       flex: 1 1 auto;
       min-width: 0;
       height: 18px;
-      border-bottom: 1px solid rgba(34, 211, 238, 0.18);
+      border-bottom: 1px solid var(--t-border);
     }
 
     #tree-ruler-bottom {
       border-bottom: 0;
-      border-top: 1px solid rgba(34, 211, 238, 0.18);
+      border-top: 1px solid var(--t-border);
     }
 
     .tree-ruler.is-y {
       flex: 0 0 28px;
       width: 28px;
-      border-right: 1px solid rgba(34, 211, 238, 0.18);
+      border-right: 1px solid var(--t-border);
     }
 
     #tree-ruler-right {
       border-right: 0;
-      border-left: 1px solid rgba(34, 211, 238, 0.18);
+      border-left: 1px solid var(--t-border);
     }
 
     .tree-ruler-track {
@@ -5226,7 +5494,7 @@
     }
 
     .tree-ruler-label.is-named {
-      color: #fff;
+      color: var(--t-text);
     }
 
     #tree-lanes-layer {
@@ -5268,15 +5536,13 @@
       transform: translateX(-50%);
     }
 
-    html.theme-light .tree-lane-name,
-    html.theme-soft-light .tree-lane-name {
-      color: #1e293b;
-      background: rgba(255, 255, 255, 0.72);
+    html[data-theme-tone="light"] .tree-lane-name {
+      color: var(--t-text);
+      background: rgba(255, 255, 255, 0.78);
     }
 
-    html.theme-light .tree-ruler-label.is-named,
-    html.theme-soft-light .tree-ruler-label.is-named {
-      color: #0f172a;
+    html[data-theme-tone="light"] .tree-ruler-label.is-named {
+      color: var(--t-text);
     }
 
     #tree-canvas-wrap {
@@ -5287,8 +5553,8 @@
       overflow: auto;
       overscroll-behavior: contain;
       border-radius: 0.75rem;
-      border: 1px solid rgba(34, 211, 238, 0.25);
-      background: rgba(4, 8, 16, 0.98);
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-tree-bg);
       touch-action: none;
       /* ピンチ拡大縮小と独自パンを自前で処理 */
       cursor: grab;
@@ -5318,23 +5584,23 @@
       transform-origin: 0 0;
       contain: layout style;
       /* レール線のみ CSS。交点ドットは SVG（treeCellCenter と同一座標） */
-      background-color: #040810;
+      background-color: var(--t-tree-bg);
       background-image:
         repeating-linear-gradient(to bottom,
           transparent 0,
           transparent calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(167, 139, 250, 0.28) calc(var(--tree-row-h, 180px) / 2 - 0.5px),
-          rgba(167, 139, 250, 0.28) calc(var(--tree-row-h, 180px) / 2 + 0.5px),
+          rgba(148, 163, 184, 0.2) calc(var(--tree-row-h, 180px) / 2 - 0.5px),
+          rgba(148, 163, 184, 0.2) calc(var(--tree-row-h, 180px) / 2 + 0.5px),
           transparent calc(var(--tree-row-h, 180px) / 2 + 0.5px),
           transparent var(--tree-row-h, 180px)),
         repeating-linear-gradient(to right,
           transparent 0,
           transparent calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(56, 189, 248, 0.28) calc(var(--tree-col-w, 180px) / 2 - 0.5px),
-          rgba(56, 189, 248, 0.28) calc(var(--tree-col-w, 180px) / 2 + 0.5px),
+          rgba(148, 163, 184, 0.2) calc(var(--tree-col-w, 180px) / 2 - 0.5px),
+          rgba(148, 163, 184, 0.2) calc(var(--tree-col-w, 180px) / 2 + 0.5px),
           transparent calc(var(--tree-col-w, 180px) / 2 + 0.5px),
           transparent var(--tree-col-w, 180px)),
-        linear-gradient(180deg, rgba(8, 12, 24, 0.96), rgba(4, 8, 16, 1));
+        var(--t-tree-stage-grad);
       background-size:
         var(--tree-col-w, 180px) var(--tree-row-h, 180px),
         var(--tree-col-w, 180px) var(--tree-row-h, 180px),
@@ -5458,12 +5724,11 @@
     }
 
     .tree-edge-memo.is-selected {
-      border-color: #67e8f9;
-      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
     }
 
-    html.theme-light .tree-edge-memo,
-    html.theme-soft-light .tree-edge-memo {
+    html[data-theme-tone="light"] .tree-edge-memo {
       background: #fff7ed;
       color: #7c2d12;
       border-color: #d97706;
@@ -5482,8 +5747,8 @@
       padding: 12px;
       border-radius: 16px;
       border: 1px solid rgba(251, 191, 36, 0.45);
-      background: rgba(15, 23, 42, 0.96);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      background: var(--t-tree-drawer-bg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
 
     #tree-edge-memo-pop.hidden {
@@ -5500,14 +5765,12 @@
       line-height: 1.45;
     }
 
-    html.theme-light #tree-edge-memo-pop,
-    html.theme-soft-light #tree-edge-memo-pop {
+    html[data-theme-tone="light"] #tree-edge-memo-pop {
       background: #fffaf3;
       border-color: rgba(180, 83, 9, 0.35);
     }
 
-    html.theme-light #tree-edge-memo-pop-body,
-    html.theme-soft-light #tree-edge-memo-pop-body {
+    html[data-theme-tone="light"] #tree-edge-memo-pop-body {
       color: #431407;
     }
 
@@ -5528,9 +5791,9 @@
       max-height: 88px;
       padding: 8px;
       border-radius: 18px;
-      border: 2px solid rgba(148, 163, 184, 0.55);
-      background: rgba(15, 23, 42, 0.95);
-      color: #e2e8f0;
+      border: 2px solid var(--t-tree-node-border);
+      background: var(--t-tree-node-bg);
+      color: var(--t-text);
       font-size: 11px;
       font-weight: 800;
       line-height: 1.25;
@@ -5539,7 +5802,7 @@
       user-select: none;
       touch-action: none;
       pointer-events: auto;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      box-shadow: var(--t-shadow);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -5549,8 +5812,8 @@
     }
 
     .tree-node.is-selected {
-      border-color: #22d3ee;
-      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35), 0 8px 22px rgba(0, 0, 0, 0.4);
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 2px var(--t-accent-soft), var(--t-shadow);
     }
 
     .tree-node.is-connect-from {
@@ -5559,9 +5822,9 @@
     }
 
     .tree-node.is-accent {
-      background: rgba(14, 116, 144, 0.55);
-      border-color: rgba(34, 211, 238, 0.8);
-      color: #ecfeff;
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent-strong);
     }
 
     .tree-node.is-linked-from {
@@ -5583,6 +5846,24 @@
       border-color: #fbbf24;
       color: #fef3c7;
       box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28), 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    html[data-theme-tone="light"] .tree-node.is-linked-from {
+      background: #d1fae5 !important;
+      color: #064e3b !important;
+      border-color: #059669 !important;
+    }
+
+    html[data-theme-tone="light"] .tree-node.is-linked-to {
+      background: #fff4d6 !important;
+      color: #7c2d12 !important;
+      border-color: #d97706 !important;
+    }
+
+    html[data-theme-tone="light"] .tree-node.is-linked-from.is-linked-to {
+      background: linear-gradient(135deg, #d1fae5 50%, #fff4d6 50%) !important;
+      color: #1c1917 !important;
+      border-color: #059669 !important;
     }
 
     .tree-node.is-dragging {
@@ -5620,10 +5901,8 @@
 
     /* ノード名インライン編集：ラベル位置にそのまま重ねる（テーマの input 上書きを打ち消す） */
     .tree-node-edit-input,
-    html.theme-light .tree-node-edit-input,
-    html.theme-soft-light .tree-node-edit-input,
-    html.theme-soft .tree-node-edit-input,
-    html.theme-dark .tree-node-edit-input {
+    html[data-theme-tone="light"] .tree-node-edit-input,
+    html[data-theme-tone="dark"] .tree-node-edit-input {
       position: absolute !important;
       left: 6px !important;
       right: 6px !important;
@@ -5644,29 +5923,21 @@
       letter-spacing: inherit !important;
       text-align: center !important;
       outline: none !important;
-      box-shadow: inset 0 0 0 1.5px rgba(34, 211, 238, 0.55) !important;
+      box-shadow: inset 0 0 0 1.5px var(--t-accent-border) !important;
       padding: 4px 5px !important;
       box-sizing: border-box !important;
       z-index: 1;
-      caret-color: #67e8f9;
+      caret-color: var(--t-accent);
     }
 
     .tree-node-edit-input:focus,
-    html.theme-light .tree-node-edit-input:focus,
-    html.theme-soft-light .tree-node-edit-input:focus {
-      background: rgba(8, 47, 73, 0.22) !important;
-      box-shadow: inset 0 0 0 1.5px rgba(34, 211, 238, 0.85) !important;
+    html[data-theme-tone="light"] .tree-node-edit-input:focus {
+      background: var(--t-accent-soft) !important;
+      box-shadow: inset 0 0 0 1.5px var(--t-accent) !important;
     }
 
-    html.theme-light .tree-node-edit-input:focus,
-    html.theme-soft-light .tree-node-edit-input:focus {
-      background: rgba(14, 116, 144, 0.08) !important;
-      caret-color: #0e7490;
-    }
-
-    html.theme-light .tree-node.is-editing,
-    html.theme-soft-light .tree-node.is-editing {
-      border-color: #0891b2;
+    html[data-theme-tone="light"] .tree-node.is-editing {
+      border-color: var(--t-accent);
     }
 
     .tree-port {
@@ -5846,9 +6117,9 @@
       z-index: 41;
       display: flex;
       flex-direction: column;
-      background: rgba(11, 16, 33, 0.98);
-      border-right: 1px solid rgba(34, 211, 238, 0.35);
-      box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+      background: var(--t-tree-drawer-bg);
+      border-right: 1px solid var(--t-border-strong);
+      box-shadow: 8px 0 28px rgba(0, 0, 0, 0.32);
       transform: translateX(-105%);
       transition: transform 220ms ease;
       pointer-events: none;
@@ -5860,50 +6131,37 @@
       pointer-events: auto;
     }
 
-    html.theme-light #tree-memo-drawer {
-      background: rgba(255, 255, 255, 0.98);
-      border-right-color: rgba(8, 145, 178, 0.35);
-    }
-
     #tree-memo-drawer-head {
       flex-shrink: 0;
       display: flex;
       align-items: center;
       gap: 0.5rem;
       padding: 0.65rem 0.75rem;
-      border-bottom: 1px solid rgba(34, 211, 238, 0.22);
+      border-bottom: 1px solid var(--t-border);
     }
 
     #tree-memo-drawer-head h3 {
       margin: 0;
       font-size: 0.9rem;
       font-weight: 900;
-      color: #ecfeff;
+      color: var(--t-text);
       letter-spacing: 0.04em;
-    }
-
-    html.theme-light #tree-memo-drawer-head h3 {
-      color: #0f172a;
     }
 
     #tree-memo-count {
       font-size: 0.7rem;
       font-weight: 800;
-      color: rgba(103, 232, 249, 0.85);
+      color: var(--t-accent);
       margin-left: auto;
-    }
-
-    html.theme-light #tree-memo-count {
-      color: #0e7490;
     }
 
     #tree-memo-close-btn {
       width: 1.75rem;
       height: 1.75rem;
       border-radius: 0.45rem;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(15, 23, 42, 0.6);
-      color: #cbd5e1;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
       font-weight: 900;
       line-height: 1;
     }
@@ -5924,10 +6182,10 @@
       width: 100%;
       text-align: left;
       border-radius: 0.85rem;
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      background: rgba(4, 8, 16, 0.85);
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-tree-card-bg);
       padding: 0.55rem 0.65rem;
-      color: rgba(207, 250, 254, 0.95);
+      color: var(--t-text);
       cursor: pointer;
       transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
     }
@@ -5937,26 +6195,16 @@
     }
 
     .tree-memo-card:hover {
-      border-color: rgba(34, 211, 238, 0.55);
-      background: rgba(8, 47, 73, 0.45);
-    }
-
-    html.theme-light .tree-memo-card {
-      background: rgba(248, 250, 252, 0.95);
-      border-color: rgba(8, 145, 178, 0.3);
-      color: #0f172a;
+      border-color: var(--t-accent);
+      background: var(--t-accent-soft);
     }
 
     .tree-memo-card-time {
       font-size: 0.65rem;
       font-weight: 800;
-      color: rgba(103, 232, 249, 0.8);
+      color: var(--t-accent);
       margin-bottom: 0.25rem;
       letter-spacing: 0.02em;
-    }
-
-    html.theme-light .tree-memo-card-time {
-      color: #0e7490;
     }
 
     .tree-memo-card-body {
@@ -5976,8 +6224,8 @@
       padding: 1.75rem 0.75rem;
       font-size: 0.8rem;
       font-weight: 800;
-      color: rgba(103, 232, 249, 0.55);
-      border: 1px dashed rgba(34, 211, 238, 0.28);
+      color: var(--t-text-muted);
+      border: 1px dashed var(--t-border-strong);
       border-radius: 0.85rem;
     }
 
@@ -6015,9 +6263,9 @@
       z-index: 41;
       display: flex;
       flex-direction: column;
-      background: rgba(11, 16, 33, 0.98);
+      background: var(--t-tree-drawer-bg);
       border-right: 1px solid rgba(251, 191, 36, 0.35);
-      box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+      box-shadow: 8px 0 28px rgba(0, 0, 0, 0.32);
       transform: translateX(-105%);
       transition: transform 220ms ease;
       pointer-events: none;
@@ -6029,8 +6277,7 @@
       pointer-events: auto;
     }
 
-    html.theme-light #tree-history-drawer {
-      background: rgba(255, 255, 255, 0.98);
+    html[data-theme-tone="light"] #tree-history-drawer {
       border-right-color: rgba(180, 83, 9, 0.35);
     }
 
@@ -6047,12 +6294,8 @@
       margin: 0;
       font-size: 0.9rem;
       font-weight: 900;
-      color: #fef3c7;
+      color: var(--t-text);
       letter-spacing: 0.04em;
-    }
-
-    html.theme-light #tree-history-drawer-head h3 {
-      color: #0f172a;
     }
 
     #tree-history-count {
@@ -6062,7 +6305,7 @@
       margin-left: auto;
     }
 
-    html.theme-light #tree-history-count {
+    html[data-theme-tone="light"] #tree-history-count {
       color: #b45309;
     }
 
@@ -6070,9 +6313,9 @@
       width: 1.75rem;
       height: 1.75rem;
       border-radius: 0.45rem;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(15, 23, 42, 0.6);
-      color: #cbd5e1;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
       font-weight: 900;
       line-height: 1;
     }
@@ -6097,7 +6340,7 @@
       padding: 0 0.15rem 0.15rem;
     }
 
-    html.theme-light .tree-history-note {
+    html[data-theme-tone="light"] .tree-history-note {
       color: #92400e;
     }
 
@@ -6107,10 +6350,10 @@
       z-index: 25;
       padding: 0.65rem 0.85rem 0.7rem;
       padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-      background: rgba(12, 6, 14, 0.94);
+      background: var(--t-nav-bg);
       backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(244, 63, 94, 0.18);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      border-bottom: 1px solid rgba(244, 63, 94, 0.2);
+      box-shadow: var(--t-shadow);
     }
 
     @media (min-width: 1024px) {
@@ -6880,9 +7123,9 @@
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-x: contain;
-      border: 1px solid rgba(8, 145, 178, 0.35);
+      border: 1px solid var(--t-border-strong);
       border-radius: 1rem;
-      background: rgba(0, 0, 0, 0.35);
+      background: var(--t-surface-2);
     }
 
     .gantt-chart {
@@ -6893,8 +7136,8 @@
     .gantt-head {
       display: flex;
       align-items: stretch;
-      border-bottom: 1px solid rgba(8, 145, 178, 0.3);
-      background: rgba(8, 47, 73, 0.55);
+      border-bottom: 1px solid var(--t-border);
+      background: var(--t-nav-bg);
       position: sticky;
       top: 0;
       z-index: 2;
@@ -6908,21 +7151,21 @@
       height: 1.75rem;
       font-size: 9px;
       font-weight: 800;
-      color: rgba(165, 243, 252, 0.75);
-      border-right: 1px solid rgba(8, 145, 178, 0.15);
+      color: var(--t-text-muted);
+      border-right: 1px solid var(--t-border);
     }
 
     .gantt-day-head.is-today {
-      background: rgba(34, 211, 238, 0.18);
-      color: #67e8f9;
+      background: var(--t-accent-soft);
+      color: var(--t-accent);
     }
 
     .gantt-day-head.is-sun {
-      color: rgba(251, 113, 133, 0.9);
+      color: rgba(244, 63, 94, 0.9);
     }
 
     .gantt-day-head.is-sat {
-      color: rgba(96, 165, 250, 0.9);
+      color: rgba(59, 130, 246, 0.9);
     }
 
     .gantt-body {
@@ -6934,7 +7177,7 @@
       text-align: center;
       font-size: 12px;
       font-weight: 800;
-      color: rgba(8, 145, 178, 0.75);
+      color: var(--t-text-muted);
     }
 
     .gantt-row {
@@ -6942,7 +7185,7 @@
       display: flex;
       align-items: stretch;
       height: 2.25rem;
-      border-bottom: 1px solid rgba(8, 145, 178, 0.12);
+      border-bottom: 1px solid var(--t-border);
     }
 
     .gantt-row.is-done {
@@ -6958,11 +7201,11 @@
     .gantt-day-cell {
       flex-shrink: 0;
       height: 100%;
-      border-right: 1px solid rgba(8, 145, 178, 0.1);
+      border-right: 1px solid var(--t-border);
     }
 
     .gantt-day-cell.is-today {
-      background: rgba(34, 211, 238, 0.08);
+      background: var(--t-accent-soft);
     }
 
     .gantt-bar {
@@ -6978,7 +7221,7 @@
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
       z-index: 1;
       cursor: grab;
       user-select: none;
@@ -6994,8 +7237,8 @@
     .gantt-bar.is-dragging {
       cursor: grabbing;
       z-index: 10;
-      box-shadow: 0 6px 18px rgba(34, 211, 238, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.9);
-      filter: brightness(1.12);
+      box-shadow: 0 6px 18px var(--t-accent-soft), 0 0 0 2px var(--t-accent);
+      filter: brightness(1.08);
       touch-action: none;
     }
 
@@ -7009,13 +7252,13 @@
       pointer-events: none;
       padding: 0.25rem 0.55rem;
       border-radius: 999px;
-      background: rgba(8, 47, 73, 0.96);
-      border: 1px solid rgba(34, 211, 238, 0.75);
-      color: #ecfeff;
+      background: var(--t-nav-bg);
+      border: 1px solid var(--t-accent);
+      color: var(--t-accent-strong);
       font-size: 11px;
       font-weight: 900;
       white-space: nowrap;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      box-shadow: var(--t-shadow);
       transform: translate(-50%, -100%);
     }
 
@@ -7024,9 +7267,9 @@
       grid-template-columns: 0.45rem 1fr auto;
       gap: 0.45rem 0.55rem;
       align-items: center;
-      border: 1px solid rgba(8, 145, 178, 0.35);
+      border: 1px solid var(--t-border-strong);
       border-radius: 0.85rem;
-      background: rgba(0, 0, 0, 0.35);
+      background: var(--t-surface-2);
       padding: 0.55rem 0.55rem 0.55rem 0.45rem;
     }
 
@@ -7048,16 +7291,16 @@
       height: 2rem;
       padding: 0 0.55rem;
       border-radius: 0.55rem;
-      border: 1px solid rgba(8, 145, 178, 0.35);
-      background: rgba(2, 6, 23, 0.55);
-      color: #ecfeff;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-input-bg);
+      color: var(--t-text);
       font-size: 12px;
       font-weight: 900;
     }
 
     .gantt-list-title-input:focus {
       outline: none;
-      border-color: rgba(34, 211, 238, 0.75);
+      border-color: var(--t-accent);
     }
 
     .gantt-list-actions {
@@ -7084,7 +7327,7 @@
       font-size: 9px;
       font-weight: 800;
       letter-spacing: 0.04em;
-      color: rgba(103, 232, 249, 0.72);
+      color: var(--t-text-muted);
     }
 
     .gantt-list-date-input {
@@ -7093,9 +7336,9 @@
       height: 2rem;
       padding: 0 0.35rem;
       border-radius: 0.55rem;
-      border: 1px solid rgba(8, 145, 178, 0.4);
-      background: rgba(8, 47, 73, 0.45);
-      color: #a5f3fc;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-input-bg);
+      color: var(--t-accent-strong);
       font-size: 11px;
       font-weight: 800;
       font-family: ui-monospace, monospace;
@@ -7103,8 +7346,7 @@
 
     .gantt-list-date-input:focus {
       outline: none;
-      border-color: rgba(34, 211, 238, 0.8);
-      background: rgba(8, 47, 73, 0.7);
+      border-color: var(--t-accent);
     }
 
     .gantt-list-action {
@@ -7114,9 +7356,9 @@
       border-radius: 0.5rem;
       font-size: 10px;
       font-weight: 800;
-      color: #a5f3fc;
-      background: rgba(8, 47, 73, 0.55);
-      border: 1px solid rgba(8, 145, 178, 0.35);
+      color: var(--t-accent-strong);
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
     }
 
     .gantt-list-action.is-danger {
@@ -7125,34 +7367,16 @@
       border-color: rgba(244, 63, 94, 0.35);
     }
 
-    html.theme-light .gantt-chart-wrap {
-      background: rgba(255, 255, 255, 0.7);
-      border-color: rgba(8, 145, 178, 0.25);
+    html[data-theme-tone="light"] .gantt-list-action.is-danger {
+      color: #9f1239;
+      background: #fff1f2;
+      border-color: rgba(225, 29, 72, 0.35);
     }
 
-    html.theme-light .gantt-head {
-      background: rgba(236, 254, 255, 0.9);
-    }
-
-    html.theme-light .gantt-list-item {
-      background: rgba(255, 255, 255, 0.75);
-    }
-
-    html.theme-light .gantt-list-title-input {
-      background: rgba(255, 255, 255, 0.9);
-      color: #0e7490;
-      border-color: rgba(8, 145, 178, 0.3);
-    }
-
-    html.theme-light .gantt-list-date-input {
-      background: rgba(236, 254, 255, 0.85);
-      color: #0e7490;
-      border-color: rgba(8, 145, 178, 0.3);
-    }
-
-    html.theme-light .gantt-drag-tooltip {
-      background: rgba(14, 116, 144, 0.96);
+    html[data-theme-tone="light"] .gantt-drag-tooltip {
+      background: var(--t-accent-strong);
       color: #ffffff;
+      border-color: transparent;
     }
   </style>
 </head>
@@ -8445,6 +8669,14 @@
         </div>
         <textarea id="check-blocks-editor" rows="12" placeholder="内容を入力..."
           class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 font-mono text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
+        <div id="check-blocks-compose-images" aria-label="添付写真"></div>
+        <div id="check-blocks-compose-toolbar">
+          <button type="button" class="dump-compose-image-add" onclick="pickCheckBlockImages()"
+            title="写真を追加（入力欄の下にプレビュー）" aria-label="写真を追加">📷 写真</button>
+          <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・📷で写真を追加</span>
+          <input type="file" id="check-blocks-image-input" class="hidden" accept="image/*" multiple
+            onchange="onCheckBlockImageInputChange(this)">
+        </div>
         <div class="px-4 py-3 border-t border-cyan-900/50 shrink-0 space-y-2">
           <p id="check-blocks-expand-status" class="text-center text-xs font-bold text-cyan-400/80 min-h-[1rem]"></p>
           <button type="button" id="check-blocks-expand-save" onclick="saveCheckBlockExpand()"
@@ -9034,7 +9266,7 @@
       <div id="abstinence-panel-root" class="abstinence-panel-root settings-acc-list space-y-3 hidden"></div>
     </div>
 
-    <!-- ===== サプリ管理タブ ===== -->
+    <!-- ===== サプリ / 食事タブ ===== -->
     <div id="supplement-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24 text-slate-100">
         <!-- ヘッダー -->
@@ -9046,7 +9278,7 @@
               💊
             </div>
             <div>
-              <h2 class="text-base sm:text-lg font-black text-cyan-50 tracking-wide leading-none">サプリ管理</h2>
+              <h2 class="text-base sm:text-lg font-black text-cyan-50 tracking-wide leading-none">サプリ / 食事</h2>
               <p id="supple-sync-status" class="text-[10px] font-bold text-cyan-500/80 mt-0.5 min-h-[14px]"></p>
             </div>
           </div>
@@ -9074,15 +9306,29 @@
           <!-- 上側：グラフセクション -->
           <section
             class="bg-[#0b1021]/90 rounded-3xl p-4 sm:p-5 border border-cyan-900/50 shadow-[0_0_25px_rgba(6,182,212,0.06)]">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center gap-2">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">📊</span>
-                <h3 class="font-bold text-cyan-100 text-xs sm:text-sm">摂取状況グラフ</h3>
+                <h3 id="supple-chart-title" class="font-bold text-cyan-100 text-xs sm:text-sm truncate">時間帯別グラフ（食事）</h3>
               </div>
+              <!-- グラフ軸切り替え（デフォルト：食事） -->
+              <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-extrabold shrink-0" role="group" aria-label="グラフ表示切り替え">
+                <button type="button" id="supple-chart-mode-meal" onclick="setSuppleChartMode('meal')"
+                  aria-pressed="true"
+                  class="supple-seg-btn is-active-meal px-2.5 py-1 rounded-lg bg-amber-600/85 text-white shadow-xs transition-all">🍽️ 食事</button>
+                <button type="button" id="supple-chart-mode-supple" onclick="setSuppleChartMode('supple')"
+                  aria-pressed="false"
+                  class="supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">💊 サプリ</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-[10px] font-bold text-slate-400">3時間区切り（0〜24時）</span>
               <!-- 期間切り替えタブ -->
               <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold">
+                <button type="button" id="supple-btn-period-1" onclick="setSuppleChartPeriod(1)"
+                  class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">今日</button>
                 <button type="button" id="supple-btn-period-7" onclick="setSuppleChartPeriod(7)"
-                  class="px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 shadow-xs transition-all">直近7日</button>
+                  class="px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 shadow-xs transition-all">7日</button>
                 <button type="button" id="supple-btn-period-30" onclick="setSuppleChartPeriod(30)"
                   class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">30日</button>
               </div>
@@ -9096,32 +9342,46 @@
             <!-- 統計サマリーカード -->
             <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-cyan-900/30 text-center">
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
-                <p class="text-[10px] text-slate-400 font-medium">今日の摂取</p>
-                <p id="supple-stat-today" class="text-base sm:text-lg font-black text-emerald-400">0<span
+                <p id="supple-stat-label-1" class="text-[10px] text-slate-400 font-medium">今日の食事</p>
+                <p id="supple-stat-today" class="text-base sm:text-lg font-black text-amber-400">0<span
                     class="text-[10px] font-normal text-slate-400 ml-0.5">回</span></p>
               </div>
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
-                <p class="text-[10px] text-slate-400 font-medium">今週の合計</p>
-                <p id="supple-stat-week" class="text-base sm:text-lg font-black text-teal-300">0<span
+                <p id="supple-stat-label-2" class="text-[10px] text-slate-400 font-medium">今週の食事</p>
+                <p id="supple-stat-week" class="text-base sm:text-lg font-black text-orange-300">0<span
                     class="text-[10px] font-normal text-slate-400 ml-0.5">回</span></p>
               </div>
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
-                <p class="text-[10px] text-slate-400 font-medium">登録サプリ種</p>
-                <p id="supple-stat-count" class="text-base sm:text-lg font-black text-cyan-300">0<span
-                    class="text-[10px] font-normal text-slate-400 ml-0.5">種</span></p>
+                <p id="supple-stat-label-3" class="text-[10px] text-slate-400 font-medium">食事記録計</p>
+                <p id="supple-stat-count" class="text-base sm:text-lg font-black text-amber-200">0<span
+                    class="text-[10px] font-normal text-slate-400 ml-0.5">件</span></p>
               </div>
             </div>
           </section>
 
-          <!-- 摂取履歴タイムライン一覧 -->
+          <!-- 記録履歴タイムライン一覧 -->
           <section class="space-y-3">
             <div class="flex items-center justify-between px-1">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm">🕒</span>
-                <h3 class="font-extrabold text-cyan-50 text-xs sm:text-sm">摂取履歴</h3>
-                <span class="text-[10px] text-slate-400 font-medium">チェックで再記録</span>
+                <h3 class="font-extrabold text-cyan-50 text-xs sm:text-sm">記録履歴</h3>
               </div>
               <span id="supple-history-count" class="text-[11px] text-slate-400 font-medium"></span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-1">
+              <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold" role="group" aria-label="履歴表示フィルター">
+                <button type="button" id="supple-history-filter-all" onclick="setSuppleHistoryFilter('all')"
+                  aria-pressed="true"
+                  class="supple-seg-btn is-active-all px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-100 shadow-xs transition-all">すべて</button>
+                <button type="button" id="supple-history-filter-meal" onclick="setSuppleHistoryFilter('meal')"
+                  aria-pressed="false"
+                  class="supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">🍽️ 食事</button>
+                <button type="button" id="supple-history-filter-supple" onclick="setSuppleHistoryFilter('supple')"
+                  aria-pressed="false"
+                  class="supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">💊 サプリ</button>
+              </div>
+              <span id="supple-history-select-hint" class="text-[10px] text-slate-400 font-medium">サプリはチェックで再記録</span>
             </div>
 
             <div id="supple-history-select-bar"
@@ -9145,6 +9405,186 @@
 
 
 
+      </div>
+    </div>
+
+    <!-- ===== 睡眠タブ ===== -->
+    <div id="sleep-mode" class="tab-content">
+      <div class="min-h-full flex flex-col pb-24">
+        <!-- ヘッダー -->
+        <div
+          class="sleep-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div
+              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 text-lg shrink-0">
+              🌙
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">睡眠</h2>
+              <p id="sleep-sync-status" class="sleep-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="sleep-sync-btn" onclick="syncSleepData({ force: true, render: true })"
+              title="睡眠データを同期" aria-label="睡眠データを同期"
+              class="sleep-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
+              <span class="sync-icon leading-none">↻</span>
+            </button>
+            <button type="button" onclick="openSleepSettingsModal()"
+              title="目標・Android自動連携設定" aria-label="目標・Android自動連携設定"
+              class="sleep-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
+              <span>⚙️</span><span>連携</span>
+            </button>
+            <button type="button" onclick="openSleepEditModal()"
+              class="h-8 px-3 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-black shadow-md shadow-indigo-500/25 flex items-center gap-1 active:scale-95 transition">
+              <span>＋</span><span>記録</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- メインエリア -->
+        <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+
+          <!-- 計測 & Android自動検知ステータスカード -->
+          <section class="sleep-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <!-- 待機状態 -->
+            <div id="sleep-timer-idle" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm">🛏️</span>
+                  <h3 class="text-xs sm:text-sm font-black">今すぐ睡眠を記録</h3>
+                </div>
+                <p id="sleep-goal-hint" class="sleep-muted text-[11px] font-bold">目標睡眠: 7時間30分</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="startSleepNow()"
+                  class="flex-1 sm:flex-none h-11 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-black shadow-lg shadow-indigo-500/25 active:scale-95 transition flex items-center justify-center gap-1.5">
+                  <span>🌙</span><span>おやすみ（就寝）</span>
+                </button>
+                <button type="button" onclick="openSleepEditModal()"
+                  class="sleep-subcard h-11 px-3.5 rounded-2xl text-xs font-extrabold active:scale-95 transition">
+                  手入力
+                </button>
+              </div>
+            </div>
+
+            <!-- 計測中状態 -->
+            <div id="sleep-timer-active" class="hidden space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse"></span>
+                  <span class="text-xs sm:text-sm font-black">睡眠計測中</span>
+                </div>
+                <span id="sleep-timer-started-label" class="sleep-muted text-[11px] font-bold font-mono"></span>
+              </div>
+              <div class="sleep-subcard rounded-2xl py-3 px-4 flex items-center justify-between gap-3">
+                <div>
+                  <div class="sleep-subtle text-[10px] font-bold">経過時間</div>
+                  <div id="sleep-timer-elapsed" class="text-2xl sm:text-3xl font-black font-mono tracking-tight">00:00:00</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="cancelSleepNow()"
+                    class="sleep-subcard h-10 px-3 rounded-xl text-xs font-bold active:scale-95 transition">
+                    取消
+                  </button>
+                  <button type="button" onclick="finishSleepNow()"
+                    class="h-10 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-black shadow-md shadow-amber-500/25 active:scale-95 transition flex items-center gap-1">
+                    <span>☀️</span><span>おはよう</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Android自動連携ステータスバー -->
+            <button type="button" onclick="openSleepSettingsModal()"
+              id="sleep-auto-status-bar"
+              class="sleep-subcard w-full rounded-2xl px-3.5 py-2.5 text-left flex items-center justify-between gap-2 active:scale-[0.99] transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm shrink-0">📱</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-black tracking-wide">Android自動計測 (MacroDroid連携)</div>
+                  <div id="sleep-auto-status-text" class="sleep-muted text-[11px] font-bold truncate">
+                    画面オフ〜ロック解除の自動記録を設定 →
+                  </div>
+                </div>
+              </div>
+              <span class="sleep-subtle text-xs font-black shrink-0">設定 ›</span>
+            </button>
+          </section>
+
+          <!-- グラフ & サマリーカード -->
+          <section class="sleep-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">📊</span>
+                <h3 id="sleep-chart-title" class="font-black text-xs sm:text-sm truncate">睡眠時間グラフ</h3>
+              </div>
+              <div class="sleep-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold shrink-0" role="group" aria-label="グラフ表示切り替え">
+                <button type="button" id="sleep-chart-mode-duration" onclick="setSleepChartMode('duration')"
+                  aria-pressed="true"
+                  class="sleep-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">睡眠時間</button>
+                <button type="button" id="sleep-chart-mode-schedule" onclick="setSleepChartMode('schedule')"
+                  aria-pressed="false"
+                  class="sleep-seg-btn px-2.5 py-1 rounded-lg transition-all">就寝・起床</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span id="sleep-chart-subtitle" class="sleep-muted text-[10px] font-bold">日別合計（起床日基準・目標ライン付き）</span>
+              <div class="sleep-seg-wrap flex p-0.5 rounded-xl text-[11px] font-bold shrink-0">
+                <button type="button" id="sleep-btn-period-7" onclick="setSleepChartPeriod(7)"
+                  class="sleep-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">7日</button>
+                <button type="button" id="sleep-btn-period-14" onclick="setSleepChartPeriod(14)"
+                  class="sleep-seg-btn px-2.5 py-1 rounded-lg transition-all">14日</button>
+                <button type="button" id="sleep-btn-period-30" onclick="setSleepChartPeriod(30)"
+                  class="sleep-seg-btn px-2.5 py-1 rounded-lg transition-all">30日</button>
+              </div>
+            </div>
+
+            <!-- グラフ描画エリア -->
+            <div class="relative w-full h-52 sm:h-60">
+              <canvas id="sleepMainChart"></canvas>
+              <div id="sleep-chart-empty"
+                class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
+                <span class="text-2xl mb-1 opacity-70">🌙</span>
+                <p class="sleep-muted text-xs font-bold">この期間の睡眠記録がまだありません</p>
+              </div>
+            </div>
+
+            <!-- 統計サマリー4項目 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-500/20 text-center">
+              <div class="sleep-subcard rounded-2xl p-2.5">
+                <p class="sleep-muted text-[10px] font-bold">平均睡眠</p>
+                <p id="sleep-stat-avg-duration" class="text-sm sm:text-base font-black mt-0.5">—</p>
+              </div>
+              <div class="sleep-subcard rounded-2xl p-2.5">
+                <p class="sleep-muted text-[10px] font-bold">目標達成</p>
+                <p id="sleep-stat-goal-rate" class="text-sm sm:text-base font-black mt-0.5">—</p>
+              </div>
+              <div class="sleep-subcard rounded-2xl p-2.5">
+                <p class="sleep-muted text-[10px] font-bold">平均就寝</p>
+                <p id="sleep-stat-avg-bed" class="text-sm sm:text-base font-black font-mono mt-0.5">—</p>
+              </div>
+              <div class="sleep-subcard rounded-2xl p-2.5">
+                <p class="sleep-muted text-[10px] font-bold">平均起床</p>
+                <p id="sleep-stat-avg-wake" class="text-sm sm:text-base font-black font-mono mt-0.5">—</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 睡眠履歴一覧 -->
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">🕒</span>
+                <h3 class="font-black text-xs sm:text-sm">睡眠履歴</h3>
+              </div>
+              <span id="sleep-history-count" class="sleep-muted text-[11px] font-bold"></span>
+            </div>
+            <div id="sleep-history-list" class="space-y-2.5"></div>
+          </section>
+
+        </div>
       </div>
     </div>
 
@@ -9259,20 +9699,33 @@
 
         <div id="settings-card-dump-lanes"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <h3 class="text-base font-extrabold text-cyan-300">保存先フォルダ</h3>
-          <span id="dump-extra-lanes-status" class="text-[11px] text-slate-400 font-bold">標準3</span>
-          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            入力画面下の INBOX・やることリスト・ログ に、保存先を追加できます。追加したフォルダはこのアカウントの全端末で同じになります。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">保存先フォルダ</h3>
+              <span id="dump-extra-lanes-status" class="text-[11px] text-slate-400 font-bold">標準3</span>
+            </div>
+            <button type="button" id="dump-extra-lanes-sync-badge"
+              onclick="syncDumpLanes({ force: true, reason: 'manual' })"
+              title="クリックで再同期"
+              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-700/50 bg-emerald-950/40 text-emerald-300 transition cursor-pointer">同期済み</button>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
+            入力タブ・ブロックのフォルダを追加したり、↑↓で順番を変更したりできます（上の項目ほど左側に表示）。追加や順番はこのアカウントの全端末で同期されます。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
           </p>
-          <div id="dump-extra-lane-list" class="space-y-2"></div>
+          <div id="dump-extra-lane-list" class="space-y-2 mb-3"></div>
+          <div id="dump-lane-order-bar" class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-[10px] font-bold text-slate-400">上が左端・下が右端に表示されます</span>
+            <button type="button" id="dump-lane-order-reset-btn" onclick="resetDumpLaneOrder()"
+              class="hidden shrink-0 h-7 px-2.5 rounded-lg border border-slate-700/70 bg-slate-900/50 hover:bg-slate-800/70 text-[10px] font-extrabold text-slate-300 active:scale-95 transition">初期順に戻す</button>
+          </div>
           <div class="flex gap-2">
             <input type="text" id="dump-extra-lane-name" maxlength="16" placeholder="新しいフォルダ名" autocomplete="off"
               class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-cyan-800 focus:outline-none focus:border-cyan-400"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();addDumpExtraLaneFromSettings();}">
+              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addDumpExtraLaneFromSettings();}">
             <button type="button" id="dump-extra-lane-add" onclick="addDumpExtraLaneFromSettings()"
               class="shrink-0 h-11 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 disabled:opacity-40">追加</button>
           </div>
-          <p id="dump-extra-lane-form-status" class="text-[11px] font-bold text-slate-400 min-h-[1rem]"></p>
+          <p id="dump-extra-lane-form-status" class="text-[11px] font-bold text-slate-400 min-h-[1rem] mt-2"></p>
         </div>
 
         <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
@@ -9331,21 +9784,79 @@
         </div>
 
         <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between mb-2 gap-3">
+          <div class="flex items-center justify-between mb-3 gap-3">
             <div class="min-w-0">
               <h3 class="text-base font-extrabold text-cyan-300">画面テーマ</h3>
-              <span id="color-theme-status" class="text-[11px] text-slate-400 font-bold">ダーク</span>
+              <span id="color-theme-status" class="text-[11px] text-slate-400 font-bold">オブシディアン（ダーク）</span>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="画面テーマの選択">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-1" role="group" aria-label="画面テーマの選択">
             <button type="button" id="theme-btn-dark" class="theme-choice-btn" onclick="setColorTheme('dark')"
-              aria-pressed="true">ダーク</button>
+              aria-pressed="true">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#0b0e14"></span>
+                <span class="theme-swatch-dot" style="background:#181f2e"></span>
+                <span class="theme-swatch-dot" style="background:#6ea8fe"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">オブシディアン</span>
+              <span class="theme-choice-sub">標準ダーク・青藍</span>
+            </button>
             <button type="button" id="theme-btn-light" class="theme-choice-btn" onclick="setColorTheme('light')"
-              aria-pressed="false">ライト</button>
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#f2f5f9"></span>
+                <span class="theme-swatch-dot" style="background:#ffffff"></span>
+                <span class="theme-swatch-dot" style="background:#1d4ed8"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">ポーセリン</span>
+              <span class="theme-choice-sub">白磁・スレート</span>
+            </button>
             <button type="button" id="theme-btn-soft" class="theme-choice-btn" onclick="setColorTheme('soft')"
-              aria-pressed="false">目にやさしい</button>
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#151210"></span>
+                <span class="theme-swatch-dot" style="background:#2b241e"></span>
+                <span class="theme-swatch-dot" style="background:#e5b567"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">ウォームダーク</span>
+              <span class="theme-choice-sub">目にやさしい・暖黒</span>
+            </button>
             <button type="button" id="theme-btn-soft-light" class="theme-choice-btn"
-              onclick="setColorTheme('soft-light')" aria-pressed="false">目にやさしい（白）</button>
+              onclick="setColorTheme('soft-light')" aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#f4efe6"></span>
+                <span class="theme-swatch-dot" style="background:#fffdf9"></span>
+                <span class="theme-swatch-dot" style="background:#9a5b25"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">ウォームペーパー</span>
+              <span class="theme-choice-sub">目にやさしい・白</span>
+            </button>
+            <button type="button" id="theme-btn-emerald" class="theme-choice-btn" onclick="setColorTheme('emerald')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#091110"></span>
+                <span class="theme-swatch-dot" style="background:#152522"></span>
+                <span class="theme-swatch-dot" style="background:#34d399"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">エメラルドナイト</span>
+              <span class="theme-choice-sub">黒曜石・翡翠</span>
+            </button>
+            <button type="button" id="theme-btn-sage" class="theme-choice-btn" onclick="setColorTheme('sage')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:#edf3f0"></span>
+                <span class="theme-swatch-dot" style="background:#ffffff"></span>
+                <span class="theme-swatch-dot" style="background:#0f766e"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">ミストセージ</span>
+              <span class="theme-choice-sub">白磁セージ・深緑</span>
+            </button>
           </div>
         </div>
 
@@ -9521,6 +10032,21 @@
                     <svg id="abstinence-streak-chart" viewBox="0 0 340 140" class="h-36 block"
                       style="width:340px;min-width:280px" role="img" aria-label="リセット間隔の折れ線グラフ"></svg>
                   </div>
+                </div>
+                <div id="abstinence-reset-summary-card"
+                  class="hidden rounded-xl border border-cyan-800/40 bg-black/35 px-3 py-2.5 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span id="abstinence-reset-summary-card-badge"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border border-cyan-500/40 bg-cyan-950/60 text-cyan-200">—</span>
+                    <button type="button" onclick="openAbstinenceResetSummaryModal()"
+                      class="text-[10px] font-extrabold text-cyan-300 hover:text-cyan-100 underline underline-offset-2 transition">詳しく見る</button>
+                  </div>
+                  <div id="abstinence-reset-summary-card-headline"
+                    class="text-xs font-black text-slate-100 leading-snug"></div>
+                  <p id="abstinence-reset-summary-card-body"
+                    class="text-[11px] font-bold text-slate-300 leading-relaxed"></p>
+                  <div id="abstinence-reset-summary-card-meta"
+                    class="text-[10px] font-bold text-slate-400"></div>
                 </div>
                 <div id="abstinence-reset-history" class="space-y-1.5 text-[11px] font-bold max-h-36 overflow-y-auto">
                 </div>
@@ -13482,7 +14008,7 @@
   </button>
   <nav id="memo-sub-nav"
     class="hidden fixed bottom-20 left-0 right-0 z-[48] bg-[#070a14]/90 backdrop-blur-xl border-t border-cyan-900/40 shadow-[0_-6px_24px_rgba(34,211,238,0.08)]">
-    <div class="w-full grid grid-cols-6 h-14 max-w-3xl mx-auto">
+    <div class="w-full grid grid-cols-6 h-14">
       <button type="button" onclick="switchMemoSubTab('input-mode')" id="memo-sub-input-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
         <span class="text-base">📥</span><span
@@ -13517,10 +14043,10 @@
     <!-- 旧整理バッジ互換（常時非表示・件数同期のみ） -->
     <span id="badge-count" class="hidden" aria-hidden="true" style="display:none!important" hidden>0</span>
   </nav>
-  <!-- サプリ用フローティングアクション（スピードダイアル） -->
+  <!-- サプリ・食事用フローティングアクション（スピードダイアル） -->
   <div id="supple-fab-add" class="fixed z-[55]"
     style="display: none; bottom: calc(6.2rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem;"
-    aria-label="サプリ操作メニュー">
+    aria-label="サプリ・食事操作メニュー">
     <div id="supple-fab-backdrop" onclick="closeSuppleFabMenu()" aria-hidden="true"></div>
     <div id="supple-fab-actions">
       <button type="button" onclick="openSuppleStockModal()"
@@ -13531,12 +14057,18 @@
       </button>
       <button type="button" onclick="closeSuppleFabMenu(); openSuppleIntakeModal()"
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-emerald-600/55 text-emerald-50 shadow-lg shadow-black/40 active:scale-95 transition">
-        <span class="text-[11px] font-extrabold whitespace-nowrap">摂取を記録</span>
+        <span class="text-[11px] font-extrabold whitespace-nowrap">サプリを記録</span>
         <span
-          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center">✓</span>
+          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center">💊</span>
+      </button>
+      <button type="button" onclick="closeSuppleFabMenu(); openMealModal()"
+        class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-amber-500/60 text-amber-50 shadow-lg shadow-black/40 active:scale-95 transition">
+        <span class="text-[11px] font-extrabold whitespace-nowrap">食事を記録</span>
+        <span
+          class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center">🍽️</span>
       </button>
     </div>
-    <button type="button" id="supple-fab-main" onclick="toggleSuppleFabMenu()" aria-label="サプリメニューを開く"
+    <button type="button" id="supple-fab-main" onclick="handleSuppleFabMainClick()" aria-label="サプリ・食事メニューを開く"
       aria-expanded="false" aria-controls="supple-fab-actions"
       class="w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(16,185,129,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
       style="width: 56px; height: 56px;">
@@ -13548,36 +14080,42 @@
 
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
-    <div class="w-full grid grid-cols-6 h-20">
+    <div class="w-full grid grid-cols-7 h-20">
       <button type="button" onclick="switchTab('fortune-mode')" id="tab-fortune-mode"
         class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">◇</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">道標</span>
+        <span class="text-base sm:text-xl">◇</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">道標</span>
       </button>
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">📝</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">メモ</span>
+        aria-current="page"
+        class="flex flex-col items-center justify-center h-full text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
+        <span class="text-base sm:text-xl">📝</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('supplement-mode')" id="tab-supplement-mode"
         class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">💊</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">サプリ</span>
+        <span class="text-base sm:text-xl">💊</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">サプリ/食事</span>
+      </button>
+      <button type="button" onclick="switchTab('sleep-mode')" id="tab-sleep-mode"
+        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        <span class="text-base sm:text-xl">🌙</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">睡眠</span>
       </button>
       <button type="button" onclick="switchTab('qr-mode')" id="tab-qr-mode"
         class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">▦</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">QR</span>
+        <span class="text-base sm:text-xl">▦</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">QR</span>
       </button>
       <button type="button" onclick="switchTab('abstinence-mode')" id="tab-abstinence-mode"
         class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">🛡️</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">禁欲</span>
+        <span class="text-base sm:text-xl">🛡️</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">禁欲</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
         class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">⚙️</span><span
-          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-wider">設定</span>
+        <span class="text-base sm:text-xl">⚙️</span><span
+          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
     </div>
   </nav>
@@ -13812,6 +14350,139 @@
         <button type="button" id="supple-btn-submit-intake" onclick="submitSuppleIntake()"
           class="flex-1 min-w-[8rem] py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5">
           ✓ 登録する
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== ◯ 食事 登録・編集モーダル ===== -->
+  <div id="modal-supple-meal"
+    class="fixed inset-0 hidden bg-black/85 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10000; display: none;">
+    <div
+      class="bg-[#0b1021] w-full max-w-xl h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-amber-700/50 flex flex-col overflow-hidden text-slate-100">
+
+      <!-- ヘッダー -->
+      <div
+        class="px-5 pt-[calc(1.2rem+env(safe-area-inset-top,0px))] pb-4 border-b border-amber-900/40 flex items-center justify-between bg-[#070a14]/95 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div
+            class="w-8 h-8 rounded-xl bg-amber-950 text-amber-300 border border-amber-700/50 flex items-center justify-center text-sm font-bold shrink-0">
+            🍽️
+          </div>
+          <div class="min-w-0">
+            <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事の記録</h3>
+            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">日時・区分・食事内容を入力します</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeMealModal()"
+          class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors shrink-0">✕</button>
+      </div>
+
+      <!-- ボディ -->
+      <div class="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="meal-edit-id" value="" />
+
+        <!-- 1. 日付・時刻 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-amber-200 mb-1.5">📅 食事した日付</label>
+            <input type="date" id="meal-input-date"
+              class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-white text-sm font-semibold focus:outline-hidden focus:border-amber-400 transition-all" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-amber-200 mb-1.5">🕐 食事した時刻</label>
+            <input type="time" id="meal-input-time" onchange="onMealTimeInputChange()"
+              class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-white text-sm font-semibold focus:outline-hidden focus:border-amber-400 transition-all" />
+          </div>
+        </div>
+
+        <!-- 2. 食事区分 -->
+        <div>
+          <label class="block text-xs font-bold text-amber-200 mb-1.5">🏷️ 食事区分</label>
+          <div id="meal-type-container" class="grid grid-cols-5 gap-1.5"></div>
+          <input type="hidden" id="meal-input-type" value="昼食" />
+        </div>
+
+        <!-- 3. 食事内容 -->
+        <div>
+          <label for="meal-input-content" class="block text-xs font-bold text-amber-200 mb-1.5">🍱 食事内容 <span
+              class="text-rose-400">*</span></label>
+          <textarea id="meal-input-content" rows="2" placeholder="例: 鶏むね肉、玄米、味噌汁、サラダ"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all resize-none"></textarea>
+          <div id="meal-recent-wrap" class="hidden mt-2 space-y-1">
+            <span class="text-[10px] font-bold text-slate-400">最近の食事から入力:</span>
+            <div id="meal-recent-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 4. メモ（任意） -->
+        <div>
+          <label for="meal-input-note" class="block text-xs font-bold text-amber-200 mb-1.5">📝 メモ（任意）</label>
+          <input type="text" id="meal-input-note" placeholder="例: 外食、腹八分目、約650kcal"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-amber-800/60 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400" />
+        </div>
+
+        <!-- 5. 食事写真（任意） -->
+        <div class="bg-black/30 p-3.5 rounded-2xl border border-amber-900/40 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-bold text-amber-200">📸 食事の写真（任意）</label>
+            <button type="button" onclick="clearMealPhoto()" id="meal-btn-clear-photo"
+              class="hidden text-[11px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-lg bg-rose-950/50 border border-rose-800/40 transition-colors active:scale-95">🗑️
+              削除</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <div
+              class="relative w-16 h-16 rounded-2xl bg-black/50 border-2 border-dashed border-amber-800/60 flex items-center justify-center overflow-hidden shrink-0"
+              style="width: 64px; height: 64px;">
+              <img id="meal-photo-preview" src="" alt="食事写真プレビュー"
+                class="w-full h-full object-cover hidden" />
+              <div id="meal-photo-placeholder"
+                class="text-slate-400 flex flex-col items-center justify-center text-center">
+                <span class="text-lg">📷</span>
+                <span class="text-[9px] font-medium text-slate-500">なし</span>
+              </div>
+            </div>
+            <div class="flex-1 min-w-0 grid grid-cols-3 gap-1.5">
+              <label
+                class="cursor-pointer px-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 border border-amber-900/40 transition-colors active:scale-95 whitespace-nowrap">
+                <span>📷</span><span>カメラ</span>
+                <input type="file" id="meal-photo-camera" accept="image/*" capture="environment" class="hidden"
+                  onchange="handleMealPhotoUpload(event)" />
+              </label>
+              <label
+                class="cursor-pointer px-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 border border-amber-900/40 transition-colors active:scale-95 whitespace-nowrap">
+                <span>🖼️</span><span>画像</span>
+                <input type="file" id="meal-photo-gallery" accept="image/*" class="hidden"
+                  onchange="handleMealPhotoUpload(event)" />
+              </label>
+              <button type="button" onclick="pasteMealImageFromClipboard()"
+                class="px-2 py-2 rounded-xl bg-amber-950/70 hover:bg-amber-900 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 border border-amber-700/50 transition-colors active:scale-95 whitespace-nowrap">
+                <span>📋</span><span>貼付</span>
+              </button>
+            </div>
+          </div>
+          <p id="meal-photo-status" class="hidden text-[11px] font-medium px-0.5 leading-snug"></p>
+          <input type="hidden" id="meal-photo-data" value="" />
+        </div>
+
+      </div>
+
+      <!-- フッター -->
+      <div
+        class="px-5 pt-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] border-t border-amber-900/40 bg-[#070a14]/95 flex items-center gap-2.5 shrink-0">
+        <button type="button" id="meal-btn-delete-record" onclick="deleteCurrentEditingMeal()"
+          class="hidden py-2.5 px-3.5 rounded-xl bg-rose-950/80 border border-rose-700/60 text-rose-300 hover:bg-rose-900 text-xs font-bold transition-colors flex items-center gap-1 shrink-0">
+          🗑️ 削除
+        </button>
+        <button type="button" onclick="closeMealModal()"
+          class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors">
+          キャンセル
+        </button>
+        <button type="button" id="meal-btn-submit" onclick="submitMealRecord()"
+          class="flex-1 min-w-[8rem] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-extrabold shadow-lg shadow-amber-500/25 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5">
+          ✓ 記録する
         </button>
       </div>
 
@@ -14119,6 +14790,63 @@
       </div>
     </div>
   </div>
+  <div id="abstinence-reset-summary-modal" role="dialog" aria-modal="true"
+    aria-labelledby="abstinence-reset-summary-title" aria-hidden="true" inert
+    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[87] flex items-center justify-center p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">
+    <div id="abstinence-reset-summary-dialog" tabindex="-1"
+      class="bg-[#0b1021] border border-cyan-700/40 w-11/12 max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl p-6 shadow-[0_0_40px_rgba(34,211,238,0.16)]">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="abstinence-reset-summary-title" class="text-cyan-100 font-black text-lg">リセット総括</h3>
+          <span id="abstinence-reset-summary-badge"
+            class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-cyan-500/40 bg-cyan-950/60 text-cyan-200">—</span>
+        </div>
+        <button type="button" onclick="closeAbstinenceResetSummaryModal()" aria-label="リセット総括を閉じる"
+          class="w-9 h-9 shrink-0 rounded-full border border-slate-700/70 bg-black/30 text-slate-300 hover:text-white hover:border-cyan-500 transition text-lg font-black flex items-center justify-center">×</button>
+      </div>
+      <p id="abstinence-reset-summary-headline" class="text-sm font-black text-slate-100 leading-snug mt-2 mb-3"></p>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="rounded-xl border border-slate-800/70 bg-black/35 px-3 py-2">
+          <div class="text-[10px] font-bold text-slate-400">今回の継続</div>
+          <div id="abstinence-reset-summary-days" class="text-sm font-black text-cyan-100 font-mono mt-0.5">—</div>
+          <div id="abstinence-reset-summary-days-sub" class="text-[10px] font-bold text-slate-500 mt-0.5"></div>
+        </div>
+        <div class="rounded-xl border border-slate-800/70 bg-black/35 px-3 py-2">
+          <div class="text-[10px] font-bold text-slate-400">リセット頻度</div>
+          <div id="abstinence-reset-summary-freq" class="text-sm font-black text-amber-100 font-mono mt-0.5">—</div>
+          <div id="abstinence-reset-summary-freq-sub" class="text-[10px] font-bold text-slate-500 mt-0.5"></div>
+        </div>
+        <div class="rounded-xl border border-slate-800/70 bg-black/35 px-3 py-2">
+          <div class="text-[10px] font-bold text-slate-400">平均 / 最長</div>
+          <div id="abstinence-reset-summary-avg-best" class="text-sm font-black text-emerald-100 font-mono mt-0.5">—</div>
+          <div id="abstinence-reset-summary-count-sub" class="text-[10px] font-bold text-slate-500 mt-0.5"></div>
+        </div>
+        <div class="rounded-xl border border-slate-800/70 bg-black/35 px-3 py-2">
+          <div class="text-[10px] font-bold text-slate-400">累計禁欲</div>
+          <div id="abstinence-reset-summary-total" class="text-sm font-black text-sky-100 font-mono mt-0.5">—</div>
+          <div id="abstinence-reset-summary-next-sub" class="text-[10px] font-bold text-slate-500 mt-0.5"></div>
+        </div>
+      </div>
+      <div id="abstinence-reset-summary-box"
+        class="rounded-xl border border-cyan-800/40 bg-cyan-950/20 px-3.5 py-3 space-y-2">
+        <div class="text-[10px] font-black tracking-wider text-cyan-300">これまでの傾向と総括</div>
+        <p id="abstinence-reset-summary-body" class="text-xs font-bold text-slate-100 leading-relaxed whitespace-pre-line"></p>
+        <div id="abstinence-reset-summary-advice-wrap" class="mt-2 pt-2 border-t border-white/10">
+          <div class="text-[10px] font-black text-cyan-300 mb-0.5">次の一手</div>
+          <p id="abstinence-reset-summary-advice" class="text-[11px] font-bold text-slate-200 leading-relaxed"></p>
+        </div>
+      </div>
+      <p id="abstinence-reset-summary-carry"
+        class="hidden mt-2.5 text-[10px] font-bold text-amber-200/90 leading-relaxed"></p>
+      <div id="abstinence-reset-summary-memo-wrap"
+        class="hidden mt-2.5 rounded-xl border border-slate-800/70 bg-black/30 px-3 py-2">
+        <div class="text-[10px] font-bold text-slate-400 mb-0.5">残したメモ</div>
+        <p id="abstinence-reset-summary-memo" class="text-[11px] font-bold text-slate-200 leading-relaxed break-words"></p>
+      </div>
+      <button type="button" onclick="closeAbstinenceResetSummaryModal()"
+        class="w-full h-12 mt-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 border border-cyan-400/30 text-white font-extrabold hover:from-cyan-500 hover:to-indigo-500 transition">次のチャレンジへ</button>
+    </div>
+  </div>
   <div id="abstinence-dns-unlock-modal" role="dialog" aria-modal="true" aria-labelledby="abstinence-dns-unlock-title"
     aria-hidden="true" inert
     class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[86] flex items-center justify-center p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">
@@ -14360,11 +15088,241 @@
       </div>
     </div>
   </div>
+  <!-- ===== 🌙 睡眠記録・編集モーダル ===== -->
+  <div id="modal-sleep-edit"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10000; display: none;">
+    <div
+      class="sleep-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🌙</span>
+          <h3 id="sleep-edit-modal-title" class="font-black text-base">睡眠を記録</h3>
+        </div>
+        <button type="button" onclick="closeSleepEditModal()"
+          class="sleep-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="sleep-edit-id" value="">
+
+        <div class="sleep-subcard rounded-2xl p-3 flex items-center justify-between">
+          <span class="sleep-muted text-xs font-bold">睡眠時間プレビュー</span>
+          <span id="sleep-edit-duration-preview" class="text-lg font-black font-mono">--時間--分</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="sleep-edit-start" class="text-xs font-black">就寝時刻（寝始めた時間）</label>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="shiftSleepEditStart(-30)"
+                class="sleep-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">-30分</button>
+              <button type="button" onclick="shiftSleepEditStart(30)"
+                class="sleep-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">+30分</button>
+            </div>
+          </div>
+          <input type="datetime-local" id="sleep-edit-start" oninput="updateSleepEditPreview()"
+            class="sleep-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="sleep-edit-end" class="text-xs font-black">起床時刻（スマホを開いた時間）</label>
+            <button type="button" onclick="setSleepEditEndNow()"
+              class="sleep-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">今にする</button>
+          </div>
+          <input type="datetime-local" id="sleep-edit-end" oninput="updateSleepEditPreview()"
+            class="sleep-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="sleep-edit-awake" class="text-xs font-black">途中覚醒（分）</label>
+            <input type="number" id="sleep-edit-awake" min="0" max="720" step="5" value="0"
+              oninput="updateSleepEditPreview()"
+              class="sleep-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+          </div>
+          <div class="space-y-1.5">
+            <span class="block text-xs font-black">すっきり度</span>
+            <div class="grid grid-cols-5 gap-1 h-11">
+              <button type="button" data-sleep-quality="1" onclick="setSleepEditQuality(1)"
+                class="sleep-quality-btn sleep-subcard rounded-xl text-xs font-black transition active:scale-95">1</button>
+              <button type="button" data-sleep-quality="2" onclick="setSleepEditQuality(2)"
+                class="sleep-quality-btn sleep-subcard rounded-xl text-xs font-black transition active:scale-95">2</button>
+              <button type="button" data-sleep-quality="3" onclick="setSleepEditQuality(3)"
+                class="sleep-quality-btn sleep-subcard rounded-xl text-xs font-black transition active:scale-95">3</button>
+              <button type="button" data-sleep-quality="4" onclick="setSleepEditQuality(4)"
+                class="sleep-quality-btn sleep-subcard rounded-xl text-xs font-black transition active:scale-95">4</button>
+              <button type="button" data-sleep-quality="5" onclick="setSleepEditQuality(5)"
+                class="sleep-quality-btn sleep-subcard rounded-xl text-xs font-black transition active:scale-95">5</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="sleep-edit-memo" class="text-xs font-black">メモ（任意）</label>
+          <textarea id="sleep-edit-memo" rows="2" placeholder="二度寝した、よく眠れた、夢を見た など"
+            class="sleep-input w-full rounded-xl p-3 text-sm font-medium resize-none"></textarea>
+        </div>
+
+        <p id="sleep-edit-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center gap-2 shrink-0">
+        <button type="button" id="sleep-edit-delete-btn" onclick="deleteSleepEditModal()"
+          class="hidden h-11 px-3.5 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <button type="button" onclick="closeSleepEditModal()"
+          class="sleep-subcard flex-1 h-11 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+        <button type="button" id="sleep-edit-save-btn" onclick="saveSleepEditModal()"
+          class="flex-1 h-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-md shadow-indigo-500/25 active:scale-95 transition">
+          保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ⚙️ 睡眠設定・Android自動連携モーダル ===== -->
+  <div id="modal-sleep-settings"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10000; display: none;">
+    <div
+      class="sleep-modal-panel w-full max-w-xl h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📱</span>
+          <h3 class="font-black text-base">睡眠目標 & Android自動連携</h3>
+        </div>
+        <button type="button" onclick="closeSleepSettingsModal()"
+          class="sleep-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5">
+        <!-- 基本設定 -->
+        <section class="space-y-3">
+          <h4 class="text-xs font-black tracking-wide">🎯 目標・自動判定ルール</h4>
+          <div class="sleep-subcard rounded-2xl p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold">目標睡眠時間</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="setSleepGoalPreset(360)" class="sleep-card px-2 py-0.5 rounded-lg text-[10px] font-bold">6h</button>
+                  <button type="button" onclick="setSleepGoalPreset(420)" class="sleep-card px-2 py-0.5 rounded-lg text-[10px] font-bold">7h</button>
+                  <button type="button" onclick="setSleepGoalPreset(450)" class="sleep-card px-2 py-0.5 rounded-lg text-[10px] font-bold">7.5h</button>
+                  <button type="button" onclick="setSleepGoalPreset(480)" class="sleep-card px-2 py-0.5 rounded-lg text-[10px] font-bold">8h</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center gap-1.5">
+                  <input type="number" id="sleep-setting-goal-h" min="3" max="12"
+                    class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono text-center">
+                  <span class="text-xs font-bold shrink-0">時間</span>
+                </label>
+                <label class="flex items-center gap-1.5">
+                  <input type="number" id="sleep-setting-goal-m" min="0" max="55" step="5"
+                    class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono text-center">
+                  <span class="text-xs font-bold shrink-0">分</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="space-y-1">
+                <span class="block text-xs font-bold">睡眠とみなす最小オフ時間（分）</span>
+                <input type="number" id="sleep-setting-min-auto" min="30" max="480" step="10"
+                  class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono">
+                <span class="sleep-muted block text-[10px]">例: 120分（2時間未満の画面オフは除外）</span>
+              </label>
+              <label class="space-y-1">
+                <span class="block text-xs font-bold">深夜の一時確認を結合する間隔（分）</span>
+                <input type="number" id="sleep-setting-merge-gap" min="0" max="120" step="5"
+                  class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono">
+                <span class="sleep-muted block text-[10px]">例: 30分以内の再就寝は1つの睡眠に結合</span>
+              </label>
+            </div>
+
+            <button type="button" onclick="saveSleepSettings()"
+              class="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black active:scale-95 transition">
+              設定を保存
+            </button>
+          </div>
+        </section>
+
+        <!-- Android MacroDroid 連携 -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-black tracking-wide">🤖 Android自動取得（MacroDroid推奨）</h4>
+            <button type="button" onclick="testSleepWebhook()"
+              class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-400 text-[11px] font-black active:scale-95 transition">
+              🧪 接続テスト
+            </button>
+          </div>
+
+          <div class="sleep-subcard rounded-2xl p-3.5 space-y-3">
+            <div class="text-[11px] font-bold space-y-1">
+              <div class="sleep-muted">最終受信状態:</div>
+              <div id="sleep-settings-last-event" class="font-mono text-xs break-all">—</div>
+              <div id="sleep-webhook-test-result" class="hidden text-[11px] font-bold"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black">① 画面オフ / 就寝用 URL</span>
+                <button type="button" onclick="copySleepWebhookUrl('screen_off')"
+                  class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black active:scale-95 transition">コピー</button>
+              </div>
+              <input type="text" id="sleep-webhook-url-off" readonly onclick="this.select()"
+                class="sleep-input w-full h-9 rounded-xl px-2.5 text-[11px] font-mono">
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black">② ロック解除 / 起床用 URL</span>
+                <button type="button" onclick="copySleepWebhookUrl('screen_on')"
+                  class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black active:scale-95 transition">コピー</button>
+              </div>
+              <input type="text" id="sleep-webhook-url-on" readonly onclick="this.select()"
+                class="sleep-input w-full h-9 rounded-xl px-2.5 text-[11px] font-mono">
+            </div>
+
+            <div class="pt-1 border-t border-slate-500/20 space-y-1.5 text-[11px] leading-relaxed">
+              <div class="font-black">📋 MacroDroid 設定手順（無料版OK）</div>
+              <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
+                <li>Playストアから「MacroDroid」をインストール</li>
+                <li>マクロ1（就寝検知）：トリガー「画面オフ」→ アクション「HTTPリクエスト（GET）」に <span class="font-bold">①のURL</span> を貼付</li>
+                <li>マクロ2（起床検知）：トリガー「画面ロック解除」→ アクション「HTTPリクエスト（GET）」に <span class="font-bold">②のURL</span> を貼付</li>
+                <li>（任意）日中の長時間の画面オフを避けたい場合は、マクロ1の条件に「時間帯（例: 21:00〜10:00）」を追加</li>
+              </ol>
+              <p class="sleep-subtle text-[10px]">
+                ※ 最小オフ時間以上の放置のみ自動で睡眠記録になり、深夜の一時確認は設定時間以内なら自動で1つに結合されます。
+              </p>
+            </div>
+
+            <div class="pt-1 flex items-center justify-between gap-2">
+              <span class="sleep-subtle text-[10px]">URLが漏れた場合のみ再発行</span>
+              <button type="button" onclick="rotateSleepWebhookTokenNow()"
+                class="sleep-card px-3 py-1.5 rounded-xl text-[11px] font-bold text-amber-400 active:scale-95 transition">
+                🔄 トークン再発行
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex justify-end shrink-0">
+        <button type="button" onclick="closeSleepSettingsModal()"
+          class="sleep-subcard px-5 h-10 rounded-xl text-xs font-black active:scale-95 transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
   <script src="./js/app.js" defer></script>
   <script src="./js/supplement.js" defer></script>
+  <script src="./js/sleep.js" defer></script>
 </body>
 
 </html>

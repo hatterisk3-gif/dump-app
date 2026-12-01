@@ -3,12 +3,32 @@
 // ==========================================
 const SUPPLE_MASTERS_KEY = 'dump_supple_masters_v1';
 const SUPPLE_INTAKES_KEY = 'dump_supple_intakes_v1';
+const SUPPLE_MEALS_KEY = 'dump_supple_meals_v1';
 const SUPPLE_ROUTINES_KEY = 'dump_supple_routines_v1';
 const SUPPLE_DISMISSED_AUTO_KEY = 'dump_supple_dismissed_auto_routines_v1';
 const SUPPLE_UPDATED_AT_KEY = 'dump_supple_updated_at';
 const SUPPLE_DIRTY_KEY = 'dump_supple_dirty';
 const SUPPLE_CLOUD_FOLDER = '__SYSTEM__';
 const SUPPLE_CLOUD_FILE = 'supple_data';
+
+const MEAL_TYPES = [
+  { name: '朝食', emoji: '🌅', badge: 'bg-amber-950/80 text-amber-200 border-amber-600/50' },
+  { name: '昼食', emoji: '☀️', badge: 'bg-orange-950/80 text-orange-200 border-orange-600/50' },
+  { name: '夕食', emoji: '🌙', badge: 'bg-sky-950/80 text-sky-200 border-sky-600/50' },
+  { name: '間食', emoji: '🍪', badge: 'bg-pink-950/80 text-pink-200 border-pink-600/50' },
+  { name: '夜食', emoji: '🌃', badge: 'bg-indigo-950/80 text-indigo-200 border-indigo-600/50' }
+];
+
+const SUPPLE_CHART_TIME_BUCKETS = [
+  { start: 0, end: 3, label: '0-3時', rangeLabel: '0:00〜2:59' },
+  { start: 3, end: 6, label: '3-6時', rangeLabel: '3:00〜5:59' },
+  { start: 6, end: 9, label: '6-9時', rangeLabel: '6:00〜8:59' },
+  { start: 9, end: 12, label: '9-12時', rangeLabel: '9:00〜11:59' },
+  { start: 12, end: 15, label: '12-15時', rangeLabel: '12:00〜14:59' },
+  { start: 15, end: 18, label: '15-18時', rangeLabel: '15:00〜17:59' },
+  { start: 18, end: 21, label: '18-21時', rangeLabel: '18:00〜20:59' },
+  { start: 21, end: 24, label: '21-24時', rangeLabel: '21:00〜23:59' }
+];
 
 // HTMLエスケープ関数（未定義エラーを完全防止）
 function escapeHtml(str) {
@@ -249,12 +269,73 @@ function saveSuppleDismissedAutoRoutines(sigs, opts = {}) {
   if (opts.touch !== false) touchSuppleUpdatedAt(opts.queueCloud !== false);
 }
 
+function guessMealTypeByHour(hour) {
+  const h = Number.isFinite(hour) ? hour : new Date().getHours();
+  if (h >= 5 && h < 10) return '朝食';
+  if (h >= 10 && h < 15) return '昼食';
+  if (h >= 15 && h < 17) return '間食';
+  if (h >= 17 && h < 22) return '夕食';
+  return '夜食';
+}
+
+function normalizeMealTypeOption(mealType) {
+  const raw = String(mealType || '').trim();
+  const hit = MEAL_TYPES.find((t) => t.name === raw);
+  return hit ? hit.name : '食事';
+}
+
+function normalizeSuppleMeal(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const date = String(raw.date || '').trim();
+  const content = String(raw.content || '').trim();
+  if (!date || !content) return null;
+  const time = normalizeSuppleTime(raw.time) || intakeTimeOf(raw) || '';
+  const mealTypeRaw = String(raw.mealType || '').trim();
+  const hitType = MEAL_TYPES.find((t) => t.name === mealTypeRaw);
+  const mealType = hitType ? hitType.name : (time ? guessMealTypeByHour(parseInt(time.slice(0, 2), 10)) : '昼食');
+  return {
+    id: String(raw.id || ('meal_' + Date.now())),
+    date,
+    time,
+    mealType,
+    content,
+    note: String(raw.note || '').trim(),
+    photo: String(raw.photo || '').trim(),
+    createdAt: raw.createdAt || new Date().toISOString(),
+    updatedAt: raw.updatedAt || ''
+  };
+}
+
+function loadSuppleMeals() {
+  try {
+    const d = localStorage.getItem(SUPPLE_MEALS_KEY);
+    if (d) {
+      const list = JSON.parse(d);
+      if (Array.isArray(list)) return list.map(normalizeSuppleMeal).filter(Boolean);
+    }
+  } catch (e) { }
+  return [];
+}
+
+function saveSuppleMeals(meals, opts = {}) {
+  try {
+    localStorage.setItem(SUPPLE_MEALS_KEY, JSON.stringify(meals));
+  } catch (e) {
+    handleSuppleStorageError(e);
+  }
+  if (opts.touch !== false) touchSuppleUpdatedAt(opts.queueCloud !== false);
+}
+
 var suppleMasters = loadSuppleMasters();
 var suppleIntakes = loadSuppleIntakes();
+var suppleMeals = loadSuppleMeals();
 var suppleRoutines = loadSuppleRoutines();
 var suppleDismissedAutoRoutines = loadSuppleDismissedAutoRoutines();
 var suppleIntakePicks = [];
 var suppleHistorySelectedIds = new Set();
+var suppleChartMode = 'meal';
+var suppleHistoryFilter = 'all';
+var mealTypeManuallyPicked = false;
 var suppleChartPeriod = 7;
 var suppleChartInstance = null;
 var suppleHtml5QrScanner = null;
@@ -281,6 +362,9 @@ function parseCloudSuppleSnapshot(row) {
       cloudId: row.id != null ? String(row.id) : '',
       masters: payload.masters.map(normalizeSuppleMaster).filter((m) => m && m.name),
       intakes: payload.intakes.filter((i) => i && i.id && i.suppleId && i.date),
+      meals: Array.isArray(payload.meals)
+        ? payload.meals.map(normalizeSuppleMeal).filter(Boolean)
+        : [],
       routines: Array.isArray(payload.routines)
         ? payload.routines.filter(isStoredSuppleRoutine)
         : [],
@@ -313,10 +397,12 @@ function applySuppleDataFromCloud(snap) {
   if (!snap) return false;
   suppleMasters = snap.masters;
   suppleIntakes = snap.intakes;
+  suppleMeals = Array.isArray(snap.meals) ? snap.meals : [];
   suppleRoutines = snap.routines || [];
   suppleDismissedAutoRoutines = Array.isArray(snap.dismissedAutoRoutines) ? snap.dismissedAutoRoutines : [];
   saveSuppleMasters(suppleMasters, { touch: false, queueCloud: false });
   saveSuppleIntakes(suppleIntakes, { touch: false, queueCloud: false });
+  saveSuppleMeals(suppleMeals, { touch: false, queueCloud: false });
   saveSuppleRoutines(suppleRoutines, { touch: false, queueCloud: false });
   saveSuppleDismissedAutoRoutines(suppleDismissedAutoRoutines, { touch: false, queueCloud: false });
   try {
@@ -347,6 +433,7 @@ async function publishSuppleData(prefetched) {
     updatedAt,
     masters: suppleMasters,
     intakes: suppleIntakes,
+    meals: suppleMeals,
     routines: suppleRoutines,
     dismissedAutoRoutines: suppleDismissedAutoRoutines
   });
@@ -403,7 +490,7 @@ async function syncSuppleData(options = {}) {
       await publishSuppleData(cloud);
     } else if (cloud && (!localUpdatedAt || cloud.updatedAt > localUpdatedAt)) {
       if (applySuppleDataFromCloud(cloud) && wantRender) renderSuppleAll();
-    } else if (!cloud && (suppleIntakes.length || suppleRoutines.length || localUpdatedAt > 0)) {
+    } else if (!cloud && (suppleIntakes.length || suppleMeals.length || suppleRoutines.length || localUpdatedAt > 0)) {
       await publishSuppleData(null);
     }
     const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
@@ -415,6 +502,26 @@ async function syncSuppleData(options = {}) {
     setSuppleSyncStatus('オフライン（端末のみ）', 'error');
   } finally {
     suppleSyncPromise = null;
+  }
+}
+
+async function uploadMealPhotoToDrive(mealId, dataUrl) {
+  if (!mealId || !dataUrl || !dataUrl.startsWith('data:image/')) return;
+  if (typeof uploadDumpImagePayload !== 'function') return;
+  try {
+    const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/i);
+    if (!m) return;
+    const mime = m[1] || 'image/jpeg';
+    const rawB64 = m[2];
+    const url = await uploadDumpImagePayload(rawB64, mime, null, 1, 1);
+    if (!url || !url.startsWith('http')) return;
+    const target = suppleMeals.find((item) => item.id === mealId);
+    if (!target || target.photo !== dataUrl) return;
+    target.photo = url;
+    saveSuppleMeals(suppleMeals);
+    renderSuppleAll();
+  } catch (e) {
+    console.warn('Meal photo Drive upload skipped/failed:', e);
   }
 }
 
@@ -438,26 +545,59 @@ async function uploadSuppleMasterPhotoToDrive(masterId, dataUrl) {
   }
 }
 
-function closeSuppleFabMenu() {
+function hasSuppleHistorySelection() {
+  pruneSuppleHistorySelection();
+  return !!(suppleHistorySelectedIds && suppleHistorySelectedIds.size > 0);
+}
+
+function syncSuppleFabMainState() {
   const fab = document.getElementById('supple-fab-add');
   const mainBtn = document.getElementById('supple-fab-main');
-  if (fab) fab.classList.remove('supple-fab-open');
-  if (mainBtn) {
+  const hasSelection = hasSuppleHistorySelection();
+  if (hasSelection && fab) {
+    fab.classList.remove('supple-fab-open');
+  }
+  if (!mainBtn) return;
+  if (hasSelection) {
     mainBtn.setAttribute('aria-expanded', 'false');
-    mainBtn.setAttribute('aria-label', 'サプリメニューを開く');
+    mainBtn.setAttribute('aria-label', '選択したサプリを摂取記録');
+    mainBtn.setAttribute('title', '選択したサプリを摂取記録');
+    mainBtn.dataset.mode = 'history-record';
+  } else {
+    const isOpen = !!(fab && fab.classList.contains('supple-fab-open'));
+    mainBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    mainBtn.setAttribute('aria-label', isOpen ? 'サプリ・食事メニューを閉じる' : 'サプリ・食事メニューを開く');
+    mainBtn.setAttribute('title', isOpen ? 'サプリ・食事メニューを閉じる' : 'サプリ・食事メニューを開く');
+    mainBtn.dataset.mode = 'menu';
   }
 }
 
-function toggleSuppleFabMenu() {
+function closeSuppleFabMenu() {
   const fab = document.getElementById('supple-fab-add');
-  const mainBtn = document.getElementById('supple-fab-main');
+  if (fab) fab.classList.remove('supple-fab-open');
+  syncSuppleFabMainState();
+}
+
+function handleSuppleFabMainClick() {
+  if (hasSuppleHistorySelection()) {
+    closeSuppleFabMenu();
+    recordSuppleIntakeFromHistorySelection();
+    return;
+  }
+  toggleSuppleFabMenu();
+}
+
+function toggleSuppleFabMenu() {
+  if (hasSuppleHistorySelection()) {
+    closeSuppleFabMenu();
+    recordSuppleIntakeFromHistorySelection();
+    return;
+  }
+  const fab = document.getElementById('supple-fab-add');
   if (!fab) return;
   const willOpen = !fab.classList.contains('supple-fab-open');
   fab.classList.toggle('supple-fab-open', willOpen);
-  if (mainBtn) {
-    mainBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    mainBtn.setAttribute('aria-label', willOpen ? 'サプリメニューを閉じる' : 'サプリメニューを開く');
-  }
+  syncSuppleFabMainState();
 }
 
 function showSuppleSheetModal(id) {
@@ -523,6 +663,7 @@ function syncSuppleFabVisibility() {
   const isSuppleActive = !!(suppleTab && suppleTab.classList.contains('active'));
   const anyModalOpen = [
     'modal-supple-intake',
+    'modal-supple-meal',
     'modal-supple-master',
     'modal-supple-scanner',
     'modal-supple-stock',
@@ -538,6 +679,7 @@ function syncSuppleFabVisibility() {
   if (fab) {
     fab.style.setProperty('display', (isSuppleActive && !anyModalOpen) ? 'flex' : 'none', 'important');
   }
+  syncSuppleFabMainState();
 }
 
 function initSupplementTab() {
@@ -548,6 +690,7 @@ function initSupplementTab() {
   if (!suppleTabInitialized) {
     initSuppleCategorySelector();
     initSupplePresetIcons();
+    initMealTypeSelector();
     suppleTabInitialized = true;
   }
   const today = new Date();
@@ -555,99 +698,262 @@ function initSupplementTab() {
   if (badge) {
     badge.textContent = today.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', weekday: 'short' });
   }
+  syncSuppleChartControls();
+  syncSuppleHistoryFilterControls();
   renderSuppleAll();
   syncSuppleData({ render: true }).catch(() => { });
 }
 
 function renderSuppleAll() {
-  renderSuppleLowStockBanner();
+  try { renderSuppleLowStockBanner(); } catch (e) { console.error('renderSuppleLowStockBanner failed', e); }
+  try { renderSuppleSummary(); } catch (e) { console.error('renderSuppleSummary failed', e); }
+  try { renderSuppleChart(); } catch (e) { console.error('renderSuppleChart failed', e); }
+  try { renderSuppleMasterList(); } catch (e) { console.error('renderSuppleMasterList failed', e); }
+  try { renderSuppleHistory(); } catch (e) { console.error('renderSuppleHistory failed', e); }
+  try { renderSuppleDropdownList(); } catch (e) { console.error('renderSuppleDropdownList failed', e); }
+}
+
+function syncSuppleChartControls() {
+  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
+  const btnMeal = document.getElementById('supple-chart-mode-meal');
+  const btnSupple = document.getElementById('supple-chart-mode-supple');
+  const titleEl = document.getElementById('supple-chart-title');
+  if (btnMeal) {
+    btnMeal.setAttribute('aria-pressed', mode === 'meal' ? 'true' : 'false');
+    btnMeal.className = mode === 'meal'
+      ? 'supple-seg-btn is-active-meal px-2.5 py-1 rounded-lg bg-amber-600/85 text-white shadow-xs transition-all'
+      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
+  }
+  if (btnSupple) {
+    btnSupple.setAttribute('aria-pressed', mode === 'supple' ? 'true' : 'false');
+    btnSupple.className = mode === 'supple'
+      ? 'supple-seg-btn is-active-supple px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-xs transition-all'
+      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
+  }
+  if (titleEl) {
+    titleEl.textContent = mode === 'meal' ? '時間帯別グラフ（食事）' : '時間帯別グラフ（サプリ）';
+  }
+  [1, 7, 30].forEach((d) => {
+    const btn = document.getElementById('supple-btn-period-' + d);
+    if (!btn) return;
+    btn.className = suppleChartPeriod === d
+      ? 'px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 shadow-xs transition-all'
+      : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
+  });
+}
+
+function setSuppleChartMode(mode) {
+  suppleChartMode = mode === 'supple' ? 'supple' : 'meal';
+  syncSuppleChartControls();
   renderSuppleSummary();
   renderSuppleChart();
-  renderSuppleMasterList();
-  renderSuppleHistory();
-  renderSuppleDropdownList();
 }
 
 function setSuppleChartPeriod(days) {
-  suppleChartPeriod = days;
-  const btn7 = document.getElementById('supple-btn-period-7');
-  const btn30 = document.getElementById('supple-btn-period-30');
-  if (btn7 && btn30) {
-    if (days === 7) {
-      btn7.className = "px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 shadow-xs transition-all";
-      btn30.className = "px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all";
-    } else {
-      btn30.className = "px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 shadow-xs transition-all";
-      btn7.className = "px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all";
-    }
-  }
+  const parsed = parseInt(days, 10);
+  suppleChartPeriod = (parsed === 1 || parsed === 30) ? parsed : 7;
+  syncSuppleChartControls();
   renderSuppleChart();
 }
 
 function renderSuppleSummary() {
   const todayStr = getSuppleTodayStr(0);
-  const todayCount = suppleIntakes.filter(i => i.date === todayStr).length;
   const weekStartStr = getSuppleTodayStr(-6);
-  const weekCount = suppleIntakes.filter(i => i.date && i.date >= weekStartStr && i.date <= todayStr).length;
+  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
+  const mealsList = Array.isArray(suppleMeals) ? suppleMeals : [];
+  const intakesList = Array.isArray(suppleIntakes) ? suppleIntakes : [];
+  const mastersList = Array.isArray(suppleMasters) ? suppleMasters : [];
 
+  const lbl1 = document.getElementById('supple-stat-label-1');
+  const lbl2 = document.getElementById('supple-stat-label-2');
+  const lbl3 = document.getElementById('supple-stat-label-3');
   const elToday = document.getElementById('supple-stat-today');
   const elWeek = document.getElementById('supple-stat-week');
   const elCount = document.getElementById('supple-stat-count');
   const elHistCount = document.getElementById('supple-history-count');
 
-  if (elToday) elToday.innerHTML = todayCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-  if (elWeek) elWeek.innerHTML = weekCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-  if (elCount) elCount.innerHTML = suppleMasters.length + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">種</span>';
-  if (elHistCount) elHistCount.textContent = '全 ' + suppleIntakes.length + ' 件';
+  if (mode === 'meal') {
+    const todayMeals = mealsList.filter(m => m && m.date === todayStr).length;
+    const weekMeals = mealsList.filter(m => m && m.date && m.date >= weekStartStr && m.date <= todayStr).length;
+    if (lbl1) lbl1.textContent = '今日の食事';
+    if (lbl2) lbl2.textContent = '今週の食事';
+    if (lbl3) lbl3.textContent = '食事記録計';
+    if (elToday) {
+      elToday.className = 'text-base sm:text-lg font-black text-amber-400';
+      elToday.innerHTML = todayMeals + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
+    }
+    if (elWeek) {
+      elWeek.className = 'text-base sm:text-lg font-black text-orange-300';
+      elWeek.innerHTML = weekMeals + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
+    }
+    if (elCount) {
+      elCount.className = 'text-base sm:text-lg font-black text-amber-200';
+      elCount.innerHTML = mealsList.length + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">件</span>';
+    }
+  } else {
+    const todayCount = intakesList.filter(i => i && i.date === todayStr).length;
+    const weekCount = intakesList.filter(i => i && i.date && i.date >= weekStartStr && i.date <= todayStr).length;
+    if (lbl1) lbl1.textContent = '今日の摂取';
+    if (lbl2) lbl2.textContent = '今週の合計';
+    if (lbl3) lbl3.textContent = '登録サプリ種';
+    if (elToday) {
+      elToday.className = 'text-base sm:text-lg font-black text-emerald-400';
+      elToday.innerHTML = todayCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
+    }
+    if (elWeek) {
+      elWeek.className = 'text-base sm:text-lg font-black text-teal-300';
+      elWeek.innerHTML = weekCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
+    }
+    if (elCount) {
+      elCount.className = 'text-base sm:text-lg font-black text-cyan-300';
+      elCount.innerHTML = mastersList.length + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">種</span>';
+    }
+  }
+
+  if (elHistCount) {
+    if (suppleHistoryFilter === 'meal') {
+      elHistCount.textContent = '食事 ' + mealsList.length + ' 件';
+    } else if (suppleHistoryFilter === 'supple') {
+      elHistCount.textContent = 'サプリ ' + intakesList.length + ' 件';
+    } else {
+      elHistCount.textContent = '食事 ' + mealsList.length + ' 件・サプリ ' + intakesList.length + ' 件';
+    }
+  }
 }
 
-function getSuppleChartPalette() {
+function getSuppleChartPalette(mode = 'meal') {
+  const isMeal = mode !== 'supple';
   const theme = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme) || 'dark';
-  if (theme === 'light') {
-    return {
-      line: '#059669',
-      fillTop: 'rgba(16, 185, 129, 0.32)',
-      fillBottom: 'rgba(16, 185, 129, 0.0)',
-      pointBorder: '#ffffff',
+  const palettes = {
+    light: isMeal ? {
+      barBg: 'rgba(217, 119, 6, 0.72)',
+      barBorder: '#b45309',
       tick: '#475569',
-      grid: 'rgba(148, 163, 184, 0.35)',
+      grid: 'rgba(15, 23, 42, 0.10)',
       tooltipBg: '#0f172a',
       tooltipText: '#f8fafc'
-    };
-  }
-  if (theme === 'soft') {
-    return {
-      line: '#eab308',
-      fillTop: 'rgba(234, 179, 8, 0.35)',
-      fillBottom: 'rgba(234, 179, 8, 0.0)',
-      pointBorder: '#231d17',
-      tick: '#cbb89a',
-      grid: 'rgba(219, 177, 110, 0.2)',
-      tooltipBg: '#17130f',
-      tooltipText: '#f6ead8'
-    };
-  }
-  if (theme === 'soft-light') {
-    return {
-      line: '#0f766e',
-      fillTop: 'rgba(15, 118, 110, 0.28)',
-      fillBottom: 'rgba(15, 118, 110, 0.0)',
-      pointBorder: '#f7f3ec',
-      tick: '#6b5d4d',
-      grid: 'rgba(154, 107, 47, 0.22)',
-      tooltipBg: '#3d3429',
-      tooltipText: '#f7f3ec'
-    };
-  }
+    } : {
+      barBg: 'rgba(29, 78, 216, 0.72)',
+      barBorder: '#1d4ed8',
+      tick: '#475569',
+      grid: 'rgba(15, 23, 42, 0.10)',
+      tooltipBg: '#0f172a',
+      tooltipText: '#f8fafc'
+    },
+    soft: isMeal ? {
+      barBg: 'rgba(229, 181, 103, 0.72)',
+      barBorder: '#f3cf8d',
+      tick: '#b8a792',
+      grid: 'rgba(229, 181, 103, 0.16)',
+      tooltipBg: '#151210',
+      tooltipText: '#f2e8da'
+    } : {
+      barBg: 'rgba(52, 211, 153, 0.65)',
+      barBorder: '#6ee7b7',
+      tick: '#b8a792',
+      grid: 'rgba(229, 181, 103, 0.16)',
+      tooltipBg: '#151210',
+      tooltipText: '#f2e8da'
+    },
+    'soft-light': isMeal ? {
+      barBg: 'rgba(180, 83, 9, 0.72)',
+      barBorder: '#9a5b25',
+      tick: '#615547',
+      grid: 'rgba(120, 96, 68, 0.16)',
+      tooltipBg: '#2c251d',
+      tooltipText: '#f4efe6'
+    } : {
+      barBg: 'rgba(15, 118, 110, 0.72)',
+      barBorder: '#115e59',
+      tick: '#615547',
+      grid: 'rgba(120, 96, 68, 0.16)',
+      tooltipBg: '#2c251d',
+      tooltipText: '#f4efe6'
+    },
+    emerald: isMeal ? {
+      barBg: 'rgba(245, 158, 11, 0.72)',
+      barBorder: '#fbbf24',
+      tick: '#96b5ac',
+      grid: 'rgba(52, 211, 153, 0.16)',
+      tooltipBg: '#091110',
+      tooltipText: '#ecf7f3'
+    } : {
+      barBg: 'rgba(52, 211, 153, 0.75)',
+      barBorder: '#6ee7b7',
+      tick: '#96b5ac',
+      grid: 'rgba(52, 211, 153, 0.16)',
+      tooltipBg: '#091110',
+      tooltipText: '#ecf7f3'
+    },
+    sage: isMeal ? {
+      barBg: 'rgba(217, 119, 6, 0.72)',
+      barBorder: '#b45309',
+      tick: '#425d56',
+      grid: 'rgba(15, 118, 110, 0.14)',
+      tooltipBg: '#132420',
+      tooltipText: '#edf3f0'
+    } : {
+      barBg: 'rgba(15, 118, 110, 0.76)',
+      barBorder: '#115e59',
+      tick: '#425d56',
+      grid: 'rgba(15, 118, 110, 0.14)',
+      tooltipBg: '#132420',
+      tooltipText: '#edf3f0'
+    },
+    dark: isMeal ? {
+      barBg: 'rgba(245, 158, 11, 0.74)',
+      barBorder: '#fbbf24',
+      tick: '#9aa7bc',
+      grid: 'rgba(148, 163, 184, 0.18)',
+      tooltipBg: '#0b0e14',
+      tooltipText: '#eef2f7'
+    } : {
+      barBg: 'rgba(110, 168, 254, 0.74)',
+      barBorder: '#93c5fd',
+      tick: '#9aa7bc',
+      grid: 'rgba(148, 163, 184, 0.18)',
+      tooltipBg: '#0b0e14',
+      tooltipText: '#eef2f7'
+    }
+  };
+  return palettes[theme] || palettes.dark;
+}
+
+function getSuppleChartBucketIndex(item) {
+  const timeStr = intakeTimeOf(item);
+  if (!timeStr) return -1;
+  const hh = parseInt(timeStr.slice(0, 2), 10);
+  if (!Number.isFinite(hh) || hh < 0 || hh > 23) return -1;
+  return Math.min(SUPPLE_CHART_TIME_BUCKETS.length - 1, Math.max(0, Math.floor(hh / 3)));
+}
+
+function buildSuppleTimeChartData(mode, periodDays) {
+  const todayStr = getSuppleTodayStr(0);
+  const startStr = getSuppleTodayStr(-(Math.max(1, periodDays) - 1));
+  const counts = SUPPLE_CHART_TIME_BUCKETS.map(() => 0);
+  const mealBreakdowns = SUPPLE_CHART_TIME_BUCKETS.map(() => ({}));
+  const suppleSessions = SUPPLE_CHART_TIME_BUCKETS.map(() => new Set());
+
+  const list = mode === 'supple' ? suppleIntakes : suppleMeals;
+  (Array.isArray(list) ? list : []).forEach((item) => {
+    if (!item || !item.date || item.date < startStr || item.date > todayStr) return;
+    const idx = getSuppleChartBucketIndex(item);
+    if (idx < 0) return;
+    counts[idx] += 1;
+    if (mode === 'meal') {
+      const tName = item.mealType || '食事';
+      mealBreakdowns[idx][tName] = (mealBreakdowns[idx][tName] || 0) + 1;
+    } else {
+      const t = intakeTimeOf(item) || '--:--';
+      suppleSessions[idx].add(item.date + '|' + t);
+    }
+  });
+
   return {
-    line: '#10b981',
-    fillTop: 'rgba(16, 185, 129, 0.45)',
-    fillBottom: 'rgba(16, 185, 129, 0.0)',
-    pointBorder: '#0b1021',
-    tick: '#64748b',
-    grid: 'rgba(51, 65, 85, 0.25)',
-    tooltipBg: '#02040a',
-    tooltipText: '#f8fafc'
+    labels: SUPPLE_CHART_TIME_BUCKETS.map((b) => b.label),
+    counts,
+    mealBreakdowns,
+    suppleSessionCounts: suppleSessions.map((s) => s.size)
   };
 }
 
@@ -661,46 +967,31 @@ function renderSuppleChart() {
     }
     return;
   }
+  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
   const ctx = canvas.getContext('2d');
-  const palette = getSuppleChartPalette();
-  const dates = [];
-  const counts = [];
-
-  for (let i = suppleChartPeriod - 1; i >= 0; i--) {
-    const dateStr = getSuppleTodayStr(-i);
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const label = suppleChartPeriod === 7
-      ? (d.getMonth() + 1) + '/' + d.getDate() + ' (' + ['日', '月', '火', '水', '木', '金', '土'][d.getDay()] + ')'
-      : (d.getMonth() + 1) + '/' + d.getDate();
-    dates.push(label);
-    counts.push(suppleIntakes.filter(item => item.date === dateStr).length);
-  }
+  const palette = getSuppleChartPalette(mode);
+  const chartData = buildSuppleTimeChartData(mode, suppleChartPeriod);
 
   if (suppleChartInstance) {
     suppleChartInstance.destroy();
   }
-
-  const gradient = ctx.createLinearGradient(0, 0, 0, 180);
-  gradient.addColorStop(0, palette.fillTop);
-  gradient.addColorStop(1, palette.fillBottom);
+  if (typeof Chart.getChart === 'function') {
+    const existing = Chart.getChart(canvas);
+    if (existing && existing !== suppleChartInstance) existing.destroy();
+  }
 
   suppleChartInstance = new Chart(ctx, {
-    type: 'line',
+    type: 'bar',
     data: {
-      labels: dates,
+      labels: chartData.labels,
       datasets: [{
-        label: '摂取回数',
-        data: counts,
-        fill: true,
-        backgroundColor: gradient,
-        borderColor: palette.line,
-        borderWidth: 2.5,
-        pointBackgroundColor: palette.line,
-        pointBorderColor: palette.pointBorder,
-        pointBorderWidth: 2,
-        pointRadius: suppleChartPeriod === 7 ? 4.5 : 3,
-        tension: 0.35
+        label: mode === 'meal' ? '食事回数' : 'サプリ摂取数',
+        data: chartData.counts,
+        backgroundColor: palette.barBg,
+        borderColor: palette.barBorder,
+        borderWidth: 1.5,
+        borderRadius: 6,
+        maxBarThickness: 36
       }]
     },
     options: {
@@ -718,19 +1009,33 @@ function renderSuppleChart() {
           cornerRadius: 10,
           displayColors: false,
           callbacks: {
-            label: (c) => '摂取回数: ' + c.raw + ' 回'
+            title: (items) => {
+              const idx = items && items[0] ? items[0].dataIndex : 0;
+              const b = SUPPLE_CHART_TIME_BUCKETS[idx];
+              return b ? (b.label + '（' + b.rangeLabel + '）') : '';
+            },
+            label: (c) => {
+              const idx = c.dataIndex;
+              if (mode === 'meal') {
+                const parts = Object.entries(chartData.mealBreakdowns[idx] || {})
+                  .map(([k, v]) => k + ' ' + v);
+                return '食事: ' + c.raw + ' 回' + (parts.length ? '（' + parts.join('・') + '）' : '');
+              }
+              const sessions = chartData.suppleSessionCounts[idx] || 0;
+              return 'サプリ: ' + c.raw + ' 件' + (sessions ? '（' + sessions + ' 回）' : '');
+            }
           }
         }
       },
       scales: {
         x: {
           grid: { display: false },
-          ticks: { font: { size: 9, weight: '600' }, color: palette.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: suppleChartPeriod === 7 ? 7 : 8 }
+          ticks: { font: { size: 9, weight: '600' }, color: palette.tick, maxRotation: 0, autoSkip: false }
         },
         y: {
           beginAtZero: true,
-          suggestedMax: 4,
-          ticks: { stepSize: 1, font: { size: 9 }, color: palette.tick },
+          suggestedMax: 3,
+          ticks: { stepSize: 1, precision: 0, font: { size: 9 }, color: palette.tick },
           grid: { color: palette.grid, borderDash: [3, 3] }
         }
       }
@@ -998,11 +1303,12 @@ function pruneSuppleHistorySelection() {
 }
 
 function syncSuppleHistorySelectionBar() {
+  syncSuppleFabMainState();
   const bar = document.getElementById('supple-history-select-bar');
   const summary = document.getElementById('supple-history-select-summary');
   if (!bar) return;
   const count = suppleHistorySelectedIds.size;
-  bar.classList.toggle('hidden', count === 0);
+  bar.classList.toggle('hidden', count === 0 || suppleHistoryFilter === 'meal');
   if (!summary) return;
   if (count === 0) {
     summary.textContent = '0件選択中';
@@ -1200,49 +1506,128 @@ function submitSuppleIntakeConfirm() {
   setSuppleSyncStatus('✓ ' + picks.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
 }
 
-// 摂取履歴の描画（日付 → 時間別セッション）
+function syncSuppleHistoryFilterControls() {
+  const filter = (suppleHistoryFilter === 'meal' || suppleHistoryFilter === 'supple') ? suppleHistoryFilter : 'all';
+  const filters = [
+    { id: 'all', el: 'supple-history-filter-all', on: 'supple-seg-btn is-active-all px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-100 shadow-xs transition-all' },
+    { id: 'meal', el: 'supple-history-filter-meal', on: 'supple-seg-btn is-active-meal px-2.5 py-1 rounded-lg bg-amber-600/85 text-white shadow-xs transition-all' },
+    { id: 'supple', el: 'supple-history-filter-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-xs transition-all' }
+  ];
+  filters.forEach((f) => {
+    const btn = document.getElementById(f.el);
+    if (!btn) return;
+    const isActive = f.id === filter;
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    btn.className = isActive
+      ? f.on
+      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
+  });
+  const hintEl = document.getElementById('supple-history-select-hint');
+  if (hintEl) hintEl.classList.toggle('hidden', filter === 'meal');
+}
+
+function setSuppleHistoryFilter(filter) {
+  suppleHistoryFilter = (filter === 'meal' || filter === 'supple') ? filter : 'all';
+  syncSuppleHistoryFilterControls();
+  renderSuppleSummary();
+  renderSuppleHistory();
+}
+
+function buildSuppleMealHistoryCard(meal) {
+  const tMeta = MEAL_TYPES.find((t) => t.name === meal.mealType) || MEAL_TYPES[1];
+  const timeLabel = formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--';
+  const card = document.createElement('div');
+  card.dataset.mealId = String(meal.id || '');
+  card.className = 'rounded-xl border border-amber-800/50 bg-amber-950/15 overflow-hidden transition-colors';
+
+  const photoHtml = meal.photo
+    ? `<button type="button" onclick="openSuppleMealPhotoPreview('${escapeHtml(meal.id)}', event)" class="shrink-0 rounded-xl overflow-hidden border border-amber-700/50 bg-black/40 w-12 h-12 active:scale-95 transition" title="写真を拡大表示">
+         <img src="${escapeHtml(meal.photo)}" alt="食事写真" class="w-full h-full object-cover" />
+       </button>`
+    : '';
+
+  card.innerHTML = `
+    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-amber-900/40 bg-amber-950/25">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="shrink-0 inline-flex items-center justify-center min-w-[3.2rem] px-1.5 py-0.5 rounded-lg bg-amber-900/70 border border-amber-600/40 text-[12px] font-extrabold text-amber-100 tabular-nums">${escapeHtml(timeLabel)}</span>
+        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${tMeta.badge} shrink-0">${tMeta.emoji} ${escapeHtml(meal.mealType || '食事')}</span>
+      </div>
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button type="button" onclick="openMealEditModal('${escapeHtml(meal.id)}', event)" class="p-1 rounded-lg text-slate-400 hover:text-amber-200 hover:bg-slate-800 text-xs transition" title="この食事記録を編集">✎</button>
+        <button type="button" onclick="deleteMealRecord('${escapeHtml(meal.id)}', event)" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 text-xs transition" title="この食事記録を削除">✕</button>
+      </div>
+    </div>
+    <div class="flex items-start gap-2.5 px-3 py-2.5">
+      ${photoHtml}
+      <div class="min-w-0 flex-1 space-y-0.5">
+        <p class="text-xs font-bold text-amber-50 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(meal.content)}</p>
+        ${meal.note ? `<p class="text-[10px] text-amber-200/70 font-medium break-words">${escapeHtml(meal.note)}</p>` : ''}
+      </div>
+    </div>
+  `;
+  return card;
+}
+
+// 記録履歴の描画（日付 → 時間順で食事カード・サプリセッションを統合表示）
 function renderSuppleHistory() {
   const container = document.getElementById('supple-history-container');
   pruneSuppleHistorySelection();
+  syncSuppleHistoryFilterControls();
   if (!container) {
     syncSuppleHistorySelectionBar();
     return;
   }
   container.innerHTML = '';
 
-  if (suppleIntakes.length === 0) {
-    suppleHistorySelectedIds.clear();
+  const showMeals = suppleHistoryFilter === 'all' || suppleHistoryFilter === 'meal';
+  const showSupples = suppleHistoryFilter === 'all' || suppleHistoryFilter === 'supple';
+  const visibleMeals = showMeals ? suppleMeals.filter((m) => m && m.date) : [];
+  const visibleIntakes = showSupples ? suppleIntakes.filter((i) => i && i.date) : [];
+
+  if (!visibleMeals.length && !visibleIntakes.length) {
+    if (!showSupples) suppleHistorySelectedIds.clear();
     syncSuppleHistorySelectionBar();
+    const emptyTitle = suppleHistoryFilter === 'meal'
+      ? 'まだ食事記録がありません'
+      : (suppleHistoryFilter === 'supple' ? 'まだ摂取記録がありません' : 'まだ記録がありません');
     container.innerHTML = `
-      <div class="bg-[#0b1021]/60 rounded-3xl p-6 text-center border border-cyan-900/30">
-        <p class="text-xs font-bold text-slate-300">まだ摂取記録がありません</p>
-        <p class="text-[11px] text-slate-500 mt-1">右下の「＋」ボタンから今日のサプリを記録しましょう</p>
+      <div class="bg-[#0b1021]/60 rounded-3xl p-6 text-center border border-cyan-900/30 space-y-3">
+        <div>
+          <p class="text-xs font-bold text-slate-300">${emptyTitle}</p>
+          <p class="text-[11px] text-slate-500 mt-1">右下の「＋」ボタンまたは下のボタンから記録できます</p>
+        </div>
+        <div class="flex items-center justify-center gap-2">
+          ${showMeals ? '<button type="button" onclick="openMealModal()" class="px-3 py-1.5 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-extrabold transition">🍽️ 食事を記録</button>' : ''}
+          ${showSupples ? '<button type="button" onclick="openSuppleIntakeModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition">💊 サプリを記録</button>' : ''}
+        </div>
       </div>
     `;
     return;
   }
 
-  const grouped = {};
-  const sorted = [...suppleIntakes].sort((a, b) => {
-    const ka = suppleIntakeSortKey(a);
-    const kb = suppleIntakeSortKey(b);
-    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  const datesMap = {};
+  visibleMeals.forEach((m) => {
+    if (!datesMap[m.date]) datesMap[m.date] = { meals: [], intakes: [] };
+    datesMap[m.date].meals.push(m);
   });
-  sorted.forEach(item => {
-    if (!grouped[item.date]) grouped[item.date] = [];
-    grouped[item.date].push(item);
+  visibleIntakes.forEach((it) => {
+    if (!datesMap[it.date]) datesMap[it.date] = { meals: [], intakes: [] };
+    datesMap[it.date].intakes.push(it);
   });
 
+  const sortedDates = Object.keys(datesMap).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
   const todayStr = getSuppleTodayStr(0);
   const yesterdayStr = getSuppleTodayStr(-1);
+  const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
 
-  Object.keys(grouped).forEach(dateStr => {
-    const items = grouped[dateStr];
+  sortedDates.forEach((dateStr) => {
+    const dayBucket = datesMap[dateStr];
     const dateObj = new Date(dateStr + 'T00:00:00');
-    const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
-    const dayOfWeek = dayNames[dateObj.getDay()];
+    const dayOfWeek = Number.isNaN(dateObj.getTime()) ? '' : dayNames[dateObj.getDay()];
+    const dateLabel = Number.isNaN(dateObj.getTime())
+      ? dateStr
+      : ((dateObj.getMonth() + 1) + '月' + dateObj.getDate() + '日 (' + dayOfWeek + ')');
 
-    let dateLabel = (dateObj.getMonth() + 1) + '月' + dateObj.getDate() + '日 (' + dayOfWeek + ')';
     let badgeHtml = '';
     if (dateStr === todayStr) {
       badgeHtml = '<span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded-sm bg-emerald-500 text-white">今日</span>';
@@ -1252,7 +1637,12 @@ function renderSuppleHistory() {
 
     const byTime = {};
     const timeOrder = [];
-    items.forEach((item) => {
+    const sortedIntakes = [...dayBucket.intakes].sort((a, b) => {
+      const ka = suppleIntakeSortKey(a);
+      const kb = suppleIntakeSortKey(b);
+      return ka < kb ? 1 : ka > kb ? -1 : 0;
+    });
+    sortedIntakes.forEach((item) => {
       const t = formatSuppleTimeLabel(intakeTimeOf(item)) || '--:--';
       if (!byTime[t]) {
         byTime[t] = [];
@@ -1261,15 +1651,19 @@ function renderSuppleHistory() {
       byTime[t].push(item);
     });
 
+    const summaryParts = [];
+    if (dayBucket.meals.length) summaryParts.push('食事 ' + dayBucket.meals.length + '回');
+    if (dayBucket.intakes.length) summaryParts.push('サプリ ' + timeOrder.length + '回・' + dayBucket.intakes.length + '種');
+
     const dateGroupEl = document.createElement('div');
     dateGroupEl.className = 'bg-[#0b1021]/80 rounded-2xl p-3 sm:p-4 border border-cyan-900/40 space-y-2.5';
     dateGroupEl.innerHTML = `
       <div class="flex items-center justify-between pb-1.5 border-b border-cyan-950">
         <div class="flex items-center gap-2">
-          <span class="font-extrabold text-cyan-50 text-xs sm:text-sm">${dateLabel}</span>
+          <span class="font-extrabold text-cyan-50 text-xs sm:text-sm">${escapeHtml(dateLabel)}</span>
           ${badgeHtml}
         </div>
-        <span class="text-[10px] font-semibold text-slate-400">${timeOrder.length} 回・${items.length} 種</span>
+        <span class="text-[10px] font-semibold text-slate-400">${escapeHtml(summaryParts.join(' / '))}</span>
       </div>
       <div class="space-y-2.5 pt-0.5" data-supple-time-sessions="1"></div>
     `;
@@ -1277,8 +1671,39 @@ function renderSuppleHistory() {
     container.appendChild(dateGroupEl);
     const sessionsContainer = dateGroupEl.querySelector('[data-supple-time-sessions]');
 
+    const timelineBlocks = [];
+    dayBucket.meals.forEach((meal) => {
+      const t = formatSuppleTimeLabel(intakeTimeOf(meal)) || '00:00';
+      timelineBlocks.push({
+        kind: 'meal',
+        sortKey: t + '|1|' + String(meal.createdAt || ''),
+        meal
+      });
+    });
     timeOrder.forEach((timeLabel) => {
       const sessionItems = byTime[timeLabel];
+      const latestCreated = sessionItems.reduce((mx, it) => {
+        const c = String((it && it.createdAt) || '');
+        return c > mx ? c : mx;
+      }, '');
+      const t = timeLabel === '--:--' ? '00:00' : timeLabel;
+      timelineBlocks.push({
+        kind: 'supple',
+        sortKey: t + '|0|' + latestCreated,
+        timeLabel,
+        sessionItems
+      });
+    });
+
+    timelineBlocks.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
+
+    timelineBlocks.forEach((block) => {
+      if (block.kind === 'meal') {
+        sessionsContainer.appendChild(buildSuppleMealHistoryCard(block.meal));
+        return;
+      }
+      const timeLabel = block.timeLabel;
+      const sessionItems = block.sessionItems;
       const timingSet = [];
       sessionItems.forEach((it) => {
         const tm = String(it.timing || '').trim();
@@ -1361,13 +1786,14 @@ function renderSuppleHistory() {
 }
 
 function getSupplePhotoThumbHtml(photoRef, size = 26) {
-  if (!photoRef) {
+  const ref = typeof photoRef === 'string' ? photoRef : '';
+  if (!ref) {
     return '<div class="rounded-lg bg-slate-800 flex items-center justify-center text-xs" style="width:' + size + 'px;height:' + size + 'px;">💊</div>';
   }
-  if (photoRef.startsWith('data:image') || photoRef.startsWith('http://') || photoRef.startsWith('https://')) {
-    return '<img src="' + escapeHtml(photoRef) + '" class="rounded-lg object-cover border border-cyan-800 shrink-0" style="width:' + size + 'px;height:' + size + 'px;" />';
+  if (ref.startsWith('data:image') || ref.startsWith('http://') || ref.startsWith('https://')) {
+    return '<img src="' + escapeHtml(ref) + '" class="rounded-lg object-cover border border-cyan-800 shrink-0" style="width:' + size + 'px;height:' + size + 'px;" />';
   }
-  const preset = SUPPLE_PRESET_ICONS.find(p => p.id === photoRef) || SUPPLE_PRESET_ICONS[1];
+  const preset = SUPPLE_PRESET_ICONS.find(p => p.id === ref) || SUPPLE_PRESET_ICONS[1];
   return '<div class="rounded-lg flex items-center justify-center shrink-0 text-xs border border-white/10" style="width:' + size + 'px;height:' + size + 'px;background-color:' + preset.bg + ';color:' + preset.color + ';">' + preset.emoji + '</div>';
 }
 
@@ -1400,6 +1826,7 @@ function setSuppleSubmitLabel(label) {
 }
 
 function openSuppleIntakeModal(opts = {}) {
+  closeSuppleFabMenu();
   document.getElementById('supple-edit-intake-id').value = '';
   document.getElementById('supple-modal-title').textContent = '摂取したサプリの記録';
   document.getElementById('supple-modal-subtitle').textContent = '日時とサプリを選んで登録します';
@@ -1472,6 +1899,7 @@ function openSuppleEditModal(intakeId, ev) {
 function closeSuppleAllModals() {
   closeSuppleFabMenu();
   closeSuppleIntakeModal();
+  closeMealModal();
   closeSuppleMasterModal();
   closeSupplementBarcodeScanner();
   closeSuppleStockModal();
@@ -1479,6 +1907,7 @@ function closeSuppleAllModals() {
   closeSuppleIntakeConfirmModal();
   [
     'modal-supple-intake',
+    'modal-supple-meal',
     'modal-supple-master',
     'modal-supple-scanner',
     'modal-supple-stock',
@@ -1523,6 +1952,198 @@ function sanitizeSupplePicks(picks) {
 
 function currentSuppleIntakePicks() {
   return sanitizeSupplePicks(suppleIntakePicks);
+}
+
+function submitSuppleIntake() {
+  const editId = document.getElementById('supple-edit-intake-id').value;
+  const date = document.getElementById('supple-input-date').value;
+  const timeEl = document.getElementById('supple-input-time');
+  const time = normalizeSuppleTime(timeEl && timeEl.value) || getSuppleNowTimeStr();
+  const timing = document.getElementById('supple-input-timing').value;
+  const note = document.getElementById('supple-input-note').value.trim();
+  const picks = currentSuppleIntakePicks();
+
+  if (!date || !picks.length) {
+    alert('日付と、1つ以上のサプリを選択してください');
+    return;
+  }
+
+  let stockUpdated = false;
+  if (editId) {
+    const idx = suppleIntakes.findIndex(i => i.id === editId);
+    const first = picks[0];
+    if (idx !== -1) {
+      const oldItem = suppleIntakes[idx];
+      if (adjustSuppleStock(oldItem.suppleId, intakeQtyOf(oldItem))) stockUpdated = true;
+      suppleIntakes[idx].date = date;
+      suppleIntakes[idx].time = time;
+      suppleIntakes[idx].suppleId = first.id;
+      suppleIntakes[idx].qty = first.qty;
+      suppleIntakes[idx].timing = timing;
+      suppleIntakes[idx].note = note;
+      suppleIntakes[idx].updatedAt = new Date().toISOString();
+      if (adjustSuppleStock(first.id, -first.qty)) stockUpdated = true;
+    }
+    const now = Date.now();
+    picks.slice(1).forEach((p, i) => {
+      suppleIntakes.push({
+        id: 'intake_' + now + '_' + i,
+        date: date,
+        time: time,
+        suppleId: p.id,
+        qty: p.qty,
+        timing: timing,
+        note: note,
+        createdAt: new Date().toISOString()
+      });
+      if (adjustSuppleStock(p.id, -p.qty)) stockUpdated = true;
+    });
+  } else {
+    const now = Date.now();
+    picks.forEach((p, i) => {
+      suppleIntakes.push({
+        id: 'intake_' + now + '_' + i,
+        date: date,
+        time: time,
+        suppleId: p.id,
+        qty: p.qty,
+        timing: timing,
+        note: note,
+        createdAt: new Date().toISOString()
+      });
+      if (adjustSuppleStock(p.id, -p.qty)) stockUpdated = true;
+    });
+  }
+
+  if (stockUpdated) saveSuppleMasters(suppleMasters, { queueCloud: false });
+  saveSuppleIntakes(suppleIntakes);
+  closeSuppleIntakeModal();
+  renderSuppleAll();
+}
+
+function syncSupplePickScrollHint(menu) {
+  if (!menu) return;
+  const wrap = menu.closest('.supple-pick-scroll-wrap')
+    || document.querySelector('[data-supple-pick-wrap="' + menu.id + '"]');
+  if (!wrap) return;
+  const update = () => {
+    const maxScroll = Math.max(0, menu.scrollHeight - menu.clientHeight);
+    const canDown = maxScroll > 4 && menu.scrollTop < maxScroll - 4;
+    const canUp = maxScroll > 4 && menu.scrollTop > 4;
+    wrap.classList.toggle('can-scroll-down', canDown);
+    wrap.classList.toggle('can-scroll-up', canUp);
+    const hint = wrap.querySelector('.supple-pick-scroll-hint');
+    if (hint) {
+      const rest = Math.max(0, suppleMasters.length - Math.max(1, Math.floor(menu.clientHeight / 44)));
+      hint.textContent = canDown
+        ? ('↓ スクロールで他のサプリも表示' + (suppleMasters.length > 4 ? '（全' + suppleMasters.length + '種）' : ''))
+        : '';
+      if (!canDown && rest <= 0) hint.textContent = '';
+    }
+  };
+  if (!menu._suppleScrollHintBound) {
+    menu._suppleScrollHintBound = true;
+    menu.addEventListener('scroll', update, { passive: true });
+  }
+  requestAnimationFrame(update);
+}
+
+function renderSuppleMultiPicker({ menuId, summaryId, picks, toggleFn, qtyFn }) {
+  const menu = document.getElementById(menuId);
+  const summary = document.getElementById(summaryId);
+  if (!menu) return;
+
+  const countEl = menuId === 'supple-pick-list'
+    ? document.getElementById('supple-pick-count')
+    : null;
+  if (countEl) {
+    countEl.textContent = suppleMasters.length ? ('（全' + suppleMasters.length + '種）') : '';
+  }
+
+  if (!suppleMasters.length) {
+    menu.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">登録されたサプリはまだありません</div>';
+    if (summary) summary.textContent = '';
+    syncSupplePickScrollHint(menu);
+    return;
+  }
+
+  menu.innerHTML = suppleMasters.map((s) => {
+    const pick = picks.find((p) => p.id === s.id);
+    const on = !!pick;
+    const qty = pick ? pick.qty : 1;
+    const thumb = getSupplePhotoThumbHtml(s.photo, 28);
+    const cat = SUPPLE_CATEGORIES.find(c => c.name === s.category) || SUPPLE_CATEGORIES[5];
+    const hasStock = typeof s.stock === 'number' && Number.isFinite(s.stock);
+    return `
+      <div class="flex items-center gap-1.5 px-2 py-2 rounded-xl ${on ? 'bg-emerald-950/40 border border-emerald-600/40' : 'hover:bg-slate-800/70 border border-transparent'}">
+        <button type="button" onclick="${toggleFn}('${escapeHtml(s.id)}')" class="flex-1 min-w-0 flex items-center gap-2 text-left">
+          <span class="w-4 h-4 rounded border ${on ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-500 text-transparent'} flex items-center justify-center text-[10px] font-black shrink-0">${on ? '✓' : ''}</span>
+          ${thumb}
+          <span class="min-w-0">
+            <span class="block text-xs font-bold text-slate-100 truncate">${escapeHtml(s.name)}</span>
+            <span class="inline-flex items-center gap-1">
+              <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color}">${escapeHtml(s.category)}</span>
+              ${hasStock ? `<span class="text-[9px] font-bold text-cyan-300/80">残${s.stock}</span>` : ''}
+            </span>
+          </span>
+        </button>
+        <div class="flex items-center gap-1 shrink-0 ${on ? '' : 'opacity-40 pointer-events-none'}">
+          <button type="button" onclick="${qtyFn}('${escapeHtml(s.id)}', -1, event)" class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を減らす">−</button>
+          <span class="w-6 text-center text-xs font-black text-cyan-100">${qty}</span>
+          <button type="button" onclick="${qtyFn}('${escapeHtml(s.id)}', 1, event)" class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-sm font-black" aria-label="個数を増やす">＋</button>
+        </div>
+        <button type="button" onclick="event.stopPropagation(); openSuppleMasterModal('${escapeHtml(s.id)}')" class="w-7 h-7 rounded-lg text-cyan-300 hover:bg-slate-800 text-xs shrink-0" title="このサプリを編集" aria-label="このサプリを編集">✎</button>
+        <button type="button" onclick="deleteSuppleMasterFromPicker('${escapeHtml(s.id)}', event)" class="w-7 h-7 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/50 text-xs shrink-0" title="このサプリを削除" aria-label="このサプリを削除">🗑</button>
+      </div>
+    `;
+  }).join('');
+
+  if (summary) {
+    if (!picks.length) {
+      summary.textContent = 'サプリをタップして選び、個数を指定できます'
+        + (suppleMasters.length > 4 ? '（一覧はスクロール可）' : '');
+    } else {
+      const total = picks.reduce((sum, p) => sum + p.qty, 0);
+      summary.textContent = picks.length + '種を選択（合計 ' + total + '個）';
+    }
+  }
+  syncSupplePickScrollHint(menu);
+}
+
+function toggleSupplePickInList(picks, suppleId) {
+  const idx = picks.findIndex((p) => p.id === suppleId);
+  if (idx >= 0) picks.splice(idx, 1);
+  else picks.push({ id: suppleId, qty: 1 });
+}
+
+function changeSuppleQtyInList(picks, suppleId, delta, ev) {
+  if (ev) ev.stopPropagation();
+  const pick = picks.find((p) => p.id === suppleId);
+  if (!pick) return;
+  pick.qty = Math.max(1, Math.min(99, (parseInt(pick.qty, 10) || 1) + delta));
+}
+
+function renderSuppleDropdownList() {
+  suppleIntakePicks = currentSuppleIntakePicks();
+  const idInput = document.getElementById('supple-selected-id');
+  if (idInput) idInput.value = suppleIntakePicks.length ? suppleIntakePicks[0].id : '';
+  renderSuppleMultiPicker({
+    menuId: 'supple-pick-list',
+    summaryId: 'supple-pick-summary',
+    picks: suppleIntakePicks,
+    toggleFn: 'toggleSuppleIntakePick',
+    qtyFn: 'changeSuppleIntakeQty'
+  });
+}
+
+function toggleSuppleIntakePick(suppleId) {
+  toggleSupplePickInList(suppleIntakePicks, suppleId);
+  renderSuppleDropdownList();
+}
+
+function changeSuppleIntakeQty(suppleId, delta, ev) {
+  changeSuppleQtyInList(suppleIntakePicks, suppleId, delta, ev);
+  renderSuppleDropdownList();
 }
 
 function deleteSuppleMasterFromPicker(suppleId, ev) {
@@ -2467,6 +3088,395 @@ async function pasteSuppleImageFromClipboard() {
         ev.preventDefault();
         const file = item.getAsFile();
         if (file) loadSuppleImageBlob(file);
+        return;
+      }
+    }
+  });
+})();
+
+// ==========================================
+// 食事記録モーダル & 写真処理
+// ==========================================
+const MEAL_MAX_IMAGE_DIM = 640;
+const MEAL_MAX_B64_LENGTH = 65000;
+var mealRecentPresetItems = [];
+
+function initMealTypeSelector() {
+  const c = document.getElementById('meal-type-container');
+  if (!c) return;
+  c.innerHTML = '';
+  MEAL_TYPES.forEach((t) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.mealType = t.name;
+    btn.className = 'meal-type-btn py-2 px-1 rounded-xl text-[11px] font-extrabold border transition-all text-center flex flex-col items-center justify-center gap-0.5 bg-black/30 text-slate-400 border-amber-900/40 hover:bg-slate-800';
+    btn.innerHTML = '<span class="text-sm leading-none">' + t.emoji + '</span><span>' + escapeHtml(t.name) + '</span>';
+    btn.onclick = () => selectMealType(t.name, true);
+    c.appendChild(btn);
+  });
+}
+
+function selectMealType(typeName, isManual = false) {
+  if (isManual) mealTypeManuallyPicked = true;
+  const hit = MEAL_TYPES.find((t) => t.name === typeName) || MEAL_TYPES[1];
+  const hidden = document.getElementById('meal-input-type');
+  if (hidden) hidden.value = hit.name;
+  document.querySelectorAll('.meal-type-btn').forEach((btn) => {
+    const active = btn.dataset.mealType === hit.name;
+    btn.className = active
+      ? 'meal-type-btn py-2 px-1 rounded-xl text-[11px] font-extrabold border transition-all text-center flex flex-col items-center justify-center gap-0.5 bg-amber-600/85 text-white border-amber-400 shadow-sm'
+      : 'meal-type-btn py-2 px-1 rounded-xl text-[11px] font-extrabold border transition-all text-center flex flex-col items-center justify-center gap-0.5 bg-black/30 text-slate-400 border-amber-900/40 hover:bg-slate-800';
+  });
+}
+
+function onMealTimeInputChange() {
+  if (mealTypeManuallyPicked) return;
+  const timeEl = document.getElementById('meal-input-time');
+  const norm = normalizeSuppleTime(timeEl && timeEl.value);
+  if (!norm) return;
+  const hh = parseInt(norm.slice(0, 2), 10);
+  if (Number.isFinite(hh)) {
+    selectMealType(guessMealTypeByHour(hh), false);
+  }
+}
+
+function renderMealRecentChips() {
+  const wrap = document.getElementById('meal-recent-wrap');
+  const chips = document.getElementById('meal-recent-chips');
+  if (!wrap || !chips) return;
+  const sorted = [...suppleMeals].sort((a, b) => {
+    const ka = suppleIntakeSortKey(a);
+    const kb = suppleIntakeSortKey(b);
+    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  });
+  const seen = new Set();
+  mealRecentPresetItems = [];
+  for (const m of sorted) {
+    const text = String((m && m.content) || '').trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    mealRecentPresetItems.push({ content: text, mealType: m.mealType || '' });
+    if (mealRecentPresetItems.length >= 6) break;
+  }
+  if (!mealRecentPresetItems.length) {
+    wrap.classList.add('hidden');
+    chips.innerHTML = '';
+    return;
+  }
+  wrap.classList.remove('hidden');
+  chips.innerHTML = mealRecentPresetItems.map((it, idx) => (
+    '<button type="button" onclick="applyRecentMealPreset(' + idx + ')"'
+    + ' class="px-2.5 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 text-amber-100 text-[10px] font-bold max-w-[12rem] truncate active:scale-95 transition">'
+    + escapeHtml(it.content)
+    + '</button>'
+  )).join('');
+}
+
+function applyRecentMealPreset(idx) {
+  const item = mealRecentPresetItems[idx];
+  const contentEl = document.getElementById('meal-input-content');
+  if (!item || !contentEl) return;
+  contentEl.value = item.content;
+  contentEl.focus();
+}
+
+function setMealPhotoStatus(msg, type = 'info') {
+  const el = document.getElementById('meal-photo-status');
+  if (!el) return;
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove('hidden', 'text-amber-300', 'text-emerald-300', 'text-rose-400');
+  if (type === 'success') el.classList.add('text-emerald-300');
+  else if (type === 'error') el.classList.add('text-rose-400');
+  else el.classList.add('text-amber-300');
+}
+
+function applyMealPhotoDataUrl(src, statusMsg = '') {
+  const hidden = document.getElementById('meal-photo-data');
+  const preview = document.getElementById('meal-photo-preview');
+  const placeholder = document.getElementById('meal-photo-placeholder');
+  const clearBtn = document.getElementById('meal-btn-clear-photo');
+  if (hidden) hidden.value = src || '';
+  if (preview) {
+    preview.src = src || '';
+    preview.classList.toggle('hidden', !src);
+  }
+  if (placeholder) placeholder.classList.toggle('hidden', !!src);
+  if (clearBtn) clearBtn.classList.toggle('hidden', !src);
+  setMealPhotoStatus(statusMsg, statusMsg ? 'success' : 'info');
+}
+
+function clearMealPhoto() {
+  const cam = document.getElementById('meal-photo-camera');
+  const gal = document.getElementById('meal-photo-gallery');
+  if (cam) cam.value = '';
+  if (gal) gal.value = '';
+  applyMealPhotoDataUrl('', '');
+}
+
+function resizeAndApplyMealImage(img) {
+  const origW = img.naturalWidth || img.width;
+  const origH = img.naturalHeight || img.height;
+  if (!origW || !origH) return false;
+  let maxDim = MEAL_MAX_IMAGE_DIM;
+  let quality = 0.82;
+  let b64 = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    let outW = origW;
+    let outH = origH;
+    if (origW >= origH && origW > maxDim) {
+      outW = maxDim;
+      outH = Math.max(1, Math.round((origH * maxDim) / origW));
+    } else if (origH > origW && origH > maxDim) {
+      outH = maxDim;
+      outW = Math.max(1, Math.round((origW * maxDim) / origH));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.drawImage(img, 0, 0, outW, outH);
+    b64 = canvas.toDataURL('image/jpeg', quality);
+    if (b64.length <= MEAL_MAX_B64_LENGTH) break;
+    if (quality > 0.5) quality = Math.max(0.45, quality - 0.15);
+    else maxDim = Math.max(240, Math.round(maxDim * 0.8));
+  }
+  applyMealPhotoDataUrl(b64, '写真を設定しました');
+  return true;
+}
+
+function loadMealImageBlob(blob) {
+  if (!blob) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    loadMealImageSrc(e.target.result, false);
+  };
+  reader.readAsDataURL(blob);
+}
+
+function loadMealImageSrc(src, allowUrlFallback = true) {
+  if (!src) return;
+  const img = new Image();
+  if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+  const isRemote = src.startsWith('http://') || src.startsWith('https://');
+  img.onload = function () {
+    try {
+      if (resizeAndApplyMealImage(img)) return;
+    } catch (_) { }
+    if (allowUrlFallback && isRemote) applyMealPhotoDataUrl(src, '写真を設定しました');
+    else setMealPhotoStatus('画像の変換に失敗しました', 'error');
+  };
+  img.onerror = function () {
+    if (allowUrlFallback && isRemote) applyMealPhotoDataUrl(src, '写真を設定しました');
+    else setMealPhotoStatus('画像の読み込みに失敗しました', 'error');
+  };
+  img.src = src;
+}
+
+function handleMealPhotoUpload(ev) {
+  const file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  loadMealImageBlob(file);
+}
+
+async function pasteMealImageFromClipboard() {
+  if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+    setMealPhotoStatus('このブラウザはボタン貼付に未対応です。Ctrl+V または画像選択をご利用ください。', 'info');
+    return;
+  }
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const imgType = item.types.find((t) => t.startsWith('image/'));
+      if (imgType) {
+        const blob = await item.getType(imgType);
+        loadMealImageBlob(blob);
+        return;
+      }
+    }
+    if (typeof navigator.clipboard.readText === 'function') {
+      const txt = (await navigator.clipboard.readText() || '').trim();
+      if (txt && (txt.startsWith('data:image/') || txt.startsWith('http://') || txt.startsWith('https://'))) {
+        loadMealImageSrc(txt, true);
+        return;
+      }
+    }
+    setMealPhotoStatus('クリップボードに画像が見つかりませんでした。', 'error');
+  } catch (_) {
+    setMealPhotoStatus('クリップボードの読み取りが許可されませんでした。', 'error');
+  }
+}
+
+function openSuppleMealPhotoPreview(mealId, ev) {
+  if (ev) ev.stopPropagation();
+  const meal = suppleMeals.find((m) => m.id === String(mealId || ''));
+  if (!meal || !meal.photo) return;
+  if (typeof openDumpImageModal === 'function') {
+    openDumpImageModal(meal.photo);
+  } else {
+    window.open(meal.photo, '_blank', 'noopener,noreferrer');
+  }
+}
+
+function openMealModal() {
+  closeSuppleFabMenu();
+  initMealTypeSelector();
+  mealTypeManuallyPicked = false;
+  const editEl = document.getElementById('meal-edit-id');
+  const titleEl = document.getElementById('meal-modal-title');
+  const subEl = document.getElementById('meal-modal-subtitle');
+  const submitBtn = document.getElementById('meal-btn-submit');
+  const delBtn = document.getElementById('meal-btn-delete-record');
+  const dateEl = document.getElementById('meal-input-date');
+  const timeEl = document.getElementById('meal-input-time');
+  const contentEl = document.getElementById('meal-input-content');
+  const noteEl = document.getElementById('meal-input-note');
+
+  if (editEl) editEl.value = '';
+  if (titleEl) titleEl.textContent = '食事の記録';
+  if (subEl) subEl.textContent = '日時・区分・食事内容を入力します';
+  if (submitBtn) submitBtn.textContent = '✓ 記録する';
+  if (delBtn) delBtn.classList.add('hidden');
+  if (dateEl) dateEl.value = getSuppleTodayStr(0);
+  if (timeEl) timeEl.value = getSuppleNowTimeStr();
+  if (contentEl) contentEl.value = '';
+  if (noteEl) noteEl.value = '';
+
+  selectMealType(guessMealTypeByHour(new Date().getHours()), false);
+  clearMealPhoto();
+  renderMealRecentChips();
+  showSuppleSheetModal('modal-supple-meal');
+}
+
+function openMealEditModal(mealId, ev) {
+  if (ev) ev.stopPropagation();
+  const meal = suppleMeals.find((m) => m.id === String(mealId || ''));
+  if (!meal) return;
+  initMealTypeSelector();
+  mealTypeManuallyPicked = true;
+
+  const editEl = document.getElementById('meal-edit-id');
+  const titleEl = document.getElementById('meal-modal-title');
+  const subEl = document.getElementById('meal-modal-subtitle');
+  const submitBtn = document.getElementById('meal-btn-submit');
+  const delBtn = document.getElementById('meal-btn-delete-record');
+  const dateEl = document.getElementById('meal-input-date');
+  const timeEl = document.getElementById('meal-input-time');
+  const contentEl = document.getElementById('meal-input-content');
+  const noteEl = document.getElementById('meal-input-note');
+
+  if (editEl) editEl.value = meal.id;
+  if (titleEl) titleEl.textContent = '食事記録の編集';
+  if (subEl) subEl.textContent = '日時・区分・内容・メモを変更できます';
+  if (submitBtn) submitBtn.textContent = '✓ 更新する';
+  if (delBtn) delBtn.classList.remove('hidden');
+  if (dateEl) dateEl.value = meal.date || getSuppleTodayStr(0);
+  if (timeEl) timeEl.value = intakeTimeOf(meal) || getSuppleNowTimeStr();
+  if (contentEl) contentEl.value = meal.content || '';
+  if (noteEl) noteEl.value = meal.note || '';
+
+  selectMealType(meal.mealType || '昼食', true);
+  clearMealPhoto();
+  if (meal.photo) applyMealPhotoDataUrl(meal.photo, '');
+  renderMealRecentChips();
+  showSuppleSheetModal('modal-supple-meal');
+}
+
+function closeMealModal() {
+  hideSuppleSheetModal('modal-supple-meal');
+}
+
+function submitMealRecord() {
+  const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
+  const date = (document.getElementById('meal-input-date')?.value || '').trim();
+  const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
+  const mealType = (document.getElementById('meal-input-type')?.value || '').trim() || '昼食';
+  const content = (document.getElementById('meal-input-content')?.value || '').trim();
+  const note = (document.getElementById('meal-input-note')?.value || '').trim();
+  const photo = (document.getElementById('meal-photo-data')?.value || '').trim();
+
+  if (!date || !content) {
+    alert('日付と食事内容を入力してください');
+    return;
+  }
+
+  let savedId = editId;
+  if (editId) {
+    const idx = suppleMeals.findIndex((m) => m.id === editId);
+    if (idx !== -1) {
+      suppleMeals[idx] = {
+        ...suppleMeals[idx],
+        date,
+        time,
+        mealType,
+        content,
+        note,
+        photo,
+        updatedAt: new Date().toISOString()
+      };
+    } else {
+      savedId = '';
+    }
+  }
+  if (!savedId) {
+    savedId = 'meal_' + Date.now();
+    suppleMeals.push({
+      id: savedId,
+      date,
+      time,
+      mealType,
+      content,
+      note,
+      photo,
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  saveSuppleMeals(suppleMeals);
+  if (photo && photo.startsWith('data:image/')) {
+    uploadMealPhotoToDrive(savedId, photo);
+  }
+  closeMealModal();
+  renderSuppleAll();
+  setSuppleSyncStatus('🍽️ ' + mealType + '（' + time + '）を記録しました', 'ok');
+}
+
+function deleteMealRecord(id, ev) {
+  if (ev) ev.stopPropagation();
+  const target = suppleMeals.find((m) => m.id === String(id || ''));
+  const label = target ? ('「' + target.content + '」の') : '';
+  if (!confirm(label + '食事記録を削除しますか？')) return false;
+  suppleMeals = suppleMeals.filter((m) => m.id !== String(id || ''));
+  saveSuppleMeals(suppleMeals);
+  renderSuppleAll();
+  return true;
+}
+
+function deleteCurrentEditingMeal() {
+  const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
+  if (!editId) return;
+  if (deleteMealRecord(editId)) {
+    closeMealModal();
+  }
+}
+
+(function initMealModalPasteShortcut() {
+  const modal = document.getElementById('modal-supple-meal');
+  if (!modal) return;
+  modal.addEventListener('paste', function (ev) {
+    const cd = ev.clipboardData || window.clipboardData;
+    if (!cd || !cd.items) return;
+    for (const item of cd.items) {
+      if (item.type && item.type.startsWith('image/')) {
+        ev.preventDefault();
+        const file = item.getAsFile();
+        if (file) loadMealImageBlob(file);
         return;
       }
     }

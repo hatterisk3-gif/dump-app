@@ -132,6 +132,83 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+async function handleSleepWebhook(request, url) {
+  let body = {};
+  if (request.method === "POST") {
+    try {
+      const rawText = await request.text();
+      if (rawText && rawText.trim()) {
+        const parsed = JSON.parse(rawText);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          body = parsed;
+        }
+      }
+    } catch (_) {
+      return jsonResponse({ ok: false, error: "bad_json" }, 400);
+    }
+  }
+
+  const pick = (key) => {
+    if (body[key] !== undefined && body[key] !== null && String(body[key]).trim() !== "") {
+      return String(body[key]).trim();
+    }
+    const q = url.searchParams.get(key);
+    return q !== null && String(q).trim() !== "" ? String(q).trim() : "";
+  };
+
+  let token = pick("token");
+  if (!token) {
+    const auth = String(request.headers.get("Authorization") || "");
+    const m = auth.match(/^Bearer\s+(.+)$/i);
+    if (m) token = m[1].trim();
+  }
+  const event = pick("event");
+  if (!token) {
+    return jsonResponse({ ok: false, error: "invalid_token" }, 401);
+  }
+  if (!event) {
+    return jsonResponse({ ok: false, error: "missing_event" }, 400);
+  }
+
+  const payload = {};
+  for (const k of ["at", "start", "startAt", "end", "endAt", "memo", "quality", "source"]) {
+    const v = pick(k);
+    if (v !== "") payload[k] = v;
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sleep_webhook_ingest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({
+        p_token: token,
+        p_event: event,
+        p_payload: payload
+      })
+    });
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "upstream_error" }, 502);
+  }
+
+  let data;
+  try {
+    data = await upstream.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "upstream_bad_json" }, 502);
+  }
+
+  if (!upstream.ok && (!data || typeof data.ok !== "boolean")) {
+    return jsonResponse({ ok: false, error: data?.message || "upstream_failed" }, upstream.status || 502);
+  }
+  const status = data && data.ok === true ? 200 : (Number(data?.status) || 400);
+  return jsonResponse(data || { ok: false, error: "empty" }, status);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -179,6 +256,10 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/fetch-image") {
       return fetchAllowedProductImage(url.searchParams.get("url") || "");
+    }
+
+    if ((request.method === "GET" || request.method === "POST") && url.pathname === "/sleep") {
+      return handleSleepWebhook(request, url);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

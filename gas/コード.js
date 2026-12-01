@@ -142,7 +142,13 @@ function dispatchAction(params) {
   } else if (action === 'syncAllGanttToCalendar') {
     return syncAllGanttToCalendar(params.tasks || []);
   } else if (action === 'lookupJanProduct') {
-    return lookupJanProduct(params.barcode || params.code || '');
+    return lookupJanProduct(params.barcode || params.code || '', {
+      includeImages: params.includeImages === true || params.includeImages === 'true' || params.includeImages === 1,
+      query: params.query || params.name || '',
+      debug: params.debug === true || params.debug === 'true'
+    });
+  } else if (action === 'fetchJanImage') {
+    return fetchJanImage(params.url || '');
   } else if (action === 'keepWarm') {
     return keepWarm();
   }
@@ -1395,19 +1401,160 @@ function findYahooProductName_(root) {
   return scan(root, 0, false);
 }
 
-function lookupJanProduct(barcode) {
-  const code = String(barcode || '').replace(/[^\dA-Za-z]/g, '').trim();
-  if (!code) return { success: false, name: '', source: '' };
+function isWeakJanName_(name, code) {
+  const s = String(name || '').replace(/\s+/g, '').trim();
+  if (!s || s.length < 2) return true;
+  if (code && s === String(code || '')) return true;
+  if (/^\d+$/.test(s)) return true;
+  return false;
+}
 
-  const candidates = [code];
-  if (code.length === 13 && code.charAt(0) === '0') {
-    candidates.push(code.slice(1));
+function normalizeJanImageUrl_(url) {
+  let u = String(url || '').trim();
+  if (u.indexOf('//') === 0) u = 'https:' + u;
+  if (!/^https:\/\//i.test(u)) return '';
+  u = u.replace(/\/i\/j\//, '/i/n/').replace(/\?resolution=2x$/i, '');
+  if (u.length > 500) return '';
+  return u;
+}
+
+function collectOffProductImages_(product) {
+  const urls = [];
+  if (!product || typeof product !== 'object') return urls;
+  const keys = ['image_front_small_url', 'image_small_url', 'image_front_url', 'image_url', 'image_packaging_small_url', 'image_packaging_url'];
+  for (let i = 0; i < keys.length; i++) {
+    if (product[keys[i]]) urls.push(String(product[keys[i]]));
+  }
+  return urls;
+}
+
+function decodeHtmlEntities_(raw) {
+  return String(raw || '')
+    .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
+    .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); })
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+function collectRakutenHits_(html) {
+  const hits = [];
+  const seen = {};
+  const re = /<img\b[^>]*>/gi;
+  let match;
+  while ((match = re.exec(html)) && hits.length < 24) {
+    const tag = match[0];
+    const srcMatch = tag.match(/\bsrc="(https:\/\/tshop\.r10s\.jp\/[^"]+)"/i);
+    if (!srcMatch) continue;
+    const base = srcMatch[1].replace(/\?.*$/, '');
+    if (seen[base]) continue;
+    seen[base] = true;
+    const altMatch = tag.match(/\balt="([^"]*)"/i);
+    const name = cleanJanProductName_(decodeHtmlEntities_(altMatch ? altMatch[1] : ''));
+    hits.push({ name: name, imageUrl: srcMatch[1], jan: '' });
+  }
+  return hits;
+}
+
+function isAllowedJanImageHost_(url) {
+  const match = String(url || '').match(/^https:\/\/([^\/?#]+)/i);
+  if (!match) return false;
+  const host = match[1].toLowerCase();
+  return host === 'yimg.jp' || host.endsWith('.yimg.jp')
+    || host === 'openfoodfacts.org' || host.endsWith('.openfoodfacts.org')
+    || host === 'r10s.jp' || host.endsWith('.r10s.jp')
+    || host === 'rakuten.co.jp' || host.endsWith('.rakuten.co.jp');
+}
+
+function fetchJanImage(url) {
+  const normalized = normalizeJanImageUrl_(url);
+  if (!normalized || !isAllowedJanImageHost_(normalized)) {
+    return { success: false, error: 'bad_url' };
+  }
+  try {
+    const res = UrlFetchApp.fetch(normalized, {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DumpApp/1.0)', 'Accept': 'image/*,*/*;q=0.8' }
+    });
+    if (res.getResponseCode() !== 200) return { success: false, error: 'upstream' };
+    const blob = res.getBlob();
+    const mime = String(blob.getContentType() || '').toLowerCase();
+    if (mime.indexOf('image/') !== 0) return { success: false, error: 'not_image' };
+    const bytes = blob.getBytes();
+    if (!bytes || !bytes.length || bytes.length > 1500000) return { success: false, error: 'too_large' };
+    return { success: true, dataUrl: 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes) };
+  } catch (e) {
+    return { success: false, error: 'upstream' };
+  }
+}
+
+function collectYahooShoppingHits_(root) {
+  const hits = [];
+  let groups = null;
+  try {
+    groups = root.props.initialState.bff.searchResults.items;
+  } catch (e) {
+    groups = null;
+  }
+  if (!groups || typeof groups !== 'object') return hits;
+  const groupKeys = Object.keys(groups);
+  for (let g = 0; g < groupKeys.length; g++) {
+    const blocks = groups[groupKeys[g]];
+    if (!Array.isArray(blocks)) continue;
+    for (let b = 0; b < blocks.length; b++) {
+      const block = blocks[b];
+      if (!block || block.type !== 'RESULT' || !block.content || !Array.isArray(block.content.items)) continue;
+      const items = block.content.items;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i] || {};
+        const image = it.image || {};
+        const imageUrl = typeof image === 'string' ? image : (image.imageUrl || '');
+        const name = cleanJanProductName_(it.name || it.title || '');
+        const jan = String(it.janCode || it.jan || '').replace(/[^\dA-Za-z]/g, '');
+        if (!name && !imageUrl) continue;
+        hits.push({ name: name, imageUrl: String(imageUrl || ''), jan: jan });
+        if (hits.length >= 30) return hits;
+      }
+    }
+  }
+  return hits;
+}
+
+function lookupJanProduct(barcode, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const includeImages = !!opts.includeImages;
+  const wantDebug = !!opts.debug;
+  const extraQuery = String(opts.query || '').replace(/\s+/g, ' ').trim();
+  const code = String(barcode || '').replace(/[^\dA-Za-z]/g, '').trim();
+  const searchTerm = code || extraQuery;
+  if (!searchTerm) return { success: false, name: '', source: '', images: [] };
+
+  const images = [];
+  const seenImages = {};
+  function addImage(url, title) {
+    if (!includeImages || images.length >= 8) return;
+    const normalized = normalizeJanImageUrl_(url);
+    if (!normalized || seenImages[normalized]) return;
+    seenImages[normalized] = true;
+    images.push({ url: normalized, title: cleanJanProductName_(title || '') });
+  }
+
+  let foundName = '';
+  let foundSource = '';
+  const offImageUrls = [];
+  const candidates = [];
+  if (code) {
+    candidates.push(code);
+    if (code.length === 13 && code.charAt(0) === '0') candidates.push(code.slice(1));
   }
 
   // 1. OpenFoodFacts API
   for (let i = 0; i < candidates.length; i++) {
     try {
-      const url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(candidates[i]) + '.json?fields=product_name,product_name_ja,brands';
+      const url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(candidates[i]) + '.json?fields=product_name,product_name_ja,brands,image_front_url,image_front_small_url,image_url,image_small_url,image_packaging_url,image_packaging_small_url';
       const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       if (res.getResponseCode() === 200) {
         const json = JSON.parse(res.getContentText() || '{}');
@@ -1420,54 +1567,173 @@ function lookupJanProduct(barcode) {
             fullName = brand + ' ' + baseName;
           }
           const cleaned = cleanJanProductName_(fullName || brand);
-          if (cleaned) return { success: true, name: cleaned, source: 'openfoodfacts' };
-        }
-      }
-    } catch (e) {}
-  }
-
-  // 2. UPCitemdb Trial API
-  for (let i = 0; i < candidates.length; i++) {
-    try {
-      const url = 'https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(candidates[i]);
-      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-      if (res.getResponseCode() === 200) {
-        const json = JSON.parse(res.getContentText() || '{}');
-        if (json && json.items && json.items.length > 0 && json.items[0].title) {
-          const cleaned = cleanJanProductName_(json.items[0].title);
-          if (cleaned) return { success: true, name: cleaned, source: 'upcitemdb' };
-        }
-      }
-    } catch (e) {}
-  }
-
-  // 3. Yahoo!ショッピング検索 (国内JANコード向け)
-  try {
-    const url = 'https://shopping.yahoo.co.jp/search?p=' + encodeURIComponent(code);
-    const res = UrlFetchApp.fetch(url, {
-      muteHttpExceptions: true,
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DumpApp/1.0)' }
-    });
-    if (res.getResponseCode() === 200) {
-      const html = res.getContentText() || '';
-      const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-      if (nextMatch && nextMatch[1]) {
-        const data = JSON.parse(nextMatch[1]);
-        const structuredName = findYahooProductName_(data);
-        if (structuredName) {
-          return { success: true, name: structuredName, source: 'yahoo_shopping' };
-        }
-        const str = JSON.stringify(data);
-        const nameMatch = str.match(/"name":"([^"]{4,120})"/);
-        if (nameMatch && nameMatch[1]) {
-          const cleaned = cleanJanProductName_(nameMatch[1]);
-          if (cleaned && cleaned.indexOf('Yahoo') === -1) {
-            return { success: true, name: cleaned, source: 'yahoo_shopping' };
+          if (cleaned && !isWeakJanName_(cleaned, code) && !foundName) {
+            foundName = cleaned;
+            foundSource = 'openfoodfacts';
+          }
+          if (includeImages) {
+            const offImages = collectOffProductImages_(p);
+            for (let k = 0; k < offImages.length; k++) offImageUrls.push({ url: offImages[k], title: cleaned || foundName });
+          }
+          if (foundName && !includeImages) {
+            return { success: true, name: foundName, source: foundSource, images: [] };
           }
         }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
-  return { success: false, name: '', source: '' };
+  // 2. UPCitemdb Trial API（商品名がまだ無いとき）
+  if (!foundName) {
+    for (let i = 0; i < candidates.length; i++) {
+      try {
+        const url = 'https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(candidates[i]);
+        const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+        if (res.getResponseCode() === 200) {
+          const json = JSON.parse(res.getContentText() || '{}');
+          if (json && json.items && json.items.length > 0 && json.items[0].title) {
+            const item = json.items[0];
+            const cleaned = cleanJanProductName_(item.title);
+            if (cleaned && !isWeakJanName_(cleaned, code)) {
+              foundName = cleaned;
+              foundSource = 'upcitemdb';
+            }
+            if (includeImages && item.images && item.images.length) {
+              for (let k = 0; k < item.images.length && k < 4; k++) addImage(item.images[k], cleaned || item.title);
+            }
+            if (foundName && !includeImages) {
+              return { success: true, name: foundName, source: foundSource, images: [] };
+            }
+            if (foundName) break;
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  // 3. 楽天市場（GASから取得できる商品画像）。取れなければ Yahoo!ショッピング
+  let shopDebug = null;
+  if (!foundName || includeImages) {
+    try {
+      const url = 'https://search.rakuten.co.jp/search/mall/' + encodeURIComponent(searchTerm) + '/';
+      const res = UrlFetchApp.fetch(url, {
+        muteHttpExceptions: true,
+        followRedirects: true,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+          'Accept-Language': 'ja,en;q=0.8',
+          'Accept': 'text/html,application/xhtml+xml'
+        }
+      });
+      const html = res.getContentText() || '';
+      if (wantDebug) shopDebug = { rakutenStatus: res.getResponseCode(), rakutenLen: html.length };
+      if (res.getResponseCode() === 200) {
+        const hits = collectRakutenHits_(html);
+        if (wantDebug && shopDebug) shopDebug.rakutenHits = hits.length;
+        if (!foundName) {
+          for (let i = 0; i < hits.length; i++) {
+            if (hits[i].name && !isWeakJanName_(hits[i].name, code)) {
+              foundName = hits[i].name;
+              foundSource = 'rakuten';
+              break;
+            }
+          }
+        }
+        if (includeImages) {
+          for (let i = 0; i < hits.length; i++) addImage(hits[i].imageUrl, hits[i].name || foundName);
+        }
+      }
+    } catch (e) {
+      if (wantDebug) shopDebug = { rakutenError: String(e) };
+    }
+  }
+
+  // 4. Yahoo!ショッピング検索（楽天で名前も画像も取れなかったとき）
+  if (!foundName || (includeImages && images.length === 0)) {
+    try {
+      const url = 'https://shopping.yahoo.co.jp/search?p=' + encodeURIComponent(searchTerm);
+      const res = UrlFetchApp.fetch(url, {
+        muteHttpExceptions: true,
+        followRedirects: true,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+          'Accept-Language': 'ja,en;q=0.8',
+          'Accept': 'text/html,application/xhtml+xml'
+        }
+      });
+      if (wantDebug) {
+        const raw = res.getContentText() || '';
+        shopDebug = shopDebug || {};
+        shopDebug.yahooStatus = res.getResponseCode();
+        shopDebug.yahooLen = raw.length;
+      }
+      if (res.getResponseCode() === 200) {
+        const html = res.getContentText() || '';
+        const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+        if (nextMatch && nextMatch[1]) {
+          const data = JSON.parse(nextMatch[1]);
+          const hits = collectYahooShoppingHits_(data);
+          let pool = hits;
+          if (code) {
+            const matched = [];
+            for (let i = 0; i < hits.length; i++) {
+              if (hits[i].jan === code) matched.push(hits[i]);
+            }
+            if (matched.length) pool = matched;
+          }
+          if (!foundName) {
+            for (let i = 0; i < pool.length; i++) {
+              if (pool[i].name && !isWeakJanName_(pool[i].name, code)) {
+                foundName = pool[i].name;
+                foundSource = 'yahoo_shopping';
+                break;
+              }
+            }
+          }
+          if (!foundName) {
+            const structuredName = findYahooProductName_(data);
+            if (structuredName) {
+              foundName = structuredName;
+              foundSource = 'yahoo_shopping';
+            } else {
+              const str = JSON.stringify(data);
+              const nameMatch = str.match(/"name":"([^"]{4,120})"/);
+              if (nameMatch && nameMatch[1]) {
+                const cleaned = cleanJanProductName_(nameMatch[1]);
+                if (cleaned && !isWeakJanName_(cleaned, code) && cleaned.indexOf('Yahoo') === -1) {
+                  foundName = cleaned;
+                  foundSource = 'yahoo_shopping';
+                }
+              }
+            }
+          }
+          if (includeImages) {
+            for (let i = 0; i < pool.length; i++) addImage(pool[i].imageUrl, pool[i].name || foundName);
+          }
+          if (wantDebug && shopDebug) {
+            shopDebug.yahooHits = hits.length;
+            shopDebug.yahooPooled = pool.length;
+          }
+        }
+      }
+    } catch (e) {
+      if (wantDebug) {
+        shopDebug = shopDebug || {};
+        shopDebug.yahooError = String(e);
+      }
+    }
+  }
+
+  if (includeImages) {
+    for (let i = 0; i < offImageUrls.length; i++) addImage(offImageUrls[i].url, offImageUrls[i].title || foundName);
+  }
+
+  if (!foundName && images.length === 0) {
+    const empty = { success: false, name: '', source: '', images: [] };
+    if (wantDebug) empty.shop = shopDebug;
+    return empty;
+  }
+  const result = { success: true, name: foundName, source: foundSource, images: images };
+  if (wantDebug) result.shop = shopDebug;
+  return result;
 }

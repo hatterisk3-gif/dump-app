@@ -1694,26 +1694,29 @@ function loadSuppleImageBlob(blob) {
   reader.readAsDataURL(blob);
 }
 
-function loadSuppleImageSrc(src, allowUrlFallback = true) {
+function loadSuppleImageSrc(src, allowUrlFallback = true, statusMsg = '') {
   if (!src) return;
   const img = new Image();
   if (!src.startsWith('data:')) {
     img.crossOrigin = 'anonymous';
   }
+  const isRemote = src.startsWith('http://') || src.startsWith('https://');
   img.onload = function () {
     try {
-      resizeAndApplySuppleImage(img);
-    } catch (err) {
-      if (allowUrlFallback && (src.startsWith('http://') || src.startsWith('https://'))) {
-        applySupplePhotoDataUrl(src, '');
-      } else {
-        setSupplePasteStatus('画像の変換に失敗しました。別の画像を試してください。', 'error');
+      if (resizeAndApplySuppleImage(img)) {
+        if (statusMsg) setSupplePasteStatus(statusMsg, 'success');
+        return;
       }
+    } catch (err) { }
+    if (allowUrlFallback && isRemote) {
+      applySupplePhotoDataUrl(src, statusMsg);
+    } else {
+      setSupplePasteStatus('画像の変換に失敗しました。別の画像を試してください。', 'error');
     }
   };
   img.onerror = function () {
-    if (allowUrlFallback && (src.startsWith('http://') || src.startsWith('https://'))) {
-      applySupplePhotoDataUrl(src, '');
+    if (allowUrlFallback && isRemote) {
+      applySupplePhotoDataUrl(src, statusMsg);
     } else {
       setSupplePasteStatus('画像の読み込みに失敗しました。画像そのものをコピーして貼り付けてください。', 'error');
     }
@@ -1784,6 +1787,7 @@ function openSuppleMasterModal(editId = '') {
   const pasteZone = document.getElementById('supple-paste-zone');
   if (pasteZone) pasteZone.innerHTML = '';
   setSupplePasteStatus('');
+  hideSuppleImageResults();
   if (typeof setSuppleBarcodeLookupStatus === 'function') setSuppleBarcodeLookupStatus('');
   const modal = document.getElementById('modal-supple-master');
   if (modal) {
@@ -1832,6 +1836,7 @@ function checkSuppleMasterBarcodeDuplicate() {
 }
 
 function closeSuppleMasterModal() {
+  hideSuppleImageResults();
   const modal = document.getElementById('modal-supple-master');
   if (modal) {
     modal.classList.add('hidden');
@@ -2045,7 +2050,8 @@ function setSuppleBarcodeLookupStatus(msg, type = 'info') {
   else el.classList.add('text-cyan-300');
 }
 
-async function lookupSuppleNameFromOpenFoodFactsDirect(code) {
+async function lookupSuppleOpenFoodFactsDirect(code) {
+  const empty = { name: '', images: [] };
   const candidates = [code];
   if (code.length === 13 && code.startsWith('0')) candidates.push(code.slice(1));
   for (const c of candidates) {
@@ -2053,7 +2059,7 @@ async function lookupSuppleNameFromOpenFoodFactsDirect(code) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
       const resp = await fetch(
-        'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(c) + '.json?fields=product_name,product_name_ja,brands',
+        'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(c) + '.json?fields=product_name,product_name_ja,brands,image_front_url,image_front_small_url,image_url,image_small_url,image_packaging_url,image_packaging_small_url',
         { signal: controller.signal }
       );
       clearTimeout(timer);
@@ -2067,12 +2073,145 @@ async function lookupSuppleNameFromOpenFoodFactsDirect(code) {
         if (brand && baseName && !baseName.toLowerCase().includes(brand.toLowerCase())) {
           fullName = brand + ' ' + baseName;
         }
-        const cleaned = (fullName || brand || '').replace(/\s+/g, ' ').trim();
-        if (cleaned) return cleaned.slice(0, 80);
+        const cleaned = (fullName || brand || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        const images = [
+          p.image_front_small_url,
+          p.image_small_url,
+          p.image_front_url,
+          p.image_url,
+          p.image_packaging_small_url,
+          p.image_packaging_url
+        ].filter(Boolean);
+        if (cleaned || images.length) return { name: cleaned, images };
       }
     } catch (_) { }
   }
-  return '';
+  return empty;
+}
+
+const SUPPLE_MEDIA_WORKER_URL = 'https://dump-media.hatterisk3.workers.dev';
+let suppleImageSearchSeq = 0;
+let suppleImageCandidates = [];
+let suppleImageImporting = false;
+
+function isWeakSuppleProductName(name, code) {
+  const s = String(name || '').replace(/\s+/g, '').trim();
+  if (!s || s.length < 2) return true;
+  if (code && s === code) return true;
+  if (/^\d+$/.test(s)) return true;
+  return false;
+}
+
+function normalizeSuppleRemoteImageUrl(url) {
+  let u = String(url || '').trim();
+  if (u.startsWith('//')) u = 'https:' + u;
+  if (!/^https:\/\//i.test(u)) return '';
+  u = u.replace('/i/j/', '/i/n/').replace(/\?resolution=2x$/i, '');
+  if (u.length > 500) return '';
+  return u;
+}
+
+function pushSuppleImageCandidate(list, seen, url, title) {
+  const normalized = normalizeSuppleRemoteImageUrl(url);
+  if (!normalized || seen.has(normalized) || list.length >= 8) return;
+  seen.add(normalized);
+  list.push({ url: normalized, title: String(title || '').replace(/\s+/g, ' ').trim() });
+}
+
+function hideSuppleImageResults() {
+  suppleImageSearchSeq++;
+  suppleImageCandidates = [];
+  suppleImageImporting = false;
+  const wrap = document.getElementById('supple-image-results');
+  const grid = document.getElementById('supple-image-results-grid');
+  if (grid) grid.innerHTML = '';
+  if (wrap) wrap.classList.add('hidden');
+}
+
+function setSuppleImageResultsStatus(msg) {
+  const el = document.getElementById('supple-image-results-status');
+  if (el) el.textContent = msg || '';
+}
+
+function beginSuppleImageSearch() {
+  const seq = ++suppleImageSearchSeq;
+  suppleImageCandidates = [];
+  suppleImageImporting = false;
+  const wrap = document.getElementById('supple-image-results');
+  const grid = document.getElementById('supple-image-results-grid');
+  if (wrap) wrap.classList.remove('hidden');
+  if (grid) grid.innerHTML = '';
+  setSuppleImageResultsStatus('商品画像を検索しています...');
+  return seq;
+}
+
+function renderSuppleImageCandidateGrid(images, seq) {
+  if (seq != null && seq !== suppleImageSearchSeq) return;
+  const wrap = document.getElementById('supple-image-results');
+  const grid = document.getElementById('supple-image-results-grid');
+  if (!wrap || !grid) return;
+  suppleImageCandidates = Array.isArray(images) ? images.slice(0, 8) : [];
+  wrap.classList.remove('hidden');
+  if (!suppleImageCandidates.length) {
+    grid.innerHTML = '';
+    setSuppleImageResultsStatus('画像が見つかりませんでした。Google検索も使えます。');
+    return;
+  }
+  grid.innerHTML = suppleImageCandidates.map((item, i) => {
+    const title = escapeHtml(item.title || '商品画像');
+    const src = escapeHtml(item.url);
+    return '<button type="button" data-supple-img-idx="' + i + '" onclick="selectSuppleImageCandidate(' + i + ')" title="' + title + '" class="supple-img-candidate relative aspect-square rounded-xl overflow-hidden border-2 border-cyan-900/50 bg-white hover:border-cyan-300 active:scale-95 transition">'
+      + '<img src="' + src + '" alt="' + title + '" class="w-full h-full object-contain" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()" />'
+      + '<span class="supple-img-check hidden absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black items-center justify-center">✓</span>'
+      + '</button>';
+  }).join('');
+  setSuppleImageResultsStatus('タップで写真に取り込みます（' + suppleImageCandidates.length + '件）');
+  if (typeof wrap.scrollIntoView === 'function') {
+    wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+async function fetchSuppleProductLookup(code, query) {
+  let name = '';
+  const images = [];
+  const seen = new Set();
+  if (typeof callAPI === 'function' && (code || query)) {
+    try {
+      const res = await callAPI('lookupJanProduct', {
+        barcode: code,
+        query: query,
+        includeImages: true
+      }, { silent: true, timeoutMs: 28000 });
+      if (res && res.name && !isWeakSuppleProductName(res.name, code)) name = String(res.name).trim();
+      const remote = res && Array.isArray(res.images) ? res.images : [];
+      remote.forEach((item) => {
+        if (!item) return;
+        if (typeof item === 'string') pushSuppleImageCandidate(images, seen, item, name);
+        else pushSuppleImageCandidate(images, seen, item.url || item.imageUrl, item.title || item.name || name);
+      });
+    } catch (_) { }
+  }
+  if (code && (!name || images.length === 0)) {
+    const off = await lookupSuppleOpenFoodFactsDirect(code);
+    if (!name && off.name && !isWeakSuppleProductName(off.name, code)) name = off.name;
+    (off.images || []).forEach((url) => pushSuppleImageCandidate(images, seen, url, name));
+  }
+  return { name, images };
+}
+
+function applySuppleLookupName(foundName, opts) {
+  if (!foundName) {
+    setSuppleBarcodeLookupStatus('⚠️ 商品名が見つかりませんでした（画像があれば選択できます）', 'warn');
+    return;
+  }
+  const nameEl = document.getElementById('supple-master-name');
+  if (!nameEl) return;
+  if (!nameEl.value.trim() || opts.overwrite) {
+    nameEl.value = foundName;
+    setSuppleBarcodeLookupStatus('✅ 商品名を自動入力しました: ' + foundName, 'success');
+  } else {
+    setSuppleBarcodeLookupStatus('ℹ️ 取得候補: ' + foundName, 'info');
+  }
 }
 
 async function lookupSuppleNameByBarcode(barcode, opts = {}) {
@@ -2088,42 +2227,96 @@ async function lookupSuppleNameByBarcode(barcode, opts = {}) {
     return '';
   }
   const seq = ++suppleBarcodeLookupSeq;
-  setSuppleBarcodeLookupStatus('🔍 バーコードから商品名を検索中...', 'info');
+  const imageSeq = beginSuppleImageSearch();
+  setSuppleBarcodeLookupStatus('🔍 バーコードから商品を検索中...', 'info');
 
-  let foundName = '';
-  try {
-    if (typeof callAPI === 'function') {
-      const res = await callAPI('lookupJanProduct', { barcode: code }, { silent: true });
-      if (res && res.success && res.name) {
-        foundName = String(res.name).trim();
-      }
-    }
-  } catch (_) { }
-
-  if (!foundName && seq === suppleBarcodeLookupSeq) {
-    foundName = await lookupSuppleNameFromOpenFoodFactsDirect(code);
-  }
-
+  const found = await fetchSuppleProductLookup(code, '');
   if (seq !== suppleBarcodeLookupSeq) return '';
 
   const currentCode = (document.getElementById('supple-master-barcode')?.value || '').replace(/[^\dA-Za-z]/g, '').trim();
   if (currentCode && currentCode !== code) return '';
 
-  if (!foundName) {
-    setSuppleBarcodeLookupStatus('⚠️ 商品名が見つかりませんでした（手動で入力してください）', 'warn');
-    return '';
-  }
+  applySuppleLookupName(found.name, opts);
+  renderSuppleImageCandidateGrid(found.images, imageSeq);
+  return found.name || '';
+}
 
-  const nameEl = document.getElementById('supple-master-name');
-  if (nameEl) {
-    if (!nameEl.value.trim() || opts.overwrite) {
-      nameEl.value = foundName;
-      setSuppleBarcodeLookupStatus('✅ 商品名を自動入力しました: ' + foundName, 'success');
-    } else {
-      setSuppleBarcodeLookupStatus('ℹ️ 取得候補: ' + foundName, 'info');
-    }
+async function searchSuppleProductImages() {
+  const code = (document.getElementById('supple-master-barcode')?.value || '').replace(/[^\dA-Za-z]/g, '').trim();
+  const name = (document.getElementById('supple-master-name')?.value || '').trim();
+  if (code) {
+    await lookupSuppleNameByBarcode(code, { overwrite: false });
+    return;
   }
-  return foundName;
+  if (!name) {
+    alert('先にバーコード(JANコード)またはサプリ名を入力してください');
+    return;
+  }
+  const imageSeq = beginSuppleImageSearch();
+  const found = await fetchSuppleProductLookup('', name);
+  renderSuppleImageCandidateGrid(found.images, imageSeq);
+}
+
+async function tryImportSuppleImageViaProxy(url) {
+  const statusMsg = '選択した画像を写真に設定しました。登録ボタンで保存できます';
+  if (SUPPLE_MEDIA_WORKER_URL) {
+    const endpoint = SUPPLE_MEDIA_WORKER_URL.replace(/\/$/, '') + '/fetch-image?url=' + encodeURIComponent(url);
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+      const resp = await fetch(endpoint, controller ? { signal: controller.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        if (blob && blob.size && blob.type && blob.type.indexOf('image/') === 0) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('read'));
+            reader.readAsDataURL(blob);
+          });
+          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+            loadSuppleImageSrc(dataUrl, false, statusMsg);
+            return true;
+          }
+        }
+      }
+    } catch (_) { }
+  }
+  if (typeof callAPI === 'function') {
+    try {
+      const res = await callAPI('fetchJanImage', { url: url }, { silent: true, timeoutMs: 20000 });
+      if (res && res.success && typeof res.dataUrl === 'string' && res.dataUrl.startsWith('data:image/')) {
+        loadSuppleImageSrc(res.dataUrl, false, statusMsg);
+        return true;
+      }
+    } catch (_) { }
+  }
+  return false;
+}
+
+async function selectSuppleImageCandidate(index) {
+  const item = suppleImageCandidates[index];
+  if (!item || !item.url || suppleImageImporting) return;
+  suppleImageImporting = true;
+  document.querySelectorAll('.supple-img-candidate').forEach((btn) => {
+    const on = Number(btn.getAttribute('data-supple-img-idx')) === index;
+    btn.classList.toggle('border-emerald-400', on);
+    btn.classList.toggle('ring-2', on);
+    btn.classList.toggle('ring-emerald-400/70', on);
+    btn.classList.toggle('border-cyan-900/50', !on);
+    const mark = btn.querySelector('.supple-img-check');
+    if (mark) {
+      mark.classList.toggle('hidden', !on);
+      mark.classList.toggle('flex', on);
+    }
+  });
+  setSupplePasteStatus('選択した画像を取り込んでいます...', 'info');
+  const imported = await tryImportSuppleImageViaProxy(item.url);
+  if (!imported) {
+    loadSuppleImageSrc(item.url, true, '選択した画像を写真に設定しました。登録ボタンで保存できます');
+  }
+  suppleImageImporting = false;
 }
 
 function onSuppleBarcodeScanned(barcode) {

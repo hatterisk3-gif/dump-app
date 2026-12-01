@@ -12,6 +12,89 @@ const EXT_BY_MIME = {
   "image/gif": "gif"
 };
 
+function isAllowedProductImageHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  return host === "yimg.jp"
+    || host.endsWith(".yimg.jp")
+    || host === "openfoodfacts.org"
+    || host.endsWith(".openfoodfacts.org")
+    || host === "r10s.jp"
+    || host.endsWith(".r10s.jp")
+    || host === "rakuten.co.jp"
+    || host.endsWith(".rakuten.co.jp");
+}
+
+function sniffImageMime(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) return "image/webp";
+  return "";
+}
+
+async function fetchAllowedProductImage(rawUrl) {
+  let current;
+  try {
+    current = new URL(rawUrl);
+  } catch (_) {
+    return jsonResponse({ error: "bad_url" }, 400);
+  }
+  if (current.protocol !== "https:" || !isAllowedProductImageHost(current.hostname)) {
+    return jsonResponse({ error: "bad_url" }, 400);
+  }
+
+  let upstream = null;
+  for (let hop = 0; hop < 3; hop++) {
+    upstream = await fetch(current.toString(), {
+      redirect: "manual",
+      headers: {
+        "User-Agent": "DumpAppMedia/1.0",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+      }
+    });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const location = upstream.headers.get("location");
+      if (!location) return jsonResponse({ error: "upstream" }, 502);
+      let next;
+      try {
+        next = new URL(location, current);
+      } catch (_) {
+        return jsonResponse({ error: "upstream" }, 502);
+      }
+      if (next.protocol !== "https:" || !isAllowedProductImageHost(next.hostname)) {
+        return jsonResponse({ error: "bad_url" }, 400);
+      }
+      current = next;
+      continue;
+    }
+    break;
+  }
+
+  if (!upstream || !upstream.ok) {
+    return jsonResponse({ error: "upstream" }, 502);
+  }
+
+  const buf = await upstream.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > 4 * 1024 * 1024) {
+    return jsonResponse({ error: "too_large" }, 413);
+  }
+  const bytes = new Uint8Array(buf);
+  const headerType = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const mime = headerType.startsWith("image/") ? headerType : sniffImageMime(bytes);
+  if (!mime) {
+    return jsonResponse({ error: "not_image" }, 415);
+  }
+
+  return new Response(buf, {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": mime,
+      "Cache-Control": "public, max-age=86400"
+    }
+  });
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -65,6 +148,10 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/") {
       return jsonResponse({ ok: true, service: "dump-media" });
+    }
+
+    if (request.method === "GET" && url.pathname === "/fetch-image") {
+      return fetchAllowedProductImage(url.searchParams.get("url") || "");
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

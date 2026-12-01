@@ -162,7 +162,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v494';
+    window.__DUMP_BUILD__ = 'v495';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13635,11 +13635,11 @@
 
             <div class="flex-1 min-w-0 grid grid-cols-2 gap-2">
               <!-- Web画像検索 -->
-              <button type="button" onclick="openSuppleJanGoogleImageSearch()"
+              <button type="button" onclick="searchSuppleProductImages()"
                 class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-bold flex items-center justify-center gap-1.5 border border-cyan-900/40 transition-colors active:scale-95 shadow-2xs whitespace-nowrap"
-                title="Google画像検索を別画面で開く">
+                title="バーコードや商品名から画像候補を表示し、タップで写真に取り込む">
                 <span>🌐</span>
-                <span>Web検索</span>
+                <span>画像検索</span>
               </button>
 
               <!-- クリップボード貼付 -->
@@ -13671,6 +13671,17 @@
           </div>
 
           <p id="supple-paste-status" class="hidden text-[11px] font-medium px-0.5 leading-snug"></p>
+
+          <div id="supple-image-results" class="hidden space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <p id="supple-image-results-status" class="text-[11px] font-medium text-cyan-300 leading-snug">タップすると写真に取り込みます</p>
+              <button type="button" onclick="openSuppleJanGoogleImageSearch()"
+                class="shrink-0 text-[10px] font-bold text-slate-400 hover:text-cyan-200 underline underline-offset-2">
+                Google
+              </button>
+            </div>
+            <div id="supple-image-results-grid" class="grid grid-cols-4 gap-1.5"></div>
+          </div>
 
           <input type="hidden" id="supple-master-photo-data" value="" />
         </div>

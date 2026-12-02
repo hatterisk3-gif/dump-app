@@ -58,6 +58,17 @@ object SleepSyncManager {
         }
 
         val endpoint = SleepPrefs.getEndpointUrl(context)
+        val configRes = SleepApiClient.fetchConfig(endpoint, token)
+        val remoteCfg = configRes.remoteConfig
+        if (configRes.ok && remoteCfg != null) {
+            if (SleepPrefs.applyRemoteConfig(context, remoteCfg)) {
+                SleepPrefs.appendLog(
+                    context,
+                    "Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分"
+                )
+            }
+        }
+
         val minSleep = SleepPrefs.getMinSleepMinutes(context)
         val mergeGap = SleepPrefs.getMergeGapMinutes(context)
         val minEndedAgo = if (isBackground) 15 else 1

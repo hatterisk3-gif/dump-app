@@ -9662,9 +9662,15 @@
     }
 
     function sanmeiParseDateTime(dateStr, timeStr) {
-      const [ys, ms, ds] = dateStr.split('-').map(Number);
-      const [hour, minute] = (timeStr || '12:00').split(':').map(Number);
-      return new Date(ys, ms - 1, ds, hour || 0, minute || 0, 0);
+      const [ys, ms, ds] = String(dateStr || '').split('-').map(Number);
+      const [hour, minute] = String(timeStr || '12:00').split(':').map(Number);
+      return new Date(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, 0);
+    }
+
+    function sanmeiDateTimeUtcMs(dateStr, timeStr) {
+      const [ys, ms, ds] = String(dateStr || '').split('-').map(Number);
+      const [hour, minute] = String(timeStr || '12:00').split(':').map(Number);
+      return Date.UTC(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, 0);
     }
 
     function sanmeiJieCandidatesAround(year) {
@@ -9676,6 +9682,27 @@
         }
       }
       list.sort((a, b) => a.getTime() - b.getTime());
+      return list;
+    }
+
+    function sanmeiJieCandidatesWithMsAround(year) {
+      const list = [];
+      for (let yy = year - 1; yy <= year + 1; yy++) {
+        const entries = sanmeiGetYearJieList(yy);
+        for (const entry of entries) {
+          list.push({
+            jstUtcMs: entry.jstUtcMs,
+            date: new Date(entry.date.getTime()),
+            m: entry.m,
+            d: entry.d,
+            h: entry.h,
+            min: entry.min,
+            s: entry.s,
+            branch: entry.branch
+          });
+        }
+      }
+      list.sort((a, b) => a.jstUtcMs - b.jstUtcMs);
       return list;
     }
 
@@ -9711,21 +9738,14 @@
       return `${info.startAge}歳`;
     }
 
-    // 3日=1年、1日=4ヶ月、1時辰（2時間）=10日
+    // 3日=1年、1日=4ヶ月、1時辰（2時間）=10日（1日換算=12分）
     function sanmeiSplitQiyun(diffMs) {
       const minutes = Math.max(0, Math.abs(diffMs) / 60000);
-      const yearMin = 3 * 24 * 60;
-      const monthMin = yearMin / 12;
-      const dayMin = 12; // 2時間=10日 → 1日=12分相当
-      let years = Math.floor(minutes / yearMin);
-      let rem = minutes - years * yearMin;
-      let months = Math.floor(rem / monthMin + 1e-9);
-      rem -= months * monthMin;
-      let days = Math.floor(rem / dayMin + 1e-9);
-      if (months >= 12) {
-        years += Math.floor(months / 12);
-        months %= 12;
-      }
+      const totalDays = Math.round(minutes / 12);
+      const years = Math.floor(totalDays / 360);
+      const remDays = totalDays % 360;
+      const months = Math.floor(remDays / 30);
+      const days = remDays % 30;
       return { years, months, days };
     }
 
@@ -9744,25 +9764,36 @@
       return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
     }
 
+    function sanmeiFormatDateSlash(dt) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}/${p(dt.getMonth() + 1)}/${p(dt.getDate())}`;
+    }
+
     function sanmeiCalcDaiun(natalChart, birthDateStr, birthTimeStr, gender, asOf = new Date()) {
       const birth = sanmeiParseDateTime(birthDateStr, birthTimeStr || '12:00');
+      const tUtc = sanmeiDateTimeUtcMs(birthDateStr, birthTimeStr || '12:00');
       const forward = sanmeiDaiunForward(natalChart.year.stem, gender);
-      const cands = sanmeiJieCandidatesAround(birth.getFullYear());
-      const t = birth.getTime();
+      const cands = sanmeiJieCandidatesWithMsAround(birth.getFullYear());
       let target = null;
       if (forward) {
-        target = cands.find((c) => c.getTime() > t) || null;
+        target = cands.find((c) => c.jstUtcMs > tUtc) || null;
       } else {
         for (let i = cands.length - 1; i >= 0; i--) {
-          if (cands[i].getTime() < t) {
+          if (cands[i].jstUtcMs <= tUtc) {
             target = cands[i];
             break;
           }
         }
       }
       if (!target) return null;
-      const q = sanmeiSplitQiyun(target.getTime() - t);
+      const diffMs = Math.abs(target.jstUtcMs - tUtc);
+      const q = sanmeiSplitQiyun(diffMs);
       const qiyun = sanmeiAddCalendar(birth, q.years, q.months, q.days);
+      const birthDayUtc = Date.UTC(birth.getFullYear(), birth.getMonth(), birth.getDate());
+      const targetDayUtc = Date.UTC(target.date.getFullYear(), target.date.getMonth(), target.date.getDate());
+      const calendarDiffDays = Math.abs(Math.round((targetDayUtc - birthDayUtc) / 86400000));
+      const sanmeiIntStartAge = Math.max(1, Math.min(10, Math.round(calendarDiffDays / 3)));
+
       const monthJiazi = sanmeiJiaziIndex(natalChart.month.stem, natalChart.month.branch);
       const firstJiazi = (monthJiazi + (forward ? 1 : -1) + 60) % 60;
 
@@ -9791,19 +9822,27 @@
       const branch = currentJiazi % 12;
       const juusei = sanmeiFollowerStar(natalChart.day.stem, branch);
       const startAgeLabel = sanmeiAgePointLabel(q.years, q.months, q.days);
+      const targetClock = sanmeiFormatClock(target.date);
       return {
         forward,
         startAge: q.years,
         startMonths: q.months,
         startDays: q.days,
         startAgeLabel,
+        qiyunDate: sanmeiFormatDateSlash(qiyun),
+        qiyunYear: qiyun.getFullYear(),
+        qiyunDateObj: qiyun,
+        birthDateObj: birth,
+        calendarDiffDays,
+        sanmeiIntStartAge,
+        targetClock,
         age,
         step: shownStep,
         beforeStart,
         periodStart: q.years + shownStep * 10,
         periodEnd: q.years + (shownStep + 1) * 10,
         periodLabel: sanmeiDaiunPeriodLabel(q, shownStep),
-        basisText: `${forward ? '次の節入り' : '直前の節入り'} ${sanmeiFormatClock(target)} までを ${startAgeLabel} に換算（3日=1年・1日=4ヶ月・2時間=10日）`,
+        basisText: `${forward ? '次の節入り' : '直前の節入り'} ${targetClock} までを ${startAgeLabel} に換算（3日=1年・1日=4ヶ月・2時間=10日）`,
         stem,
         branch,
         ganzi: SANMEI_STEMS[stem] + SANMEI_BRANCHES[branch],
@@ -9852,6 +9891,14 @@
         const periodStart = qiyunAge.years + step * 10;
         const periodEnd = periodStart + 10;
         const periodLabel = sanmeiDaiunPeriodLabel(qiyunAge, step);
+        const startDateObj = sanmeiAddCalendar(base.qiyunDateObj, step * 10, 0, 0);
+        const endDateObj = sanmeiAddCalendar(base.qiyunDateObj, (step + 1) * 10, 0, 0);
+        const startYear = startDateObj.getFullYear();
+        const endYear = endDateObj.getFullYear();
+        const startDate = sanmeiFormatDateSlash(startDateObj);
+        const endDate = sanmeiFormatDateSlash(endDateObj);
+        const sanmeiIntStart = base.sanmeiIntStartAge + step * 10;
+        const sanmeiIntEnd = sanmeiIntStart + 9;
         const star = sanmeiMainStar(natalChart.day.stem, stem);
         const juusei = sanmeiFollowerStar(natalChart.day.stem, branch);
         const juuseiScore = SANMEI_JUUSEI_SCORE[juusei] ?? 0;
@@ -9882,6 +9929,14 @@
           periodStart,
           periodEnd,
           periodLabel,
+          startDateObj,
+          endDateObj,
+          startYear,
+          endYear,
+          startDate,
+          endDate,
+          sanmeiIntStart,
+          sanmeiIntEnd,
           stem,
           branch,
           stemChar,
@@ -9898,14 +9953,31 @@
       }
 
       const tenchuSteps = list.filter((x) => x.isDaiunTenchu);
-      const tenchuRangeText = tenchuSteps.length
-        ? `${sanmeiAgePointLabel(qiyunAge.years + tenchuSteps[0].step * 10, qiyunAge.months, qiyunAge.days)}〜${sanmeiAgePointLabel(qiyunAge.years + (tenchuSteps[tenchuSteps.length - 1].step + 1) * 10, qiyunAge.months, qiyunAge.days)}（${tenchuSteps.map((x) => x.ganzi).join('・')}）`
+      const tenchuGroups = [];
+      for (const item of tenchuSteps) {
+        const lastGroup = tenchuGroups[tenchuGroups.length - 1];
+        if (lastGroup && item.step === lastGroup[lastGroup.length - 1].step + 1) {
+          lastGroup.push(item);
+        } else {
+          tenchuGroups.push([item]);
+        }
+      }
+      const tenchuRangeText = tenchuGroups.length
+        ? tenchuGroups.map((grp) => {
+            const first = grp[0];
+            const last = grp[grp.length - 1];
+            return `${sanmeiAgePointLabel(qiyunAge.years + first.step * 10, qiyunAge.months, qiyunAge.days)}〜${sanmeiAgePointLabel(qiyunAge.years + (last.step + 1) * 10, qiyunAge.months, qiyunAge.days)}（${grp.map((x) => x.ganzi).join('・')}）`;
+          }).join(' ／ ')
         : '—';
 
       return {
         forward,
         startAge: base.startAge,
         startAgeLabel: base.startAgeLabel,
+        qiyunDate: base.qiyunDate,
+        qiyunDateObj: base.qiyunDateObj,
+        sanmeiIntStartAge: base.sanmeiIntStartAge,
+        calendarDiffDays: base.calendarDiffDays,
         basisText: base.basisText,
         age: base.age,
         beforeStart: base.beforeStart,
@@ -10039,13 +10111,15 @@
             </div>
           </div>
           <div class="text-right text-[11px] font-bold text-slate-300 space-y-0.5">
-            <div><span class="text-violet-300 font-extrabold">${dirLabel}</span>（${genderLabel}）・立運 <span class="text-amber-200 font-extrabold">${sanmeiDaiunStartText(pack)}</span></div>
+            <div><span class="text-violet-300 font-extrabold">${dirLabel}</span>（${genderLabel}）・立運 <span class="text-amber-200 font-extrabold">${sanmeiDaiunStartText(pack)}</span><span class="text-[10px] text-slate-400">（${pack.qiyunDate}〜）</span></div>
+            <div class="text-[10px] text-cyan-200/80">算命学標準（整数丸め）: ${pack.sanmeiIntStartAge}歳運</div>
             <div class="text-[10px] text-rose-300/90">大運天中殺: ${pack.tenchuRangeText}</div>
           </div>
         </div>
         <div class="text-xs text-cyan-100/90 font-bold leading-relaxed pt-1.5 border-t border-violet-800/40">
           <div><span class="text-violet-300 font-extrabold">10年の基調:</span> ${curStarGuide.meaning || ''}${curStarGuide.mindset ? `（指針: ${curStarGuide.mindset}）` : ''}</div>
           <div class="text-[11px] text-indigo-200/90 mt-1"><span class="text-indigo-300 font-extrabold">命式との作用:</span> ${curIsouSummary}</div>
+          <div class="text-[10px] text-slate-400 mt-1">${pack.basisText || ''}</div>
         </div>
       `;
 
@@ -10077,6 +10151,7 @@
           <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span class="text-[11px] font-extrabold text-violet-300 min-w-[2.2rem]">${item.junLabel}</span>
             <span class="font-extrabold text-amber-100">${sanmeiDaiunRangeText(item)}</span>
+            <span class="text-[10px] text-slate-400 font-mono">(${item.startYear}〜${item.endYear}年)</span>
             <span class="inline-flex items-center gap-0.5 font-mono text-sm font-black">
               <span class="px-1.5 py-0.5 rounded border sanmei-wx ${stemWx}">${item.stemChar}</span>
               <span class="px-1.5 py-0.5 rounded border sanmei-wx ${branchWx}">${item.branchChar}</span>
@@ -10097,6 +10172,366 @@
         showSanmeiDaiunDetail(curItem, natalChart, pack);
       }
       window.__sanmeiDaiunPack = pack;
+    }
+
+    function fortuneFindDaiunForYear(daiunPack, year) {
+      if (!daiunPack || !Array.isArray(daiunPack.list) || !daiunPack.list.length) return null;
+      const midMs = new Date(year, 6, 1, 12, 0, 0).getTime();
+      if (daiunPack.qiyunDateObj && midMs < daiunPack.qiyunDateObj.getTime()) return null;
+      for (const item of daiunPack.list) {
+        if (item.startDateObj && item.endDateObj) {
+          if (midMs >= item.startDateObj.getTime() && midMs < item.endDateObj.getTime()) return item;
+        }
+      }
+      const last = daiunPack.list[daiunPack.list.length - 1];
+      if (last && last.endDateObj && midMs >= last.endDateObj.getTime()) return last;
+      return null;
+    }
+
+    function fortuneNenunNatalPillars(natalChart) {
+      return [
+        { key: '年', posLabel: '東（社会・仕事）', stem: natalChart.year.stem, branch: natalChart.year.branch },
+        { key: '月', posLabel: '中央（現在・足場）', stem: natalChart.month.stem, branch: natalChart.month.branch },
+        { key: '日', posLabel: '西（家庭・結果）', stem: natalChart.day.stem, branch: natalChart.day.branch },
+        { key: '時', posLabel: '時（晩年・目下）', stem: natalChart.hour.stem, branch: natalChart.hour.branch }
+      ];
+    }
+
+    function fortuneNenunIsouHits(natalPillars, stem, branch) {
+      const hits = [];
+      for (const np of natalPillars) {
+        const rels = sanmeiPillarIsouRelations({ stem, branch }, np);
+        if (rels.length) {
+          hits.push({
+            pillarKey: np.key,
+            posLabel: np.posLabel,
+            natalGanzi: SANMEI_STEMS[np.stem] + SANMEI_BRANCHES[np.branch],
+            relations: rels
+          });
+        }
+      }
+      return hits;
+    }
+
+    function fortuneFilterNenunRows(list, pack, mode) {
+      if (!Array.isArray(list)) return [];
+      const curY = pack.currentLuckYear;
+      if (mode === 'past') return list.filter((x) => x.year <= curY);
+      if (mode === 'future') return list.filter((x) => x.year >= curY && x.year <= Math.min(pack.birthYear + 100, curY + 30));
+      if (mode === 'all') return list;
+      return list.filter((x) => x.year >= Math.max(pack.birthYear, curY - 10) && x.year <= curY + 10);
+    }
+
+    function fortuneUpdateNenunFilterButtons(attrName, mode, activeCls, idleCls) {
+      document.querySelectorAll(`[${attrName}]`).forEach((btn) => {
+        const isActive = btn.getAttribute(attrName) === mode;
+        btn.className = `px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer ${isActive ? activeCls : idleCls}`;
+      });
+    }
+
+    function fortuneScrollNenunToCurrent(containerId) {
+      const listEl = document.getElementById(containerId);
+      if (!listEl) return;
+      const curRow = listEl.querySelector('[data-nenun-current="1"]');
+      if (curRow && typeof curRow.scrollIntoView === 'function') {
+        curRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+
+    function sanmeiListNenun(natalChart, birthDateStr, birthTimeStr, gender, asOf = new Date()) {
+      if (!natalChart || !natalChart.day || !birthDateStr) return null;
+      const birthYear = Number(String(birthDateStr).split('-')[0]);
+      if (!Number.isFinite(birthYear)) return null;
+      const currentLuckYear = sanmeiGetYearForPillar(
+        asOf.getFullYear(),
+        asOf.getMonth() + 1,
+        asOf.getDate(),
+        asOf.getHours(),
+        asOf.getMinutes()
+      );
+      const startYear = birthYear;
+      const endYear = Math.max(birthYear + 100, currentLuckYear + 20);
+      const daiunPack = sanmeiListDaiun(natalChart, birthDateStr, birthTimeStr || '12:00', gender, 12, asOf);
+      const tenchuKey = sanmeiTenchusatsuKey(natalChart.day.stem, natalChart.day.branch);
+      const tenchuName = sanmeiTenchusatsuName(natalChart.day.stem, natalChart.day.branch);
+      const choko = typeof sanmeiCalcChokoShugo === 'function' ? sanmeiCalcChokoShugo(natalChart) : null;
+      const zentai = typeof sanmeiCalcZentaiShugo === 'function' ? sanmeiCalcZentaiShugo(natalChart) : null;
+      const chokoShugoSet = new Set(((choko && choko.shugo) || []).map((x) => x.stem));
+      const chokoKijinSet = new Set(((choko && choko.kijin) || []).map((x) => x.stem));
+      const zentaiShugoSet = new Set(((zentai && zentai.shugo) || []).map((x) => x.stem));
+      const zentaiKijinSet = new Set(((zentai && zentai.kijin) || []).map((x) => x.stem));
+      const natalPillars = fortuneNenunNatalPillars(natalChart);
+
+      const list = [];
+      for (let year = startYear; year <= endYear; year++) {
+        const stem = sanmeiStemIndex(year);
+        const branch = sanmeiBranchIndex(year);
+        const stemChar = SANMEI_STEMS[stem];
+        const branchChar = SANMEI_BRANCHES[branch];
+        const star = sanmeiMainStar(natalChart.day.stem, stem);
+        const juusei = sanmeiFollowerStar(natalChart.day.stem, branch);
+        const juuseiScore = SANMEI_JUUSEI_SCORE[juusei] ?? 0;
+        const isTenchu = sanmeiBranchInTenchu(branch, tenchuKey);
+
+        const shugoTags = [];
+        if (chokoShugoSet.has(stemChar)) shugoTags.push({ label: '調候守護神', tone: 'teal' });
+        if (zentaiShugoSet.has(stemChar)) shugoTags.push({ label: '全体守護神', tone: 'cyan' });
+        if (chokoKijinSet.has(stemChar)) shugoTags.push({ label: '調候忌神', tone: 'rose' });
+        if (zentaiKijinSet.has(stemChar)) shugoTags.push({ label: '全体忌神', tone: 'rose' });
+
+        const isouHits = fortuneNenunIsouHits(natalPillars, stem, branch);
+        const daiun = fortuneFindDaiunForYear(daiunPack, year);
+        const phase = year < currentLuckYear ? 'past' : (year === currentLuckYear ? 'current' : 'future');
+        list.push({
+          year,
+          age: year - birthYear,
+          stem,
+          branch,
+          stemChar,
+          branchChar,
+          ganzi: stemChar + branchChar,
+          star,
+          juusei,
+          juuseiScore,
+          isTenchu,
+          shugoTags,
+          isouHits,
+          daiun,
+          phase,
+          isCurrent: year === currentLuckYear
+        });
+      }
+
+      const nextTenchuYears = list.filter((x) => x.isTenchu && x.year >= currentLuckYear).slice(0, 2);
+      return {
+        birthYear,
+        currentLuckYear,
+        tenchuName,
+        nextTenchuYears,
+        list
+      };
+    }
+
+    function showSanmeiNenunDetail(item, natalChart, pack) {
+      const detailEl = document.getElementById('sanmei-nenun-detail');
+      if (!detailEl || !item) return;
+      const starGuide = SANMEI_STAR_GUIDE[item.star] || {};
+      const juuseiGuide = SANMEI_JUUSEI_STAGE_GUIDE[item.juusei] || {};
+      const midGuide = juuseiGuide.mid || juuseiGuide.early || {};
+
+      const shugoHtml = item.shugoTags && item.shugoTags.length
+        ? item.shugoTags.map((t) => {
+          const cls = t.tone === 'rose'
+            ? 'bg-rose-950/70 border-rose-700/60 text-rose-200'
+            : 'bg-teal-950/70 border-teal-700/60 text-teal-200';
+          return `<span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${cls}">${t.label}（${item.stemChar}）</span>`;
+        }).join(' ')
+        : '<span class="text-[11px] text-slate-400 font-bold">守護神・忌神の直接透出なし（平運）</span>';
+
+      const daiunText = item.daiun
+        ? `${item.daiun.junLabel} ${item.daiun.ganzi}（主星:${item.daiun.star}・従星:${item.daiun.juusei} ${item.daiun.juuseiScore}点${item.daiun.isDaiunTenchu ? '・大運天中殺' : ''}）`
+        : '起運前（命式の土台期）';
+
+      const tenchuHtml = item.isTenchu
+        ? `<div class="rounded-xl border border-rose-700/50 bg-rose-950/30 p-3 space-y-1">
+            <div class="text-[11px] font-extrabold text-rose-300">🌀 年運天中殺の年（${pack ? pack.tenchuName : ''}）</div>
+            <p class="text-[11px] text-rose-100/90 font-bold leading-relaxed">12年に2年巡る枠外し・総点検の年です。大きな契約・転職・結婚など「自分の都合で新しく始める」ことは控えめにし、学び・奉仕・周囲の手伝い・不要物の手放しに使うと自然に整います。</p>
+          </div>`
+        : '';
+
+      const eventsHtml = (starGuide.events || []).length
+        ? `<ul class="list-disc list-inside text-[11px] text-cyan-100/90 font-bold space-y-0.5">${starGuide.events.map((ev) => `<li>${escapeHtmlText(ev)}</li>`).join('')}</ul>`
+        : '';
+
+      const isouRowsHtml = item.isouHits && item.isouHits.length
+        ? item.isouHits.map((hit) => {
+          const pairLabel = `年運×${hit.pillarKey}`;
+          const readings = hit.relations.map((rel) => {
+            const summary = typeof sanmeiIsouPositionSummary === 'function'
+              ? sanmeiIsouPositionSummary(pairLabel, rel, false)
+              : '';
+            return `<div class="text-[11px] text-slate-200 font-bold leading-relaxed"><span class="text-indigo-300 font-extrabold">【${rel}】</span> ${summary || 'この柱の領域に動きが出やすい年です。'}</div>`;
+          }).join('');
+          return `<div class="rounded-lg border border-indigo-800/40 bg-indigo-950/20 p-2.5 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-indigo-200">${hit.pillarKey}柱（${hit.posLabel}）× 年運${item.ganzi}</span>
+                <span class="text-[10px] font-mono text-cyan-200/80">命式 ${hit.natalGanzi}</span>
+              </div>
+              ${readings}
+            </div>`;
+        }).join('')
+        : '<div class="text-[11px] text-slate-400 font-bold">命式の四柱と特に強い位相（合・冲など）はなく、年運の主星・従星のテーマが素直に出やすい年です。</div>';
+
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cyan-800/40">
+          <div>
+            <div class="text-[10px] font-extrabold text-cyan-300">${item.year}年（満${item.age}歳目安・立春 ${item.year}/2/4頃〜${item.year + 1}/2/3頃）${item.isCurrent ? '・今年' : ''}</div>
+            <div class="text-base font-black text-cyan-50 mt-0.5">年運 <span class="font-mono text-amber-200">${item.ganzi}</span> ／ 主星: <span class="text-cyan-300">${item.star}</span> ／ 従星: <span class="text-amber-300">${item.juusei}（${item.juuseiScore}点）</span></div>
+            <div class="text-[11px] text-violet-200/90 font-bold mt-1">重なる大運: ${escapeHtmlText(daiunText)}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${shugoHtml}</div>
+        </div>
+        ${tenchuHtml}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="rounded-xl border border-cyan-800/50 bg-cyan-950/25 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold text-cyan-300">⭐ この1年のテーマ（${item.star}）</div>
+            <p class="text-xs text-cyan-50 font-bold leading-relaxed">${starGuide.meaning || ''}</p>
+            ${eventsHtml}
+            ${starGuide.mindset ? `<p class="text-[11px] text-emerald-200/90 font-bold leading-relaxed">指針: ${starGuide.mindset}</p>` : ''}
+          </div>
+          <div class="rounded-xl border border-amber-800/50 bg-amber-950/20 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold text-amber-300">⚡ この1年のエネルギー（${item.juusei}・${item.juuseiScore}点）</div>
+            <p class="text-xs text-amber-50 font-bold leading-relaxed">${juuseiGuide.stage ? `【${juuseiGuide.stage}】` : ''}${juuseiGuide.meaning || ''}</p>
+            ${midGuide.theme ? `<p class="text-[11px] text-amber-200/90 font-bold leading-relaxed">流れ: ${midGuide.theme}</p>` : ''}
+            ${midGuide.action ? `<p class="text-[10px] text-slate-300 font-bold leading-relaxed">動き方: ${midGuide.action}</p>` : ''}
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold text-indigo-300">🔄 命式（東・中央・西・時）との引き合い・ぶつかり（位相法）</div>
+          <div class="space-y-1.5">${isouRowsHtml}</div>
+        </div>
+      `;
+      detailEl.classList.remove('hidden');
+    }
+
+    function setSanmeiNenunFilter(mode) {
+      const pack = window.__sanmeiNenunPack;
+      const chart = window.__sanmeiNenunChart;
+      const listEl = document.getElementById('sanmei-nenun-list');
+      if (!pack || !listEl) return;
+      const nextMode = mode || 'around';
+      window.__sanmeiNenunFilter = nextMode;
+      fortuneUpdateNenunFilterButtons(
+        'data-sanmei-nenun-filter',
+        nextMode,
+        'bg-cyan-900/60 border-cyan-400/70 text-cyan-50',
+        'bg-black/40 border-cyan-900/50 text-slate-300 hover:border-cyan-600/60'
+      );
+
+      const rows = fortuneFilterNenunRows(pack.list, pack, nextMode);
+      listEl.innerHTML = '';
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="text-xs text-slate-500 font-bold py-2">表示対象の年がありません。</div>';
+        return;
+      }
+
+      rows.forEach((item) => {
+        const stemElem = sanmeiWuxingNameFromStem(item.stem);
+        const branchElem = sanmeiWuxingNameFromBranch(item.branch);
+        const stemWx = sanmeiWuxingClass(stemElem);
+        const branchWx = sanmeiWuxingClass(branchElem);
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        if (item.isCurrent) row.setAttribute('data-nenun-current', '1');
+        row.className = item.isCurrent
+          ? 'w-full text-left px-3 py-2.5 rounded-xl bg-cyan-950/60 border-2 border-amber-400/75 text-cyan-50 shadow-[0_0_12px_rgba(251,191,36,0.16)] transition active:scale-[0.99]'
+          : item.phase === 'past'
+            ? 'w-full text-left px-3 py-2 rounded-xl bg-black/30 border border-slate-800/70 text-cyan-100/75 hover:border-cyan-600/60 hover:bg-cyan-950/20 transition active:scale-[0.99]'
+            : 'w-full text-left px-3 py-2 rounded-xl bg-black/45 border border-cyan-900/55 text-cyan-100/95 hover:border-cyan-500/60 hover:bg-cyan-950/25 transition active:scale-[0.99]';
+
+        const shugoBadges = (item.shugoTags || []).map((t) => {
+          const cls = t.tone === 'rose'
+            ? 'bg-rose-950/70 border-rose-700/50 text-rose-200'
+            : 'bg-teal-950/70 border-teal-700/50 text-teal-200';
+          return `<span class="px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${cls}">${t.label}</span>`;
+        }).join('');
+
+        const isouBadges = (item.isouHits || []).slice(0, 3).map((h) => {
+          return `<span class="px-1.5 py-0.5 rounded bg-indigo-950/70 border border-indigo-800/50 text-[9px] font-extrabold text-indigo-200">${h.pillarKey}:${h.relations.join('・')}</span>`;
+        }).join('');
+
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="font-mono font-black text-amber-100 min-w-[3.1rem]">${item.year}年</span>
+            <span class="text-[10px] text-slate-400 font-bold min-w-[2.6rem]">${item.age}歳</span>
+            <span class="inline-flex items-center gap-0.5 font-mono text-sm font-black">
+              <span class="px-1.5 py-0.5 rounded border sanmei-wx ${stemWx}">${item.stemChar}</span>
+              <span class="px-1.5 py-0.5 rounded border sanmei-wx ${branchWx}">${item.branchChar}</span>
+            </span>
+            <span class="text-cyan-200 font-extrabold">${item.star}</span>
+            <span class="text-amber-300/90 text-[11px] font-extrabold">${item.juusei}<span class="text-[10px] text-amber-200/80">(${item.juuseiScore}点)</span></span>
+            ${item.daiun ? `<span class="text-[10px] text-violet-300/90 font-bold">大運:${item.daiun.ganzi}</span>` : ''}
+            ${item.isTenchu ? '<span class="px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-700/60 text-[9px] font-extrabold text-rose-200">年運天中殺</span>' : ''}
+            ${shugoBadges}
+            ${isouBadges}
+            ${item.isCurrent ? '<span class="ml-auto px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-[10px] font-black text-amber-200">今年</span>' : '<span class="ml-auto text-[10px] text-slate-500 font-bold">詳細 →</span>'}
+          </div>
+        `;
+        row.onclick = () => showSanmeiNenunDetail(item, chart, pack);
+        listEl.appendChild(row);
+      });
+    }
+
+    function scrollSanmeiNenunToCurrent() {
+      const pack = window.__sanmeiNenunPack;
+      if (!pack) return;
+      const mode = window.__sanmeiNenunFilter || 'around';
+      const rows = fortuneFilterNenunRows(pack.list, pack, mode);
+      if (!rows.some((x) => x.isCurrent)) {
+        setSanmeiNenunFilter('around');
+      }
+      fortuneScrollNenunToCurrent('sanmei-nenun-list');
+    }
+
+    function renderSanmeiNenun(natalChart, birthDateStr, birthTimeStr) {
+      const heroEl = document.getElementById('sanmei-nenun-hero');
+      const listEl = document.getElementById('sanmei-nenun-list');
+      const detailEl = document.getElementById('sanmei-nenun-detail');
+      const badgeEl = document.getElementById('sanmei-nenun-acc-badge');
+      const tenchuBadgeEl = document.getElementById('sanmei-nenun-tenchu-badge');
+      if (!listEl || !heroEl) return;
+
+      const gender = sanmeiGetBirthGender();
+      const pack = sanmeiListNenun(natalChart, birthDateStr, birthTimeStr || '12:00', gender, new Date());
+      if (!pack || !pack.list || !pack.list.length) {
+        heroEl.innerHTML = '<div class="text-xs text-slate-400 font-bold">年運を算出できませんでした。</div>';
+        listEl.innerHTML = '';
+        if (detailEl) detailEl.classList.add('hidden');
+        return;
+      }
+
+      window.__sanmeiNenunPack = pack;
+      window.__sanmeiNenunChart = natalChart;
+      window.__sanmeiNenunFilter = window.__sanmeiNenunFilter || 'around';
+
+      const curItem = pack.list.find((x) => x.isCurrent) || pack.list[0];
+      if (badgeEl && curItem) {
+        badgeEl.textContent = `今年(${curItem.year}): ${curItem.ganzi}・${curItem.star}`;
+      }
+      if (tenchuBadgeEl) {
+        tenchuBadgeEl.classList.toggle('hidden', !(curItem && curItem.isTenchu));
+      }
+
+      const nextTenchuText = pack.nextTenchuYears.length
+        ? pack.nextTenchuYears.map((x) => `${x.year}年(${x.ganzi})`).join('・')
+        : '—';
+      const curStarGuide = (curItem && SANMEI_STAR_GUIDE[curItem.star]) || {};
+      heroEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-extrabold text-cyan-300 tracking-wide">今年の年運（${curItem.year}年・満${curItem.age}歳目安）</div>
+            <div class="flex flex-wrap items-baseline gap-2 mt-1">
+              <span class="text-2xl font-black text-amber-100 font-mono">${curItem.ganzi}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-cyan-950/70 border border-cyan-700/60 text-xs font-black text-cyan-200">主星: ${curItem.star}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/60 text-xs font-black text-amber-200">従星: ${curItem.juusei}（${curItem.juuseiScore}点）</span>
+              ${curItem.isTenchu ? '<span class="px-2 py-0.5 rounded-lg bg-rose-950/80 border border-rose-600/60 text-xs font-black text-rose-200">年運天中殺</span>' : ''}
+            </div>
+          </div>
+          <div class="text-right text-[11px] font-bold text-slate-300 space-y-0.5">
+            <div>重なる大運: <span class="text-violet-300 font-extrabold">${curItem.daiun ? `${curItem.daiun.ganzi}（${curItem.daiun.star}）` : '起運前'}</span></div>
+            <div class="text-[10px] text-rose-300/90">直近の年運天中殺（${pack.tenchuName}）: ${nextTenchuText}</div>
+          </div>
+        </div>
+        <div class="text-xs text-cyan-100/90 font-bold leading-relaxed pt-1.5 border-t border-cyan-800/40">
+          <span class="text-cyan-300 font-extrabold">今年のテーマ:</span> ${curStarGuide.meaning || ''}${curStarGuide.mindset ? `（指針: ${curStarGuide.mindset}）` : ''}
+        </div>
+      `;
+
+      setSanmeiNenunFilter(window.__sanmeiNenunFilter);
+      if (curItem) {
+        showSanmeiNenunDetail(curItem, natalChart, pack);
+      }
     }
 
     function sanmeiAnalyzeUnkiIsou(natalChart, luckPillars) {
@@ -11507,6 +11942,7 @@
 
       renderSanmeiCurrentPhase(ds);
       renderSanmeiDaiun(chart, dateStr, timeStr || '12:00');
+      renderSanmeiNenun(chart, dateStr, timeStr || '12:00');
       renderSanmeiUnkiIsou(chart, dateStr, timeStr || '12:00');
       renderSanmeiMonthlyOutlook(chart);
 
@@ -13436,7 +13872,7 @@
       };
     }
 
-    function baziListDaiun(natalChart, birthDateStr, birthTimeStr, gender, count = 8) {
+    function baziListDaiun(natalChart, birthDateStr, birthTimeStr, gender, count = 10) {
       const base = sanmeiCalcDaiun(natalChart, birthDateStr, birthTimeStr || '12:00', gender, new Date());
       if (!base) return [];
       const forward = base.forward;
@@ -13447,33 +13883,341 @@
       };
       const monthJiazi = sanmeiJiaziIndex(natalChart.month.stem, natalChart.month.branch);
       const firstJiazi = (monthJiazi + (forward ? 1 : -1) + 60) % 60;
+      const kongwang = baziKongwangBranches(natalChart.day.stem, natalChart.day.branch);
       const list = [];
       for (let step = 0; step < count; step++) {
         const jiazi = (firstJiazi + (forward ? step : -step) + 600) % 60;
         const stem = jiazi % 10;
         const branch = jiazi % 12;
         const periodStart = qiyunAge.years + step * 10;
+        const startDateObj = sanmeiAddCalendar(base.qiyunDateObj, step * 10, 0, 0);
+        const endDateObj = sanmeiAddCalendar(base.qiyunDateObj, (step + 1) * 10, 0, 0);
         list.push({
           step,
           periodStart,
           periodEnd: periodStart + 10,
           periodLabel: sanmeiDaiunPeriodLabel(qiyunAge, step),
+          startDateObj,
+          endDateObj,
+          startYear: startDateObj.getFullYear(),
+          endYear: endDateObj.getFullYear(),
+          startDate: sanmeiFormatDateSlash(startDateObj),
+          endDate: sanmeiFormatDateSlash(endDateObj),
           stem,
           branch,
           ganzi: SANMEI_STEMS[stem] + SANMEI_BRANCHES[branch],
           tengod: baziTenGod(natalChart.day.stem, stem),
+          shier: baziShierYun(natalChart.day.stem, branch),
+          nayin: baziNayinName(stem, branch),
+          isKong: kongwang.includes(branch),
           current: !base.beforeStart && base.step === step
         });
       }
       return {
         startAge: base.startAge,
         startAgeLabel: base.startAgeLabel,
+        qiyunDate: base.qiyunDate,
+        qiyunDateObj: base.qiyunDateObj,
         basisText: base.basisText,
         forward,
         beforeStart: base.beforeStart,
         currentStep: base.step,
         list
       };
+    }
+
+    function baziListNenun(natalChart, analysis, daiunInfo, birthDateStr, asOf = new Date()) {
+      if (!natalChart || !natalChart.day || !analysis || !birthDateStr) return null;
+      const birthYear = Number(String(birthDateStr).split('-')[0]);
+      if (!Number.isFinite(birthYear)) return null;
+      const currentLuckYear = sanmeiGetYearForPillar(
+        asOf.getFullYear(),
+        asOf.getMonth() + 1,
+        asOf.getDate(),
+        asOf.getHours(),
+        asOf.getMinutes()
+      );
+      const startYear = birthYear;
+      const endYear = Math.max(birthYear + 100, currentLuckYear + 20);
+      const kongwang = baziKongwangBranches(natalChart.day.stem, natalChart.day.branch);
+      const chokoYongSet = new Set(((analysis.chokoYong) || []).map((x) => x.stem));
+      const chokoKijinSet = new Set(((analysis.chokoKijin) || []).map((x) => x.stem));
+      const natalPillars = fortuneNenunNatalPillars(natalChart);
+
+      const list = [];
+      for (let year = startYear; year <= endYear; year++) {
+        const stem = sanmeiStemIndex(year);
+        const branch = sanmeiBranchIndex(year);
+        const stemChar = SANMEI_STEMS[stem];
+        const branchChar = SANMEI_BRANCHES[branch];
+        const tengod = baziTenGod(natalChart.day.stem, stem);
+        const yongTag = baziFortuneYongTag(analysis, tengod);
+        const chokoTags = [];
+        if (chokoYongSet.has(stemChar)) chokoTags.push({ label: '調候用神', tone: 'teal' });
+        if (chokoKijinSet.has(stemChar)) chokoTags.push({ label: '調候忌神', tone: 'rose' });
+        const shier = baziShierYun(natalChart.day.stem, branch);
+        const nayin = baziNayinName(stem, branch);
+        const isKong = kongwang.includes(branch);
+        const isouHits = fortuneNenunIsouHits(natalPillars, stem, branch);
+        const daiun = fortuneFindDaiunForYear(daiunInfo, year);
+        const phase = year < currentLuckYear ? 'past' : (year === currentLuckYear ? 'current' : 'future');
+
+        list.push({
+          year,
+          age: year - birthYear,
+          stem,
+          branch,
+          stemChar,
+          branchChar,
+          ganzi: stemChar + branchChar,
+          tengod,
+          yongTag,
+          chokoTags,
+          shier,
+          nayin,
+          isKong,
+          isouHits,
+          daiun,
+          phase,
+          isCurrent: year === currentLuckYear
+        });
+      }
+
+      const nextKongYears = list.filter((x) => x.isKong && x.year >= currentLuckYear).slice(0, 2);
+      return {
+        birthYear,
+        currentLuckYear,
+        kongwang,
+        nextKongYears,
+        list
+      };
+    }
+
+    function showBaziNenunDetail(item, natalChart, analysis, pack) {
+      const detailEl = document.getElementById('bazi-nenun-detail');
+      if (!detailEl || !item) return;
+      const tgGuide = BAZI_TENGOD_GUIDE[item.tengod] || {};
+      const shierGuide = BAZI_SHIER_GUIDE[item.shier] || '';
+      const yongToneCls = item.yongTag.tone === 'teal'
+        ? 'bg-teal-950/70 border-teal-700/60 text-teal-200'
+        : (item.yongTag.tone === 'rose' ? 'bg-rose-950/70 border-rose-700/60 text-rose-200' : 'bg-slate-900/70 border-slate-700/60 text-slate-300');
+
+      const chokoHtml = (item.chokoTags || []).map((t) => {
+        const cls = t.tone === 'rose'
+          ? 'bg-rose-950/70 border-rose-700/60 text-rose-200'
+          : 'bg-teal-950/70 border-teal-700/60 text-teal-200';
+        return `<span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${cls}">${t.label}（${item.stemChar}）</span>`;
+      }).join(' ');
+
+      let daiunText = '起運前（命式本体のバランス期）';
+      if (item.daiun) {
+        const dTag = baziFortuneYongTag(analysis, item.daiun.tengod);
+        daiunText = `${item.daiun.ganzi}（${item.daiun.tengod}・${dTag.label}・${item.daiun.shier || ''}）`;
+      }
+
+      const kongHtml = item.isKong
+        ? `<div class="rounded-xl border border-rose-700/50 bg-rose-950/30 p-3 space-y-1">
+            <div class="text-[11px] font-extrabold text-rose-300">空亡年（日柱空亡: ${(pack && pack.kongwang ? pack.kongwang.map((b) => SANMEI_BRANCHES[b]).join('・') : '')}）</div>
+            <p class="text-[11px] text-rose-100/90 font-bold leading-relaxed">手応えが抜けたり予定が組み替わりやすい年です。自分の無理を通すより、学び・整理・メンテナンスや人の相談に乗る動きが安定します。</p>
+          </div>`
+        : '';
+
+      const isouRowsHtml = item.isouHits && item.isouHits.length
+        ? item.isouHits.map((hit) => {
+          const pairLabel = `流年×${hit.pillarKey}`;
+          const readings = hit.relations.map((rel) => {
+            const summary = typeof sanmeiIsouPositionSummary === 'function'
+              ? sanmeiIsouPositionSummary(pairLabel, rel, false)
+              : '';
+            return `<div class="text-[11px] text-slate-200 font-bold leading-relaxed"><span class="text-teal-300 font-extrabold">【${rel}】</span> ${summary || 'この柱の領域に変化が出やすい年です。'}</div>`;
+          }).join('');
+          return `<div class="rounded-lg border border-emerald-800/40 bg-emerald-950/20 p-2.5 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-emerald-200">${hit.pillarKey}柱（${hit.posLabel}）× 流年${item.ganzi}</span>
+                <span class="text-[10px] font-mono text-teal-200/80">命式 ${hit.natalGanzi}</span>
+              </div>
+              ${readings}
+            </div>`;
+        }).join('')
+        : '<div class="text-[11px] text-slate-400 font-bold">命式の四柱と特に強い合・冲などはなく、流年の通変星・用神のテーマが素直に出やすい年です。</div>';
+
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-800/40">
+          <div>
+            <div class="text-[10px] font-extrabold text-emerald-300">${item.year}年（満${item.age}歳目安・立春 ${item.year}/2/4頃〜${item.year + 1}/2/3頃）${item.isCurrent ? '・今年' : ''}</div>
+            <div class="text-base font-black text-emerald-50 mt-0.5">流年 <span class="font-mono text-amber-200">${item.ganzi}</span> ／ 通変星: <span class="text-teal-300">${item.tengod}</span> ／ 十二運: <span class="text-amber-300">${item.shier}</span></div>
+            <div class="text-[11px] text-teal-200/90 font-bold mt-1">重なる大運: ${escapeHtmlText(daiunText)} ／ 納音: ${escapeHtmlText(item.nayin)}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${yongToneCls}">${item.yongTag.label}</span>
+            ${chokoHtml}
+          </div>
+        </div>
+        ${kongHtml}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="rounded-xl border border-emerald-800/50 bg-emerald-950/25 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold text-emerald-300">🌟 この1年の通変星（${item.tengod}）</div>
+            <p class="text-xs text-emerald-50 font-bold leading-relaxed">${tgGuide.meaning || ''}</p>
+            ${tgGuide.mindset ? `<p class="text-[11px] text-teal-200/90 font-bold leading-relaxed">指針: ${tgGuide.mindset}</p>` : ''}
+            <p class="text-[10px] text-slate-300 font-bold leading-relaxed">バランス目安: ${item.yongTag.text || ''}</p>
+          </div>
+          <div class="rounded-xl border border-amber-800/50 bg-amber-950/20 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold text-amber-300">⚡ この1年の十二運・納音（${item.shier}）</div>
+            <p class="text-xs text-amber-50 font-bold leading-relaxed">${shierGuide || 'その年の勢いの段階を示します。'}</p>
+            <p class="text-[11px] text-slate-300 font-bold leading-relaxed">納音: ${escapeHtmlText(item.nayin)}</p>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold text-teal-300">🔗 命式四柱との干支関係（合・冲など）</div>
+          <div class="space-y-1.5">${isouRowsHtml}</div>
+        </div>
+      `;
+      detailEl.classList.remove('hidden');
+    }
+
+    function setBaziNenunFilter(mode) {
+      const pack = window.__baziNenunPack;
+      const chart = window.__baziNenunChart;
+      const analysis = window.__baziNenunAnalysis;
+      const listEl = document.getElementById('bazi-nenun-list');
+      if (!pack || !listEl) return;
+      const nextMode = mode || 'around';
+      window.__baziNenunFilter = nextMode;
+      fortuneUpdateNenunFilterButtons(
+        'data-bazi-nenun-filter',
+        nextMode,
+        'bg-emerald-900/60 border-emerald-400/70 text-emerald-50',
+        'bg-black/40 border-emerald-900/50 text-slate-300 hover:border-emerald-600/60'
+      );
+
+      const rows = fortuneFilterNenunRows(pack.list, pack, nextMode);
+      listEl.innerHTML = '';
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="text-xs text-slate-500 font-bold py-2">表示対象の年がありません。</div>';
+        return;
+      }
+
+      rows.forEach((item) => {
+        const stemElem = sanmeiWuxingNameFromStem(item.stem);
+        const branchElem = sanmeiWuxingNameFromBranch(item.branch);
+        const stemWx = sanmeiWuxingClass(stemElem);
+        const branchWx = sanmeiWuxingClass(branchElem);
+        const yongToneCls = item.yongTag.tone === 'teal'
+          ? 'text-teal-300'
+          : (item.yongTag.tone === 'rose' ? 'text-rose-300' : 'text-slate-400');
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        if (item.isCurrent) row.setAttribute('data-nenun-current', '1');
+        row.className = item.isCurrent
+          ? 'w-full text-left px-3 py-2.5 rounded-xl bg-emerald-950/60 border-2 border-amber-400/75 text-emerald-50 shadow-[0_0_12px_rgba(251,191,36,0.16)] transition active:scale-[0.99]'
+          : item.phase === 'past'
+            ? 'w-full text-left px-3 py-2 rounded-xl bg-black/30 border border-slate-800/70 text-emerald-100/75 hover:border-emerald-600/60 hover:bg-emerald-950/20 transition active:scale-[0.99]'
+            : 'w-full text-left px-3 py-2 rounded-xl bg-black/45 border border-emerald-900/55 text-emerald-100/95 hover:border-emerald-500/60 hover:bg-emerald-950/25 transition active:scale-[0.99]';
+
+        const chokoBadges = (item.chokoTags || []).map((t) => {
+          const cls = t.tone === 'rose'
+            ? 'bg-rose-950/70 border-rose-700/50 text-rose-200'
+            : 'bg-teal-950/70 border-teal-700/50 text-teal-200';
+          return `<span class="px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${cls}">${t.label}</span>`;
+        }).join('');
+
+        const isouBadges = (item.isouHits || []).slice(0, 3).map((h) => {
+          return `<span class="px-1.5 py-0.5 rounded bg-indigo-950/70 border border-indigo-800/50 text-[9px] font-extrabold text-indigo-200">${h.pillarKey}:${h.relations.join('・')}</span>`;
+        }).join('');
+
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="font-mono font-black text-amber-100 min-w-[3.1rem]">${item.year}年</span>
+            <span class="text-[10px] text-slate-400 font-bold min-w-[2.6rem]">${item.age}歳</span>
+            <span class="inline-flex items-center gap-0.5 font-mono text-sm font-black">
+              <span class="px-1.5 py-0.5 rounded border sanmei-wx ${stemWx}">${item.stemChar}</span>
+              <span class="px-1.5 py-0.5 rounded border sanmei-wx ${branchWx}">${item.branchChar}</span>
+            </span>
+            <span class="text-teal-300 font-extrabold">${item.tengod}</span>
+            <span class="text-[10px] font-extrabold ${yongToneCls}">${item.yongTag.label}</span>
+            <span class="text-amber-200/90 text-[10px] font-bold">${item.shier}</span>
+            ${item.daiun ? `<span class="text-[10px] text-emerald-300/80 font-bold">大運:${item.daiun.ganzi}</span>` : ''}
+            ${item.isKong ? '<span class="px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-700/60 text-[9px] font-extrabold text-rose-200">空亡</span>' : ''}
+            ${chokoBadges}
+            ${isouBadges}
+            ${item.isCurrent ? '<span class="ml-auto px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-[10px] font-black text-amber-200">今年</span>' : '<span class="ml-auto text-[10px] text-slate-500 font-bold">詳細 →</span>'}
+          </div>
+        `;
+        row.onclick = () => showBaziNenunDetail(item, chart, analysis, pack);
+        listEl.appendChild(row);
+      });
+    }
+
+    function scrollBaziNenunToCurrent() {
+      const pack = window.__baziNenunPack;
+      if (!pack) return;
+      const mode = window.__baziNenunFilter || 'around';
+      const rows = fortuneFilterNenunRows(pack.list, pack, mode);
+      if (!rows.some((x) => x.isCurrent)) {
+        setBaziNenunFilter('around');
+      }
+      fortuneScrollNenunToCurrent('bazi-nenun-list');
+    }
+
+    function renderBaziNenun(natalChart, analysis, daiunInfo, birthDateStr) {
+      const heroEl = document.getElementById('bazi-nenun-hero');
+      const listEl = document.getElementById('bazi-nenun-list');
+      const detailEl = document.getElementById('bazi-nenun-detail');
+      const badgeEl = document.getElementById('bazi-nenun-acc-badge');
+      const kongBadgeEl = document.getElementById('bazi-nenun-kong-badge');
+      if (!listEl || !heroEl) return;
+
+      const pack = baziListNenun(natalChart, analysis, daiunInfo, birthDateStr, new Date());
+      if (!pack || !pack.list || !pack.list.length) {
+        heroEl.innerHTML = '<div class="text-xs text-slate-400 font-bold">年運を算出できませんでした。</div>';
+        listEl.innerHTML = '';
+        if (detailEl) detailEl.classList.add('hidden');
+        return;
+      }
+
+      window.__baziNenunPack = pack;
+      window.__baziNenunChart = natalChart;
+      window.__baziNenunAnalysis = analysis;
+      window.__baziNenunFilter = window.__baziNenunFilter || 'around';
+
+      const curItem = pack.list.find((x) => x.isCurrent) || pack.list[0];
+      if (badgeEl && curItem) {
+        badgeEl.textContent = `今年(${curItem.year}): ${curItem.ganzi}・${curItem.tengod}`;
+      }
+      if (kongBadgeEl) {
+        kongBadgeEl.classList.toggle('hidden', !(curItem && curItem.isKong));
+      }
+
+      const nextKongText = pack.nextKongYears.length
+        ? pack.nextKongYears.map((x) => `${x.year}年(${x.ganzi})`).join('・')
+        : '—';
+      const tgGuide = (curItem && BAZI_TENGOD_GUIDE[curItem.tengod]) || {};
+      heroEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-extrabold text-emerald-300 tracking-wide">今年の流年（${curItem.year}年・満${curItem.age}歳目安）</div>
+            <div class="flex flex-wrap items-baseline gap-2 mt-1">
+              <span class="text-2xl font-black text-amber-100 font-mono">${curItem.ganzi}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-teal-950/70 border border-teal-700/60 text-xs font-black text-teal-200">${curItem.tengod}（${curItem.yongTag.label}）</span>
+              <span class="px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/60 text-xs font-black text-amber-200">十二運: ${curItem.shier}</span>
+              ${curItem.isKong ? '<span class="px-2 py-0.5 rounded-lg bg-rose-950/80 border border-rose-600/60 text-xs font-black text-rose-200">空亡年</span>' : ''}
+            </div>
+          </div>
+          <div class="text-right text-[11px] font-bold text-slate-300 space-y-0.5">
+            <div>重なる大運: <span class="text-teal-300 font-extrabold">${curItem.daiun ? `${curItem.daiun.ganzi}（${curItem.daiun.tengod}）` : '起運前'}</span></div>
+            <div class="text-[10px] text-rose-300/90">直近の空亡年: ${nextKongText}</div>
+          </div>
+        </div>
+        <div class="text-xs text-emerald-100/90 font-bold leading-relaxed pt-1.5 border-t border-emerald-800/40">
+          <span class="text-emerald-300 font-extrabold">今年のテーマ:</span> ${tgGuide.meaning || ''}${tgGuide.mindset ? `（指針: ${tgGuide.mindset}）` : ''}
+        </div>
+      `;
+
+      setBaziNenunFilter(window.__baziNenunFilter);
+      if (curItem) {
+        showBaziNenunDetail(curItem, natalChart, analysis, pack);
+      }
     }
 
     const BAZI_GROUP_CONCRETE = {
@@ -15584,8 +16328,8 @@
       if (!selfBirth.date || !partnerBirth.date) return [];
       const selfEff = baziGetEffectiveBirthTime(selfBirth.date, selfBirth.time || '12:00');
       const partnerEff = baziGetEffectiveBirthTime(partnerBirth.date, partnerBirth.time || '12:00');
-      const selfDaiun = baziListDaiun(selfChart, selfBirth.date, selfEff.timeStr, selfGender, 8);
-      const partnerDaiun = baziListDaiun(partnerChart, partnerBirth.date, partnerEff.timeStr, partnerGender, 8);
+      const selfDaiun = baziListDaiun(selfChart, selfEff.dateStr, selfEff.timeStr, selfGender, 10);
+      const partnerDaiun = baziListDaiun(partnerChart, partnerEff.dateStr, partnerEff.timeStr, partnerGender, 10);
       const selfCur = (selfDaiun.list || []).find((x) => x.current);
       const partnerCur = (partnerDaiun.list || []).find((x) => x.current);
       const rows = [];
@@ -16341,7 +17085,7 @@
       window.__baziSolarMeta = effective.solar;
       const analysis = baziAnalyzeChart(chart);
       const gender = baziGetBirthGender();
-      const daiunInfo = baziListDaiun(chart, dateStr, effective.timeStr, gender, 8);
+      const daiunInfo = baziListDaiun(chart, effective.dateStr, effective.timeStr, gender, 10);
       const p = analysis.pillars;
 
       const setT = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
@@ -16458,12 +17202,12 @@
         if (!daiunInfo || !daiunInfo.list.length) {
           listEl.innerHTML = '<div class="text-slate-500 font-bold text-[11px]">大運を算出できませんでした</div>';
         } else {
-          if (daiunInfo.beforeStart) {
-            const tip = document.createElement('div');
-            tip.className = 'text-[11px] text-teal-300/90 font-bold mb-1';
-            tip.textContent = `起運 ${sanmeiDaiunStartText(daiunInfo)}（${daiunInfo.forward ? '順行' : '逆行'}）・いまは起運前`;
-            listEl.appendChild(tip);
-          }
+          const head = document.createElement('div');
+          head.className = 'rounded-xl border border-emerald-800/50 bg-emerald-950/25 px-3 py-2 mb-1.5 space-y-0.5';
+          head.innerHTML = `
+            <div class="text-[11px] font-extrabold text-teal-200">${daiunInfo.forward ? '順行' : '逆行'}・起運 ${sanmeiDaiunStartText(daiunInfo)}（${daiunInfo.qiyunDate || ''}〜）${daiunInfo.beforeStart ? '・いまは起運前' : ''}</div>
+            <div class="text-[10px] text-slate-400 font-bold">${daiunInfo.basisText || ''}</div>`;
+          listEl.appendChild(head);
           daiunInfo.list.forEach((item) => {
             const dTag = baziFortuneYongTag(analysis, item.tengod);
             const tagCls = dTag.tone === 'teal' ? 'text-teal-300' : (dTag.tone === 'rose' ? 'text-rose-300' : 'text-slate-400');
@@ -16472,11 +17216,16 @@
             row.className = item.current
               ? 'w-full text-left px-3 py-2 rounded-xl bg-emerald-900/50 border border-emerald-500/60 text-emerald-50'
               : 'w-full text-left px-3 py-2 rounded-xl bg-black/40 border border-emerald-900/50 text-emerald-100/90 hover:border-emerald-600/50 transition';
-            row.innerHTML = `<span class="font-extrabold">${sanmeiDaiunRangeText(item)}</span>
-              <span class="ml-2 font-mono">${item.ganzi}</span>
-              <span class="ml-2 text-teal-300">${item.tengod}</span>
-              <span class="ml-2 text-[10px] font-extrabold ${tagCls}">${dTag.label}</span>
-              ${item.current ? '<span class="ml-2 text-[10px] text-amber-300">いま</span>' : ''}`;
+            row.innerHTML = `<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-extrabold">${sanmeiDaiunRangeText(item)}</span>
+              <span class="text-[10px] text-slate-400 font-mono">(${item.startYear}〜${item.endYear}年)</span>
+              <span class="font-mono text-sm font-black">${item.ganzi}</span>
+              <span class="text-teal-300">${item.tengod}</span>
+              <span class="text-[10px] text-amber-200/90">${item.shier || ''}</span>
+              <span class="text-[10px] font-extrabold ${tagCls}">${dTag.label}</span>
+              ${item.isKong ? '<span class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-700/50 text-[9px] font-extrabold text-rose-200">空亡</span>' : ''}
+              ${item.current ? '<span class="ml-auto text-[10px] text-amber-300 font-black">いま</span>' : ''}
+            </div>`;
             row.onclick = () => showBaziTenGodDetail(item.tengod);
             listEl.appendChild(row);
           });
@@ -16485,6 +17234,7 @@
 
       const detail = document.getElementById('bazi-tengod-detail');
       if (detail) detail.classList.add('hidden');
+      renderBaziNenun(chart, analysis, daiunInfo, effective.dateStr);
       try {
         renderBaziExtendedPanels(chart, analysis, daiunInfo);
       } catch (e) {
@@ -36795,8 +37545,69 @@
       renderDumpExtraLaneSettings();
     }
 
+    function ensureDumpLaneSaveFeedbackStyle() {
+      if (document.getElementById('dump-lane-save-feedback-style')) return;
+      const style = document.createElement('style');
+      style.id = 'dump-lane-save-feedback-style';
+      style.textContent = '@keyframes dump-lane-save-shake{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}70%{transform:translateX(4px)}}';
+      document.head.appendChild(style);
+    }
+
+    function showDumpLaneRenameRowMessage(input, message, tone) {
+      if (!input) return;
+      const row = input.closest('[data-dump-lane-edit]');
+      if (!row) return;
+      let note = row.querySelector('[data-lane-rename-note]');
+      if (!message) {
+        if (note) note.remove();
+        input.style.borderColor = '';
+        return;
+      }
+      if (!note) {
+        note = document.createElement('p');
+        note.setAttribute('data-lane-rename-note', '1');
+        note.setAttribute('role', 'status');
+        row.appendChild(note);
+      }
+      row.classList.add('flex-wrap');
+      note.className = 'basis-full text-[11px] font-extrabold leading-snug pt-0.5 ' +
+        (tone === 'error' ? 'text-rose-300' : 'text-emerald-300');
+      note.style.flexBasis = '100%';
+      note.textContent = message;
+      input.style.borderColor = tone === 'error' ? '#fb7185' : '';
+    }
+
+    function pulseDumpLaneSavedRow(id) {
+      const list = document.getElementById('dump-extra-lane-list');
+      if (!list || !id) return;
+      const row = list.querySelector('[data-dump-lane-row="' + String(id).replace(/"/g, '') + '"]');
+      if (!row) return;
+      row.style.boxShadow = '0 0 0 1px rgba(52,211,153,0.9), 0 0 16px rgba(16,185,129,0.28)';
+      row.style.backgroundColor = 'rgba(6,78,59,0.42)';
+      let badge = row.querySelector('[data-lane-saved-badge]');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.setAttribute('data-lane-saved-badge', '1');
+        badge.className = 'shrink-0 text-[10px] font-extrabold text-emerald-300';
+        badge.textContent = '保存しました';
+        const nameBtn = row.querySelector('[data-lane-rename-btn]');
+        if (nameBtn) row.insertBefore(badge, nameBtn);
+        else row.appendChild(badge);
+      }
+      const token = String(Date.now());
+      row.dataset.savedPulse = token;
+      setTimeout(() => {
+        if (!row.isConnected || row.dataset.savedPulse !== token) return;
+        row.style.boxShadow = '';
+        row.style.backgroundColor = '';
+        const live = row.querySelector('[data-lane-saved-badge]');
+        if (live) live.remove();
+      }, 1800);
+    }
+
     function commitInlineRenameDumpExtraLane(id, rawValue) {
       const lane = dumpExtraLanes.find((item) => item.id === id);
+      const input = document.getElementById('dump-extra-lane-inline-input');
       if (!lane) {
         dumpLanesInlineEditId = '';
         renderDumpExtraLaneSettings();
@@ -36805,11 +37616,29 @@
       const next = sanitizeDumpExtraLaneName(rawValue);
       const err = dumpExtraLaneNameError(next, id);
       if (err) {
+        showDumpLaneRenameRowMessage(input, err, 'error');
         setDumpExtraLaneFormStatus(err, 'error');
+        if (input) {
+          ensureDumpLaneSaveFeedbackStyle();
+          input.focus();
+          input.style.animation = 'none';
+          void input.offsetWidth;
+          input.style.animation = 'dump-lane-save-shake .28s ease';
+        }
         return false;
       }
+      showDumpLaneRenameRowMessage(input, '', 'ok');
       dumpLanesInlineEditId = '';
-      return renameDumpExtraLane(id, next);
+      if (next === lane.name) {
+        renderDumpExtraLaneSettings();
+        pulseDumpLaneSavedRow(id);
+        setDumpExtraLaneFormStatus('「' + next + '」を保存しました', 'ok');
+        return true;
+      }
+      const ok = renameDumpExtraLane(id, next);
+      if (ok) pulseDumpLaneSavedRow(id);
+      else if (input) input.focus();
+      return ok;
     }
 
     function renderDumpExtraLaneSettings() {
@@ -36827,14 +37656,19 @@
       specs.forEach((spec, idx) => {
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
+        row.setAttribute('data-dump-lane-row', spec.builtin ? spec.key : spec.id);
         if (!spec.builtin && dumpLanesInlineEditId === spec.id) {
+          row.classList.add('flex-wrap');
+          row.setAttribute('data-dump-lane-edit', spec.id);
           const input = document.createElement('input');
           input.type = 'text';
           input.id = 'dump-extra-lane-inline-input';
           input.maxLength = DUMP_LANE_LABEL_MAX;
           input.value = spec.folder;
           input.autocomplete = 'off';
+          input.setAttribute('aria-label', 'フォルダ名');
           input.className = 'min-w-0 flex-1 h-8 px-2.5 rounded-lg bg-black/60 border border-cyan-500/70 text-cyan-50 text-sm font-bold focus:outline-none focus:border-cyan-300';
+          input.addEventListener('input', () => showDumpLaneRenameRowMessage(input, '', 'ok'));
           input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
               e.preventDefault();
@@ -36846,12 +37680,20 @@
           });
           const saveBtn = document.createElement('button');
           saveBtn.type = 'button';
-          saveBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-[11px] font-extrabold text-white';
+          saveBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-[11px] font-extrabold text-white disabled:opacity-40';
           saveBtn.textContent = '保存';
-          saveBtn.addEventListener('click', () => commitInlineRenameDumpExtraLane(spec.id, input.value));
+          saveBtn.addEventListener('click', () => {
+            saveBtn.disabled = true;
+            saveBtn.textContent = '保存中';
+            const ok = commitInlineRenameDumpExtraLane(spec.id, input.value);
+            if (!ok && saveBtn.isConnected) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = '保存';
+            }
+          });
           const cancelBtn = document.createElement('button');
           cancelBtn.type = 'button';
-          cancelBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] font-extrabold text-slate-300';
+          cancelBtn.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-slate-700 bg-slate-900/70 active:scale-95 text-[11px] font-extrabold text-slate-300';
           cancelBtn.textContent = '取消';
           cancelBtn.addEventListener('click', () => cancelInlineRenameDumpExtraLane());
           row.appendChild(input);
@@ -36904,6 +37746,7 @@
         info.appendChild(meta);
         const ren = document.createElement('button');
         ren.type = 'button';
+        ren.setAttribute('data-lane-rename-btn', '1');
         ren.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-[11px] font-extrabold text-cyan-200';
         ren.textContent = '名前';
         ren.addEventListener('click', () => {

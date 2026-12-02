@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v521';
+    window.__DUMP_BUILD__ = 'v523';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12616,6 +12616,51 @@
                 </div>
               </div>
 
+              <!-- 2c. 年ごとの運気一覧（年運：今までとこれから） -->
+              <div
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-nenun">
+                <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-nenun')"
+                  class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-base">📅</span>
+                    <span class="text-xs font-black text-cyan-300">年ごとの運気一覧（年運：今までとこれから）</span>
+                  </div>
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <span id="sanmei-nenun-acc-badge"
+                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300">1年ごとの主星・従星</span>
+                    <span id="sanmei-nenun-tenchu-badge"
+                      class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/50 text-rose-200">年運天中殺</span>
+                    <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                </button>
+                <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
+                  <div id="sanmei-nenun-hero"
+                    class="rounded-xl border border-cyan-700/50 bg-gradient-to-br from-cyan-950/45 via-violet-950/25 to-black/50 p-3.5 space-y-2">
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" data-sanmei-nenun-filter="around" onclick="setSanmeiNenunFilter('around')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-cyan-900/60 border-cyan-400/70 text-cyan-50">前後10年</button>
+                    <button type="button" data-sanmei-nenun-filter="past" onclick="setSanmeiNenunFilter('past')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-cyan-900/50 text-slate-300 hover:border-cyan-600/60">今まで</button>
+                    <button type="button" data-sanmei-nenun-filter="future" onclick="setSanmeiNenunFilter('future')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-cyan-900/50 text-slate-300 hover:border-cyan-600/60">これから</button>
+                    <button type="button" data-sanmei-nenun-filter="all" onclick="setSanmeiNenunFilter('all')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-cyan-900/50 text-slate-300 hover:border-cyan-600/60">生涯すべて</button>
+                    <button type="button" onclick="scrollSanmeiNenunToCurrent()"
+                      class="ml-auto px-2.5 py-1 rounded-lg border border-amber-600/50 bg-amber-950/40 text-[11px] font-extrabold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer">今年へ</button>
+                  </div>
+                  <div id="sanmei-nenun-list" class="space-y-1.5 text-xs font-bold max-h-[26rem] overflow-y-auto pr-1"></div>
+                  <div id="sanmei-nenun-detail"
+                    class="hidden mt-2 p-4 rounded-xl bg-gradient-to-br from-cyan-950/50 via-black/45 to-violet-950/40 border border-cyan-700/50 space-y-3">
+                  </div>
+                  <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※ 各年の年運は立春（2/4頃）〜翌年節分（2/3頃）が基準です。年齢はその年の満年齢の目安。行をタップするとその年の詳細（主星・従星・大運との重ね・位相法）を表示します。</p>
+                </div>
+              </div>
+
               <!-- 3. 人体星図（陽占） -->
               <div
                 class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
@@ -14338,6 +14383,51 @@
                   <div id="bazi-tengod-detail"
                     class="hidden mt-3 p-4 rounded-xl bg-gradient-to-br from-emerald-950/50 via-black/40 to-teal-950/40 border border-emerald-700/40 space-y-2">
                   </div>
+                </div>
+              </div>
+
+              <!-- 5b. 年ごとの運気一覧（年運・流年：今までとこれから） -->
+              <div
+                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-nenun">
+                <button type="button" onclick="toggleBaziAccordion('bazi-acc-nenun')"
+                  class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-base">📆</span>
+                    <span class="text-xs font-black text-emerald-300">年ごとの運気一覧（年運・流年：今までとこれから）</span>
+                  </div>
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <span id="bazi-nenun-acc-badge"
+                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-teal-950/80 border border-teal-800/50 text-teal-300">1年ごとの通変星・用神</span>
+                    <span id="bazi-nenun-kong-badge"
+                      class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/50 text-rose-200">空亡年</span>
+                    <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                </button>
+                <div class="bazi-acc-content hidden p-4 pt-1 border-t border-emerald-900/40 space-y-3">
+                  <div id="bazi-nenun-hero"
+                    class="rounded-xl border border-teal-700/50 bg-gradient-to-br from-emerald-950/45 via-teal-950/25 to-black/50 p-3.5 space-y-2">
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" data-bazi-nenun-filter="around" onclick="setBaziNenunFilter('around')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-emerald-900/60 border-emerald-400/70 text-emerald-50">前後10年</button>
+                    <button type="button" data-bazi-nenun-filter="past" onclick="setBaziNenunFilter('past')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-emerald-900/50 text-slate-300 hover:border-emerald-600/60">今まで</button>
+                    <button type="button" data-bazi-nenun-filter="future" onclick="setBaziNenunFilter('future')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-emerald-900/50 text-slate-300 hover:border-emerald-600/60">これから</button>
+                    <button type="button" data-bazi-nenun-filter="all" onclick="setBaziNenunFilter('all')"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition cursor-pointer bg-black/40 border-emerald-900/50 text-slate-300 hover:border-emerald-600/60">生涯すべて</button>
+                    <button type="button" onclick="scrollBaziNenunToCurrent()"
+                      class="ml-auto px-2.5 py-1 rounded-lg border border-amber-600/50 bg-amber-950/40 text-[11px] font-extrabold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer">今年へ</button>
+                  </div>
+                  <div id="bazi-nenun-list" class="space-y-1.5 text-xs font-bold max-h-[26rem] overflow-y-auto pr-1"></div>
+                  <div id="bazi-nenun-detail"
+                    class="hidden mt-2 p-4 rounded-xl bg-gradient-to-br from-emerald-950/50 via-black/45 to-teal-950/40 border border-emerald-700/50 space-y-3">
+                  </div>
+                  <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※ 各年の流年は立春（2/4頃）〜翌年節分（2/3頃）が基準です。用神／忌神は扶抑ベース＋調候用神の目安。行をタップするとその年の詳細（十神・十二運・大運との重ね・干支関係）を表示します。</p>
                 </div>
               </div>
 
@@ -16077,10 +16167,11 @@
               </label>
             </div>
 
-            <button type="button" onclick="saveSleepSettings()"
+            <button type="button" id="sleep-settings-save-btn" onclick="saveSleepSettings()"
               class="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black active:scale-95 transition">
               設定を保存
             </button>
+            <div id="sleep-settings-save-result" class="hidden text-[11px] font-bold text-center"></div>
           </div>
         </section>
 
@@ -16131,7 +16222,7 @@
                 <li>上の <span class="font-bold">「⚡ アプリへワンタップ設定」</span> を押す（またはトークンを貼付）</li>
               </ol>
               <p class="sleep-subtle text-[10px]">
-                ※ OSが記録している画面オフ／ロック解除の履歴から約2時間おきに自動取得し、深夜の一時確認も自動結合します。
+                ※ OSが記録している画面オフ／ロック解除の履歴から約2時間おきに自動取得し、深夜の一時確認も自動結合します。上の「最小オフ時間」「結合間隔」もアプリの起動・同期・接続テスト時に自動で反映されます。
               </p>
             </div>
 

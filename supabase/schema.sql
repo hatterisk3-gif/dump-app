@@ -2154,6 +2154,25 @@ begin
     return jsonb_build_object('ok', false, 'error', 'missing_event', 'status', 400);
   end if;
 
+  if v_event = 'config' then
+    select * into v_cfg
+    from public.sleep_settings
+    where webhook_token = v_token;
+
+    if v_cfg.user_id is null then
+      return jsonb_build_object('ok', false, 'error', 'invalid_token', 'status', 401);
+    end if;
+
+    return jsonb_build_object(
+      'ok', true,
+      'event', 'config',
+      'minAutoMinutes', v_cfg.min_auto_minutes,
+      'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'goalMinutes', v_cfg.goal_minutes,
+      'updatedAt', v_cfg.updated_at
+    );
+  end if;
+
   select * into v_cfg
   from public.sleep_settings
   where webhook_token = v_token
@@ -2188,7 +2207,15 @@ begin
       set stamp = excluded.stamp,
           updated_at = excluded.updated_at;
 
-    return jsonb_build_object('ok', true, 'event', 'ping', 'at', v_at);
+    return jsonb_build_object(
+      'ok', true,
+      'event', 'ping',
+      'at', v_at,
+      'minAutoMinutes', v_cfg.min_auto_minutes,
+      'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'goalMinutes', v_cfg.goal_minutes,
+      'updatedAt', v_cfg.updated_at
+    );
 
   elsif v_event = 'screen_off' then
     v_detail := '画面オフ記録 (' || to_char(v_at at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ')';
@@ -2501,7 +2528,40 @@ begin
       'event', 'record',
       'recorded', true,
       'id', v_rec.id,
-      'durationMinutes', v_rec.duration_minutes
+      'durationMinutes', v_rec.duration_minutes,
+      'minAutoMinutes', v_cfg.min_auto_minutes,
+      'mergeGapMinutes', v_cfg.merge_gap_minutes
+    );
+
+  elsif v_event = 'update_config' then
+    update public.sleep_settings
+    set min_auto_minutes = case
+          when public.js_trim(coalesce(p_payload->>'minAutoMinutes', '')) ~ '^\d+$'
+            then greatest(30, least(480, (public.js_trim(p_payload->>'minAutoMinutes'))::int))
+          else min_auto_minutes
+        end,
+        merge_gap_minutes = case
+          when public.js_trim(coalesce(p_payload->>'mergeGapMinutes', '')) ~ '^\d+$'
+            then greatest(0, least(120, (public.js_trim(p_payload->>'mergeGapMinutes'))::int))
+          else merge_gap_minutes
+        end,
+        updated_at = now()
+    where user_id = v_cfg.user_id
+    returning * into v_cfg;
+
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_cfg.user_id, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+
+    return jsonb_build_object(
+      'ok', true,
+      'event', 'update_config',
+      'minAutoMinutes', v_cfg.min_auto_minutes,
+      'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'goalMinutes', v_cfg.goal_minutes,
+      'updatedAt', v_cfg.updated_at
     );
 
   else

@@ -11,10 +11,16 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+data class RemoteSleepConfig(
+    val minAutoMinutes: Int,
+    val mergeGapMinutes: Int
+)
+
 data class ApiCallResult(
     val ok: Boolean,
     val message: String,
-    val retryable: Boolean = false
+    val retryable: Boolean = false,
+    val remoteConfig: RemoteSleepConfig? = null
 )
 
 object SleepApiClient {
@@ -33,6 +39,34 @@ object SleepApiClient {
             "token=" + URLEncoder.encode(token.trim(), "UTF-8") +
             "&event=ping"
         return executeGet(fullUrl)
+    }
+
+    fun fetchConfig(endpointUrl: String, token: String): ApiCallResult {
+        if (token.isBlank()) {
+            return ApiCallResult(false, "トークンが未設定です")
+        }
+        val sep = if (endpointUrl.contains("?")) "&" else "?"
+        val fullUrl = endpointUrl.trim() + sep +
+            "token=" + URLEncoder.encode(token.trim(), "UTF-8") +
+            "&event=config"
+        return executeGet(fullUrl)
+    }
+
+    fun updateConfig(
+        endpointUrl: String,
+        token: String,
+        minAutoMinutes: Int,
+        mergeGapMinutes: Int
+    ): ApiCallResult {
+        if (token.isBlank()) {
+            return ApiCallResult(false, "トークンが未設定です")
+        }
+        val body = JSONObject()
+            .put("token", token.trim())
+            .put("event", "update_config")
+            .put("minAutoMinutes", minAutoMinutes.coerceIn(30, 480))
+            .put("mergeGapMinutes", mergeGapMinutes.coerceIn(0, 120))
+        return executePostJson(endpointUrl.trim(), body.toString())
     }
 
     fun sendSleepRecord(
@@ -109,7 +143,18 @@ object SleepApiClient {
             null
         }
         if (code in 200..299 && json != null && json.optBoolean("ok", false)) {
-            return ApiCallResult(true, "OK")
+            val remoteCfg = if (
+                json.has("minAutoMinutes") && !json.isNull("minAutoMinutes") &&
+                json.has("mergeGapMinutes") && !json.isNull("mergeGapMinutes")
+            ) {
+                RemoteSleepConfig(
+                    minAutoMinutes = json.optInt("minAutoMinutes", 120).coerceIn(30, 480),
+                    mergeGapMinutes = json.optInt("mergeGapMinutes", 30).coerceIn(0, 120)
+                )
+            } else {
+                null
+            }
+            return ApiCallResult(true, "OK", remoteConfig = remoteCfg)
         }
         val errMsg = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "HTTP $code"
         val retryable = code >= 500 || code == 429

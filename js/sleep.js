@@ -97,10 +97,13 @@
 
   function normalizeSleepSettings(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
+    const parsedGoal = parseInt(s.goalMinutes, 10);
+    const parsedMinAuto = parseInt(s.minAutoMinutes, 10);
+    const parsedMergeGap = parseInt(s.mergeGapMinutes, 10);
     return {
-      goalMinutes: Math.max(180, Math.min(720, parseInt(s.goalMinutes, 10) || 450)),
-      minAutoMinutes: Math.max(30, Math.min(480, parseInt(s.minAutoMinutes, 10) || 120)),
-      mergeGapMinutes: Math.max(0, Math.min(120, parseInt(s.mergeGapMinutes, 10) ?? 30)),
+      goalMinutes: Math.max(180, Math.min(720, Number.isFinite(parsedGoal) ? parsedGoal : 450)),
+      minAutoMinutes: Math.max(30, Math.min(480, Number.isFinite(parsedMinAuto) ? parsedMinAuto : 120)),
+      mergeGapMinutes: Math.max(0, Math.min(120, Number.isFinite(parsedMergeGap) ? parsedMergeGap : 30)),
       activeSleepStart: s.activeSleepStart || null,
       activeSleepSource: s.activeSleepSource || null,
       lastScreenOffAt: s.lastScreenOffAt || null,
@@ -1086,6 +1089,11 @@
   async function openSleepSettingsModal() {
     const modal = document.getElementById('modal-sleep-settings');
     if (!modal) return;
+    const saveResEl = document.getElementById('sleep-settings-save-result');
+    if (saveResEl) {
+      saveResEl.textContent = '';
+      saveResEl.classList.add('hidden');
+    }
     populateSleepSettingsModal();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -1118,26 +1126,57 @@
 
   async function saveSleepSettings() {
     if (typeof callAPI !== 'function') return;
-    const h = Math.max(3, Math.min(12, parseInt((document.getElementById('sleep-setting-goal-h') || {}).value || '7', 10) || 7));
-    const m = Math.max(0, Math.min(59, parseInt((document.getElementById('sleep-setting-goal-m') || {}).value || '30', 10) || 0));
-    const goalMinutes = Math.max(180, Math.min(720, h * 60 + m));
-    const minAutoMinutes = Math.max(30, Math.min(480, parseInt((document.getElementById('sleep-setting-min-auto') || {}).value || '120', 10) || 120));
-    const mergeGapMinutes = Math.max(0, Math.min(120, parseInt((document.getElementById('sleep-setting-merge-gap') || {}).value || '30', 10) || 0));
+    const rawH = parseInt((document.getElementById('sleep-setting-goal-h') || {}).value || '7', 10);
+    const rawM = parseInt((document.getElementById('sleep-setting-goal-m') || {}).value || '30', 10);
+    const rawMinAuto = parseInt((document.getElementById('sleep-setting-min-auto') || {}).value || '120', 10);
+    const rawMergeGap = parseInt((document.getElementById('sleep-setting-merge-gap') || {}).value || '30', 10);
 
-    const res = await callAPI('updateSleepSettings', {
-      goalMinutes,
-      minAutoMinutes,
-      mergeGapMinutes
-    });
-    if (!res || res.error || res.success === false) {
-      setSleepSyncStatus('設定の保存に失敗しました', 'error');
-      return;
+    const h = Math.max(3, Math.min(12, Number.isFinite(rawH) ? rawH : 7));
+    const m = Math.max(0, Math.min(59, Number.isFinite(rawM) ? rawM : 30));
+    const goalMinutes = Math.max(180, Math.min(720, h * 60 + m));
+    const minAutoMinutes = Math.max(30, Math.min(480, Number.isFinite(rawMinAuto) ? rawMinAuto : 120));
+    const mergeGapMinutes = Math.max(0, Math.min(120, Number.isFinite(rawMergeGap) ? rawMergeGap : 30));
+
+    const saveBtn = document.getElementById('sleep-settings-save-btn');
+    const resEl = document.getElementById('sleep-settings-save-result');
+    if (saveBtn) saveBtn.disabled = true;
+    if (resEl) {
+      resEl.textContent = '保存中...';
+      resEl.className = 'text-[11px] font-bold text-center sleep-muted';
     }
-    if (res.settings) sleepState.settings = normalizeSleepSettings(res.settings);
-    writeSleepCache();
-    populateSleepSettingsModal();
-    renderSleepAll();
-    setSleepSyncStatus('睡眠設定を保存しました', 'ok');
+
+    try {
+      const res = await callAPI('updateSleepSettings', {
+        goalMinutes,
+        minAutoMinutes,
+        mergeGapMinutes
+      });
+      if (!res || res.error || res.success === false) {
+        if (resEl) {
+          resEl.textContent = '✕ 設定の保存に失敗しました';
+          resEl.className = 'text-[11px] font-bold text-center text-rose-400';
+        }
+        setSleepSyncStatus('設定の保存に失敗しました', 'error');
+        return;
+      }
+      if (res.settings) sleepState.settings = normalizeSleepSettings(res.settings);
+      writeSleepCache();
+      populateSleepSettingsModal();
+      renderSleepAll();
+      if (resEl) {
+        resEl.textContent = '✓ 設定を保存しました（睡眠センサーの次回起動・同期時に自動反映されます）';
+        resEl.className = 'text-[11px] font-bold text-center text-emerald-400';
+      }
+      setSleepSyncStatus('睡眠設定を保存しました', 'ok');
+    } catch (_) {
+      if (resEl) {
+        resEl.textContent = '✕ 設定の保存に失敗しました';
+        resEl.className = 'text-[11px] font-bold text-center text-rose-400';
+      }
+      setSleepSyncStatus('設定の保存に失敗しました', 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
   }
 
   async function copySleepWebhookUrl(eventType) {
@@ -1204,8 +1243,14 @@
       return;
     }
     const endpoint = getSleepWorkerBaseUrl();
+    const rawMinAuto = parseInt(sleepState.settings && sleepState.settings.minAutoMinutes, 10);
+    const rawMergeGap = parseInt(sleepState.settings && sleepState.settings.mergeGapMinutes, 10);
+    const minAutoMinutes = Math.max(30, Math.min(480, Number.isFinite(rawMinAuto) ? rawMinAuto : 120));
+    const mergeGapMinutes = Math.max(0, Math.min(120, Number.isFinite(rawMergeGap) ? rawMergeGap : 30));
     const deepLink = 'dumpsleep://setup?token=' + encodeURIComponent(token)
-      + '&endpoint=' + encodeURIComponent(endpoint);
+      + '&endpoint=' + encodeURIComponent(endpoint)
+      + '&minAutoMinutes=' + encodeURIComponent(String(minAutoMinutes))
+      + '&mergeGapMinutes=' + encodeURIComponent(String(mergeGapMinutes));
     window.location.href = deepLink;
   }
 

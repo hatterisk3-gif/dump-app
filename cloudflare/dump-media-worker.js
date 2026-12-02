@@ -171,7 +171,7 @@ async function handleSleepWebhook(request, url) {
   }
 
   const payload = {};
-  for (const k of ["at", "start", "startAt", "end", "endAt", "memo", "quality", "source"]) {
+  for (const k of ["at", "start", "startAt", "end", "endAt", "memo", "quality", "source", "minAutoMinutes", "mergeGapMinutes"]) {
     const v = pick(k);
     if (v !== "") payload[k] = v;
   }

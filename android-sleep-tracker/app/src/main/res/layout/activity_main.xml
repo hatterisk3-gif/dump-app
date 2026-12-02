@@ -330,6 +330,14 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="※ Web側の睡眠設定と自動同期されます（起動・同期・接続テスト時）"
+                android:textColor="@color/text_muted"
+                android:textSize="10sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

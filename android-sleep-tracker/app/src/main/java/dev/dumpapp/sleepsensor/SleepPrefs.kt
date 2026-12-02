@@ -73,6 +73,19 @@ object SleepPrefs {
         prefs(context).edit().putInt(KEY_MERGE_GAP, minutes.coerceIn(0, 120)).apply()
     }
 
+    fun applyRemoteConfig(context: Context, config: RemoteSleepConfig): Boolean {
+        val newMin = config.minAutoMinutes.coerceIn(30, 480)
+        val newGap = config.mergeGapMinutes.coerceIn(0, 120)
+        val changed = getMinSleepMinutes(context) != newMin || getMergeGapMinutes(context) != newGap
+        if (changed) {
+            prefs(context).edit()
+                .putInt(KEY_MIN_SLEEP, newMin)
+                .putInt(KEY_MERGE_GAP, newGap)
+                .apply()
+        }
+        return changed
+    }
+
     fun getLastSyncAt(context: Context): Long =
         prefs(context).getLong(KEY_LAST_SYNC_AT, 0L)
 

@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val jstZone = ZoneId.of("Asia/Tokyo")
     private val spanFmt = DateTimeFormatter.ofPattern("M/d HH:mm")
+    private var isFetchingRemoteConfig = false
 
     private lateinit var tvPermissionStatus: TextView
     private lateinit var btnGrantPermission: Button
@@ -87,7 +88,36 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSaveSettings.setOnClickListener {
-            saveSettingsFromViews()
+            saveSettingsFromViews(showToast = false)
+            refreshAll()
+            val token = SleepPrefs.getToken(this)
+            val endpoint = SleepPrefs.getEndpointUrl(this)
+            val minSleep = SleepPrefs.getMinSleepMinutes(this)
+            val mergeGap = SleepPrefs.getMergeGapMinutes(this)
+            if (token.isBlank()) {
+                SleepPrefs.appendLog(this, "設定を保存しました（端末内のみ）")
+                Toast.makeText(this, "設定を保存しました", Toast.LENGTH_SHORT).show()
+                refreshLogs()
+                return@setOnClickListener
+            }
+            btnSaveSettings.isEnabled = false
+            uiScope.launch {
+                try {
+                    val res = withContext(Dispatchers.IO) {
+                        SleepApiClient.updateConfig(endpoint, token, minSleep, mergeGap)
+                    }
+                    val msg = if (res.ok) {
+                        "設定を保存しWebへ同期しました"
+                    } else {
+                        "端末に設定を保存しました（Web同期失敗: ${res.message}）"
+                    }
+                    SleepPrefs.appendLog(this@MainActivity, msg)
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                    refreshLogs()
+                } finally {
+                    btnSaveSettings.isEnabled = true
+                }
+            }
         }
 
         btnClearSentCache.setOnClickListener {
@@ -98,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnPingTest.setOnClickListener {
-            saveSettingsFromViews(showToast = false)
+            saveConnectionFromViews()
             val token = SleepPrefs.getToken(this)
             val endpoint = SleepPrefs.getEndpointUrl(this)
             btnPingTest.isEnabled = false
@@ -107,15 +137,30 @@ class MainActivity : AppCompatActivity() {
                     SleepApiClient.sendPing(endpoint, token)
                 }
                 btnPingTest.isEnabled = true
-                val msg = if (res.ok) "接続テスト成功（DUMPへ疎通しました）" else "接続テスト失敗: ${res.message}"
+                val remoteCfg = res.remoteConfig
+                var configUpdated = false
+                if (res.ok && remoteCfg != null) {
+                    configUpdated = SleepPrefs.applyRemoteConfig(this@MainActivity, remoteCfg)
+                    etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
+                    etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
+                }
+                val msg = if (res.ok) {
+                    if (configUpdated && remoteCfg != null) {
+                        "接続テスト成功（Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分）"
+                    } else {
+                        "接続テスト成功（DUMPへ疎通しました）"
+                    }
+                } else {
+                    "接続テスト失敗: ${res.message}"
+                }
                 SleepPrefs.appendLog(this@MainActivity, msg)
                 Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
-                refreshLogs()
+                refreshAll()
             }
         }
 
         btnSyncNow.setOnClickListener {
-            saveSettingsFromViews(showToast = false)
+            saveConnectionFromViews()
             btnSyncNow.isEnabled = false
             btnSyncNow.text = "検出・送信中..."
             uiScope.launch {
@@ -124,6 +169,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 btnSyncNow.isEnabled = true
                 btnSyncNow.text = "今すぐ検出・送信"
+                etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
+                etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
                 Toast.makeText(this@MainActivity, summary.message, Toast.LENGTH_SHORT).show()
                 refreshAll()
             }
@@ -142,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         SleepSyncManager.scheduleOrCancelPeriodicWork(this)
         refreshAll()
+        fetchRemoteConfigIfConfigured()
     }
 
     override fun onDestroy() {
@@ -155,6 +203,8 @@ class MainActivity : AppCompatActivity() {
 
         val token = uri.getQueryParameter("token")?.trim().orEmpty()
         val endpoint = uri.getQueryParameter("endpoint")?.trim().orEmpty()
+        val minAutoParam = uri.getQueryParameter("minAutoMinutes")?.trim()?.toIntOrNull()
+        val mergeGapParam = uri.getQueryParameter("mergeGapMinutes")?.trim()?.toIntOrNull()
         var changed = false
         if (token.isNotEmpty()) {
             SleepPrefs.setToken(this, token)
@@ -164,11 +214,49 @@ class MainActivity : AppCompatActivity() {
             SleepPrefs.setEndpointUrl(this, endpoint)
             changed = true
         }
+        if (minAutoParam != null) {
+            SleepPrefs.setMinSleepMinutes(this, minAutoParam)
+            changed = true
+        }
+        if (mergeGapParam != null) {
+            SleepPrefs.setMergeGapMinutes(this, mergeGapParam)
+            changed = true
+        }
         if (changed) {
             SleepSyncManager.scheduleOrCancelPeriodicWork(this)
-            SleepPrefs.appendLog(this, "Web連携リンクからトークンを設定しました")
+            SleepPrefs.appendLog(this, "Web連携リンクから設定を取り込みました")
             loadSettingsIntoViews()
             Toast.makeText(this, "DUMP連携設定を取り込みました", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun fetchRemoteConfigIfConfigured() {
+        if (isFetchingRemoteConfig) return
+        val token = SleepPrefs.getToken(this)
+        if (token.isBlank()) return
+        val endpoint = SleepPrefs.getEndpointUrl(this)
+        isFetchingRemoteConfig = true
+        uiScope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    SleepApiClient.fetchConfig(endpoint, token)
+                }
+                val cfg = res.remoteConfig
+                if (res.ok && cfg != null && SleepPrefs.applyRemoteConfig(this@MainActivity, cfg)) {
+                    SleepPrefs.appendLog(
+                        this@MainActivity,
+                        "Web設定を自動反映: 最小${cfg.minAutoMinutes}分 / 結合${cfg.mergeGapMinutes}分"
+                    )
+                    if (!etMinSleep.hasFocus() && !etMergeGap.hasFocus()) {
+                        etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
+                        etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
+                    }
+                    refreshPreviewList()
+                    refreshLogs()
+                }
+            } finally {
+                isFetchingRemoteConfig = false
+            }
         }
     }
 
@@ -178,6 +266,14 @@ class MainActivity : AppCompatActivity() {
         etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this).toString())
         etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this).toString())
         switchAutoSync.isChecked = SleepPrefs.isAutoSyncEnabled(this)
+    }
+
+    private fun saveConnectionFromViews() {
+        val token = etToken.text.toString().trim()
+        val endpoint = etEndpoint.text.toString().trim().ifEmpty { SleepPrefs.DEFAULT_ENDPOINT }
+        SleepPrefs.setToken(this, token)
+        SleepPrefs.setEndpointUrl(this, endpoint)
+        SleepSyncManager.scheduleOrCancelPeriodicWork(this)
     }
 
     private fun saveSettingsFromViews(showToast: Boolean = true) {

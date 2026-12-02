@@ -26995,6 +26995,13 @@
       if ((sleepActive || hasSleepChart) && typeof renderSleepCharts === 'function' && sleepCanvas) {
         try { renderSleepCharts(); } catch (_) { }
       }
+      const workoutModeEl = document.getElementById('workout-mode');
+      const workoutActive = !!(workoutModeEl && workoutModeEl.classList.contains('active'));
+      const workoutCanvas = document.getElementById('workoutMainChart');
+      const hasWorkoutChart = !!(workoutCanvas && typeof Chart !== 'undefined' && typeof Chart.getChart === 'function' && Chart.getChart(workoutCanvas));
+      if ((workoutActive || hasWorkoutChart) && typeof renderWorkoutChart === 'function' && workoutCanvas) {
+        try { renderWorkoutChart(); } catch (_) { }
+      }
     }
     function setColorTheme(theme) {
       const t = normalizeColorTheme(theme);
@@ -27147,8 +27154,8 @@
       { id: 'starlight', name: 'スターライト（標準）', icon: '✨', desc: '宝石のような発光と斜めの光沢スイープ、瞬く星がきらめく定番スタイル' },
       { id: 'border-orbit', name: '枠ぐるぐるキラキラ', icon: '💫', desc: 'ボタンの枠線に沿って白金と星光がぐるっと周回しながら輝く演出' },
       { id: 'pachinko', name: '虹金・確定演出', icon: '🎰', desc: '虹色と黄金が枠を高速回転し大当たりの確定フラッシュのように激しく光る演出' },
-      { id: 'aurora-prism', name: 'オーロラプリズム', icon: '🌈', desc: '水色・桃色・翡翠色の淡い虹光がゆらめきながら上品にきらめく演出' },
-      { id: 'gold-luxury', name: 'ゴールドラグジュアリー', icon: '👑', desc: 'シャンパンゴールドの輝きと金粉の瞬きで高級感のある発光演出' },
+      { id: 'aurora-prism', name: 'オーロラプリズム', icon: '🌈', desc: '水色・桃色・翡翠色のオーロラカーテンが揺らめきホログラムのように色変化する演出' },
+      { id: 'gold-luxury', name: 'ゴールドラグジュアリー', icon: '👑', desc: '黄金の二重枠と艶めく金箔の光沢、舞い上がる金粉で高級感を演出するスタイル' },
       { id: 'none', name: 'なし（光らせない）', icon: '🔕', desc: '打ち込み中も割り振りフォルダボタンを光らせないシンプル表示' }
     ];
 
@@ -27225,7 +27232,7 @@
 
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
-    const MAIN_TAB_IDS = ['fortune-mode', 'abstinence-mode', 'supplement-mode', 'sleep-mode', 'qr-mode', 'settings-mode'];
+    const MAIN_TAB_IDS = ['fortune-mode', 'abstinence-mode', 'supplement-mode', 'sleep-mode', 'workout-mode', 'qr-mode', 'settings-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -32994,7 +33001,7 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (_destMain === 'supplement-mode' || _destMain === 'sleep-mode') {
+          if (_destMain === 'supplement-mode' || _destMain === 'sleep-mode' || _destMain === 'workout-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
@@ -33002,6 +33009,9 @@
         }
         if (_destMain !== 'sleep-mode' && typeof closeSleepAllModals === 'function') {
           closeSleepAllModals();
+        }
+        if (_destMain !== 'workout-mode' && typeof closeWorkoutAllModals === 'function') {
+          closeWorkoutAllModals();
         }
         if (_destMain !== 'supplement-mode') {
           if (typeof closeSuppleAllModals === 'function') {
@@ -33099,10 +33109,10 @@
         }
 
 
-        // サプリ・睡眠タブ時はくるくるボタン（同期ボタン）を非表示
+        // サプリ・睡眠・筋トレタブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'supplement-mode' || mainTab === 'sleep-mode') {
+          if (mainTab === 'supplement-mode' || mainTab === 'sleep-mode' || mainTab === 'workout-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
@@ -33151,6 +33161,18 @@
           }
           const slm = document.getElementById('sleep-mode');
           if (slm) slm.scrollTop = 0;
+        }
+        if (mainTab !== 'workout-mode') {
+          if (typeof closeWorkoutAllModals === 'function') closeWorkoutAllModals();
+        }
+        if (mainTab === 'workout-mode') {
+          try {
+            if (typeof initWorkoutTab === 'function') initWorkoutTab();
+          } catch (e) {
+            console.error('workout tab init failed', e);
+          }
+          const wm = document.getElementById('workout-mode');
+          if (wm) wm.scrollTop = 0;
         }
         if (mainTab === 'qr-mode') {
           if (typeof startQrScanner === 'function') startQrScanner();
@@ -33264,6 +33286,16 @@
       const sml = document.getElementById('modal-supple-meal');
       if (sml && !sml.classList.contains('hidden') && sml.style.display !== 'none') {
         if (typeof closeMealModal === 'function') closeMealModal();
+        return true;
+      }
+      const wlm = document.getElementById('modal-workout-log');
+      if (wlm && !wlm.classList.contains('hidden') && wlm.style.display !== 'none') {
+        if (typeof closeWorkoutLogModal === 'function') closeWorkoutLogModal();
+        return true;
+      }
+      const wem = document.getElementById('modal-workout-exercise');
+      if (wem && !wem.classList.contains('hidden') && wem.style.display !== 'none') {
+        if (typeof closeWorkoutExerciseModal === 'function') closeWorkoutExerciseModal();
         return true;
       }
       if (isModalOpenById('input-dup-modal') && typeof closeInputDupModal === 'function') {

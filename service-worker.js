@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v519';
+const CACHE_NAME = 'dump-app-v521';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -20,7 +20,8 @@ const ASSETS = [
   './js/dump-boot.js',
   './js/app.js',
   './js/supplement.js',
-  './js/sleep.js'
+  './js/sleep.js',
+  './js/workout.js'
 ];
 
 // レイアウト・認証用 CDN（オペーク応答も cache.put できるよう専用扱い）

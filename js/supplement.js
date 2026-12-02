@@ -880,20 +880,33 @@ function collectSuppleTimelineEvents(mode = 'meal') {
   return events;
 }
 
+function formatSuppleDateYmd(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+function shiftSuppleDateStr(dateStr, deltaDays) {
+  const dm = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dm) return '';
+  const dt = new Date(parseInt(dm[1], 10), parseInt(dm[2], 10) - 1, parseInt(dm[3], 10) + (parseInt(deltaDays, 10) || 0));
+  return Number.isNaN(dt.getTime()) ? '' : formatSuppleDateYmd(dt);
+}
+
 function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
   const now = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
   const days = Math.max(1, parseInt(periodDays, 10) || 7);
   const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
-  const todayStr = getSuppleTodayStr(0);
-  const yesterdayStr = getSuppleTodayStr(-1);
+  const todayStr = formatSuppleDateYmd(now);
+  const yesterdayStr = shiftSuppleDateStr(todayStr, -1);
   const dateKeys = [];
   const dateLabels = [];
   const dateIndexMap = new Map();
 
   for (let i = days - 1; i >= 0; i--) {
-    const dateStr = getSuppleTodayStr(-i);
-    const d = new Date();
-    d.setDate(d.getDate() - i);
+    const dateStr = shiftSuppleDateStr(todayStr, -i);
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
     const idx = dateKeys.length;
     dateKeys.push(dateStr);
     dateIndexMap.set(dateStr, idx);
@@ -920,16 +933,30 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
   });
 
   const nowTimeMs = now.getTime();
+  const nowHour = now.getHours() + now.getMinutes() / 60;
   const pastEvents = allEvents.filter((ev) => ev.ms <= nowTimeMs);
   const latestEv = pastEvents.length ? pastEvents[pastEvents.length - 1] : null;
   const elapsedSinceLastMin = latestEv ? Math.max(0, Math.round((nowTimeMs - latestEv.ms) / 60000)) : null;
+  let latestEvFromLabel = '';
+  if (latestEv) {
+    if (latestEv.date === todayStr) latestEvFromLabel = '今日 ' + latestEv.time + '〜';
+    else if (latestEv.date === yesterdayStr) latestEvFromLabel = '昨日 ' + latestEv.time + '〜';
+    else latestEvFromLabel = latestEv.date.slice(5).replace('-', '/') + ' ' + latestEv.time + '〜';
+  }
+
   const todayPastEvents = pastEvents.filter((ev) => ev.date === todayStr);
   const latestTodayEv = todayPastEvents.length ? todayPastEvents[todayPastEvents.length - 1] : null;
+  const hasTodayElapsedFromPrevDay = !!(!latestTodayEv && latestEv && latestEv.date === yesterdayStr && nowHour > 0);
 
   const periodIntervals = [];
   points.forEach((p) => {
     const ev = p.ev;
-    if (ev.prevDate && dateIndexMap.has(ev.prevDate) && ev.prevDiffMin != null && ev.prevDiffMin > 0) {
+    if (
+      ev.prevDate &&
+      ev.prevDiffMin != null &&
+      ev.prevDiffMin > 0 &&
+      (dateIndexMap.has(ev.prevDate) || ev.prevDate === shiftSuppleDateStr(ev.date, -1))
+    ) {
       periodIntervals.push(ev.prevDiffMin);
     }
   });
@@ -950,11 +977,16 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     dateIndexMap,
     points,
     todayStr,
+    yesterdayStr,
     todayIdx: dateIndexMap.has(todayStr) ? dateIndexMap.get(todayStr) : -1,
-    nowHour: now.getHours() + now.getMinutes() / 60,
+    nowHour,
+    latestEv,
+    latestEvFromLabel,
     latestTodayEv,
+    hasTodayElapsedFromPrevDay,
     stats: {
       elapsedSinceLastMin,
+      latestEvFromLabel,
       avgIntervalMin,
       todayCount
     }
@@ -971,6 +1003,7 @@ function renderSuppleSummary() {
   const lbl2 = document.getElementById('supple-stat-label-2');
   const lbl3 = document.getElementById('supple-stat-label-3');
   const elToday = document.getElementById('supple-stat-today');
+  const elSinceFrom = document.getElementById('supple-stat-since-from');
   const elWeek = document.getElementById('supple-stat-week');
   const elCount = document.getElementById('supple-stat-count');
   const elHistCount = document.getElementById('supple-history-count');
@@ -985,6 +1018,10 @@ function renderSuppleSummary() {
   if (elToday) {
     elToday.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-amber-400' : 'text-emerald-400');
     elToday.textContent = elapsedText;
+  }
+  if (elSinceFrom) {
+    elSinceFrom.textContent = stats.latestEvFromLabel || '';
+    elSinceFrom.classList.toggle('hidden', !stats.latestEvFromLabel);
   }
   if (elWeek) {
     elWeek.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-orange-300' : 'text-teal-300');
@@ -1244,9 +1281,10 @@ function renderSuppleChart() {
         const yPx = yScale.getPixelForValue(yIdx);
         if (!Number.isFinite(yPx) || !rowPts.length) return;
 
-        // 前日からの継続線（0時〜初回摂取）
+        // 前日からの継続線（0時〜初回摂取 ＋ 前日行の最終摂取〜24時）
         const first = rowPts[0];
-        if (yIdx > 0 && first.ev.prevDate === chartData.dateKeys[yIdx - 1]) {
+        const prevCalDay = shiftSuppleDateStr(chartData.dateKeys[yIdx], -1);
+        if (prevCalDay && first.ev.prevDate === prevCalDay) {
           const zeroX = xScale.getPixelForValue(0);
           const firstX = xScale.getPixelForValue(first.x);
           c.save();
@@ -1258,6 +1296,25 @@ function renderSuppleChart() {
           c.lineTo(firstX, yPx);
           c.stroke();
           c.restore();
+
+          if (yIdx > 0 && rowGroups.has(yIdx - 1)) {
+            const prevRowPts = rowGroups.get(yIdx - 1);
+            const prevLast = prevRowPts[prevRowPts.length - 1];
+            const prevYPx = yScale.getPixelForValue(yIdx - 1);
+            if (prevLast && Number.isFinite(prevYPx)) {
+              const prevLastX = xScale.getPixelForValue(prevLast.x);
+              const endDayX = xScale.getPixelForValue(24);
+              c.save();
+              c.strokeStyle = palette.dashedLine;
+              c.lineWidth = 1.5;
+              c.setLineDash([2, 4]);
+              c.beginPath();
+              c.moveTo(prevLastX, prevYPx);
+              c.lineTo(endDayX, prevYPx);
+              c.stroke();
+              c.restore();
+            }
+          }
         }
 
         // 同日の連続摂取同士を実線で結ぶ
@@ -1288,6 +1345,40 @@ function renderSuppleChart() {
           c.restore();
         }
       });
+
+      // 今日まだ記録がない場合でも、前日最終摂取からの経過線を前日末尾〜24時 & 今日0時〜今 で描画
+      if (chartData.hasTodayElapsedFromPrevDay && chartData.todayIdx >= 0 && Number.isFinite(nowX)) {
+        const zeroX = xScale.getPixelForValue(0);
+        const todayYPx = yScale.getPixelForValue(chartData.todayIdx);
+        if (Number.isFinite(todayYPx)) {
+          c.save();
+          c.strokeStyle = palette.dashedLine;
+          c.lineWidth = 2;
+          c.setLineDash([4, 4]);
+          c.beginPath();
+          c.moveTo(zeroX, todayYPx);
+          c.lineTo(nowX, todayYPx);
+          c.stroke();
+          c.restore();
+        }
+        const yestIdx = chartData.dateIndexMap.get(chartData.yesterdayStr);
+        if (yestIdx != null && chartData.latestEv) {
+          const yestYPx = yScale.getPixelForValue(yestIdx);
+          const yestLastX = xScale.getPixelForValue(chartData.latestEv.hourFloat);
+          const endDayX = xScale.getPixelForValue(24);
+          if (Number.isFinite(yestYPx) && Number.isFinite(yestLastX)) {
+            c.save();
+            c.strokeStyle = palette.dashedLine;
+            c.lineWidth = 2;
+            c.setLineDash([4, 4]);
+            c.beginPath();
+            c.moveTo(yestLastX, yestYPx);
+            c.lineTo(endDayX, yestYPx);
+            c.stroke();
+            c.restore();
+          }
+        }
+      }
       c.restore();
     },
     afterDatasetsDraw(chart) {
@@ -1297,7 +1388,7 @@ function renderSuppleChart() {
       if (!xScale || !yScale || !area) return;
       const c = chart.ctx;
 
-      if (!chartData.points.length) {
+      if (!chartData.points.length && !chartData.hasTodayElapsedFromPrevDay) {
         c.save();
         c.fillStyle = palette.tick;
         c.font = '700 11px sans-serif';
@@ -1320,7 +1411,22 @@ function renderSuppleChart() {
 
       rowGroups.forEach((rowPts, yIdx) => {
         const yPx = yScale.getPixelForValue(yIdx);
-        if (!Number.isFinite(yPx)) return;
+        if (!Number.isFinite(yPx) || !rowPts.length) return;
+
+        const first = rowPts[0];
+        const prevCalDay = shiftSuppleDateStr(chartData.dateKeys[yIdx], -1);
+        if (prevCalDay && first.ev.prevDate === prevCalDay && first.ev.prevDiffMin != null) {
+          const zeroX = xScale.getPixelForValue(0);
+          const firstX = xScale.getPixelForValue(first.x);
+          if (firstX - zeroX >= 32) {
+            const lbl = formatIntervalDurationShort(first.ev.prevDiffMin);
+            if (lbl) {
+              c.fillStyle = palette.tick;
+              c.fillText(lbl, (zeroX + firstX) / 2, yPx - 6);
+            }
+          }
+        }
+
         for (let i = 1; i < rowPts.length; i++) {
           const x1 = xScale.getPixelForValue(rowPts[i - 1].x);
           const x2 = xScale.getPixelForValue(rowPts[i].x);
@@ -1344,6 +1450,18 @@ function renderSuppleChart() {
           }
         }
       });
+
+      if (chartData.hasTodayElapsedFromPrevDay && chartData.stats.elapsedSinceLastMin != null && chartData.todayIdx >= 0) {
+        const todayYPx = yScale.getPixelForValue(chartData.todayIdx);
+        const zeroX = xScale.getPixelForValue(0);
+        const nowX = xScale.getPixelForValue(chartData.nowHour);
+        const lbl = formatIntervalDurationShort(chartData.stats.elapsedSinceLastMin);
+        if (lbl && Number.isFinite(todayYPx) && Number.isFinite(zeroX) && Number.isFinite(nowX)) {
+          const labelX = (nowX - zeroX >= 30) ? ((zeroX + nowX) / 2) : (zeroX + 18);
+          c.fillStyle = palette.tick;
+          c.fillText(lbl, labelX, todayYPx - 6);
+        }
+      }
       c.restore();
     }
   };

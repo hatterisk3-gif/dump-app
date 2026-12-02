@@ -11,6 +11,7 @@
   <link rel="preload" href="./js/dump-boot.js" as="script">
   <link rel="preload" href="./js/app.js" as="script">
   <link rel="preload" href="./js/sleep.js" as="script">
+  <link rel="preload" href="./js/workout.js" as="script">
   <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -270,7 +271,7 @@
 
     #app-bottom-nav > div {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(8, minmax(0, 1fr));
       height: 5rem;
     }
 
@@ -300,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v519';
+    window.__DUMP_BUILD__ = 'v521';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2152,86 +2153,120 @@
     }
 
     /* 4) aurora-prism（オーロラプリズム） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] {
+      border-top: 1px solid rgba(165, 243, 252, 0.58) !important;
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.3), 0 -4px 18px rgba(139, 92, 246, 0.22);
+    }
+
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] {
+      border-color: rgba(165, 243, 252, 0.58) !important;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.24), inset 0 0 12px rgba(216, 180, 254, 0.2);
+    }
+
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn,
     .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn {
-      border-color: rgba(224, 242, 254, 0.78) !important;
-      text-shadow: 0 0 10px rgba(224, 242, 254, 0.75), 0 0 16px rgba(216, 180, 254, 0.55);
-      animation: dumpLaneAuroraGlow 2.4s ease-in-out infinite;
+      border-color: rgba(165, 243, 252, 0.85);
+      text-shadow: 0 1px 4px rgba(15, 23, 42, 0.6), 0 0 10px rgba(224, 242, 254, 0.85), 0 0 18px rgba(216, 180, 254, 0.65);
+      animation: dumpLaneAuroraGlow 3.6s ease-in-out infinite;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-current-lane,
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-lane-filter {
-      animation: dumpLaneAuroraGlowCurrent 2.4s ease-in-out infinite;
+      animation: dumpLaneAuroraGlowCurrent 3.6s ease-in-out infinite;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn::before,
     .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn::before {
       content: '';
       position: absolute;
-      inset: -2px;
+      inset: 0;
       pointer-events: none;
       border-radius: inherit;
       z-index: 1;
-      background: linear-gradient(115deg,
-        transparent 10%,
-        rgba(103, 232, 249, 0.28) 28%,
-        rgba(244, 114, 182, 0.45) 42%,
-        rgba(255, 255, 255, 0.78) 50%,
-        rgba(167, 243, 208, 0.45) 58%,
-        rgba(196, 181, 253, 0.3) 72%,
-        transparent 90%);
-      transform: translateX(-140%);
-      animation: dumpLaneSheenSweep 2.4s ease-in-out infinite;
-      will-change: transform;
+      background: linear-gradient(135deg,
+        rgba(34, 211, 238, 0.42) 0%,
+        rgba(167, 139, 250, 0.46) 18%,
+        rgba(244, 114, 182, 0.54) 36%,
+        rgba(255, 255, 255, 0.56) 50%,
+        rgba(52, 211, 153, 0.52) 66%,
+        rgba(56, 189, 248, 0.46) 84%,
+        rgba(216, 180, 254, 0.44) 100%);
+      background-size: 280% 280%;
+      box-shadow: inset 0 0 0 1px rgba(224, 242, 254, 0.42), inset 0 0 12px rgba(196, 181, 253, 0.25);
+      mix-blend-mode: screen;
+      animation: dumpLaneAuroraCurtain 3.6s ease-in-out infinite;
+      will-change: background-position, opacity;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
     .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
       content: '';
       position: absolute;
-      inset: 0;
+      inset: -2px;
       pointer-events: none;
       border-radius: inherit;
       z-index: 1;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cpath d='M18 5L20 11L26 13L20 15L18 21L16 15L10 13L16 11Z' fill='%23a5f3fc' fill-opacity='0.96'/%3E%3Cpath d='M62 18L63.6 22.8L68.4 24.4L63.6 26L62 30.8L60.4 26L55.6 24.4L60.4 22.8Z' fill='%23f5d0fe' fill-opacity='0.96'/%3E%3Cpath d='M101 6L103 12L109 14L103 16L101 22L99 16L93 14L99 12Z' fill='%23bbf7d0' fill-opacity='0.96'/%3E%3Cpath d='M38 28L39.4 32.2L43.6 33.6L39.4 35L38 39.2L36.6 35L32.4 33.6L36.6 32.2Z' fill='%23ffffff' fill-opacity='0.92'/%3E%3Cpath d='M84 29L85.4 33.2L89.6 34.6L85.4 36L84 40.2L82.6 36L78.4 34.6L82.6 33.2Z' fill='%23fbcfe8' fill-opacity='0.92'/%3E%3C/svg%3E");
-      background-size: 100% 100%;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cdefs%3E%3ClinearGradient id='ar1' x1='0' y1='1' x2='0.2' y2='0'%3E%3Cstop offset='0%25' stop-color='%2367e8f9' stop-opacity='0'/%3E%3Cstop offset='50%25' stop-color='%2367e8f9' stop-opacity='0.65'/%3E%3Cstop offset='100%25' stop-color='%23e0f2fe' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='ar2' x1='0' y1='1' x2='0.2' y2='0'%3E%3Cstop offset='0%25' stop-color='%23f472b6' stop-opacity='0'/%3E%3Cstop offset='50%25' stop-color='%23f472b6' stop-opacity='0.62'/%3E%3Cstop offset='100%25' stop-color='%23fbcfe8' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='ar3' x1='0' y1='1' x2='0.2' y2='0'%3E%3Cstop offset='0%25' stop-color='%236ee7b7' stop-opacity='0'/%3E%3Cstop offset='50%25' stop-color='%236ee7b7' stop-opacity='0.64'/%3E%3Cstop offset='100%25' stop-color='%23d1fae5' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='ar4' x1='0' y1='1' x2='0.2' y2='0'%3E%3Cstop offset='0%25' stop-color='%23a78bfa' stop-opacity='0'/%3E%3Cstop offset='50%25' stop-color='%23a78bfa' stop-opacity='0.6'/%3E%3Cstop offset='100%25' stop-color='%23ede9fe' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='10,48 22,0 38,0 26,48' fill='url(%23ar1)'/%3E%3Cpolygon points='38,48 52,0 68,0 54,48' fill='url(%23ar2)'/%3E%3Cpolygon points='66,48 80,0 96,0 82,48' fill='url(%23ar3)'/%3E%3Cpolygon points='92,48 104,0 118,0 106,48' fill='url(%23ar4)'/%3E%3Cpolygon points='20,10 24,15 20,20 16,15' fill='%23e0f2fe' fill-opacity='0.9'/%3E%3Cpolygon points='49,26 52,30 49,34 46,30' fill='%23fbcfe8' fill-opacity='0.88'/%3E%3Cpolygon points='77,9 80.5,13.5 77,18 73.5,13.5' fill='%23d1fae5' fill-opacity='0.9'/%3E%3Cpolygon points='101,25 104.5,29.5 101,34 97.5,29.5' fill='%23ede9fe' fill-opacity='0.88'/%3E%3Cpolygon points='63,8 65.5,11 63,14 60.5,11' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
+      background-size: 118% 100%;
+      background-position: 50% 0;
       background-repeat: no-repeat;
       mix-blend-mode: screen;
-      animation: dumpLaneTwinkle 1.6s ease-in-out infinite alternate;
+      animation: dumpLaneAuroraDrift 2.8s ease-in-out infinite alternate;
       will-change: opacity, transform;
     }
 
     /* 5) gold-luxury（ゴールドラグジュアリー） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] {
+      border-top: 1px solid rgba(251, 191, 36, 0.75) !important;
+      box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.4), 0 -4px 20px rgba(217, 119, 6, 0.28);
+    }
+
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] {
+      border-color: rgba(251, 191, 36, 0.75) !important;
+      box-shadow: 0 0 16px rgba(217, 119, 6, 0.32), inset 0 0 12px rgba(254, 240, 138, 0.22);
+    }
+
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn,
     .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn {
-      border-color: rgba(253, 224, 71, 0.86) !important;
-      text-shadow: 0 0 10px rgba(254, 240, 138, 0.8), 0 0 18px rgba(245, 158, 11, 0.65);
-      animation: dumpLaneGoldGlow 1.9s ease-in-out infinite;
+      border-color: #fde047 !important;
+      text-shadow: 0 1px 2px rgba(69, 26, 3, 0.9), 0 0 10px rgba(254, 240, 138, 0.92), 0 0 18px rgba(217, 119, 6, 0.72);
+      animation: dumpLaneGoldGlow 2.6s ease-in-out infinite;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-current-lane,
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-lane-filter {
-      animation: dumpLaneGoldGlowCurrent 1.9s ease-in-out infinite;
+      animation: dumpLaneGoldGlowCurrent 2.6s ease-in-out infinite;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn::before,
     .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn::before {
       content: '';
       position: absolute;
-      inset: -2px;
+      inset: 0;
       pointer-events: none;
       border-radius: inherit;
       z-index: 1;
-      background: linear-gradient(112deg,
-        transparent 16%,
-        rgba(251, 191, 36, 0.18) 34%,
-        rgba(254, 249, 195, 0.88) 49%,
-        rgba(255, 255, 255, 0.92) 52%,
-        rgba(245, 158, 11, 0.36) 62%,
-        transparent 84%);
-      transform: translateX(-140%);
-      animation: dumpLaneSheenSweep 2.1s ease-in-out infinite;
-      will-change: transform;
+      background-image:
+        linear-gradient(180deg, rgba(255, 251, 235, 0.42) 0%, rgba(254, 240, 138, 0.14) 24%, transparent 56%, rgba(217, 119, 6, 0.26) 100%),
+        linear-gradient(100deg,
+          transparent 0%,
+          transparent 24%,
+          rgba(251, 191, 36, 0.26) 33%,
+          rgba(254, 249, 195, 0.88) 41%,
+          rgba(255, 255, 255, 0.94) 44%,
+          rgba(245, 158, 11, 0.42) 50%,
+          transparent 58%,
+          rgba(254, 240, 138, 0.34) 68%,
+          rgba(255, 251, 235, 0.72) 73%,
+          transparent 82%,
+          transparent 100%);
+      background-size: 100% 100%, 260% 100%;
+      background-position: 0 0, 0% 50%;
+      background-repeat: no-repeat;
+      box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.85), inset 0 1px 0 rgba(255, 251, 235, 0.9);
+      mix-blend-mode: screen;
+      animation: dumpLaneGoldLuster 3.2s ease-in-out infinite alternate;
+      will-change: background-position, opacity;
     }
 
     #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
@@ -2242,12 +2277,15 @@
       pointer-events: none;
       border-radius: inherit;
       z-index: 1;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cpath d='M16 4L18 10L24 12L18 14L16 20L14 14L8 12L14 10Z' fill='%23fef08a' fill-opacity='0.98'/%3E%3Cpath d='M60 18L61.7 23L66.7 24.7L61.7 26.4L60 31.4L58.3 26.4L53.3 24.7L58.3 23Z' fill='%23ffffff' fill-opacity='0.95'/%3E%3Cpath d='M102 6L104 12L110 14L104 16L102 22L100 16L94 14L100 12Z' fill='%23fde047' fill-opacity='0.98'/%3E%3Cpath d='M35 28L36.4 32.2L40.6 33.6L36.4 35L35 39.2L33.6 35L29.4 33.6L33.6 32.2Z' fill='%23fef9c3' fill-opacity='0.94'/%3E%3Cpath d='M86 30L87.4 34.2L91.6 35.6L87.4 37L86 41.2L84.6 37L80.4 35.6L84.6 34.2Z' fill='%23fde047' fill-opacity='0.94'/%3E%3Ccircle cx='46' cy='10' r='1.6' fill='%23fef9c3' fill-opacity='0.92'/%3E%3Ccircle cx='78' cy='11' r='1.5' fill='%23fde047' fill-opacity='0.9'/%3E%3Ccircle cx='14' cy='37' r='1.4' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='108' cy='38' r='1.6' fill='%23fef08a' fill-opacity='0.92'/%3E%3C/svg%3E");
-      background-size: 100% 100%;
-      background-repeat: no-repeat;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Ccircle cx='12' cy='9' r='1.7' fill='%23fef08a' fill-opacity='0.96'/%3E%3Ccircle cx='28' cy='21' r='1.1' fill='%23ffffff' fill-opacity='0.94'/%3E%3Ccircle cx='44' cy='7' r='1.5' fill='%23fde047' fill-opacity='0.95'/%3E%3Ccircle cx='58' cy='31' r='1.8' fill='%23fef9c3' fill-opacity='0.98'/%3E%3Ccircle cx='74' cy='15' r='1.2' fill='%23fbbf24' fill-opacity='0.95'/%3E%3Ccircle cx='91' cy='39' r='1.6' fill='%23ffffff' fill-opacity='0.94'/%3E%3Ccircle cx='106' cy='12' r='1.7' fill='%23fef08a' fill-opacity='0.96'/%3E%3Ccircle cx='19' cy='38' r='1.3' fill='%23fde047' fill-opacity='0.92'/%3E%3Ccircle cx='37' cy='43' r='1.0' fill='%23fef9c3' fill-opacity='0.9'/%3E%3Ccircle cx='81' cy='28' r='1.4' fill='%23fef08a' fill-opacity='0.95'/%3E%3Ccircle cx='113' cy='32' r='1.1' fill='%23ffffff' fill-opacity='0.9'/%3E%3Cpolygon points='33,12 35,14.5 33,17 31,14.5' fill='%23fef9c3' fill-opacity='0.96'/%3E%3Cpolygon points='67,4 69,6.5 67,9 65,6.5' fill='%23fde047' fill-opacity='0.95'/%3E%3Cpolygon points='97,19 99.2,21.8 97,24.6 94.8,21.8' fill='%23ffffff' fill-opacity='0.96'/%3E%3Cpolygon points='49,21 50.8,23.2 49,25.4 47.2,23.2' fill='%23fbbf24' fill-opacity='0.92'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 24'%3E%3Ccircle cx='8' cy='6' r='0.95' fill='%23fef9c3' fill-opacity='0.92'/%3E%3Ccircle cx='22' cy='16' r='0.8' fill='%23fde047' fill-opacity='0.9'/%3E%3Ccircle cx='38' cy='9' r='1.05' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='53' cy='19' r='0.9' fill='%23fef08a' fill-opacity='0.94'/%3E%3Ccircle cx='16' cy='22' r='0.75' fill='%23ffffff' fill-opacity='0.86'/%3E%3Ccircle cx='46' cy='4' r='0.85' fill='%23fbbf24' fill-opacity='0.9'/%3E%3C/svg%3E");
+      background-size: 100% 48px, 64px 24px;
+      background-position: 0 48px, 0 48px;
+      background-repeat: repeat-y, repeat;
       mix-blend-mode: screen;
-      animation: dumpLaneTwinkle 1.5s ease-in-out infinite alternate;
-      will-change: opacity, transform;
+      animation: dumpLaneGoldDustRise 2.6s linear infinite;
+      will-change: background-position, opacity;
     }
 
     /* 各ボタンでタイミングを少しずらして波形・きらめきに奥行きを出す（負遅延で即座に反映） */
@@ -2413,45 +2451,123 @@
 
     @keyframes dumpLaneAuroraGlow {
       0%, 100% {
-        box-shadow: 0 0 12px rgba(103, 232, 249, 0.55), 0 0 24px rgba(216, 180, 254, 0.5), inset 0 0 12px rgba(255, 255, 255, 0.24);
-        filter: brightness(1.08) saturate(1.18);
+        border-color: rgba(165, 243, 252, 0.88);
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.62), 0 0 26px rgba(167, 139, 250, 0.56), inset 0 0 14px rgba(224, 242, 254, 0.34);
+        filter: hue-rotate(-14deg) brightness(1.12) saturate(1.24);
       }
-      50% {
-        box-shadow: 0 0 16px rgba(244, 114, 182, 0.62), 0 0 28px rgba(110, 231, 183, 0.58), inset 0 0 16px rgba(224, 242, 254, 0.34);
-        filter: brightness(1.18) saturate(1.28);
+      33% {
+        border-color: rgba(251, 207, 232, 0.92);
+        box-shadow: 0 0 16px rgba(244, 114, 182, 0.68), 0 0 30px rgba(216, 180, 254, 0.62), inset 0 0 16px rgba(253, 242, 248, 0.38);
+        filter: hue-rotate(16deg) brightness(1.18) saturate(1.3);
+      }
+      66% {
+        border-color: rgba(167, 243, 208, 0.9);
+        box-shadow: 0 0 16px rgba(52, 211, 153, 0.65), 0 0 28px rgba(56, 189, 248, 0.58), inset 0 0 16px rgba(209, 250, 229, 0.36);
+        filter: hue-rotate(-4deg) brightness(1.15) saturate(1.26);
       }
     }
 
     @keyframes dumpLaneAuroraGlowCurrent {
       0%, 100% {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 14px rgba(103, 232, 249, 0.6), 0 0 26px rgba(216, 180, 254, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.26);
-        filter: brightness(1.08) saturate(1.18);
+        border-color: rgba(165, 243, 252, 0.95);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.96), 0 0 16px rgba(56, 189, 248, 0.66), 0 0 28px rgba(167, 139, 250, 0.6), inset 0 0 14px rgba(224, 242, 254, 0.36);
+        filter: hue-rotate(-14deg) brightness(1.12) saturate(1.24);
+      }
+      33% {
+        border-color: rgba(251, 207, 232, 0.95);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.96), 0 0 18px rgba(244, 114, 182, 0.72), 0 0 32px rgba(216, 180, 254, 0.66), inset 0 0 16px rgba(253, 242, 248, 0.4);
+        filter: hue-rotate(16deg) brightness(1.18) saturate(1.3);
+      }
+      66% {
+        border-color: rgba(167, 243, 208, 0.95);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.96), 0 0 18px rgba(52, 211, 153, 0.68), 0 0 30px rgba(56, 189, 248, 0.62), inset 0 0 16px rgba(209, 250, 229, 0.38);
+        filter: hue-rotate(-4deg) brightness(1.15) saturate(1.26);
+      }
+    }
+
+    @keyframes dumpLaneAuroraCurtain {
+      0%, 100% {
+        background-position: 0% 50%;
+        opacity: 0.68;
+      }
+      33% {
+        background-position: 100% 15%;
+        opacity: 0.9;
+      }
+      66% {
+        background-position: 50% 95%;
+        opacity: 0.78;
+      }
+    }
+
+    @keyframes dumpLaneAuroraDrift {
+      0% {
+        opacity: 0.48;
+        transform: translate3d(-5%, 0, 0) skewX(-7deg);
       }
       50% {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 1), 0 0 18px rgba(244, 114, 182, 0.68), 0 0 30px rgba(110, 231, 183, 0.62), inset 0 0 16px rgba(224, 242, 254, 0.36);
-        filter: brightness(1.18) saturate(1.28);
+        opacity: 0.94;
+        transform: translate3d(2%, -1px, 0) skewX(5deg);
+      }
+      100% {
+        opacity: 0.66;
+        transform: translate3d(5%, 1px, 0) skewX(-3deg);
       }
     }
 
     @keyframes dumpLaneGoldGlow {
       0%, 100% {
-        box-shadow: 0 0 10px rgba(254, 240, 138, 0.52), 0 0 20px rgba(245, 158, 11, 0.55), inset 0 0 10px rgba(254, 249, 195, 0.25);
-        filter: brightness(1.08) saturate(1.18);
+        box-shadow: 0 0 0 1px rgba(254, 240, 138, 0.65), 0 0 14px rgba(245, 158, 11, 0.58), 0 0 24px rgba(217, 119, 6, 0.42), inset 0 1px 0 rgba(255, 251, 235, 0.6), inset 0 -3px 8px rgba(120, 53, 15, 0.45);
+        filter: sepia(0.28) saturate(1.38) brightness(1.06);
       }
       50% {
-        box-shadow: 0 0 16px rgba(255, 255, 255, 0.72), 0 0 28px rgba(250, 204, 21, 0.85), inset 0 0 16px rgba(254, 240, 138, 0.4);
-        filter: brightness(1.2) saturate(1.3);
+        box-shadow: 0 0 0 1.5px rgba(254, 249, 195, 0.92), 0 0 18px rgba(253, 224, 71, 0.84), 0 0 32px rgba(245, 158, 11, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -3px 8px rgba(120, 53, 15, 0.35);
+        filter: sepia(0.18) saturate(1.52) brightness(1.18);
       }
     }
 
     @keyframes dumpLaneGoldGlowCurrent {
       0%, 100% {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 12px rgba(254, 240, 138, 0.58), 0 0 22px rgba(245, 158, 11, 0.6), inset 0 0 10px rgba(254, 249, 195, 0.26);
-        filter: brightness(1.08) saturate(1.18);
+        box-shadow: 0 0 0 3px rgba(254, 249, 195, 0.98), 0 0 16px rgba(245, 158, 11, 0.64), 0 0 26px rgba(217, 119, 6, 0.48), inset 0 1px 0 rgba(255, 251, 235, 0.62), inset 0 -3px 8px rgba(120, 53, 15, 0.45);
+        filter: sepia(0.28) saturate(1.38) brightness(1.06);
       }
       50% {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 1), 0 0 18px rgba(255, 255, 255, 0.75), 0 0 30px rgba(250, 204, 21, 0.88), inset 0 0 16px rgba(254, 240, 138, 0.42);
-        filter: brightness(1.2) saturate(1.3);
+        box-shadow: 0 0 0 3px rgba(254, 249, 195, 0.98), 0 0 20px rgba(253, 224, 71, 0.88), 0 0 34px rgba(245, 158, 11, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -3px 8px rgba(120, 53, 15, 0.35);
+        filter: sepia(0.18) saturate(1.52) brightness(1.18);
+      }
+    }
+
+    @keyframes dumpLaneGoldLuster {
+      0% {
+        background-position: 0 0, 0% 50%;
+        opacity: 0.72;
+      }
+      50% {
+        opacity: 0.96;
+      }
+      100% {
+        background-position: 0 0, 100% 50%;
+        opacity: 0.76;
+      }
+    }
+
+    @keyframes dumpLaneGoldDustRise {
+      0% {
+        background-position: 0 48px, 0 48px;
+        opacity: 0.75;
+      }
+      25% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.8;
+      }
+      75% {
+        opacity: 1;
+      }
+      100% {
+        background-position: 0 0, 0 0;
+        opacity: 0.75;
       }
     }
 
@@ -5693,6 +5809,113 @@
     }
 
     .sleep-quality-btn.is-selected {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent-strong);
+    }
+
+    /* ===== 筋トレタブ（全6テーマ対応） ===== */
+    #workout-mode.active~#cross-device-sync-btn,
+    body:has(#workout-mode.active) #cross-device-sync-btn {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    body:not(:has(#workout-mode.active)) #modal-workout-exercise,
+    body:not(:has(#workout-mode.active)) #modal-workout-log {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    body:has(#modal-workout-exercise:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-workout-log:not(.hidden)) #app-bottom-nav {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #workout-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow-y: auto;
+      overflow-x: clip;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scrollbar-gutter: stable;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #workout-mode .workout-header {
+      background: var(--t-nav-bg);
+      border-bottom: 1px solid var(--t-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    #workout-mode .workout-card,
+    .workout-modal-panel {
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+      color: var(--t-text);
+    }
+
+    #workout-mode .workout-subcard,
+    .workout-subcard {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+    }
+
+    #workout-mode .workout-muted,
+    .workout-muted {
+      color: var(--t-text-muted);
+    }
+
+    #workout-mode .workout-subtle,
+    .workout-subtle {
+      color: var(--t-text-subtle);
+    }
+
+    .workout-input {
+      background: var(--t-input-bg);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    .workout-input:focus {
+      outline: none;
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
+    }
+
+    .workout-seg-wrap {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .workout-seg-btn {
+      color: var(--t-text-muted);
+    }
+
+    .workout-seg-btn.is-active {
+      background: var(--t-accent);
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .workout-chip.is-selected,
+    .workout-weekday-btn.is-selected {
       background: var(--t-accent-soft);
       border-color: var(--t-accent);
       color: var(--t-accent-strong);
@@ -9782,6 +10005,7 @@
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
                 <p id="supple-stat-label-1" class="text-[10px] text-slate-400 font-medium">前回から</p>
                 <p id="supple-stat-today" class="text-base sm:text-lg font-black text-amber-400">—</p>
+                <p id="supple-stat-since-from" class="hidden text-[9px] text-slate-400 font-semibold mt-0.5 truncate"></p>
               </div>
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
                 <p id="supple-stat-label-2" class="text-[10px] text-slate-400 font-medium">平均間隔</p>
@@ -10018,6 +10242,151 @@
               <span id="sleep-history-count" class="sleep-muted text-[11px] font-bold"></span>
             </div>
             <div id="sleep-history-list" class="space-y-2.5"></div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 筋トレタブ ===== -->
+    <div id="workout-mode" class="tab-content">
+      <div class="min-h-full flex flex-col pb-24">
+        <!-- ヘッダー -->
+        <div
+          class="workout-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div
+              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-orange-500 to-rose-500 flex items-center justify-center text-white shadow-md shadow-orange-500/25 text-lg shrink-0">
+              💪
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">筋トレ</h2>
+              <p id="workout-sync-status" class="workout-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="workout-sync-btn" onclick="syncWorkoutData({ render: true })"
+              title="筋トレデータを同期" aria-label="筋トレデータを同期"
+              class="workout-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
+              <span class="sync-icon leading-none">↻</span>
+            </button>
+            <button type="button" onclick="openWorkoutExerciseModal()"
+              class="workout-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
+              <span>＋</span><span>種目</span>
+            </button>
+            <button type="button" onclick="openWorkoutLogModal()"
+              class="h-8 px-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-white text-[11px] font-black shadow-md shadow-orange-500/25 flex items-center gap-1 active:scale-95 transition">
+              <span>＋</span><span>記録</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- メインエリア -->
+        <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+
+          <!-- 今日のメニュー & 7日間連続バー -->
+          <section class="workout-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">🔥</span>
+                <h3 class="text-xs sm:text-sm font-black truncate">今日のメニュー</h3>
+                <span id="workout-today-date-label" class="workout-muted text-[11px] font-bold shrink-0"></span>
+              </div>
+              <span id="workout-today-progress-badge"
+                class="text-[10px] font-black px-2.5 py-1 rounded-full workout-subcard workout-muted shrink-0">—</span>
+            </div>
+
+            <div id="workout-week-strip" class="grid grid-cols-7 gap-1.5"></div>
+            <div id="workout-today-list" class="space-y-2"></div>
+          </section>
+
+          <!-- 登録種目・頻度一覧 -->
+          <section class="workout-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">📋</span>
+                <h3 class="text-xs sm:text-sm font-black truncate">登録種目・頻度</h3>
+                <span id="workout-exercise-count" class="workout-muted text-[11px] font-bold shrink-0">0種目</span>
+              </div>
+              <button type="button" onclick="openWorkoutExerciseModal()"
+                class="h-7 px-2.5 rounded-xl bg-orange-500/15 border border-orange-500/40 text-orange-400 text-[11px] font-black active:scale-95 transition shrink-0">
+                ＋ 種目を登録
+              </button>
+            </div>
+
+            <div id="workout-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+            <div id="workout-exercise-list" class="space-y-2.5"></div>
+          </section>
+
+          <!-- グラフ & サマリー -->
+          <section class="workout-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">📊</span>
+                <h3 id="workout-chart-title" class="font-black text-xs sm:text-sm truncate">トレーニング量グラフ</h3>
+              </div>
+              <div class="workout-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold shrink-0" role="group"
+                aria-label="グラフ表示切り替え">
+                <button type="button" id="workout-chart-mode-reps" onclick="setWorkoutChartMode('reps')"
+                  aria-pressed="true"
+                  class="workout-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">回数</button>
+                <button type="button" id="workout-chart-mode-sets" onclick="setWorkoutChartMode('sets')"
+                  aria-pressed="false"
+                  class="workout-seg-btn px-2.5 py-1 rounded-lg transition-all">セット</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span id="workout-chart-subtitle" class="workout-muted text-[10px] font-bold">日別の合計回数</span>
+              <div class="workout-seg-wrap flex p-0.5 rounded-xl text-[11px] font-bold shrink-0">
+                <button type="button" id="workout-btn-period-7" onclick="setWorkoutChartPeriod(7)"
+                  class="workout-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">7日</button>
+                <button type="button" id="workout-btn-period-14" onclick="setWorkoutChartPeriod(14)"
+                  class="workout-seg-btn px-2.5 py-1 rounded-lg transition-all">14日</button>
+                <button type="button" id="workout-btn-period-30" onclick="setWorkoutChartPeriod(30)"
+                  class="workout-seg-btn px-2.5 py-1 rounded-lg transition-all">30日</button>
+              </div>
+            </div>
+
+            <div class="relative w-full h-48 sm:h-56">
+              <canvas id="workoutMainChart"></canvas>
+              <div id="workout-chart-empty"
+                class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
+                <span class="text-2xl mb-1 opacity-70">💪</span>
+                <p class="workout-muted text-xs font-bold">この期間の記録がまだありません</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-500/20 text-center">
+              <div class="workout-subcard rounded-2xl p-2.5">
+                <p class="workout-muted text-[10px] font-bold">実施日数</p>
+                <p id="workout-stat-days" class="text-sm sm:text-base font-black mt-0.5 tabular-nums">0日</p>
+              </div>
+              <div class="workout-subcard rounded-2xl p-2.5">
+                <p class="workout-muted text-[10px] font-bold">合計回数</p>
+                <p id="workout-stat-reps" class="text-sm sm:text-base font-black mt-0.5 tabular-nums">0回</p>
+              </div>
+              <div class="workout-subcard rounded-2xl p-2.5">
+                <p class="workout-muted text-[10px] font-bold">合計セット</p>
+                <p id="workout-stat-sets" class="text-sm sm:text-base font-black mt-0.5 tabular-nums">0セット</p>
+              </div>
+              <div class="workout-subcard rounded-2xl p-2.5">
+                <p class="workout-muted text-[10px] font-bold">連続記録</p>
+                <p id="workout-stat-streak" class="text-sm sm:text-base font-black mt-0.5 tabular-nums">0日</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- トレーニング履歴 -->
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">🕒</span>
+                <h3 class="font-black text-xs sm:text-sm">トレーニング履歴</h3>
+              </div>
+              <span id="workout-history-count" class="workout-muted text-[11px] font-bold"></span>
+            </div>
+            <div id="workout-history-list" class="space-y-2.5"></div>
           </section>
 
         </div>
@@ -14532,42 +14901,47 @@
 
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
-    <div class="w-full grid grid-cols-7 h-20">
+    <div class="w-full grid grid-cols-8 h-20">
       <button type="button" onclick="switchTab('fortune-mode')" id="tab-fortune-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">◇</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">道標</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">道標</span>
       </button>
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
         aria-current="page"
-        class="flex flex-col items-center justify-center h-full text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">📝</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('supplement-mode')" id="tab-supplement-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">💊</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">サプリ/食事</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">サプリ/食事</span>
       </button>
       <button type="button" onclick="switchTab('sleep-mode')" id="tab-sleep-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">🌙</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">睡眠</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">睡眠</span>
+      </button>
+      <button type="button" onclick="switchTab('workout-mode')" id="tab-workout-mode"
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        <span class="text-base sm:text-xl">💪</span><span
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">筋トレ</span>
       </button>
       <button type="button" onclick="switchTab('qr-mode')" id="tab-qr-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">▦</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">QR</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">QR</span>
       </button>
       <button type="button" onclick="switchTab('abstinence-mode')" id="tab-abstinence-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">🛡️</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">禁欲</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">禁欲</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
-        class="flex flex-col items-center justify-center h-full text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">⚙️</span><span
-          class="text-[8px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
     </div>
   </nav>
@@ -15811,12 +16185,296 @@
     </div>
   </div>
 
+  <!-- ===== 💪 筋トレ種目登録・編集モーダル ===== -->
+  <div id="modal-workout-exercise"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10010; display: none;">
+    <div
+      class="workout-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">💪</span>
+          <h3 id="workout-ex-modal-title" class="font-black text-base">種目を登録</h3>
+        </div>
+        <button type="button" onclick="closeWorkoutExerciseModal()"
+          class="workout-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="workout-ex-id" value="">
+
+        <div id="workout-ex-preset-box" class="space-y-1.5">
+          <span class="block text-[11px] font-black workout-muted">定番種目からワンタップ入力</span>
+          <div id="workout-ex-preset-list" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="workout-ex-name" class="block text-xs font-black">種目名</label>
+          <input type="text" id="workout-ex-name" placeholder="例: 腕立て伏せ / スクワット"
+            class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-black">種類・部位</span>
+          <div id="workout-ex-category-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="space-y-2">
+          <span class="block text-xs font-black">頻度</span>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" data-workout-freq="daily" onclick="setWorkoutFreqType('daily')"
+              class="workout-chip workout-subcard h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95">毎日</button>
+            <button type="button" data-workout-freq="weekdays" onclick="setWorkoutFreqType('weekdays')"
+              class="workout-chip workout-subcard h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95">曜日指定</button>
+            <button type="button" data-workout-freq="weekly" onclick="setWorkoutFreqType('weekly')"
+              class="workout-chip workout-subcard h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95">週N回</button>
+            <button type="button" data-workout-freq="interval" onclick="setWorkoutFreqType('interval')"
+              class="workout-chip workout-subcard h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95">N日おき</button>
+            <button type="button" data-workout-freq="free" onclick="setWorkoutFreqType('free')"
+              class="workout-chip workout-subcard h-9 rounded-xl text-[11px] font-extrabold transition active:scale-95">不定期</button>
+          </div>
+
+          <div id="workout-freq-weekdays-box" class="workout-subcard rounded-2xl p-3 space-y-2">
+            <span class="block text-[11px] font-bold workout-muted">実施する曜日を選択</span>
+            <div class="grid grid-cols-7 gap-1.5">
+              <button type="button" data-workout-dow="1" onclick="toggleWorkoutWeekday(1)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">月</button>
+              <button type="button" data-workout-dow="2" onclick="toggleWorkoutWeekday(2)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">火</button>
+              <button type="button" data-workout-dow="3" onclick="toggleWorkoutWeekday(3)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">水</button>
+              <button type="button" data-workout-dow="4" onclick="toggleWorkoutWeekday(4)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">木</button>
+              <button type="button" data-workout-dow="5" onclick="toggleWorkoutWeekday(5)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">金</button>
+              <button type="button" data-workout-dow="6" onclick="toggleWorkoutWeekday(6)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">土</button>
+              <button type="button" data-workout-dow="0" onclick="toggleWorkoutWeekday(0)"
+                class="workout-weekday-btn workout-card h-9 rounded-xl text-xs font-black transition active:scale-95">日</button>
+            </div>
+          </div>
+
+          <div id="workout-freq-weekly-box" class="hidden workout-subcard rounded-2xl p-3 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold">1週間の目標回数</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-weekly-target', -1, 1, 7)"
+                class="workout-card w-8 h-8 rounded-xl text-sm font-black active:scale-95">－</button>
+              <input type="number" id="workout-ex-weekly-target" min="1" max="7" value="3"
+                class="workout-input w-14 h-9 rounded-xl text-center text-sm font-black font-mono">
+              <span class="text-xs font-bold">回</span>
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-weekly-target', 1, 1, 7)"
+                class="workout-card w-8 h-8 rounded-xl text-sm font-black active:scale-95">＋</button>
+            </div>
+          </div>
+
+          <div id="workout-freq-interval-box" class="hidden workout-subcard rounded-2xl p-3 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold">実施間隔</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-interval-days', -1, 2, 14)"
+                class="workout-card w-8 h-8 rounded-xl text-sm font-black active:scale-95">－</button>
+              <input type="number" id="workout-ex-interval-days" min="2" max="14" value="2"
+                class="workout-input w-14 h-9 rounded-xl text-center text-sm font-black font-mono">
+              <span class="text-xs font-bold">日おき</span>
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-interval-days', 1, 2, 14)"
+                class="workout-card w-8 h-8 rounded-xl text-sm font-black active:scale-95">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="workout-ex-reps" class="block text-xs font-black">目標回数・時間</label>
+            <div class="flex gap-1.5">
+              <input type="number" id="workout-ex-reps" min="1" max="9999" value="15"
+                class="workout-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-bold font-mono">
+              <select id="workout-ex-unit" class="workout-input w-16 h-11 rounded-xl px-2 text-xs font-black">
+                <option value="回">回</option>
+                <option value="秒">秒</option>
+                <option value="分">分</option>
+                <option value="m">m</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <label for="workout-ex-sets" class="block text-xs font-black">目標セット数</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-sets', -1, 1, 99)"
+                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">－</button>
+              <input type="number" id="workout-ex-sets" min="1" max="99" value="3"
+                class="workout-input flex-1 min-w-0 h-11 rounded-xl text-center text-sm font-bold font-mono">
+              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-sets', 1, 1, 99)"
+                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="workout-ex-weight" class="block text-xs font-black">負荷・重さ（任意 / kg）</label>
+            <input type="number" id="workout-ex-weight" min="0" max="999" step="0.5" placeholder="自重なら空欄"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+          </div>
+          <div class="space-y-1.5">
+            <label for="workout-ex-memo" class="block text-xs font-black">メモ（任意）</label>
+            <input type="text" id="workout-ex-memo" maxlength="100" placeholder="フォームの意識など"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+          </div>
+        </div>
+
+        <p id="workout-ex-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="workout-ex-delete-btn" onclick="deleteWorkoutExerciseFromModal()"
+          class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeWorkoutExerciseModal()"
+            class="workout-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveWorkoutExerciseForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-white text-xs font-black shadow-md active:scale-95 transition">
+            保存する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 🏋️ トレーニング記録・編集モーダル ===== -->
+  <div id="modal-workout-log"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10010; display: none;">
+    <div
+      class="workout-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🏋️</span>
+          <h3 id="workout-log-modal-title" class="font-black text-base">トレーニングを記録</h3>
+        </div>
+        <button type="button" onclick="closeWorkoutLogModal()"
+          class="workout-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="workout-log-id" value="">
+
+        <div class="workout-subcard rounded-2xl p-3 flex items-center justify-between gap-2">
+          <span class="workout-muted text-xs font-bold">記録ボリューム</span>
+          <span id="workout-log-total-preview" class="text-sm sm:text-base font-black tabular-nums">--</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="workout-log-exercise-select" class="block text-xs font-black">種目</label>
+          <select id="workout-log-exercise-select" onchange="onWorkoutLogExerciseChange(false)"
+            class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold"></select>
+        </div>
+
+        <div id="workout-log-custom-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="workout-log-custom-name" class="block text-xs font-black">種目名（自由入力）</label>
+            <input type="text" id="workout-log-custom-name" placeholder="例: ダンベルフライ"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+          </div>
+          <div class="space-y-1.5">
+            <label for="workout-log-custom-category" class="block text-xs font-black">種類・部位</label>
+            <select id="workout-log-custom-category"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="workout-log-date" class="block text-xs font-black">日付</label>
+            <input type="date" id="workout-log-date"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+          </div>
+          <div class="space-y-1.5">
+            <label for="workout-log-time" class="block text-xs font-black">時刻</label>
+            <input type="time" id="workout-log-time"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="workout-log-reps" class="text-xs font-black">回数・時間</label>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="adjustWorkoutLogField('reps', -5)"
+                class="workout-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">-5</button>
+              <button type="button" onclick="adjustWorkoutLogField('reps', -1)"
+                class="workout-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">-1</button>
+              <button type="button" onclick="adjustWorkoutLogField('reps', 1)"
+                class="workout-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">+1</button>
+              <button type="button" onclick="adjustWorkoutLogField('reps', 5)"
+                class="workout-subcard px-2 py-0.5 rounded-lg text-[10px] font-bold active:scale-95">+5</button>
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <input type="number" id="workout-log-reps" min="1" max="9999" value="15" oninput="updateWorkoutLogPreview()"
+              class="workout-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-bold font-mono">
+            <select id="workout-log-unit" onchange="updateWorkoutLogPreview()"
+              class="workout-input w-20 h-11 rounded-xl px-2 text-xs font-black">
+              <option value="回">回</option>
+              <option value="秒">秒</option>
+              <option value="分">分</option>
+              <option value="m">m</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="workout-log-sets" class="block text-xs font-black">セット数</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="adjustWorkoutLogField('sets', -1)"
+                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">－</button>
+              <input type="number" id="workout-log-sets" min="1" max="99" value="3" oninput="updateWorkoutLogPreview()"
+                class="workout-input flex-1 min-w-0 h-11 rounded-xl text-center text-sm font-bold font-mono">
+              <button type="button" onclick="adjustWorkoutLogField('sets', 1)"
+                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">＋</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <label for="workout-log-weight" class="block text-xs font-black">重さ（任意 / kg）</label>
+            <input type="number" id="workout-log-weight" min="0" max="999" step="0.5" placeholder="自重なら空欄"
+              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="workout-log-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="workout-log-memo" maxlength="120" placeholder="調子や限界回数など"
+            class="workout-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+        </div>
+
+        <p id="workout-log-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="workout-log-delete-btn" onclick="deleteWorkoutLogFromModal()"
+          class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeWorkoutLogModal()"
+            class="workout-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveWorkoutLogForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-white text-xs font-black shadow-md active:scale-95 transition">
+            保存する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
   <script src="./js/app.js" defer></script>
   <script src="./js/supplement.js" defer></script>
   <script src="./js/sleep.js" defer></script>
+  <script src="./js/workout.js" defer></script>
 </body>
 
 </html>

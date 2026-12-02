@@ -1102,6 +1102,10 @@
       }
       if (tab === 'sleep-mode' && typeof syncSleepData === 'function') {
         await syncSleepData({ render: true });
+        return;
+      }
+      if (tab === 'workout-mode' && typeof syncWorkoutData === 'function') {
+        await syncWorkoutData({ render: true });
       }
     }
 
@@ -1132,6 +1136,9 @@
       }
       if (typeof syncSleepData === 'function') {
         tasks.push(syncSleepData({ render: tab === 'sleep-mode' && !silent }));
+      }
+      if (typeof syncWorkoutData === 'function') {
+        tasks.push(syncWorkoutData({ render: tab === 'workout-mode' && !silent }));
       }
       if (typeof syncTreeLibrary === 'function') {
         // ツリー編集中／未送信は deep sync で上書きしない

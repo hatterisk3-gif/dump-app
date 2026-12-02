@@ -273,10 +273,32 @@ function normalizeMealTypeOption(mealType) {
   return hit ? hit.name : '食事';
 }
 
+function splitMealContentItems(content, items) {
+  if (Array.isArray(items)) {
+    const cleaned = items.map((s) => String(s || '').trim()).filter(Boolean);
+    if (cleaned.length) return cleaned;
+  }
+  return String(content || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function mealContentItemsOf(meal) {
+  if (!meal) return [];
+  return splitMealContentItems(meal.content, meal.items);
+}
+
+function mealContentLabel(meal, sep) {
+  return mealContentItemsOf(meal).join(sep == null ? '、' : sep);
+}
+
 function normalizeSuppleMeal(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const date = String(raw.date || '').trim();
-  const content = String(raw.content || '').trim();
+  const items = splitMealContentItems(raw.content, raw.items);
+  const content = items.join('\n');
   if (!date || !content) return null;
   const time = normalizeSuppleTime(raw.time) || intakeTimeOf(raw) || '';
   const mealTypeRaw = String(raw.mealType || '').trim();
@@ -288,6 +310,7 @@ function normalizeSuppleMeal(raw) {
     time,
     mealType,
     content,
+    items,
     note: String(raw.note || '').trim(),
     photo: String(raw.photo || '').trim(),
     createdAt: raw.createdAt || new Date().toISOString(),
@@ -849,7 +872,7 @@ function collectSuppleTimelineEvents(mode = 'meal') {
         ms,
         mealType: meal.mealType || '食事',
         label: meal.mealType || '食事',
-        detail: String(meal.content || '').trim()
+        detail: mealContentLabel(meal, '・')
       });
     });
   }
@@ -2145,6 +2168,12 @@ function buildSuppleMealHistoryCard(meal) {
   card.dataset.mealId = String(meal.id || '');
   card.className = 'rounded-xl border border-amber-800/50 bg-amber-950/15 overflow-hidden transition-colors';
 
+  const itemLines = mealContentItemsOf(meal);
+  const contentHtml = itemLines.length > 1
+    ? '<ul class="space-y-0.5">' + itemLines.map((line) => (
+      '<li class="text-xs font-bold text-amber-50 break-words leading-relaxed">・' + escapeHtml(line) + '</li>'
+    )).join('') + '</ul>'
+    : '<p class="text-xs font-bold text-amber-50 whitespace-pre-wrap break-words leading-relaxed">' + escapeHtml(itemLines[0] || meal.content || '') + '</p>';
   const photoHtml = meal.photo
     ? `<button type="button" onclick="openSuppleMealPhotoPreview('${escapeHtml(meal.id)}', event)" class="shrink-0 rounded-xl overflow-hidden border border-amber-700/50 bg-black/40 w-12 h-12 active:scale-95 transition" title="写真を拡大表示">
          <img src="${escapeHtml(meal.photo)}" alt="食事写真" class="w-full h-full object-cover" />
@@ -2165,7 +2194,7 @@ function buildSuppleMealHistoryCard(meal) {
     <div class="flex items-start gap-2.5 px-3 py-2.5">
       ${photoHtml}
       <div class="min-w-0 flex-1 space-y-0.5">
-        <p class="text-xs font-bold text-amber-50 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(meal.content)}</p>
+        ${contentHtml}
         ${meal.note ? `<p class="text-[10px] text-amber-200/70 font-medium break-words">${escapeHtml(meal.note)}</p>` : ''}
       </div>
     </div>
@@ -3822,6 +3851,71 @@ function onMealTimeInputChange() {
   }
 }
 
+const MEAL_CONTENT_SLOT_MAX = 20;
+
+function readMealContentSlotValues() {
+  return Array.from(document.querySelectorAll('#meal-content-slots .meal-content-slot-input'))
+    .map((el) => el.value);
+}
+
+function renderMealContentSlots(values, focusIndex = -1) {
+  const host = document.getElementById('meal-content-slots');
+  if (!host) return;
+  const list = (Array.isArray(values) && values.length)
+    ? values.slice(0, MEAL_CONTENT_SLOT_MAX)
+    : [''];
+  const canRemove = list.length > 1;
+  host.innerHTML = list.map((val, i) => (
+    '<div class="flex items-center gap-1.5">'
+    + '<span class="w-5 text-center text-[10px] font-black text-amber-400/80 shrink-0">' + (i + 1) + '</span>'
+    + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(val) + '"'
+    + ' placeholder="' + (i === 0 ? '例: 鶏むね肉' : '例: 味噌汁') + '"'
+    + ' class="meal-content-slot-input flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all"'
+    + ' onkeydown="onMealContentSlotKeydown(event, ' + i + ')" />'
+    + '<button type="button" onclick="removeMealContentSlot(' + i + ')" title="この枠を削除"'
+    + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
+    + '</div>'
+  )).join('');
+  const addBtn = document.getElementById('meal-btn-add-slot');
+  if (addBtn) addBtn.classList.toggle('hidden', list.length >= MEAL_CONTENT_SLOT_MAX);
+  if (focusIndex >= 0) {
+    const input = host.querySelector('[data-slot-index="' + focusIndex + '"]');
+    if (input) input.focus();
+  }
+}
+
+function addMealContentSlot() {
+  const values = readMealContentSlotValues();
+  if (values.length >= MEAL_CONTENT_SLOT_MAX) return;
+  values.push('');
+  renderMealContentSlots(values, values.length - 1);
+}
+
+function removeMealContentSlot(index) {
+  const values = readMealContentSlotValues();
+  if (values.length <= 1) {
+    renderMealContentSlots([''], 0);
+    return;
+  }
+  values.splice(index, 1);
+  renderMealContentSlots(values, Math.min(index, values.length - 1));
+}
+
+function onMealContentSlotKeydown(ev, index) {
+  if (!ev || ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  const values = readMealContentSlotValues();
+  if (index >= values.length - 1) addMealContentSlot();
+  else {
+    const next = document.querySelector('#meal-content-slots [data-slot-index="' + (index + 1) + '"]');
+    if (next) next.focus();
+  }
+}
+
+function collectMealContentItems() {
+  return readMealContentSlotValues().map((s) => String(s || '').trim()).filter(Boolean);
+}
+
 function renderMealRecentChips() {
   const wrap = document.getElementById('meal-recent-wrap');
   const chips = document.getElementById('meal-recent-chips');
@@ -3834,10 +3928,10 @@ function renderMealRecentChips() {
   const seen = new Set();
   mealRecentPresetItems = [];
   for (const m of sorted) {
-    const text = String((m && m.content) || '').trim();
+    const text = mealContentLabel(m, '\n');
     if (!text || seen.has(text)) continue;
     seen.add(text);
-    mealRecentPresetItems.push({ content: text, mealType: m.mealType || '' });
+    mealRecentPresetItems.push({ content: text, items: mealContentItemsOf(m), mealType: m.mealType || '' });
     if (mealRecentPresetItems.length >= 6) break;
   }
   if (!mealRecentPresetItems.length) {
@@ -3849,17 +3943,16 @@ function renderMealRecentChips() {
   chips.innerHTML = mealRecentPresetItems.map((it, idx) => (
     '<button type="button" onclick="applyRecentMealPreset(' + idx + ')"'
     + ' class="px-2.5 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 text-amber-100 text-[10px] font-bold max-w-[12rem] truncate active:scale-95 transition">'
-    + escapeHtml(it.content)
+    + escapeHtml(String(it.content || '').replace(/\n/g, '、'))
     + '</button>'
   )).join('');
 }
 
 function applyRecentMealPreset(idx) {
   const item = mealRecentPresetItems[idx];
-  const contentEl = document.getElementById('meal-input-content');
-  if (!item || !contentEl) return;
-  contentEl.value = item.content;
-  contentEl.focus();
+  if (!item) return;
+  const parts = splitMealContentItems(item.content, item.items);
+  renderMealContentSlots(parts.length ? parts : [''], 0);
 }
 
 function setMealPhotoStatus(msg, type = 'info') {
@@ -4017,17 +4110,16 @@ function openMealModal() {
   const delBtn = document.getElementById('meal-btn-delete-record');
   const dateEl = document.getElementById('meal-input-date');
   const timeEl = document.getElementById('meal-input-time');
-  const contentEl = document.getElementById('meal-input-content');
   const noteEl = document.getElementById('meal-input-note');
 
   if (editEl) editEl.value = '';
   if (titleEl) titleEl.textContent = '食事の記録';
-  if (subEl) subEl.textContent = '日時・区分・食事内容を入力します';
+  if (subEl) subEl.textContent = '日時・区分・食事内容を入力します。内容は枠を追加できます';
   if (submitBtn) submitBtn.textContent = '✓ 記録する';
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
-  if (contentEl) contentEl.value = '';
+  renderMealContentSlots(['']);
   if (noteEl) noteEl.value = '';
 
   selectMealType(guessMealTypeByHour(new Date().getHours()), false);
@@ -4050,7 +4142,6 @@ function openMealEditModal(mealId, ev) {
   const delBtn = document.getElementById('meal-btn-delete-record');
   const dateEl = document.getElementById('meal-input-date');
   const timeEl = document.getElementById('meal-input-time');
-  const contentEl = document.getElementById('meal-input-content');
   const noteEl = document.getElementById('meal-input-note');
 
   if (editEl) editEl.value = meal.id;
@@ -4060,7 +4151,8 @@ function openMealEditModal(mealId, ev) {
   if (delBtn) delBtn.classList.remove('hidden');
   if (dateEl) dateEl.value = meal.date || getSuppleTodayStr(0);
   if (timeEl) timeEl.value = intakeTimeOf(meal) || getSuppleNowTimeStr();
-  if (contentEl) contentEl.value = meal.content || '';
+  const editItems = mealContentItemsOf(meal);
+  renderMealContentSlots(editItems.length ? editItems : ['']);
   if (noteEl) noteEl.value = meal.note || '';
 
   selectMealType(meal.mealType || '昼食', true);
@@ -4079,11 +4171,12 @@ function submitMealRecord() {
   const date = (document.getElementById('meal-input-date')?.value || '').trim();
   const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
   const mealType = (document.getElementById('meal-input-type')?.value || '').trim() || '昼食';
-  const content = (document.getElementById('meal-input-content')?.value || '').trim();
+  const items = collectMealContentItems();
+  const content = items.join('\n');
   const note = (document.getElementById('meal-input-note')?.value || '').trim();
   const photo = (document.getElementById('meal-photo-data')?.value || '').trim();
 
-  if (!date || !content) {
+  if (!date || !items.length) {
     alert('日付と食事内容を入力してください');
     return;
   }
@@ -4098,6 +4191,7 @@ function submitMealRecord() {
         time,
         mealType,
         content,
+        items,
         note,
         photo,
         updatedAt: new Date().toISOString()
@@ -4114,6 +4208,7 @@ function submitMealRecord() {
       time,
       mealType,
       content,
+      items,
       note,
       photo,
       createdAt: new Date().toISOString()
@@ -4132,7 +4227,7 @@ function submitMealRecord() {
 function deleteMealRecord(id, ev) {
   if (ev) ev.stopPropagation();
   const target = suppleMeals.find((m) => m.id === String(id || ''));
-  const label = target ? ('「' + target.content + '」の') : '';
+  const label = target ? ('「' + mealContentLabel(target) + '」の') : '';
   if (!confirm(label + '食事記録を削除しますか？')) return false;
   suppleMeals = suppleMeals.filter((m) => m.id !== String(id || ''));
   saveSuppleMeals(suppleMeals);

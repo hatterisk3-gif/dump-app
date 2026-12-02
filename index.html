@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v523';
+    window.__DUMP_BUILD__ = 'v524';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -15309,7 +15309,7 @@
           </div>
           <div class="min-w-0">
             <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事の記録</h3>
-            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">日時・区分・食事内容を入力します</p>
+            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">日時・区分・食事内容を入力します。内容は枠を追加できます</p>
           </div>
         </div>
         <button type="button" onclick="closeMealModal()"
@@ -15343,10 +15343,12 @@
 
         <!-- 3. 食事内容 -->
         <div>
-          <label for="meal-input-content" class="block text-xs font-bold text-amber-200 mb-1.5">🍱 食事内容 <span
-              class="text-rose-400">*</span></label>
-          <textarea id="meal-input-content" rows="2" placeholder="例: 鶏むね肉、玄米、味噌汁、サラダ"
-            class="w-full px-3.5 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all resize-none"></textarea>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="block text-xs font-bold text-amber-200">🍱 食事内容 <span class="text-rose-400">*</span></label>
+            <button type="button" id="meal-btn-add-slot" onclick="addMealContentSlot()"
+              class="text-[11px] font-extrabold text-amber-100 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/50 hover:bg-amber-900 active:scale-95 transition">＋ 枠を追加</button>
+          </div>
+          <div id="meal-content-slots" class="space-y-2"></div>
           <div id="meal-recent-wrap" class="hidden mt-2 space-y-1">
             <span class="text-[10px] font-bold text-slate-400">最近の食事から入力:</span>
             <div id="meal-recent-chips" class="flex flex-wrap gap-1.5"></div>

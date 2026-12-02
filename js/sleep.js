@@ -1057,6 +1057,7 @@
     const mEl = document.getElementById('sleep-setting-goal-m');
     const minAutoEl = document.getElementById('sleep-setting-min-auto');
     const mergeGapEl = document.getElementById('sleep-setting-merge-gap');
+    const tokenViewEl = document.getElementById('sleep-webhook-token-view');
     const urlOffEl = document.getElementById('sleep-webhook-url-off');
     const urlOnEl = document.getElementById('sleep-webhook-url-on');
     const lastEl = document.getElementById('sleep-settings-last-event');
@@ -1066,6 +1067,7 @@
     if (mEl) mEl.value = String(cfg.goalMinutes % 60);
     if (minAutoEl) minAutoEl.value = String(cfg.minAutoMinutes);
     if (mergeGapEl) mergeGapEl.value = String(cfg.mergeGapMinutes);
+    if (tokenViewEl) tokenViewEl.value = cfg.webhookToken || '';
     if (urlOffEl) urlOffEl.value = buildSleepWebhookUrl('screen_off');
     if (urlOnEl) urlOnEl.value = buildSleepWebhookUrl('screen_on');
     if (lastEl) {
@@ -1161,6 +1163,52 @@
     }
   }
 
+  async function copySleepWebhookToken() {
+    let token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
+    if (!token) {
+      await syncSleepData({ force: true, render: false });
+      populateSleepSettingsModal();
+      token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
+    }
+    if (!token) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(token);
+      } else {
+        const input = document.getElementById('sleep-webhook-token-view');
+        if (input) {
+          input.select();
+          document.execCommand('copy');
+        }
+      }
+      const resEl = document.getElementById('sleep-webhook-test-result');
+      if (resEl) {
+        resEl.textContent = '✓ トークンをコピーしました';
+        resEl.className = 'text-[11px] font-bold text-emerald-400';
+      }
+      setSleepSyncStatus('トークンをコピーしました', 'ok');
+    } catch (_) {
+      setSleepSyncStatus('コピーに失敗しました（欄から選択してコピーしてください）', 'error');
+    }
+  }
+
+  async function openSleepSensorDeepLink() {
+    let token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
+    if (!token) {
+      await syncSleepData({ force: true, render: false });
+      populateSleepSettingsModal();
+      token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
+    }
+    if (!token) {
+      alert('トークンの取得に失敗しました。少し待ってから再度お試しください。');
+      return;
+    }
+    const endpoint = getSleepWorkerBaseUrl();
+    const deepLink = 'dumpsleep://setup?token=' + encodeURIComponent(token)
+      + '&endpoint=' + encodeURIComponent(endpoint);
+    window.location.href = deepLink;
+  }
+
   async function testSleepWebhook() {
     const resEl = document.getElementById('sleep-webhook-test-result');
     const url = buildSleepWebhookUrl('ping');
@@ -1239,6 +1287,8 @@
   window.setSleepGoalPreset = setSleepGoalPreset;
   window.saveSleepSettings = saveSleepSettings;
   window.copySleepWebhookUrl = copySleepWebhookUrl;
+  window.copySleepWebhookToken = copySleepWebhookToken;
+  window.openSleepSensorDeepLink = openSleepSensorDeepLink;
   window.testSleepWebhook = testSleepWebhook;
   window.rotateSleepWebhookTokenNow = rotateSleepWebhookTokenNow;
 })();

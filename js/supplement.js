@@ -19,17 +19,6 @@ const MEAL_TYPES = [
   { name: '夜食', emoji: '🌃', badge: 'bg-indigo-950/80 text-indigo-200 border-indigo-600/50' }
 ];
 
-const SUPPLE_CHART_TIME_BUCKETS = [
-  { start: 0, end: 3, label: '0-3時', rangeLabel: '0:00〜2:59' },
-  { start: 3, end: 6, label: '3-6時', rangeLabel: '3:00〜5:59' },
-  { start: 6, end: 9, label: '6-9時', rangeLabel: '6:00〜8:59' },
-  { start: 9, end: 12, label: '9-12時', rangeLabel: '9:00〜11:59' },
-  { start: 12, end: 15, label: '12-15時', rangeLabel: '12:00〜14:59' },
-  { start: 15, end: 18, label: '15-18時', rangeLabel: '15:00〜17:59' },
-  { start: 18, end: 21, label: '18-21時', rangeLabel: '18:00〜20:59' },
-  { start: 21, end: 24, label: '21-24時', rangeLabel: '21:00〜23:59' }
-];
-
 // HTMLエスケープ関数（未定義エラーを完全防止）
 function escapeHtml(str) {
   if (str == null) return '';
@@ -711,6 +700,11 @@ function renderSuppleAll() {
   try { renderSuppleMasterList(); } catch (e) { console.error('renderSuppleMasterList failed', e); }
   try { renderSuppleHistory(); } catch (e) { console.error('renderSuppleHistory failed', e); }
   try { renderSuppleDropdownList(); } catch (e) { console.error('renderSuppleDropdownList failed', e); }
+  try {
+    if (typeof isSuppleIntakeConfirmModalOpen === 'function' && isSuppleIntakeConfirmModalOpen()) {
+      renderSuppleIntakeConfirmList();
+    }
+  } catch (e) { console.error('renderSuppleIntakeConfirmList failed', e); }
 }
 
 function syncSuppleChartControls() {
@@ -731,7 +725,7 @@ function syncSuppleChartControls() {
       : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
   }
   if (titleEl) {
-    titleEl.textContent = mode === 'meal' ? '時間帯別グラフ（食事）' : '時間帯別グラフ（サプリ）';
+    titleEl.textContent = mode === 'meal' ? '摂取間隔グラフ（食事）' : '摂取間隔グラフ（サプリ）';
   }
   [1, 7, 30].forEach((d) => {
     const btn = document.getElementById('supple-btn-period-' + d);
@@ -753,16 +747,225 @@ function setSuppleChartPeriod(days) {
   const parsed = parseInt(days, 10);
   suppleChartPeriod = (parsed === 1 || parsed === 30) ? parsed : 7;
   syncSuppleChartControls();
+  renderSuppleSummary();
   renderSuppleChart();
 }
 
-function renderSuppleSummary() {
+function parseSuppleEventTimestampMs(dateStr, timeStr) {
+  const dm = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const normTime = normalizeSuppleTime(timeStr);
+  if (!dm || !normTime) return NaN;
+  const tm = normTime.match(/^(\d{2}):(\d{2})$/);
+  if (!tm) return NaN;
+  const y = parseInt(dm[1], 10);
+  const mo = parseInt(dm[2], 10) - 1;
+  const da = parseInt(dm[3], 10);
+  const hh = parseInt(tm[1], 10);
+  const mm = parseInt(tm[2], 10);
+  const dt = new Date(y, mo, da, hh, mm, 0, 0);
+  return Number.isNaN(dt.getTime()) ? NaN : dt.getTime();
+}
+
+function formatIntervalDurationJa(minutes) {
+  if (minutes == null || !Number.isFinite(minutes) || minutes < 0) return '—';
+  const totalMin = Math.round(minutes);
+  if (totalMin < 60) return totalMin + '分';
+  if (totalMin < 24 * 60) {
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return m === 0 ? (h + '時間') : (h + '時間' + m + '分');
+  }
+  const d = Math.floor(totalMin / 1440);
+  const h = Math.floor((totalMin % 1440) / 60);
+  return h === 0 ? (d + '日') : (d + '日' + h + '時間');
+}
+
+function formatIntervalDurationShort(minutes) {
+  if (minutes == null || !Number.isFinite(minutes) || minutes < 0) return '';
+  const totalMin = Math.round(minutes);
+  if (totalMin < 60) return totalMin + 'm';
+  if (totalMin < 24 * 60) {
+    const h = Math.round((totalMin / 60) * 10) / 10;
+    return (h % 1 === 0 ? h.toFixed(0) : h.toFixed(1)) + 'h';
+  }
+  const d = Math.round((totalMin / 1440) * 10) / 10;
+  return (d % 1 === 0 ? d.toFixed(0) : d.toFixed(1)) + 'd';
+}
+
+function collectSuppleTimelineEvents(mode = 'meal') {
+  const events = [];
+  if (mode === 'supple') {
+    const mastersMap = new Map((Array.isArray(suppleMasters) ? suppleMasters : []).map((m) => [m.id, m]));
+    const groups = new Map();
+    (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((item) => {
+      if (!item || !item.date) return;
+      const time = intakeTimeOf(item);
+      const ms = parseSuppleEventTimestampMs(item.date, time);
+      if (!Number.isFinite(ms)) return;
+      const key = item.date + '|' + time;
+      if (!groups.has(key)) {
+        const hh = parseInt(time.slice(0, 2), 10);
+        const mm = parseInt(time.slice(3, 5), 10);
+        groups.set(key, {
+          date: item.date,
+          time,
+          hourFloat: hh + mm / 60,
+          ms,
+          count: 0,
+          names: []
+        });
+      }
+      const g = groups.get(key);
+      g.count += 1;
+      const m = mastersMap.get(item.suppleId);
+      const name = (m && m.name) ? m.name : 'サプリ';
+      if (!g.names.includes(name)) g.names.push(name);
+    });
+    groups.forEach((g) => {
+      events.push({
+        date: g.date,
+        time: g.time,
+        hourFloat: g.hourFloat,
+        ms: g.ms,
+        count: g.count,
+        names: g.names,
+        label: 'サプリ ' + g.count + '種',
+        detail: g.names.slice(0, 4).join('・') + (g.names.length > 4 ? ' 他' : '')
+      });
+    });
+  } else {
+    (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
+      if (!meal || !meal.date) return;
+      const time = intakeTimeOf(meal);
+      const ms = parseSuppleEventTimestampMs(meal.date, time);
+      if (!Number.isFinite(ms)) return;
+      const hh = parseInt(time.slice(0, 2), 10);
+      const mm = parseInt(time.slice(3, 5), 10);
+      events.push({
+        id: meal.id,
+        date: meal.date,
+        time,
+        hourFloat: hh + mm / 60,
+        ms,
+        mealType: meal.mealType || '食事',
+        label: meal.mealType || '食事',
+        detail: String(meal.content || '').trim()
+      });
+    });
+  }
+
+  events.sort((a, b) => a.ms - b.ms || a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  for (let i = 0; i < events.length; i++) {
+    if (i > 0) {
+      const prev = events[i - 1];
+      events[i].prevDiffMin = Math.max(0, Math.round((events[i].ms - prev.ms) / 60000));
+      events[i].prevDate = prev.date;
+      events[i].prevTime = prev.time;
+    } else {
+      events[i].prevDiffMin = null;
+      events[i].prevDate = '';
+      events[i].prevTime = '';
+    }
+    if (i < events.length - 1) {
+      const next = events[i + 1];
+      events[i].nextDiffMin = Math.max(0, Math.round((next.ms - events[i].ms) / 60000));
+      events[i].nextDate = next.date;
+      events[i].nextTime = next.time;
+    } else {
+      events[i].nextDiffMin = null;
+      events[i].nextDate = '';
+      events[i].nextTime = '';
+    }
+  }
+  return events;
+}
+
+function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
+  const now = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
+  const days = Math.max(1, parseInt(periodDays, 10) || 7);
+  const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
   const todayStr = getSuppleTodayStr(0);
-  const weekStartStr = getSuppleTodayStr(-6);
+  const yesterdayStr = getSuppleTodayStr(-1);
+  const dateKeys = [];
+  const dateLabels = [];
+  const dateIndexMap = new Map();
+
+  for (let i = days - 1; i >= 0; i--) {
+    const dateStr = getSuppleTodayStr(-i);
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const idx = dateKeys.length;
+    dateKeys.push(dateStr);
+    dateIndexMap.set(dateStr, idx);
+    if (dateStr === todayStr) {
+      dateLabels.push('今日');
+    } else if (dateStr === yesterdayStr && days <= 7) {
+      dateLabels.push('昨日');
+    } else if (days <= 7) {
+      dateLabels.push((d.getMonth() + 1) + '/' + d.getDate() + '(' + dayNames[d.getDay()] + ')');
+    } else {
+      dateLabels.push((d.getMonth() + 1) + '/' + d.getDate());
+    }
+  }
+
+  const allEvents = collectSuppleTimelineEvents(mode);
+  const points = [];
+  allEvents.forEach((ev) => {
+    if (!dateIndexMap.has(ev.date)) return;
+    points.push({
+      x: ev.hourFloat,
+      y: dateIndexMap.get(ev.date),
+      ev
+    });
+  });
+
+  const nowTimeMs = now.getTime();
+  const pastEvents = allEvents.filter((ev) => ev.ms <= nowTimeMs);
+  const latestEv = pastEvents.length ? pastEvents[pastEvents.length - 1] : null;
+  const elapsedSinceLastMin = latestEv ? Math.max(0, Math.round((nowTimeMs - latestEv.ms) / 60000)) : null;
+  const todayPastEvents = pastEvents.filter((ev) => ev.date === todayStr);
+  const latestTodayEv = todayPastEvents.length ? todayPastEvents[todayPastEvents.length - 1] : null;
+
+  const periodIntervals = [];
+  points.forEach((p) => {
+    const ev = p.ev;
+    if (ev.prevDate && dateIndexMap.has(ev.prevDate) && ev.prevDiffMin != null && ev.prevDiffMin > 0) {
+      periodIntervals.push(ev.prevDiffMin);
+    }
+  });
+  if (days === 1 && periodIntervals.length === 0 && points.length === 1) {
+    const singlePrev = points[0].ev.prevDiffMin;
+    if (singlePrev != null && singlePrev > 0 && singlePrev <= 48 * 60) {
+      periodIntervals.push(singlePrev);
+    }
+  }
+  const avgIntervalMin = periodIntervals.length
+    ? Math.round(periodIntervals.reduce((a, b) => a + b, 0) / periodIntervals.length)
+    : null;
+  const todayCount = points.filter((p) => p.ev.date === todayStr).length;
+
+  return {
+    dateKeys,
+    dateLabels,
+    dateIndexMap,
+    points,
+    todayStr,
+    todayIdx: dateIndexMap.has(todayStr) ? dateIndexMap.get(todayStr) : -1,
+    nowHour: now.getHours() + now.getMinutes() / 60,
+    latestTodayEv,
+    stats: {
+      elapsedSinceLastMin,
+      avgIntervalMin,
+      todayCount
+    }
+  };
+}
+
+function renderSuppleSummary() {
   const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
   const mealsList = Array.isArray(suppleMeals) ? suppleMeals : [];
   const intakesList = Array.isArray(suppleIntakes) ? suppleIntakes : [];
-  const mastersList = Array.isArray(suppleMasters) ? suppleMasters : [];
+  const stats = buildSuppleIntervalChartData(mode, suppleChartPeriod).stats;
 
   const lbl1 = document.getElementById('supple-stat-label-1');
   const lbl2 = document.getElementById('supple-stat-label-2');
@@ -772,42 +975,24 @@ function renderSuppleSummary() {
   const elCount = document.getElementById('supple-stat-count');
   const elHistCount = document.getElementById('supple-history-count');
 
-  if (mode === 'meal') {
-    const todayMeals = mealsList.filter(m => m && m.date === todayStr).length;
-    const weekMeals = mealsList.filter(m => m && m.date && m.date >= weekStartStr && m.date <= todayStr).length;
-    if (lbl1) lbl1.textContent = '今日の食事';
-    if (lbl2) lbl2.textContent = '今週の食事';
-    if (lbl3) lbl3.textContent = '食事記録計';
-    if (elToday) {
-      elToday.className = 'text-base sm:text-lg font-black text-amber-400';
-      elToday.innerHTML = todayMeals + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-    }
-    if (elWeek) {
-      elWeek.className = 'text-base sm:text-lg font-black text-orange-300';
-      elWeek.innerHTML = weekMeals + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-    }
-    if (elCount) {
-      elCount.className = 'text-base sm:text-lg font-black text-amber-200';
-      elCount.innerHTML = mealsList.length + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">件</span>';
-    }
-  } else {
-    const todayCount = intakesList.filter(i => i && i.date === todayStr).length;
-    const weekCount = intakesList.filter(i => i && i.date && i.date >= weekStartStr && i.date <= todayStr).length;
-    if (lbl1) lbl1.textContent = '今日の摂取';
-    if (lbl2) lbl2.textContent = '今週の合計';
-    if (lbl3) lbl3.textContent = '登録サプリ種';
-    if (elToday) {
-      elToday.className = 'text-base sm:text-lg font-black text-emerald-400';
-      elToday.innerHTML = todayCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-    }
-    if (elWeek) {
-      elWeek.className = 'text-base sm:text-lg font-black text-teal-300';
-      elWeek.innerHTML = weekCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
-    }
-    if (elCount) {
-      elCount.className = 'text-base sm:text-lg font-black text-cyan-300';
-      elCount.innerHTML = mastersList.length + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">種</span>';
-    }
+  const elapsedText = formatIntervalDurationJa(stats.elapsedSinceLastMin);
+  const avgText = formatIntervalDurationJa(stats.avgIntervalMin);
+
+  if (lbl1) lbl1.textContent = '前回から';
+  if (lbl2) lbl2.textContent = '平均間隔';
+  if (lbl3) lbl3.textContent = mode === 'meal' ? '今日の食事' : '今日のサプリ';
+
+  if (elToday) {
+    elToday.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-amber-400' : 'text-emerald-400');
+    elToday.textContent = elapsedText;
+  }
+  if (elWeek) {
+    elWeek.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-orange-300' : 'text-teal-300');
+    elWeek.textContent = avgText;
+  }
+  if (elCount) {
+    elCount.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-amber-200' : 'text-cyan-300');
+    elCount.innerHTML = stats.todayCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
   }
 
   if (elHistCount) {
@@ -826,6 +1011,12 @@ function getSuppleChartPalette(mode = 'meal') {
   const theme = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme) || 'dark';
   const palettes = {
     light: isMeal ? {
+      pointBg: '#d97706',
+      pointBorder: '#ffffff',
+      lineColor: 'rgba(217, 119, 6, 0.72)',
+      dashedLine: 'rgba(217, 119, 6, 0.40)',
+      nowLine: 'rgba(15, 23, 42, 0.35)',
+      intervalText: '#92400e',
       barBg: 'rgba(217, 119, 6, 0.72)',
       barBorder: '#b45309',
       tick: '#475569',
@@ -833,6 +1024,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#0f172a',
       tooltipText: '#f8fafc'
     } : {
+      pointBg: '#1d4ed8',
+      pointBorder: '#ffffff',
+      lineColor: 'rgba(29, 78, 216, 0.72)',
+      dashedLine: 'rgba(29, 78, 216, 0.40)',
+      nowLine: 'rgba(15, 23, 42, 0.35)',
+      intervalText: '#1e3a8a',
       barBg: 'rgba(29, 78, 216, 0.72)',
       barBorder: '#1d4ed8',
       tick: '#475569',
@@ -841,6 +1038,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#f8fafc'
     },
     soft: isMeal ? {
+      pointBg: '#f59e0b',
+      pointBorder: '#231d17',
+      lineColor: 'rgba(229, 181, 103, 0.72)',
+      dashedLine: 'rgba(229, 181, 103, 0.38)',
+      nowLine: 'rgba(243, 207, 141, 0.35)',
+      intervalText: '#f3cf8d',
       barBg: 'rgba(229, 181, 103, 0.72)',
       barBorder: '#f3cf8d',
       tick: '#b8a792',
@@ -848,6 +1051,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#151210',
       tooltipText: '#f2e8da'
     } : {
+      pointBg: '#34d399',
+      pointBorder: '#231d17',
+      lineColor: 'rgba(52, 211, 153, 0.68)',
+      dashedLine: 'rgba(52, 211, 153, 0.35)',
+      nowLine: 'rgba(243, 207, 141, 0.35)',
+      intervalText: '#6ee7b7',
       barBg: 'rgba(52, 211, 153, 0.65)',
       barBorder: '#6ee7b7',
       tick: '#b8a792',
@@ -856,6 +1065,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#f2e8da'
     },
     'soft-light': isMeal ? {
+      pointBg: '#b45309',
+      pointBorder: '#f7f3ec',
+      lineColor: 'rgba(180, 83, 9, 0.72)',
+      dashedLine: 'rgba(180, 83, 9, 0.38)',
+      nowLine: 'rgba(97, 85, 71, 0.35)',
+      intervalText: '#78350f',
       barBg: 'rgba(180, 83, 9, 0.72)',
       barBorder: '#9a5b25',
       tick: '#615547',
@@ -863,6 +1078,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#2c251d',
       tooltipText: '#f4efe6'
     } : {
+      pointBg: '#0f766e',
+      pointBorder: '#f7f3ec',
+      lineColor: 'rgba(15, 118, 110, 0.72)',
+      dashedLine: 'rgba(15, 118, 110, 0.38)',
+      nowLine: 'rgba(97, 85, 71, 0.35)',
+      intervalText: '#115e59',
       barBg: 'rgba(15, 118, 110, 0.72)',
       barBorder: '#115e59',
       tick: '#615547',
@@ -871,6 +1092,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#f4efe6'
     },
     emerald: isMeal ? {
+      pointBg: '#fbbf24',
+      pointBorder: '#091110',
+      lineColor: 'rgba(245, 158, 11, 0.75)',
+      dashedLine: 'rgba(245, 158, 11, 0.40)',
+      nowLine: 'rgba(150, 181, 172, 0.35)',
+      intervalText: '#fde68a',
       barBg: 'rgba(245, 158, 11, 0.72)',
       barBorder: '#fbbf24',
       tick: '#96b5ac',
@@ -878,6 +1105,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#091110',
       tooltipText: '#ecf7f3'
     } : {
+      pointBg: '#34d399',
+      pointBorder: '#091110',
+      lineColor: 'rgba(52, 211, 153, 0.75)',
+      dashedLine: 'rgba(52, 211, 153, 0.40)',
+      nowLine: 'rgba(150, 181, 172, 0.35)',
+      intervalText: '#a7f3d0',
       barBg: 'rgba(52, 211, 153, 0.75)',
       barBorder: '#6ee7b7',
       tick: '#96b5ac',
@@ -886,6 +1119,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#ecf7f3'
     },
     sage: isMeal ? {
+      pointBg: '#d97706',
+      pointBorder: '#edf3f0',
+      lineColor: 'rgba(217, 119, 6, 0.72)',
+      dashedLine: 'rgba(217, 119, 6, 0.38)',
+      nowLine: 'rgba(66, 93, 86, 0.35)',
+      intervalText: '#92400e',
       barBg: 'rgba(217, 119, 6, 0.72)',
       barBorder: '#b45309',
       tick: '#425d56',
@@ -893,6 +1132,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#132420',
       tooltipText: '#edf3f0'
     } : {
+      pointBg: '#0f766e',
+      pointBorder: '#edf3f0',
+      lineColor: 'rgba(15, 118, 110, 0.76)',
+      dashedLine: 'rgba(15, 118, 110, 0.38)',
+      nowLine: 'rgba(66, 93, 86, 0.35)',
+      intervalText: '#115e59',
       barBg: 'rgba(15, 118, 110, 0.76)',
       barBorder: '#115e59',
       tick: '#425d56',
@@ -901,6 +1146,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#edf3f0'
     },
     dark: isMeal ? {
+      pointBg: '#fbbf24',
+      pointBorder: '#0b1021',
+      lineColor: 'rgba(245, 158, 11, 0.78)',
+      dashedLine: 'rgba(245, 158, 11, 0.42)',
+      nowLine: 'rgba(148, 163, 184, 0.38)',
+      intervalText: '#fde68a',
       barBg: 'rgba(245, 158, 11, 0.74)',
       barBorder: '#fbbf24',
       tick: '#9aa7bc',
@@ -908,6 +1159,12 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipBg: '#0b0e14',
       tooltipText: '#eef2f7'
     } : {
+      pointBg: '#34d399',
+      pointBorder: '#0b1021',
+      lineColor: 'rgba(52, 211, 153, 0.78)',
+      dashedLine: 'rgba(52, 211, 153, 0.42)',
+      nowLine: 'rgba(148, 163, 184, 0.38)',
+      intervalText: '#a7f3d0',
       barBg: 'rgba(110, 168, 254, 0.74)',
       barBorder: '#93c5fd',
       tick: '#9aa7bc',
@@ -917,44 +1174,6 @@ function getSuppleChartPalette(mode = 'meal') {
     }
   };
   return palettes[theme] || palettes.dark;
-}
-
-function getSuppleChartBucketIndex(item) {
-  const timeStr = intakeTimeOf(item);
-  if (!timeStr) return -1;
-  const hh = parseInt(timeStr.slice(0, 2), 10);
-  if (!Number.isFinite(hh) || hh < 0 || hh > 23) return -1;
-  return Math.min(SUPPLE_CHART_TIME_BUCKETS.length - 1, Math.max(0, Math.floor(hh / 3)));
-}
-
-function buildSuppleTimeChartData(mode, periodDays) {
-  const todayStr = getSuppleTodayStr(0);
-  const startStr = getSuppleTodayStr(-(Math.max(1, periodDays) - 1));
-  const counts = SUPPLE_CHART_TIME_BUCKETS.map(() => 0);
-  const mealBreakdowns = SUPPLE_CHART_TIME_BUCKETS.map(() => ({}));
-  const suppleSessions = SUPPLE_CHART_TIME_BUCKETS.map(() => new Set());
-
-  const list = mode === 'supple' ? suppleIntakes : suppleMeals;
-  (Array.isArray(list) ? list : []).forEach((item) => {
-    if (!item || !item.date || item.date < startStr || item.date > todayStr) return;
-    const idx = getSuppleChartBucketIndex(item);
-    if (idx < 0) return;
-    counts[idx] += 1;
-    if (mode === 'meal') {
-      const tName = item.mealType || '食事';
-      mealBreakdowns[idx][tName] = (mealBreakdowns[idx][tName] || 0) + 1;
-    } else {
-      const t = intakeTimeOf(item) || '--:--';
-      suppleSessions[idx].add(item.date + '|' + t);
-    }
-  });
-
-  return {
-    labels: SUPPLE_CHART_TIME_BUCKETS.map((b) => b.label),
-    counts,
-    mealBreakdowns,
-    suppleSessionCounts: suppleSessions.map((s) => s.size)
-  };
 }
 
 function renderSuppleChart() {
@@ -968,9 +1187,10 @@ function renderSuppleChart() {
     return;
   }
   const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
+  const days = Math.max(1, parseInt(suppleChartPeriod, 10) || 7);
   const ctx = canvas.getContext('2d');
   const palette = getSuppleChartPalette(mode);
-  const chartData = buildSuppleTimeChartData(mode, suppleChartPeriod);
+  const chartData = buildSuppleIntervalChartData(mode, days);
 
   if (suppleChartInstance) {
     suppleChartInstance.destroy();
@@ -980,23 +1200,176 @@ function renderSuppleChart() {
     if (existing && existing !== suppleChartInstance) existing.destroy();
   }
 
+  const rowGroups = new Map();
+  chartData.points.forEach((p) => {
+    if (!rowGroups.has(p.y)) rowGroups.set(p.y, []);
+    rowGroups.get(p.y).push(p);
+  });
+  rowGroups.forEach((arr) => arr.sort((a, b) => a.x - b.x));
+
+  const intervalLinesPlugin = {
+    id: 'suppleIntervalLines',
+    beforeDatasetsDraw(chart) {
+      const xScale = chart.scales && chart.scales.x;
+      const yScale = chart.scales && chart.scales.y;
+      const area = chart.chartArea;
+      if (!xScale || !yScale || !area) return;
+      const c = chart.ctx;
+      c.save();
+      c.beginPath();
+      c.rect(area.left - 2, area.top - 2, area.right - area.left + 4, area.bottom - area.top + 4);
+      c.clip();
+
+      // 現在時刻の垂直ガイドライン
+      const nowX = xScale.getPixelForValue(chartData.nowHour);
+      if (Number.isFinite(nowX)) {
+        c.save();
+        c.strokeStyle = palette.nowLine;
+        c.lineWidth = 1;
+        c.setLineDash([3, 3]);
+        c.beginPath();
+        c.moveTo(nowX, area.top);
+        c.lineTo(nowX, area.bottom);
+        c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = palette.tick;
+        c.font = '700 9px sans-serif';
+        c.textAlign = chartData.nowHour > 22 ? 'right' : 'center';
+        c.textBaseline = 'top';
+        c.fillText('今', nowX, area.top + 2);
+        c.restore();
+      }
+
+      rowGroups.forEach((rowPts, yIdx) => {
+        const yPx = yScale.getPixelForValue(yIdx);
+        if (!Number.isFinite(yPx) || !rowPts.length) return;
+
+        // 前日からの継続線（0時〜初回摂取）
+        const first = rowPts[0];
+        if (yIdx > 0 && first.ev.prevDate === chartData.dateKeys[yIdx - 1]) {
+          const zeroX = xScale.getPixelForValue(0);
+          const firstX = xScale.getPixelForValue(first.x);
+          c.save();
+          c.strokeStyle = palette.dashedLine;
+          c.lineWidth = 1.5;
+          c.setLineDash([2, 4]);
+          c.beginPath();
+          c.moveTo(zeroX, yPx);
+          c.lineTo(firstX, yPx);
+          c.stroke();
+          c.restore();
+        }
+
+        // 同日の連続摂取同士を実線で結ぶ
+        for (let i = 1; i < rowPts.length; i++) {
+          const x1 = xScale.getPixelForValue(rowPts[i - 1].x);
+          const x2 = xScale.getPixelForValue(rowPts[i].x);
+          c.save();
+          c.strokeStyle = palette.lineColor;
+          c.lineWidth = days <= 7 ? 2.5 : 1.8;
+          c.beginPath();
+          c.moveTo(x1, yPx);
+          c.lineTo(x2, yPx);
+          c.stroke();
+          c.restore();
+        }
+
+        // 今日の最終摂取から現在時刻までの経過線
+        if (yIdx === chartData.todayIdx && chartData.latestTodayEv && chartData.nowHour > chartData.latestTodayEv.hourFloat) {
+          const lastX = xScale.getPixelForValue(chartData.latestTodayEv.hourFloat);
+          c.save();
+          c.strokeStyle = palette.dashedLine;
+          c.lineWidth = 2;
+          c.setLineDash([4, 4]);
+          c.beginPath();
+          c.moveTo(lastX, yPx);
+          c.lineTo(nowX, yPx);
+          c.stroke();
+          c.restore();
+        }
+      });
+      c.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const xScale = chart.scales && chart.scales.x;
+      const yScale = chart.scales && chart.scales.y;
+      const area = chart.chartArea;
+      if (!xScale || !yScale || !area) return;
+      const c = chart.ctx;
+
+      if (!chartData.points.length) {
+        c.save();
+        c.fillStyle = palette.tick;
+        c.font = '700 11px sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(
+          mode === 'meal' ? 'この期間の時刻付き食事記録がありません' : 'この期間の時刻付きサプリ記録がありません',
+          (area.left + area.right) / 2,
+          (area.top + area.bottom) / 2
+        );
+        c.restore();
+        return;
+      }
+
+      if (days > 7) return;
+      c.save();
+      c.font = '700 9.5px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'bottom';
+
+      rowGroups.forEach((rowPts, yIdx) => {
+        const yPx = yScale.getPixelForValue(yIdx);
+        if (!Number.isFinite(yPx)) return;
+        for (let i = 1; i < rowPts.length; i++) {
+          const x1 = xScale.getPixelForValue(rowPts[i - 1].x);
+          const x2 = xScale.getPixelForValue(rowPts[i].x);
+          if (x2 - x1 < 34) continue;
+          const diffMin = Math.max(0, Math.round((rowPts[i].ev.ms - rowPts[i - 1].ev.ms) / 60000));
+          const lbl = formatIntervalDurationShort(diffMin);
+          if (!lbl) continue;
+          c.fillStyle = palette.intervalText;
+          c.fillText(lbl, (x1 + x2) / 2, yPx - 6);
+        }
+
+        if (yIdx === chartData.todayIdx && chartData.latestTodayEv && chartData.nowHour > chartData.latestTodayEv.hourFloat) {
+          const lastX = xScale.getPixelForValue(chartData.latestTodayEv.hourFloat);
+          const nowX = xScale.getPixelForValue(chartData.nowHour);
+          if (nowX - lastX >= 36 && chartData.stats.elapsedSinceLastMin != null) {
+            const lbl = formatIntervalDurationShort(chartData.stats.elapsedSinceLastMin);
+            if (lbl) {
+              c.fillStyle = palette.tick;
+              c.fillText(lbl, (lastX + nowX) / 2, yPx - 6);
+            }
+          }
+        }
+      });
+      c.restore();
+    }
+  };
+
   suppleChartInstance = new Chart(ctx, {
-    type: 'bar',
+    type: 'scatter',
     data: {
-      labels: chartData.labels,
       datasets: [{
-        label: mode === 'meal' ? '食事回数' : 'サプリ摂取数',
-        data: chartData.counts,
-        backgroundColor: palette.barBg,
-        borderColor: palette.barBorder,
-        borderWidth: 1.5,
-        borderRadius: 6,
-        maxBarThickness: 36
+        label: mode === 'meal' ? '食事時刻' : 'サプリ摂取時刻',
+        data: chartData.points,
+        backgroundColor: palette.pointBg,
+        borderColor: palette.pointBorder,
+        borderWidth: 2,
+        pointRadius: days === 1 ? 6.5 : (days <= 7 ? 5 : 3.5),
+        pointHoverRadius: 7,
+        pointHitRadius: 14,
+        clip: false
       }]
     },
+    plugins: [intervalLinesPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: {
+        padding: { top: 10, right: 8, left: 2, bottom: 0 }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -1004,39 +1377,66 @@ function renderSuppleChart() {
           titleColor: palette.tooltipText,
           bodyColor: palette.tooltipText,
           titleFont: { size: 11, weight: 'bold' },
-          bodyFont: { size: 12 },
-          padding: 8,
+          bodyFont: { size: 11 },
+          padding: 9,
           cornerRadius: 10,
           displayColors: false,
           callbacks: {
             title: (items) => {
-              const idx = items && items[0] ? items[0].dataIndex : 0;
-              const b = SUPPLE_CHART_TIME_BUCKETS[idx];
-              return b ? (b.label + '（' + b.rangeLabel + '）') : '';
+              const raw = items && items[0] && items[0].raw;
+              if (!raw || !raw.ev) return '';
+              const ev = raw.ev;
+              const dayLbl = chartData.dateLabels[raw.y] || ev.date;
+              return dayLbl + ' ' + ev.time + '（' + ev.label + '）';
             },
             label: (c) => {
-              const idx = c.dataIndex;
-              if (mode === 'meal') {
-                const parts = Object.entries(chartData.mealBreakdowns[idx] || {})
-                  .map(([k, v]) => k + ' ' + v);
-                return '食事: ' + c.raw + ' 回' + (parts.length ? '（' + parts.join('・') + '）' : '');
+              const ev = c.raw && c.raw.ev;
+              if (!ev) return [];
+              const lines = [];
+              if (ev.detail) {
+                lines.push(ev.detail.length > 34 ? ev.detail.slice(0, 34) + '…' : ev.detail);
               }
-              const sessions = chartData.suppleSessionCounts[idx] || 0;
-              return 'サプリ: ' + c.raw + ' 件' + (sessions ? '（' + sessions + ' 回）' : '');
+              if (ev.prevDiffMin != null) {
+                const prevPrefix = ev.prevDate === ev.date ? '' : (ev.prevDate.slice(5).replace('-', '/') + ' ');
+                lines.push('前回から: ' + formatIntervalDurationJa(ev.prevDiffMin) + '（' + prevPrefix + ev.prevTime + ' → ' + ev.time + '）');
+              } else {
+                lines.push('前回から: 初回記録');
+              }
+              if (ev.nextDiffMin != null) {
+                lines.push('次回まで: ' + formatIntervalDurationJa(ev.nextDiffMin));
+              }
+              return lines;
             }
           }
         }
       },
       scales: {
         x: {
-          grid: { display: false },
-          ticks: { font: { size: 9, weight: '600' }, color: palette.tick, maxRotation: 0, autoSkip: false }
+          type: 'linear',
+          min: 0,
+          max: 24,
+          grid: { color: palette.grid, borderDash: [3, 3] },
+          ticks: {
+            stepSize: 3,
+            font: { size: 9, weight: '600' },
+            color: palette.tick,
+            maxRotation: 0,
+            callback: (v) => v + '時'
+          }
         },
         y: {
-          beginAtZero: true,
-          suggestedMax: 3,
-          ticks: { stepSize: 1, precision: 0, font: { size: 9 }, color: palette.tick },
-          grid: { color: palette.grid, borderDash: [3, 3] }
+          type: 'linear',
+          min: -0.5,
+          max: Math.max(0.5, chartData.dateKeys.length - 0.5),
+          grid: { color: palette.grid },
+          ticks: {
+            stepSize: 1,
+            autoSkip: days > 10,
+            maxTicksLimit: days > 10 ? 7 : undefined,
+            font: { size: 9, weight: '700' },
+            color: palette.tick,
+            callback: (v) => (Number.isInteger(v) && chartData.dateLabels[v]) ? chartData.dateLabels[v] : ''
+          }
         }
       }
     }
@@ -1388,14 +1788,92 @@ function collectSuppleItemsFromHistorySelection() {
 
 var suppleIntakeConfirmPicks = [];
 var suppleIntakeConfirmTiming = '随時';
+var suppleIntakeConfirmAddOpen = false;
+
+function isSuppleIntakeConfirmModalOpen() {
+  const modal = document.getElementById('modal-supple-intake-confirm');
+  return !!(modal && !modal.classList.contains('hidden') && modal.style.display !== 'none');
+}
+
+function syncSuppleIntakeConfirmAddToggleUI() {
+  const wrap = document.getElementById('supple-intake-confirm-add-wrap');
+  const toggleBtn = document.getElementById('supple-intake-confirm-add-toggle');
+  if (wrap) wrap.classList.toggle('hidden', !suppleIntakeConfirmAddOpen);
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-expanded', suppleIntakeConfirmAddOpen ? 'true' : 'false');
+    toggleBtn.textContent = suppleIntakeConfirmAddOpen ? '▲ 追加リストを閉じる' : '＋ サプリを追加';
+  }
+}
+
+function toggleSuppleIntakeConfirmAddPicker(forceState) {
+  suppleIntakeConfirmAddOpen = typeof forceState === 'boolean' ? forceState : !suppleIntakeConfirmAddOpen;
+  syncSuppleIntakeConfirmAddToggleUI();
+  if (suppleIntakeConfirmAddOpen) renderSuppleIntakeConfirmAddList();
+}
+
+function renderSuppleIntakeConfirmAddList() {
+  const list = document.getElementById('supple-intake-confirm-add-list');
+  const countEl = document.getElementById('supple-intake-confirm-add-count');
+  if (!list) return;
+  const pickedIds = new Set((Array.isArray(suppleIntakeConfirmPicks) ? suppleIntakeConfirmPicks : []).map((p) => String(p.id || p.suppleId || '')));
+  const available = (Array.isArray(suppleMasters) ? suppleMasters : []).filter((m) => m && m.id && !pickedIds.has(String(m.id)));
+  if (countEl) {
+    countEl.textContent = available.length ? ('追加できるサプリ（' + available.length + '種）') : '追加できるサプリはありません';
+  }
+  if (!available.length) {
+    list.innerHTML = `
+      <div class="py-3 px-2 text-center space-y-2">
+        <p class="text-[11px] text-slate-400 font-bold">${suppleMasters.length ? '登録済みのサプリはすべて追加済みです' : '登録されたサプリがまだありません'}</p>
+        <button type="button" onclick="openSuppleMasterModal()"
+          class="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-dashed border-emerald-500/60 text-emerald-300 text-[11px] font-extrabold hover:bg-emerald-900/50 transition">
+          ✨ 新規登録する
+        </button>
+      </div>
+    `;
+    return;
+  }
+  list.innerHTML = available.map((m) => {
+    const thumb = getSupplePhotoThumbHtml(m.photo, 26);
+    const cat = SUPPLE_CATEGORIES.find((c) => c.name === m.category) || SUPPLE_CATEGORIES[5];
+    const hasStock = typeof m.stock === 'number' && Number.isFinite(m.stock);
+    return `
+      <button type="button" onclick="addSuppleToIntakeConfirm('${escapeHtml(m.id)}', event)"
+        class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-cyan-950/60 border border-cyan-900/40 hover:border-cyan-500/50 text-left transition active:scale-[0.99]">
+        ${thumb}
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-bold text-slate-100 truncate">${escapeHtml(m.name)}</div>
+          <div class="flex items-center gap-1 mt-0.5">
+            <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color}">${escapeHtml(m.category || 'その他')}</span>
+            ${hasStock ? `<span class="text-[9px] font-bold text-cyan-300/80">残${m.stock}</span>` : ''}
+          </div>
+        </div>
+        <span class="shrink-0 px-2 py-1 rounded-lg bg-cyan-900/70 border border-cyan-600/40 text-cyan-200 text-[10px] font-extrabold">＋ 追加</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function addSuppleToIntakeConfirm(suppleId, ev) {
+  if (ev) ev.stopPropagation();
+  const id = String(suppleId || '');
+  if (!id || !suppleMasters.some((m) => m.id === id)) return;
+  if (!Array.isArray(suppleIntakeConfirmPicks)) suppleIntakeConfirmPicks = [];
+  if (!suppleIntakeConfirmPicks.some((p) => String(p.id || p.suppleId || '') === id)) {
+    suppleIntakeConfirmPicks.push({ id, qty: 1 });
+  }
+  renderSuppleIntakeConfirmList();
+}
 
 function closeSuppleIntakeConfirmModal() {
+  suppleIntakeConfirmAddOpen = false;
+  syncSuppleIntakeConfirmAddToggleUI();
   hideSuppleSheetModal('modal-supple-intake-confirm');
 }
 
 function renderSuppleIntakeConfirmList() {
   const list = document.getElementById('supple-intake-confirm-list');
   const submitBtn = document.getElementById('supple-btn-submit-intake-confirm');
+  const subEl = document.getElementById('supple-intake-confirm-subtitle');
   if (!list) return;
   suppleIntakeConfirmPicks = sanitizeSupplePicks(
     (Array.isArray(suppleIntakeConfirmPicks) ? suppleIntakeConfirmPicks : [])
@@ -1403,9 +1881,15 @@ function renderSuppleIntakeConfirmList() {
   );
   if (!suppleIntakeConfirmPicks.length) {
     list.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">記録するサプリがありません</div>';
-    if (submitBtn) submitBtn.disabled = true;
+    if (subEl) subEl.textContent = 'サプリを追加してください';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '✓ 記録する';
+    }
+    renderSuppleIntakeConfirmAddList();
     return;
   }
+  if (subEl) subEl.textContent = suppleIntakeConfirmPicks.length + '種を記録します';
   if (submitBtn) submitBtn.disabled = false;
   list.innerHTML = suppleIntakeConfirmPicks.map((p) => {
     const m = suppleMasters.find((x) => x.id === p.id) || { name: '削除されたサプリ', photo: 'preset_capsule', category: 'その他' };
@@ -1434,6 +1918,7 @@ function renderSuppleIntakeConfirmList() {
     const total = suppleIntakeConfirmPicks.reduce((sum, p) => sum + p.qty, 0);
     submitBtn.textContent = '✓ ' + suppleIntakeConfirmPicks.length + '種（' + total + '個）を記録';
   }
+  renderSuppleIntakeConfirmAddList();
 }
 
 function changeSuppleIntakeConfirmQty(suppleId, delta, ev) {
@@ -1458,17 +1943,19 @@ function recordSuppleIntakeFromHistorySelection() {
   const today = getSuppleTodayStr(0);
   const selectedCount = packed.selected.length;
   const uniqueCount = packed.items.length;
+  suppleIntakeConfirmAddOpen = false;
+  syncSuppleIntakeConfirmAddToggleUI();
   suppleIntakeConfirmTiming = guessSuppleTimingByHour(new Date().getHours()) || packed.timing || '随時';
   suppleIntakeConfirmPicks = packed.items.map((it) => ({ id: it.suppleId, qty: 1 }));
   const whenEl = document.getElementById('supple-intake-confirm-when');
   const subEl = document.getElementById('supple-intake-confirm-subtitle');
   if (whenEl) whenEl.textContent = today.replace(/(\d{4})-(\d{2})-(\d{2})/, '$2/$3') + ' ' + nowTime + '（' + (suppleIntakeConfirmTiming || '随時') + '）';
+  renderSuppleIntakeConfirmList();
   if (subEl) {
     subEl.textContent = selectedCount > uniqueCount
       ? ('選択 ' + selectedCount + '件 → 重複除外で ' + uniqueCount + '種')
       : (uniqueCount + '種を記録します');
   }
-  renderSuppleIntakeConfirmList();
   showSuppleSheetModal('modal-supple-intake-confirm');
 }
 
@@ -2170,6 +2657,69 @@ function toggleSuppleDropdown() { }
 
 function closeSuppleDropdown() { }
 
+var suppleCategoryManuallyPicked = false;
+
+function setSuppleCategoryAutoBadge(isAuto) {
+  const badge = document.getElementById('supple-category-auto-badge');
+  if (badge) badge.classList.toggle('hidden', !isAuto);
+}
+
+function inferSuppleCategoryFromName(rawName) {
+  const norm = String(rawName || '').normalize('NFKC').toLowerCase().trim();
+  if (!norm) return '';
+
+  const rules = [
+    {
+      cat: 'プロテイン',
+      re: /プロテイン|ホエイ|カゼイン|ソイプロテイン|ピープロテイン|\bprotein\b|\bwhey\b|\bcasein\b/
+    },
+    {
+      cat: 'オメガ・脂肪酸',
+      re: /オメガ|\bdha\b|\bepa\b|フィッシュオイル|クリルオイル|脂肪酸|\bmct\b|\bcla\b|亜麻仁|アマニ|えごま|エゴマ|月見草|レシチン|肝油|omega|fish\s*oil|krill|fatty\s*acid|flax|lecithin|cod\s*liver/
+    },
+    {
+      cat: 'ビタミン',
+      re: /マルチビタミン|multivitamin/
+    },
+    {
+      cat: 'ミネラル',
+      re: /ミネラル|亜鉛|マグネシウム|ヘム鉄|鉄分|鉄サプリ|(?:^|[\s・＆&+（(])鉄(?:$|[\s・＆&+）)0-9mg粒])|カルシウム|セレン|カリウム|マンガン|クロム|ヨウ素|ボロン|モリブデン|(?:^|[\s・＆&+（(])銅(?:$|[\s・＆&+）)0-9mg粒])|ケイ素|シリカ|mineral|\bzinc\b|\bmagnesium\b|\biron\b|\bcalcium\b|\bselenium\b|\bpotassium\b|\bmanganese\b|\bchromium\b|\biodine\b|\bboron\b|\bmolybdenum\b|\bcopper\b|\bsilica\b/
+    },
+    {
+      cat: 'ビタミン',
+      re: /ビタミン|葉酸|ナイアシン|ビオチン|パントテン酸|リボフラビン|チアミン|ピリドキシン|コバラミン|トコフェロール|アスコルビン酸|カロテン|レチノール|vitamin|\bfolic\b|\bfolate\b|\bniacin\b|\bbiotin\b|\bpantothenic\b|\briboflavin\b|\bthiamin\b|\bpyridoxine\b|\bcobalamin\b|\btocopherol\b|\bascorbic\b|\bcarotene\b|\bretinol\b|\bb[\s-]?complex\b|\bb[\s-]?(?:1|2|3|5|6|7|9|12)\b|\bd[\s-]?3\b|\bk[\s-]?2\b/
+    },
+    {
+      cat: 'アミノ酸',
+      re: /アミノ酸|オルニチン|チロシン|テアニン|グルタミン|アルギニン|シトルリン|リジン|グリシン|トリプトファン|タウリン|クレアチン|カルニチン|システイン|ギャバ|アラニン|バリン|ロイシン|イソロイシン|プロリン|メチオニン|フェニルアラニン|アスパラギン|ヒスチジン|セリン|トレオニン|\bbcaa\b|\beaa\b|\bhmb\b|\bgaba\b|\bnac\b|amino|ornithine|tyrosine|theanine|glutamine|arginine|citrulline|lysine|glycine|tryptophan|taurine|creatine|carnitine|cysteine|\balanine\b|\bvaline\b|\bleucine\b|\bisoleucine\b|\bproline\b|\bmethionine\b|\bphenylalanine\b|\bhistidine\b|\bserine\b|\bthreonine\b/
+    },
+    {
+      cat: 'その他',
+      re: /アシュワガンダ|\bマカ\b|乳酸菌|ビフィズス菌|整腸|メラトニン|コエンザイム|ルテイン|ブルーベリー|ビルベリー|ウコン|クルクミン|イチョウ葉|ロディオラ|バコパ|カフェイン|食物繊維|イヌリン|酵素|ポリフェノール|レスベラトロール|グルコサミン|コンドロイチン|ヒアルロン酸|コラーゲン|プラセンタ|ノコギリヤシ|高麗人参|トンカットアリ|シラジット|アスタキサンチン|クエン酸|\bnmn\b|ashwagandha|\bmaca\b|probiotic|melatonin|coq10|ubiquinol|lutein|bilberry|curcumin|turmeric|ginkgo|rhodiola|bacopa|caffeine|fiber|inulin|enzyme|resveratrol|glucosamine|chondroitin|hyaluronic|collagen|saw\s*palmetto|ginseng|tongkat|shilajit|astaxanthin|berberine|quercetin|elderberry|echinacea|garlic|ginger/
+    }
+  ];
+
+  for (const rule of rules) {
+    if (rule.re.test(norm)) return rule.cat;
+  }
+  return '';
+}
+
+function autoSelectSuppleCategoryFromName(rawName, opts = {}) {
+  if (suppleCategoryManuallyPicked && !opts.force) return '';
+  const inferred = inferSuppleCategoryFromName(rawName);
+  if (!inferred) return '';
+  selectSuppleCategory(inferred, { manual: false, auto: true });
+  return inferred;
+}
+
+function onSuppleMasterNameInput() {
+  const editId = (document.getElementById('supple-master-edit-id')?.value || '').trim();
+  if (editId || suppleCategoryManuallyPicked) return;
+  const name = document.getElementById('supple-master-name')?.value || '';
+  autoSelectSuppleCategoryFromName(name);
+}
+
 function initSuppleCategorySelector() {
   const c = document.getElementById('supple-category-container');
   if (!c) return;
@@ -2180,13 +2730,22 @@ function initSuppleCategorySelector() {
     btn.className = `supple-cat-btn py-1.5 px-2 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center gap-1 ${idx === 0 ? 'bg-cyan-600 text-white border-cyan-500 shadow-sm' : 'bg-black/30 text-slate-400 border-cyan-900/40 hover:bg-slate-800'}`;
     btn.dataset.category = cat.name;
     btn.innerHTML = '<span class="w-1.5 h-1.5 rounded-full" style="background-color:' + cat.dot + '"></span> ' + cat.name;
-    btn.onclick = () => selectSuppleCategory(cat.name);
+    btn.onclick = () => selectSuppleCategory(cat.name, { manual: true });
     c.appendChild(btn);
   });
 }
 
-function selectSuppleCategory(catName) {
-  document.getElementById('supple-master-category').value = catName;
+function selectSuppleCategory(catName, opts = {}) {
+  if (opts && opts.manual === true) {
+    suppleCategoryManuallyPicked = true;
+    setSuppleCategoryAutoBadge(false);
+  } else if (opts && opts.auto === true) {
+    setSuppleCategoryAutoBadge(true);
+  } else {
+    setSuppleCategoryAutoBadge(false);
+  }
+  const hidden = document.getElementById('supple-master-category');
+  if (hidden) hidden.value = catName;
   document.querySelectorAll('.supple-cat-btn').forEach(btn => {
     if (btn.dataset.category === catName) {
       btn.className = 'supple-cat-btn py-1.5 px-2 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center gap-1 bg-cyan-600 text-white border-cyan-500 shadow-sm';
@@ -2396,7 +2955,8 @@ function openSuppleMasterModal(editId = '') {
   const dailyEl = document.getElementById('supple-master-daily-dose');
   if (dailyEl) dailyEl.value = (editTarget && typeof editTarget.dailyDose === 'number') ? String(editTarget.dailyDose) : '';
 
-  selectSuppleCategory((editTarget && editTarget.category) || 'ビタミン');
+  suppleCategoryManuallyPicked = !!editTarget;
+  selectSuppleCategory((editTarget && editTarget.category) || 'ビタミン', { manual: false, auto: false });
   clearSupplePhoto();
   if (editTarget && editTarget.photo) {
     if (editTarget.photo.startsWith('data:image') || editTarget.photo.startsWith('http://') || editTarget.photo.startsWith('https://')) {
@@ -2533,6 +3093,9 @@ function submitSuppleMaster() {
     };
     suppleMasters.push(newM);
     selectSuppleForIntake(savedId);
+    if (isSuppleIntakeConfirmModalOpen()) {
+      addSuppleToIntakeConfirm(savedId);
+    }
   }
 
   saveSuppleMasters(suppleMasters);
@@ -2829,6 +3392,7 @@ function applySuppleLookupName(foundName, opts) {
   if (!nameEl) return;
   if (!nameEl.value.trim() || opts.overwrite) {
     nameEl.value = foundName;
+    autoSelectSuppleCategoryFromName(foundName);
     setSuppleBarcodeLookupStatus('✅ 商品名を自動入力しました: ' + foundName, 'success');
   } else {
     setSuppleBarcodeLookupStatus('ℹ️ 取得候補: ' + foundName, 'info');

@@ -1374,12 +1374,13 @@
       } catch (_) { }
     }
 
-    async function updateDumpToLatest() {
+    async function updateDumpToLatest(options) {
       if (dumpLatestUpdateRunning) return;
       if (typeof isSubmittingInbox !== 'undefined' && isSubmittingInbox) {
         setCrossDeviceSyncStatus('保存中のため、少し待ってから更新してください', 'error');
         return;
       }
+      if (!(options && options.skipConfirm) && !confirm('リロードしますか？')) return;
       // 自動同期中でも止めてしまわず、短く待ってから続行（以前は return だけでリロードされなかった）
       if (crossDeviceSyncing) {
         setCrossDeviceSyncStatus('更新中…', 'busy');

@@ -1,0 +1,63 @@
+name: Build DUMP Sleep Sensor APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "android-sleep-tracker/**"
+      - ".github/workflows/build-sleep-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build Debug APK
+        run: gradle -p android-sleep-tracker assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare APK asset
+        run: cp android-sleep-tracker/app/build/outputs/apk/debug/app-debug.apk dump-sleep-sensor.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dump-sleep-sensor-apk
+          path: dump-sleep-sensor.apk
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="sleep-apk-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dump-sleep-sensor.apk --clobber
+          else
+            gh release create "$TAG" dump-sleep-sensor.apk \
+              --title "DUMP 睡眠センサー (最新APK)" \
+              --notes "Android OSの画面オフ/ロック解除履歴から睡眠時間を自動記録するDUMP専用アプリです。" \
+              --latest=false
+          fi

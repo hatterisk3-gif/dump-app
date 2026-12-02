@@ -21829,7 +21829,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -21959,6 +21959,8 @@
       if (directDestEl) directDestEl.checked = isDirectDestinationEnabled();
       toggleDirectDestinationUI();
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
 
       initAbstinenceHub();
@@ -27133,6 +27135,88 @@
               >
                 <span>▶</span><span>再生</span>
               </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ========== 入力タブのキラキラ演出設定・ライブプレビュー ==========
+    const DUMP_SPARKLE_STORAGE_KEY = 'setting_dump_lane_sparkle_style';
+    const DUMP_SPARKLE_STYLES = [
+      { id: 'starlight', name: 'スターライト（標準）', icon: '✨', desc: '宝石のような発光と斜めの光沢スイープ、瞬く星がきらめく定番スタイル' },
+      { id: 'border-orbit', name: '枠ぐるぐるキラキラ', icon: '💫', desc: 'ボタンの枠線に沿って白金と星光がぐるっと周回しながら輝く演出' },
+      { id: 'pachinko', name: '虹金・確定演出', icon: '🎰', desc: '虹色と黄金が枠を高速回転し大当たりの確定フラッシュのように激しく光る演出' },
+      { id: 'aurora-prism', name: 'オーロラプリズム', icon: '🌈', desc: '水色・桃色・翡翠色の淡い虹光がゆらめきながら上品にきらめく演出' },
+      { id: 'gold-luxury', name: 'ゴールドラグジュアリー', icon: '👑', desc: 'シャンパンゴールドの輝きと金粉の瞬きで高級感のある発光演出' },
+      { id: 'none', name: 'なし（光らせない）', icon: '🔕', desc: '打ち込み中も割り振りフォルダボタンを光らせないシンプル表示' }
+    ];
+
+    function getDumpLaneSparkleStyle() {
+      try {
+        const saved = localStorage.getItem(DUMP_SPARKLE_STORAGE_KEY);
+        if (saved && DUMP_SPARKLE_STYLES.some((s) => s.id === saved)) return saved;
+      } catch (_) { }
+      return 'starlight';
+    }
+
+    function setDumpLaneSparkleStyle(styleId) {
+      const target = DUMP_SPARKLE_STYLES.some((s) => s.id === styleId) ? styleId : 'starlight';
+      try {
+        localStorage.setItem(DUMP_SPARKLE_STORAGE_KEY, target);
+      } catch (_) { }
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      updateDumpSparkleSettingsUI();
+      if (typeof showToast === 'function') {
+        const item = DUMP_SPARKLE_STYLES.find((s) => s.id === target);
+        showToast(`入力タブのキラキラ演出を「${item ? item.name : target}」に設定しました`);
+      }
+    }
+
+    function updateDumpSparkleSettingsUI() {
+      const current = getDumpLaneSparkleStyle();
+      const currentItem = DUMP_SPARKLE_STYLES.find((s) => s.id === current) || DUMP_SPARKLE_STYLES[0];
+      const statusEl = document.getElementById('dump-sparkle-style-status');
+      if (statusEl) statusEl.textContent = currentItem.name;
+
+      const listEl = document.getElementById('dump-sparkle-style-list');
+      if (!listEl) return;
+
+      listEl.innerHTML = DUMP_SPARKLE_STYLES.map((s) => {
+        const isActive = s.id === current;
+        const previewActiveClass = s.id === 'none' ? '' : ' is-draft-sparkle';
+        return `
+          <div
+            onclick="setDumpLaneSparkleStyle('${s.id}')"
+            role="button"
+            tabindex="0"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setDumpLaneSparkleStyle('${s.id}');}"
+            class="group relative flex flex-col justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${isActive
+            ? 'bg-cyan-950/50 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.25)]'
+            : 'bg-black/40 border-cyan-900/40 hover:border-cyan-700/70 hover:bg-slate-900/40'
+          }"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0 p-1.5 rounded-xl bg-slate-900/80 border border-cyan-900/50">${s.icon}</span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-black ${isActive ? 'text-cyan-200' : 'text-slate-200'} truncate">
+                    ${s.name}
+                  </div>
+                  <div class="text-[10px] text-cyan-400/70 font-bold leading-tight mt-0.5 line-clamp-2">
+                    ${s.desc}
+                  </div>
+                </div>
+              </div>
+              ${isActive ? '<span class="text-emerald-400 text-xs font-black shrink-0 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40">✓ 適用中</span>' : ''}
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-cyan-900/30">
+              <div class="dump-sparkle-preview-bar${previewActiveClass}" data-sparkle-style="${s.id}" aria-hidden="true">
+                <span class="dump-lane-btn bg-gradient-to-r from-cyan-500 to-indigo-600" data-dump-lane="inbox">INBOX</span>
+                <span class="dump-lane-btn bg-gradient-to-r from-amber-500 to-orange-600" data-dump-lane="todo">やること</span>
+                <span class="dump-lane-btn bg-gradient-to-r from-violet-500 to-fuchsia-700" data-dump-lane="log">ログ</span>
+              </div>
             </div>
           </div>
         `;
@@ -33167,6 +33251,11 @@
         if (typeof closeSuppleMasterModal === 'function') closeSuppleMasterModal();
         return true;
       }
+      const sic = document.getElementById('modal-supple-intake-confirm');
+      if (sic && !sic.classList.contains('hidden') && sic.style.display !== 'none') {
+        if (typeof closeSuppleIntakeConfirmModal === 'function') closeSuppleIntakeConfirmModal();
+        return true;
+      }
       const sim = document.getElementById('modal-supple-intake');
       if (sim && !sim.classList.contains('hidden') && sim.style.display !== 'none') {
         if (typeof closeSuppleIntakeModal === 'function') closeSuppleIntakeModal();
@@ -33258,6 +33347,8 @@
       if (smm && !smm.classList.contains('hidden') && smm.style.display !== 'none') return true;
       const scm = document.getElementById('modal-supple-scanner');
       if (scm && !scm.classList.contains('hidden') && scm.style.display !== 'none') return true;
+      const sic = document.getElementById('modal-supple-intake-confirm');
+      if (sic && !sic.classList.contains('hidden') && sic.style.display !== 'none') return true;
       if (isModalOpenById('input-dup-modal')) return true;
       if (isModalOpenById('abstinence-reset-modal')) return true;
       if (isModalOpenById('move-file-modal')) return true;
@@ -38950,7 +39041,11 @@
     function syncDumpLaneSparkle() {
       const bar = document.getElementById('capture-dump-bar');
       if (!bar) return;
-      const active = isDumpLaneSparkleActive();
+      const style = typeof getDumpLaneSparkleStyle === 'function' ? getDumpLaneSparkleStyle() : 'starlight';
+      if (bar.getAttribute('data-sparkle-style') !== style) {
+        bar.setAttribute('data-sparkle-style', style);
+      }
+      const active = style !== 'none' && isDumpLaneSparkleActive();
       if (bar.classList.contains('is-draft-sparkle') !== active) {
         bar.classList.toggle('is-draft-sparkle', active);
       }

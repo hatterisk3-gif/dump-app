@@ -884,10 +884,16 @@ function collectSuppleTimelineEvents(mode = 'meal') {
       events[i].prevDiffMin = Math.max(0, Math.round((events[i].ms - prev.ms) / 60000));
       events[i].prevDate = prev.date;
       events[i].prevTime = prev.time;
+      events[i].prev2DiffMin = prev.prevDiffMin != null ? prev.prevDiffMin : null;
+      events[i].prev2Date = prev.prevDate || '';
+      events[i].prev2Time = prev.prevTime || '';
     } else {
       events[i].prevDiffMin = null;
       events[i].prevDate = '';
       events[i].prevTime = '';
+      events[i].prev2DiffMin = null;
+      events[i].prev2Date = '';
+      events[i].prev2Time = '';
     }
     if (i < events.length - 1) {
       const next = events[i + 1];
@@ -961,10 +967,19 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
   const latestEv = pastEvents.length ? pastEvents[pastEvents.length - 1] : null;
   const elapsedSinceLastMin = latestEv ? Math.max(0, Math.round((nowTimeMs - latestEv.ms) / 60000)) : null;
   let latestEvFromLabel = '';
+  let priorGapLabel = '';
+  let priorGapTitle = '';
   if (latestEv) {
     if (latestEv.date === todayStr) latestEvFromLabel = '今日 ' + latestEv.time + '〜';
     else if (latestEv.date === yesterdayStr) latestEvFromLabel = '昨日 ' + latestEv.time + '〜';
     else latestEvFromLabel = latestEv.date.slice(5).replace('-', '/') + ' ' + latestEv.time + '〜';
+    if (latestEv.prevDiffMin != null && latestEv.prevTime) {
+      const prevWhen = latestEv.prevDate === latestEv.date
+        ? latestEv.prevTime
+        : ((latestEv.prevDate === yesterdayStr ? '昨日 ' : latestEv.prevDate.slice(5).replace('-', '/') + ' ') + latestEv.prevTime);
+      priorGapLabel = 'その前から ' + formatIntervalDurationJa(latestEv.prevDiffMin);
+      priorGapTitle = prevWhen + ' → ' + latestEv.time;
+    }
   }
 
   const todayPastEvents = pastEvents.filter((ev) => ev.date === todayStr);
@@ -1010,6 +1025,8 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     stats: {
       elapsedSinceLastMin,
       latestEvFromLabel,
+      priorGapLabel,
+      priorGapTitle,
       avgIntervalMin,
       todayCount
     }
@@ -1027,6 +1044,7 @@ function renderSuppleSummary() {
   const lbl3 = document.getElementById('supple-stat-label-3');
   const elToday = document.getElementById('supple-stat-today');
   const elSinceFrom = document.getElementById('supple-stat-since-from');
+  const elPriorGap = document.getElementById('supple-stat-prior-gap');
   const elWeek = document.getElementById('supple-stat-week');
   const elCount = document.getElementById('supple-stat-count');
   const elHistCount = document.getElementById('supple-history-count');
@@ -1045,6 +1063,11 @@ function renderSuppleSummary() {
   if (elSinceFrom) {
     elSinceFrom.textContent = stats.latestEvFromLabel || '';
     elSinceFrom.classList.toggle('hidden', !stats.latestEvFromLabel);
+  }
+  if (elPriorGap) {
+    elPriorGap.textContent = stats.priorGapLabel || '';
+    elPriorGap.title = stats.priorGapTitle || '';
+    elPriorGap.classList.toggle('hidden', !stats.priorGapLabel);
   }
   if (elWeek) {
     elWeek.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-orange-300' : 'text-teal-300');
@@ -1542,6 +1565,10 @@ function renderSuppleChart() {
                 lines.push('前回から: ' + formatIntervalDurationJa(ev.prevDiffMin) + '（' + prevPrefix + ev.prevTime + ' → ' + ev.time + '）');
               } else {
                 lines.push('前回から: 初回記録');
+              }
+              if (ev.prev2DiffMin != null && ev.prev2Time) {
+                const prev2Prefix = ev.prev2Date === ev.prevDate ? '' : (ev.prev2Date.slice(5).replace('-', '/') + ' ');
+                lines.push('その前から: ' + formatIntervalDurationJa(ev.prev2DiffMin) + '（' + prev2Prefix + ev.prev2Time + ' → ' + ev.prevTime + '）');
               }
               if (ev.nextDiffMin != null) {
                 lines.push('次回まで: ' + formatIntervalDurationJa(ev.nextDiffMin));

@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v524';
+    window.__DUMP_BUILD__ = 'v525';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -10006,6 +10006,7 @@
                 <p id="supple-stat-label-1" class="text-[10px] text-slate-400 font-medium">前回から</p>
                 <p id="supple-stat-today" class="text-base sm:text-lg font-black text-amber-400">—</p>
                 <p id="supple-stat-since-from" class="hidden text-[9px] text-slate-400 font-semibold mt-0.5 truncate"></p>
+                <p id="supple-stat-prior-gap" class="hidden text-[9px] text-slate-400 font-semibold mt-0.5 truncate"></p>
               </div>
               <div class="bg-black/30 rounded-2xl p-2 border border-cyan-900/20">
                 <p id="supple-stat-label-2" class="text-[10px] text-slate-400 font-medium">平均間隔</p>

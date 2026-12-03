@@ -22466,6 +22466,959 @@
     window.openFortuneQuickSearch = openFortuneQuickSearch;
     window.closeFortuneQuickSearch = closeFortuneQuickSearch;
 
+    // ===== ミチシルベ：採用・組織相性（HR） =====
+    const HR_STATE_KEY = 'michi_hr_state_v1';
+    const HR_ROLE_LABEL = {
+      boss: '上司',
+      mentor: '教育担当候補',
+      member: 'メンバー'
+    };
+    const HR_ENERGY_TYPES = [
+      {
+        key: 'wood',
+        label: '自立・結束系',
+        stars: '貫索星・石門星',
+        strength: '自分の持ち場を守り抜く粘り強さと、仲間をまとめる横の結束力。',
+        lackOrg: '方針がぶれやすく、チームの横連携や「最後までやり切る」芯が弱くなりがち。',
+        excessOrg: '各自が自分のやり方を譲らず、縦割り・頑固さが出やすい。',
+        persona: '自分の担当を最後まで守り抜き、メンバー同士をつなげられる人',
+        jobKeywords: ['プロジェクトの完遂', 'チーム内の調整役', '長期で一つの領域を担う'],
+        gapQ: {
+          q: '周囲の反対や逆風の中でも、担当を最後までやり切った経験を教えてください。',
+          look: '粘りの根拠が意地か目的か。周囲を巻き込めたか。'
+        },
+        dupQ: {
+          q: '自分と同じくらい主張の強いメンバーと組んだとき、どう役割を分けましたか？',
+          look: '譲る・任せる判断ができるか。'
+        },
+        manage: '細かく指示するより「守ってほしい範囲」と「ゴール」を渡し、やり方は任せる。マイクロマネジメントは逆効果。',
+        praise: '一貫してやり切った事実・ぶれなさを具体的に認める。',
+        ng: '頭ごなしの方針変更、理由なきやり方の押し付け。',
+        oneOnOne: '2週に1回。進め方より「困っている障害」を聞く。',
+        first30: '担当範囲が明確な小プロジェクトを1つ丸ごと任せる。'
+      },
+      {
+        key: 'fire',
+        label: '発信・表現系',
+        stars: '鳳閣星・調舒星',
+        strength: 'アイデアを言葉にし、人や顧客に伝える力。場を明るくし、感性で違和感を察知する。',
+        lackOrg: '良い取り組みが外に伝わらず、社内の空気も硬くなりがち。顧客視点や遊び心が不足。',
+        excessOrg: 'アイデアや意見は多いが、形にする・数字で詰める工程が後回しになりやすい。',
+        persona: '考えや価値を言葉にして社内外に伝え、場の空気を明るくできる人',
+        jobKeywords: ['広報・発信', '企画・クリエイティブ', '顧客コミュニケーション'],
+        gapQ: {
+          q: '自分の考えや企画を、関心の薄い相手に伝えて動かした経験は？',
+          look: '伝える工夫の具体性。相手目線があるか。'
+        },
+        dupQ: {
+          q: 'アイデアが多く出る場で、まとめ役や実行役に回った経験は？',
+          look: '発散で終わらず収束させられるか。'
+        },
+        manage: '自由度と表現の場を与える。過度な数値管理より、アウトプットへの即時フィードバックで伸びる。',
+        praise: 'センス・発想・伝え方の良さを、その場で言葉にして返す。',
+        ng: '意見を無視する／冷たい事務的な扱い／長期間の単調作業。',
+        oneOnOne: '毎週短時間。気分の波を拾い、話してもらう時間にする。',
+        first30: '社内向け紹介資料や発信物など、表現が成果になる仕事を任せる。'
+      },
+      {
+        key: 'earth',
+        label: '蓄積・仕組み系',
+        stars: '禄存星・司禄星',
+        strength: '人や情報を引き寄せ、コツコツ積み上げて仕組みに落とす力。信用と安定を生む守りの要。',
+        lackOrg: '勢いはあるが、ルール・手順・数字管理が属人化し、成果が蓄積されにくい。',
+        excessOrg: '安定重視で変化に慎重になり、新しい挑戦のスピードが落ちやすい。',
+        persona: '業務を手順化・仕組み化し、信用をコツコツ積み上げられる人',
+        jobKeywords: ['業務の仕組み化・マニュアル化', '経理・総務・オペレーション', '顧客の継続支援'],
+        gapQ: {
+          q: '属人化していた業務を仕組みやルールに落とし込んだ経験を教えてください。',
+          look: '継続運用まで設計したか。定着の工夫。'
+        },
+        dupQ: {
+          q: '慎重さが求められる中で、あえて変化やスピードを選んだ経験は？',
+          look: '安定志向と変化対応のバランス。'
+        },
+        manage: '役割・手順・評価基準を明確に渡すと安心して力を出す。急な方針転換は事前に背景を共有。',
+        praise: '積み上げた量・正確さ・周囲への気配りを継続的に認める。',
+        ng: '場当たり的な指示変更、努力が見えない評価、急かすだけの管理。',
+        oneOnOne: '2週に1回。業務の困りごとと長期の見通しを共有する。',
+        first30: '既存業務の手順書を読み、改善点を1つ提案してもらう。'
+      },
+      {
+        key: 'metal',
+        label: '行動・推進系',
+        stars: '車騎星・牽牛星',
+        strength: '決めたら即動くスピードと、責任を引き受けて結果を出す推進力。',
+        lackOrg: '議論や準備は丁寧でも、決断と実行が遅れ、機会を逃しやすい。',
+        excessOrg: 'スピード重視で走り続け、仕組み化・振り返り・守りが手薄になりやすい。',
+        persona: '自ら手を挙げて動き、責任を持って結果まで走り切れる人',
+        jobKeywords: ['新規開拓・営業', '立ち上げ・推進', '責任あるポジション'],
+        gapQ: {
+          q: '誰も手を挙げない状況で、自分から動いて結果を出した経験は？',
+          look: '判断の速さと責任の取り方。'
+        },
+        dupQ: {
+          q: 'スピードより確認を優先すべきだった失敗と、そこから変えたことは？',
+          look: '振り返りと守りの視点を持てるか。'
+        },
+        manage: '目標と期限をはっきり渡し、手段は任せる。役割と責任範囲を明確にすると燃える。',
+        praise: '結果・スピード・責任感を公の場で認める。',
+        ng: '曖昧な指示、決裁の遅さ、成果を横取りする扱い。',
+        oneOnOne: '週1回・短く結論から。数字と次の一手を確認。',
+        first30: '期限付きで成果が見える小さな目標を1つ渡す。'
+      },
+      {
+        key: 'water',
+        label: '知性・探究系',
+        stars: '龍高星・玉堂星',
+        strength: '学び・分析・改善で物事を深める力。経験を知識化し、組織の頭脳になる。',
+        lackOrg: '経験が言語化・共有されず同じ失敗を繰り返しやすい。中長期の戦略や改善が弱い。',
+        excessOrg: '考察や検討が深まる一方、行動や決断が遅れやすい。',
+        persona: '学び続け、分析と改善で仕事の質を引き上げ、知識をチームに残せる人',
+        jobKeywords: ['企画・分析・リサーチ', '業務改善・ナレッジ化', '教育・研修'],
+        gapQ: {
+          q: '経験やデータから学んで、仕事のやり方を改善した具体例は？',
+          look: '学びを行動と共有に落とせるか。'
+        },
+        dupQ: {
+          q: '考え抜くより、まず動くことを選んだ経験は？',
+          look: '分析と行動の切り替え。'
+        },
+        manage: '考える時間と学習機会を与え、「なぜやるか」を説明する。結論を急がせすぎない。',
+        praise: '視点の深さ・分析の質・改善提案を具体的に評価する。',
+        ng: '理由の説明なしの指示、学びを否定する扱い、浅い作業の詰め込み。',
+        oneOnOne: '2週に1回。学んだこと・考えていることを聞く時間にする。',
+        first30: '現状業務を観察・分析し、改善レポートを作ってもらう。'
+      }
+    ];
+    const HR_FRICTION = [
+      {
+        re: /冲/,
+        theme: 'スピード感・方針のズレ',
+        q: '方針や優先順位が急に変わったとき、どう受け止めて動きましたか？具体的な場面で教えてください。',
+        look: '切り替えの速さと、納得できない時の伝え方。'
+      },
+      {
+        re: /刑/,
+        theme: 'ルール・やり方への反発',
+        q: '納得できないルールややり方を求められたとき、どう対応しましたか？',
+        look: '反発を建設的な提案に変えられるか。'
+      },
+      {
+        re: /^害$/,
+        theme: '小さなすれ違いの蓄積',
+        q: 'チーム内の小さな不満やすれ違いに気づいたとき、どう扱いましたか？',
+        look: '早めに言語化・相談できるか。'
+      },
+      {
+        re: /^破$/,
+        theme: '計画・約束の崩れ',
+        q: '計画が途中で崩れたとき、どう立て直しましたか？',
+        look: 'リカバリーの手順と周囲への共有。'
+      }
+    ];
+    const HR_KE_Q = {
+      theme: '価値観の摩擦',
+      q: '価値観や進め方が違う上司・同僚と成果を出した経験を教えてください。',
+      look: '違いを尊重しつつ合意点を作れるか。'
+    };
+    const HR_POS_THEME = {
+      year: '会社の理念・長期方針／本人の価値観の根',
+      month: '現場の働き方・社風',
+      day: 'トップ・中核メンバーとの一対一／本人の核'
+    };
+    const HR_YANG_STARS = new Set(['貫索星', '鳳閣星', '禄存星', '車騎星', '龍高星']);
+
+    function hrChart(date) {
+      return calculateSanmeiChart(date, '12:00');
+    }
+
+    function hrEnergyProfile(chart) {
+      const counts = [0, 0, 0, 0, 0];
+      const b = chart && chart.body ? chart.body : {};
+      const slots = [
+        { star: b.head, w: 1 },
+        { star: b.belly, w: 1 },
+        { star: b.leftHand, w: 1 },
+        { star: b.rightHand, w: 1 },
+        { star: b.center, w: 2 }
+      ];
+      slots.forEach((s) => {
+        const el = SANMEI_STAR_ELEMENT[s.star];
+        if (el != null) counts[el] += s.w;
+      });
+      const total = counts.reduce((acc, v) => acc + v, 0) || 6;
+      const shares = counts.map((c) => c / total);
+      const centerEl = SANMEI_STAR_ELEMENT[b.center];
+      const order = [0, 1, 2, 3, 4].sort((i, j) => {
+        if (counts[j] !== counts[i]) return counts[j] - counts[i];
+        if (i === centerEl) return -1;
+        if (j === centerEl) return 1;
+        return i - j;
+      });
+      const top = order[0];
+      const second = counts[order[1]] > 0 ? order[1] : null;
+      return {
+        counts,
+        shares,
+        top,
+        second,
+        centerStar: b.center || ''
+      };
+    }
+
+    function hrAnalyzeOrg(companyChart, memberCharts) {
+      const compProfile = hrEnergyProfile(companyChart);
+      const allCharts = [companyChart, ...(memberCharts || [])];
+      const sum = [0, 0, 0, 0, 0];
+      allCharts.forEach((ch) => {
+        const p = hrEnergyProfile(ch);
+        for (let i = 0; i < 5; i++) sum[i] += p.shares[i];
+      });
+      const n = allCharts.length || 1;
+      const shares = sum.map((v) => v / n);
+      let gaps = [0, 1, 2, 3, 4]
+        .filter((i) => shares[i] < 0.12)
+        .sort((a, b) => shares[a] - shares[b])
+        .map((i) => ({ idx: i, share: shares[i], soft: false }));
+      if (!gaps.length) {
+        const minIdx = [0, 1, 2, 3, 4].reduce((best, i) => (shares[i] < shares[best] ? i : best), 0);
+        if (shares[minIdx] < 0.17) {
+          gaps = [{ idx: minIdx, share: shares[minIdx], soft: true }];
+        }
+      }
+      const excess = [0, 1, 2, 3, 4]
+        .filter((i) => shares[i] > 0.30)
+        .sort((a, b) => shares[b] - shares[a])
+        .map((i) => ({ idx: i, share: shares[i] }));
+      return {
+        shares,
+        gaps,
+        excess,
+        companyTop: compProfile.top,
+        memberCount: (memberCharts || []).length
+      };
+    }
+
+    function hrCompatBase(a, b) {
+      const base = buildSanmeiCompatBase(a, b);
+      base.pairs = (base.pairs || []).filter((p) => !p.id.includes('hour'));
+      return base;
+    }
+
+    function hrPairLabel(id, leftName, rightName) {
+      const map = { year: '年', month: '月', day: '日' };
+      const parts = String(id || '').split('-');
+      const l = map[parts[0]] || parts[0] || '';
+      const r = map[parts[1]] || parts[1] || '';
+      return `${leftName}の${l}柱×${rightName}の${r}柱`;
+    }
+
+    function hrCrossSango(c, a) {
+      const cSet = new Set([c.year.branch, c.month.branch, c.day.branch]);
+      const aSet = new Set([a.year.branch, a.month.branch, a.day.branch]);
+      const out = [];
+      (SANMEI_ISOU_SANGHE || []).forEach((g) => {
+        const hasAll = g.set.every((b) => cSet.has(b) || aSet.has(b));
+        const fromC = g.set.some((b) => cSet.has(b));
+        const fromA = g.set.some((b) => aSet.has(b));
+        if (hasAll && fromC && fromA) out.push(g.label);
+      });
+      return out;
+    }
+
+    function hrBuildApplicantReport(companyChart, applicantChart, org, members) {
+      const base = hrCompatBase(companyChart, applicantChart);
+      const view = scoreSanmeiCompat(base, 'work');
+      const applicantEnergy = hrEnergyProfile(applicantChart);
+
+      const synergies = [];
+      base.pairs.forEach((pair) => {
+        const hits = (pair.relations || []).filter((r) => /干合|支合|半会|納音|律音/.test(r));
+        if (hits.length) {
+          synergies.push({
+            id: pair.id,
+            label: hrPairLabel(pair.id, '会社', '応募者'),
+            rels: hits,
+            note: ''
+          });
+        }
+      });
+      hrCrossSango(companyChart, applicantChart).forEach((sangoLabel) => {
+        synergies.push({
+          id: 'cross-sango',
+          label: `会社×応募者（${sangoLabel}）`,
+          rels: [sangoLabel],
+          note: `会社と応募者で${sangoLabel}が完成：組むと一つの目的に結束しやすい`
+        });
+      });
+
+      const frictionOrder = ['day-day', 'month-month', 'month-day', 'day-month', 'year-year'];
+      const frictions = [];
+      base.pairs.forEach((pair) => {
+        const hits = (pair.relations || []).filter((r) => /冲|刑|害|破/.test(r));
+        if (!hits.length) return;
+        const [lp, rp] = pair.id.split('-');
+        let matched = null;
+        for (let i = 0; i < hits.length && !matched; i++) {
+          matched = HR_FRICTION.find((f) => f.re.test(hits[i])) || null;
+        }
+        const posParts = [];
+        if (HR_POS_THEME[lp]) posParts.push(`会社(${HR_POS_THEME[lp]})`);
+        if (HR_POS_THEME[rp]) posParts.push(`応募者(${HR_POS_THEME[rp]})`);
+        frictions.push({
+          id: pair.id,
+          label: hrPairLabel(pair.id, '会社', '応募者'),
+          rels: hits,
+          theme: matched ? matched.theme : '役割・ペースの調整',
+          frictionRule: matched,
+          pos: posParts.join(' ／ ')
+        });
+      });
+      frictions.sort((a, b) => {
+        const ia = frictionOrder.indexOf(a.id);
+        const ib = frictionOrder.indexOf(b.id);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+
+      const fillsGap = org.gaps.some((g) => g.idx === applicantEnergy.top);
+      const overlapsExcess = org.excess.some((e) => e.idx === applicantEnergy.top);
+      let fitScore = view.score;
+      if (fillsGap) fitScore += 8;
+      if (overlapsExcess) fitScore -= 4;
+      fitScore = Math.max(0, Math.min(100, Math.round(fitScore)));
+      let fitRank = '摩擦を前提に設計';
+      if (fitScore >= 75) fitRank = '噛み合いやすい';
+      else if (fitScore >= 60) fitRank = '前向きに噛み合う';
+      else if (fitScore >= 45) fitRank = '設計次第で噛み合う';
+
+      const cIdx = org.companyTop;
+      const aIdx = applicantEnergy.top;
+      const cType = HR_ENERGY_TYPES[cIdx];
+      const aType = HR_ENERGY_TYPES[aIdx];
+      let flow = '';
+      if (aIdx === cIdx) {
+        flow = `会社の得意（${cType.label}）を加速させる同質タイプ（${aType.label}）です。`;
+      } else if ((aIdx + 1) % 5 === cIdx) {
+        flow = `本人の資質（${aType.label}）が会社のエネルギー（${cType.label}）を生み出し支える存在です。`;
+      } else if ((cIdx + 1) % 5 === aIdx) {
+        flow = `会社の環境（${cType.label}）が本人（${aType.label}）を育てやすい関係です。`;
+      } else if ((aIdx + 2) % 5 === cIdx) {
+        flow = `会社のやり方（${cType.label}）に変化を持ち込む存在（${aType.label}）です（改革役にも摩擦にもなります）。`;
+      } else {
+        flow = `会社の流儀（${cType.label}）が本人（${aType.label}）を抑えやすい関係です。裁量の設計が鍵になります。`;
+      }
+
+      const questions = [];
+      const pushUniqueQ = (item) => {
+        if (!item || !item.q) return false;
+        if (questions.some((x) => x.q === item.q)) return false;
+        questions.push(item);
+        return true;
+      };
+      const usedThemes = new Set();
+      frictions.forEach((f) => {
+        if (questions.length >= 2 || !f.frictionRule) return;
+        if (usedThemes.has(f.frictionRule.theme)) return;
+        usedThemes.add(f.frictionRule.theme);
+        pushUniqueQ({
+          q: f.frictionRule.q,
+          look: f.frictionRule.look,
+          why: `${f.label}に${f.rels.join('・')}（${f.theme}）。評価ではなく、過去のチームでの動き方を深掘りする観点`
+        });
+      });
+      if (questions.length < 2 && base.dayRel.key === 'ke') {
+        pushUniqueQ({
+          q: HR_KE_Q.q,
+          look: HR_KE_Q.look,
+          why: '会社と本人の日干が相剋（価値観の摩擦）。違いを尊重して合意点を作れるかを見る観点'
+        });
+      }
+      if (questions.length < 3) {
+        if (fillsGap) {
+          pushUniqueQ({
+            q: aType.gapQ.q,
+            look: aType.gapQ.look,
+            why: `組織の不足「${aType.label}」を補える可能性。実体験で確認`
+          });
+        } else if (overlapsExcess) {
+          pushUniqueQ({
+            q: aType.dupQ.q,
+            look: aType.dupQ.look,
+            why: `組織に多い「${aType.label}」と同質。役割の棲み分けを確認`
+          });
+        } else {
+          pushUniqueQ({
+            q: aType.gapQ.q,
+            look: aType.gapQ.look,
+            why: `本人の主軸「${aType.label}」が現場で再現できるかを確認`
+          });
+        }
+      }
+      const secondType = applicantEnergy.second != null ? HR_ENERGY_TYPES[applicantEnergy.second] : null;
+      if (questions.length < 3 && secondType) {
+        pushUniqueQ({
+          q: secondType.gapQ.q,
+          look: secondType.gapQ.look,
+          why: `サブ資質「${secondType.label}」の活かし方を確認`
+        });
+      }
+      if (questions.length < 3) {
+        pushUniqueQ({
+          q: aType.dupQ.q,
+          look: aType.dupQ.look,
+          why: `主軸「${aType.label}」が強く出たときのバランス調整を確認`
+        });
+      }
+      if (questions.length < 3) {
+        pushUniqueQ({
+          q: HR_KE_Q.q,
+          look: HR_KE_Q.look,
+          why: '価値観や進め方が異なる相手との協業経験を確認'
+        });
+      }
+      if (questions.length < 3) {
+        const oppType = HR_ENERGY_TYPES[(aIdx + 2) % 5];
+        pushUniqueQ({
+          q: oppType.gapQ.q,
+          look: oppType.gapQ.look,
+          why: `普段使わない領域「${oppType.label}」への向き合い方を確認`
+        });
+      }
+
+      const yinYang = HR_YANG_STARS.has(applicantEnergy.centerStar)
+        ? '外に出して動きで示すタイプ'
+        : '内に秘め、形や段取りを整えるタイプ';
+      const torisetsu = {
+        typeLabel: aType.label,
+        centerStar: applicantEnergy.centerStar,
+        yinYang,
+        manage: aType.manage,
+        praise: aType.praise,
+        ng: aType.ng,
+        oneOnOne: aType.oneOnOne,
+        first30: aType.first30,
+        subNote: secondType ? `サブに「${secondType.label}」の面。${secondType.manage}` : ''
+      };
+
+      const placementList = (members || []).map((mem) => {
+        const b = hrCompatBase(mem.chart, applicantChart);
+        const s = scoreSanmeiCompat(b, 'work');
+        const mEl = sanmeiStemElement(mem.chart.day.stem);
+        const pEl = sanmeiStemElement(applicantChart.day.stem);
+        let tip = '標準的な距離感。期待値を最初に共有';
+        if (b.dayRel.key === 'ganhe') {
+          tip = '本質が通じやすい。任せる範囲を広めに';
+        } else if (b.dayRel.key === 'sheng') {
+          tip = (mEl + 1) % 5 === pEl
+            ? '育てる関係。教育担当に向く'
+            : '新人の視点が相手を活性化。意見を拾う場を';
+        } else if (b.dayRel.key === 'ke') {
+          tip = (mEl + 2) % 5 === pEl
+            ? '指示が強く刺さりやすい。命令より背景説明を'
+            : '遠慮・逆転が起きやすい。役割と決裁を明文化';
+        } else if (b.dayRel.key === 'biwa' || b.dayRel.key === 'same') {
+          tip = '似た者同士。担当を分けて競合を避ける';
+        }
+        return {
+          id: mem.id,
+          name: mem.name,
+          role: mem.role,
+          score: s.score,
+          dayRel: b.dayRel.label,
+          tip,
+          good: (s.goods && s.goods[0]) || '',
+          caution: (s.cautions && s.cautions[0]) || '',
+          nurturesApplicant: b.dayRel.key === 'sheng' && (mEl + 1) % 5 === pEl
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      const recommendedBoss = placementList.find((x) => x.role === 'boss') || null;
+      const recommendedMentor =
+        placementList.find((x) => x.role === 'mentor') ||
+        placementList.find((x) => x.nurturesApplicant) ||
+        placementList[0] ||
+        null;
+
+      return {
+        base,
+        view,
+        applicantEnergy,
+        fillsGap,
+        overlapsExcess,
+        fitScore,
+        fitRank,
+        flow,
+        synergies,
+        frictions,
+        questions: questions.slice(0, 3),
+        torisetsu,
+        placement: {
+          list: placementList,
+          recommendedBoss,
+          recommendedMentor
+        }
+      };
+    }
+
+    function hrLoadState() {
+      const def = { company: { name: '', date: '' }, members: [], applicant: { name: '', date: '' } };
+      try {
+        const raw = localStorage.getItem(HR_STATE_KEY);
+        if (!raw) return def;
+        const p = JSON.parse(raw);
+        return {
+          company: {
+            name: String((p && p.company && p.company.name) || ''),
+            date: String((p && p.company && p.company.date) || '')
+          },
+          members: Array.isArray(p && p.members)
+            ? p.members.filter((m) => m && m.date).map((m) => ({
+              id: String(m.id || Date.now().toString(36)),
+              name: String(m.name || 'メンバー'),
+              date: String(m.date || ''),
+              role: ['boss', 'mentor', 'member'].includes(m.role) ? m.role : 'member'
+            }))
+            : [],
+          applicant: {
+            name: String((p && p.applicant && p.applicant.name) || ''),
+            date: String((p && p.applicant && p.applicant.date) || '')
+          }
+        };
+      } catch (_) {
+        return def;
+      }
+    }
+
+    function hrSaveState(state) {
+      try {
+        localStorage.setItem(HR_STATE_KEY, JSON.stringify(state));
+      } catch (_) { /* ignore */ }
+    }
+
+    function hrLoadForm() {
+      const s = hrLoadState();
+      const cn = document.getElementById('hr-company-name');
+      const cd = document.getElementById('hr-company-date');
+      const an = document.getElementById('hr-applicant-name');
+      const ad = document.getElementById('hr-applicant-date');
+      if (cn) cn.value = s.company.name;
+      if (cd) cd.value = s.company.date;
+      if (an) an.value = s.applicant.name;
+      if (ad) ad.value = s.applicant.date;
+    }
+
+    function hrSaveForm() {
+      const s = hrLoadState();
+      const cn = document.getElementById('hr-company-name');
+      const cd = document.getElementById('hr-company-date');
+      const an = document.getElementById('hr-applicant-name');
+      const ad = document.getElementById('hr-applicant-date');
+      if (cn) s.company.name = cn.value.trim();
+      if (cd) s.company.date = cd.value || '';
+      if (an) s.applicant.name = an.value.trim();
+      if (ad) s.applicant.date = ad.value || '';
+      hrSaveState(s);
+    }
+
+    function hrRenderMembers() {
+      const listEl = document.getElementById('hr-member-list');
+      if (!listEl) return;
+      const s = hrLoadState();
+      if (!s.members.length) {
+        listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-500 py-1">メンバー未登録（会社単体で分析します）</div>';
+        return;
+      }
+      listEl.innerHTML = s.members.map((m) => {
+        const ch = hrChart(m.date);
+        const en = hrEnergyProfile(ch);
+        const type = HR_ENERGY_TYPES[en.top];
+        const roleLabel = HR_ROLE_LABEL[m.role] || 'メンバー';
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/45 border border-sky-900/50 text-xs">
+          <div class="min-w-0 flex flex-wrap items-center gap-1.5">
+            <span class="font-extrabold text-sky-100 truncate">${escapeHtmlText(m.name)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-700/50 text-[10px] font-bold text-sky-200">${roleLabel}</span>
+            <span class="text-[11px] font-mono text-slate-400">${escapeHtmlText(m.date)}</span>
+            <span class="text-[11px] font-bold text-amber-200">${ch.day.ganzi}</span>
+            <span class="text-[10px] font-bold text-emerald-300">${type.label}</span>
+          </div>
+          <button type="button" onclick="hrRemoveMember('${escapeHtmlText(m.id)}')" aria-label="削除"
+            class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-rose-300 text-xs font-black shrink-0">✕</button>
+        </div>`;
+      }).join('');
+    }
+
+    function hrAddMember() {
+      const nameEl = document.getElementById('hr-member-name');
+      const dateEl = document.getElementById('hr-member-date');
+      const roleEl = document.getElementById('hr-member-role');
+      const date = (dateEl && dateEl.value) || '';
+      if (!date) {
+        alert('メンバーの生年月日を入力してください');
+        return;
+      }
+      const s = hrLoadState();
+      s.members.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        name: (nameEl && nameEl.value.trim()) || 'メンバー',
+        date,
+        role: (roleEl && roleEl.value) || 'member'
+      });
+      hrSaveState(s);
+      if (nameEl) nameEl.value = '';
+      if (dateEl) dateEl.value = '';
+      hrRenderMembers();
+    }
+
+    function hrRemoveMember(id) {
+      const s = hrLoadState();
+      s.members = s.members.filter((m) => m.id !== id);
+      hrSaveState(s);
+      hrRenderMembers();
+    }
+
+    function hrPopulateProfileSelects() {
+      const list = typeof loadProfileBirthList === 'function'
+        ? loadProfileBirthList().filter((p) => p && p.date)
+        : [];
+      ['hr-member-profile', 'hr-applicant-profile'].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = '<option value="">登録済みプロファイルから選ぶ</option>' + list.map((p) =>
+          `<option value="${escapeHtmlText(p.id)}">${escapeHtmlText(p.name || '名称未設定')}（${escapeHtmlText(p.date)}）</option>`
+        ).join('');
+      });
+    }
+
+    function hrFillFromProfile(kind) {
+      const selId = kind === 'member' ? 'hr-member-profile' : 'hr-applicant-profile';
+      const sel = document.getElementById(selId);
+      if (!sel || !sel.value) return;
+      const list = typeof loadProfileBirthList === 'function' ? loadProfileBirthList() : [];
+      const found = list.find((p) => p.id === sel.value);
+      sel.value = '';
+      if (!found || !found.date) return;
+      if (kind === 'member') {
+        const nameEl = document.getElementById('hr-member-name');
+        const dateEl = document.getElementById('hr-member-date');
+        if (nameEl) nameEl.value = found.name || '';
+        if (dateEl) dateEl.value = found.date;
+      } else {
+        const nameEl = document.getElementById('hr-applicant-name');
+        const dateEl = document.getElementById('hr-applicant-date');
+        if (nameEl) nameEl.value = found.name || '';
+        if (dateEl) dateEl.value = found.date;
+        hrSaveForm();
+      }
+    }
+
+    function hrBuildPlainReportText(companyName, companyChart, org, applicantName, applicantChart, report) {
+      const lines = [];
+      lines.push(`【採用・組織相性レポート】${companyName}`);
+      lines.push(`会社日柱: ${companyChart.day.ganzi} ／ 会社の性格: ${HR_ENERGY_TYPES[org.companyTop].label}`);
+      lines.push('--- 1. 組織の足りないピース ---');
+      HR_ENERGY_TYPES.forEach((t, i) => {
+        lines.push(`- ${t.label}: ${Math.round(org.shares[i] * 100)}%`);
+      });
+      if (org.gaps.length) {
+        lines.push('不足傾向: ' + org.gaps.map((g) => `${HR_ENERGY_TYPES[g.idx].label}(${Math.round(g.share * 100)}%)`).join('、'));
+        const topGap = HR_ENERGY_TYPES[org.gaps[0].idx];
+        lines.push(`求める人物像: 「${topGap.persona}」 / 主な役割: ${topGap.jobKeywords.join('／')}`);
+      }
+      if (org.excess.length) {
+        lines.push('偏り傾向: ' + org.excess.map((e) => `${HR_ENERGY_TYPES[e.idx].label}(${Math.round(e.share * 100)}%)`).join('、'));
+      }
+      if (report) {
+        lines.push('');
+        lines.push(`--- 2. 会社とのエネルギーの噛み合い方（${applicantName} / ${applicantChart.day.ganzi}） ---`);
+        lines.push(`相性スコア: ${report.fitScore}点（${report.fitRank}）`);
+        lines.push(report.flow);
+        if (report.synergies.length) {
+          lines.push('噛み合う点: ' + report.synergies.map((s) => s.note || `${s.label}(${s.rels.join('・')})`).join(' / '));
+        }
+        if (report.frictions.length) {
+          lines.push('摩擦が出やすい点: ' + report.frictions.map((f) => `${f.label}(${f.rels.join('・')}: ${f.theme})`).join(' / '));
+        }
+        lines.push('');
+        lines.push('--- 3. 面接で聞くべき3つの質問 ---');
+        report.questions.forEach((q, idx) => {
+          lines.push(`${idx + 1}. ${q.q}`);
+          lines.push(`   根拠: ${q.why}`);
+          lines.push(`   聞きどころ: ${q.look}`);
+        });
+        lines.push('');
+        lines.push('--- 4. 入社後に活かすための接し方（トリセツ） ---');
+        const tr = report.torisetsu;
+        lines.push(`中心星: ${tr.centerStar}（${tr.typeLabel} / ${tr.yinYang}）`);
+        lines.push(`マネジメント: ${tr.manage}`);
+        lines.push(`褒め方: ${tr.praise}`);
+        lines.push(`NG対応: ${tr.ng}`);
+        lines.push(`1on1: ${tr.oneOnOne}`);
+        lines.push(`最初の30日: ${tr.first30}`);
+        if (tr.subNote) lines.push(`補足: ${tr.subNote}`);
+        if (report.placement.list.length) {
+          lines.push('');
+          lines.push('--- 5. 配属・教育担当 ---');
+          if (report.placement.recommendedBoss) {
+            lines.push(`推奨上司: ${report.placement.recommendedBoss.name}（${report.placement.recommendedBoss.score}点）`);
+          }
+          if (report.placement.recommendedMentor) {
+            lines.push(`推奨教育担当: ${report.placement.recommendedMentor.name}（${report.placement.recommendedMentor.score}点）`);
+          }
+          report.placement.list.forEach((p) => {
+            lines.push(`- ${p.name}（${HR_ROLE_LABEL[p.role] || 'メンバー'}）: ${p.score}点 / ${p.dayRel} / ${p.tip}`);
+          });
+        }
+      }
+      lines.push('');
+      lines.push('※ 命式は参考情報です。合否の判断には使わず、対話や配属のヒントとして活用してください。');
+      return lines.join('\n');
+    }
+
+    function hrCopyLastReport(btn) {
+      const text = window.__hrLastReportText || '';
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          if (btn) {
+            const orig = btn.textContent;
+            btn.textContent = 'コピーしました ✓';
+            setTimeout(() => { btn.textContent = orig; }, 1800);
+          }
+        }).catch(() => alert('クリップボードへのコピーに失敗しました'));
+      } else {
+        alert('このブラウザではクリップボードコピーに対応していません');
+      }
+    }
+
+    function runFortuneHrDiagnosis() {
+      hrSaveForm();
+      const s = hrLoadState();
+      if (!s.company.date) {
+        alert('会社の設立日を入力してください');
+        return;
+      }
+      const outEl = document.getElementById('hr-result');
+      if (!outEl) return;
+
+      const companyName = s.company.name || '自社';
+      const companyChart = hrChart(s.company.date);
+      const members = s.members.map((m) => ({ ...m, chart: hrChart(m.date) }));
+      const org = hrAnalyzeOrg(companyChart, members.map((m) => m.chart));
+      const companyTopType = HR_ENERGY_TYPES[org.companyTop];
+      const gapIdxSet = new Set(org.gaps.map((g) => g.idx));
+      const excessIdxSet = new Set(org.excess.map((e) => e.idx));
+
+      const barsHtml = HR_ENERGY_TYPES.map((t, i) => {
+        const pct = Math.round(org.shares[i] * 100);
+        const isGap = gapIdxSet.has(i);
+        const isExcess = excessIdxSet.has(i);
+        const barColor = isGap ? 'bg-rose-500' : isExcess ? 'bg-amber-400' : 'bg-sky-400';
+        const tag = isGap ? '<span class="text-[10px] font-extrabold text-rose-300">不足</span>'
+          : isExcess ? '<span class="text-[10px] font-extrabold text-amber-300">多め</span>' : '';
+        return `<div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span class="text-slate-200">${t.label} <span class="text-[10px] text-slate-500">(${t.stars})</span> ${tag}</span>
+            <span class="font-mono text-slate-300">${pct}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden">
+            <div class="h-2 rounded-full ${barColor}" style="width:${Math.max(3, pct)}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+
+      const gapNotesHtml = org.gaps.map((g) => {
+        const t = HR_ENERGY_TYPES[g.idx];
+        return `<div class="p-2.5 rounded-xl bg-rose-950/35 border border-rose-700/40 text-xs space-y-0.5">
+          <div class="font-extrabold text-rose-200">${g.soft ? 'やや薄い' : '不足'}: ${t.label}（${Math.round(g.share * 100)}%）</div>
+          <p class="text-[11px] font-bold text-rose-100/85 leading-relaxed">${t.lackOrg}</p>
+        </div>`;
+      }).join('');
+
+      const excessNotesHtml = org.excess.map((e) => {
+        const t = HR_ENERGY_TYPES[e.idx];
+        return `<div class="p-2.5 rounded-xl bg-amber-950/35 border border-amber-700/40 text-xs space-y-0.5">
+          <div class="font-extrabold text-amber-200">偏り: ${t.label}（${Math.round(e.share * 100)}%）</div>
+          <p class="text-[11px] font-bold text-amber-100/85 leading-relaxed">${t.excessOrg}</p>
+        </div>`;
+      }).join('');
+
+      const targetGapType = org.gaps.length
+        ? HR_ENERGY_TYPES[org.gaps[0].idx]
+        : HR_ENERGY_TYPES[[0, 1, 2, 3, 4].reduce((b, i) => (org.shares[i] < org.shares[b] ? i : b), 0)];
+      const personaHtml = `<div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-700/40 space-y-1.5">
+        <div class="text-[11px] font-extrabold text-emerald-300">求める人物像・募集要項ヒント</div>
+        <p class="text-xs font-bold text-emerald-100 leading-relaxed">「${targetGapType.persona}」を求めています。主な役割: ${targetGapType.jobKeywords.join('／')}</p>
+        <div class="flex flex-wrap gap-1.5 pt-0.5">${targetGapType.jobKeywords.map((kw) =>
+          `<span class="px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-700/40 text-[10px] font-bold text-emerald-200">${kw}</span>`
+        ).join('')}</div>
+      </div>`;
+
+      let html = `<div class="rounded-2xl border border-emerald-800/50 bg-slate-950/75 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-900/40">
+          <div class="text-xs font-black text-emerald-200">1. 組織の足りないピース（${escapeHtmlText(companyName)}）</div>
+          <div class="flex items-center gap-1.5 text-[11px] font-bold">
+            <span class="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/40 text-amber-200">会社日柱 ${companyChart.day.ganzi}</span>
+            <span class="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-700/40 text-sky-200">会社の性格：${companyTopType.label}</span>
+          </div>
+        </div>
+        ${org.memberCount === 0 ? '<p class="text-[11px] font-bold text-slate-400">※ 既存メンバーを追加すると、組織全体の精度が上がります。</p>' : ''}
+        <div class="space-y-2">${barsHtml}</div>
+        ${gapNotesHtml}
+        ${excessNotesHtml}
+        ${personaHtml}
+      </div>`;
+
+      let applicantChart = null;
+      let report = null;
+      const applicantName = s.applicant.name || '応募者';
+      if (s.applicant.date) {
+        applicantChart = hrChart(s.applicant.date);
+        report = hrBuildApplicantReport(companyChart, applicantChart, org, members);
+
+        const synHtml = report.synergies.length
+          ? report.synergies.map((sy) =>
+            `<span class="px-2.5 py-1 rounded-lg bg-emerald-950/50 border border-emerald-700/40 text-emerald-200 text-[11px] font-bold">${escapeHtmlText(sy.note || `${sy.label}：${sy.rels.join('・')}`)}</span>`
+          ).join('')
+          : '<span class="text-[11px] font-bold text-slate-400">際立った合の位相は少なめ（フラットな関係）</span>';
+
+        const friHtml = report.frictions.length
+          ? report.frictions.map((fr) =>
+            `<span class="px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-700/40 text-rose-200 text-[11px] font-bold">${escapeHtmlText(fr.label)}：${escapeHtmlText(fr.rels.join('・'))}（${fr.theme}）</span>`
+          ).join('')
+          : '<span class="text-[11px] font-bold text-slate-400">強い衝突位相（冲・刑・害・破）は少なめ</span>';
+
+        const gapBadge = report.fillsGap
+          ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 text-[11px] font-extrabold">組織の不足ピースを補える資質</span>'
+          : report.overlapsExcess
+            ? '<span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/50 text-amber-200 text-[11px] font-extrabold">組織に多い資質と同質（役割分担が鍵）</span>'
+            : '<span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 text-[11px] font-bold">組織バランスに馴染みやすい資質</span>';
+
+        html += `<div class="rounded-2xl border border-fuchsia-800/50 bg-slate-950/75 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-fuchsia-900/40">
+            <div class="text-xs font-black text-fuchsia-200">2. 会社とのエネルギーの噛み合い方（${escapeHtmlText(applicantName)}）</div>
+            <span class="px-2 py-0.5 rounded bg-fuchsia-950/60 border border-fuchsia-700/40 text-[11px] font-bold text-fuchsia-200">日柱 ${applicantChart.day.ganzi}</span>
+          </div>
+          <div class="flex items-baseline gap-3">
+            <div class="text-3xl font-black text-white">${report.fitScore}<span class="text-xs font-bold text-slate-400 ml-0.5">点</span></div>
+            <div class="px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-600/50 text-xs font-extrabold text-indigo-200">${report.fitRank}</div>
+          </div>
+          <p class="text-xs font-bold text-slate-200 leading-relaxed">${report.flow}</p>
+          <div>${gapBadge}</div>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold text-emerald-300">噛み合う点</div>
+            <div class="flex flex-wrap gap-1.5">${synHtml}</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold text-rose-300">摩擦が起きやすい点</div>
+            <div class="flex flex-wrap gap-1.5">${friHtml}</div>
+          </div>
+        </div>`;
+
+        html += `<div class="rounded-2xl border border-amber-800/50 bg-slate-950/75 p-4 space-y-2.5">
+          <div class="text-xs font-black text-amber-200 pb-2 border-b border-amber-900/40">3. 面接で聞くべき3つの質問</div>
+          ${report.questions.map((item, idx) => `
+            <div class="p-3 rounded-xl bg-black/45 border border-amber-900/40 space-y-1.5">
+              <div class="text-xs font-black text-amber-100 leading-relaxed">Q${idx + 1}. ${item.q}</div>
+              <div class="text-[11px] font-bold text-slate-300"><span class="text-amber-300">根拠:</span> ${escapeHtmlText(item.why)}</div>
+              <div class="text-[11px] font-bold text-cyan-200"><span class="text-cyan-400">聞きどころ:</span> ${item.look}</div>
+            </div>
+          `).join('')}
+          <p class="text-[10px] font-bold text-slate-500">※ 命式を評価に使わず、質問の観点として使ってください。</p>
+        </div>`;
+
+        const tr = report.torisetsu;
+        html += `<div class="rounded-2xl border border-cyan-800/50 bg-slate-950/75 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cyan-900/40">
+            <div class="text-xs font-black text-cyan-200">4. 入社後に活かすための接し方（トリセツ）</div>
+            <span class="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-700/40 text-[11px] font-bold text-cyan-200">${tr.centerStar}・${tr.typeLabel}</span>
+          </div>
+          <p class="text-[11px] font-bold text-sky-200">${tr.yinYang}</p>
+          <div class="space-y-1.5 text-xs font-bold">
+            <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800"><span class="text-emerald-300">マネジメント:</span> <span class="text-slate-200">${tr.manage}</span></div>
+            <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800"><span class="text-amber-300">褒め方:</span> <span class="text-slate-200">${tr.praise}</span></div>
+            <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800"><span class="text-rose-300">NG対応:</span> <span class="text-slate-200">${tr.ng}</span></div>
+            <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800"><span class="text-sky-300">1on1のコツ:</span> <span class="text-slate-200">${tr.oneOnOne}</span></div>
+            <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800"><span class="text-violet-300">最初の30日:</span> <span class="text-slate-200">${tr.first30}</span></div>
+            ${tr.subNote ? `<div class="p-2.5 rounded-xl bg-indigo-950/35 border border-indigo-800/40 text-[11px] text-indigo-200">補足: ${tr.subNote}</div>` : ''}
+          </div>
+        </div>`;
+
+        if (report.placement.list.length) {
+          const boss = report.placement.recommendedBoss;
+          const mentor = report.placement.recommendedMentor;
+          html += `<div class="rounded-2xl border border-indigo-800/50 bg-slate-950/75 p-4 space-y-2.5">
+            <div class="text-xs font-black text-indigo-200 pb-2 border-b border-indigo-900/40">5. 配属・教育担当（既存メンバーとの相性）</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${boss ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-600/50 text-[11px] font-extrabold text-emerald-200">推奨上司: ${escapeHtmlText(boss.name)}（${boss.score}点）</span>` : ''}
+              ${mentor ? `<span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-600/50 text-[11px] font-extrabold text-sky-200">推奨教育担当: ${escapeHtmlText(mentor.name)}（${mentor.score}点）</span>` : ''}
+            </div>
+            <div class="space-y-2">
+              ${report.placement.list.map((p) => `
+                <div class="p-2.5 rounded-xl bg-black/45 border border-slate-800 space-y-1 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-extrabold text-slate-100">${escapeHtmlText(p.name)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold text-slate-300">${HR_ROLE_LABEL[p.role] || 'メンバー'}</span>
+                      <span class="text-[11px] font-bold text-cyan-300">${p.dayRel}</span>
+                    </div>
+                    <span class="font-black text-amber-200">${p.score}点</span>
+                  </div>
+                  <div class="text-[11px] font-bold text-emerald-200">${p.tip}</div>
+                  ${p.good ? `<div class="text-[10px] font-bold text-slate-400">＋ ${escapeHtmlText(p.good)}</div>` : ''}
+                  ${p.caution ? `<div class="text-[10px] font-bold text-rose-300/80">△ ${escapeHtmlText(p.caution)}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+        }
+      }
+
+      window.__hrLastReportText = hrBuildPlainReportText(companyName, companyChart, org, applicantName, applicantChart, report);
+      html += `<button type="button" onclick="hrCopyLastReport(this)"
+        class="w-full h-10 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-extrabold transition active:scale-[0.98]">
+        レポートをコピー
+      </button>`;
+
+      outEl.innerHTML = html;
+      outEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openFortuneHrScreen() {
+      const hub = document.getElementById('fortune-hub');
+      const panel = document.getElementById('fortune-panel-root');
+      const quick = document.getElementById('fortune-quick-screen');
+      const screen = document.getElementById('fortune-hr-screen');
+      if (hub) hub.classList.add('hidden');
+      if (panel) panel.classList.add('hidden');
+      if (quick) quick.classList.add('hidden');
+      if (screen) screen.classList.remove('hidden');
+      hrLoadForm();
+      hrRenderMembers();
+      hrPopulateProfileSelects();
+      const mode = document.getElementById('fortune-mode');
+      if (mode) mode.scrollTop = 0;
+    }
+
+    function closeFortuneHrScreen() {
+      const hub = document.getElementById('fortune-hub');
+      const panel = document.getElementById('fortune-panel-root');
+      const screen = document.getElementById('fortune-hr-screen');
+      if (screen) screen.classList.add('hidden');
+      if (hub) hub.classList.remove('hidden');
+      if (panel) panel.classList.remove('hidden');
+      const mode = document.getElementById('fortune-mode');
+      if (mode) mode.scrollTop = 0;
+    }
+
+    window.openFortuneHrScreen = openFortuneHrScreen;
+    window.closeFortuneHrScreen = closeFortuneHrScreen;
+    window.hrSaveForm = hrSaveForm;
+    window.hrAddMember = hrAddMember;
+    window.hrRemoveMember = hrRemoveMember;
+    window.hrFillFromProfile = hrFillFromProfile;
+    window.runFortuneHrDiagnosis = runFortuneHrDiagnosis;
+    window.hrCopyLastReport = hrCopyLastReport;
+
     async function openFortuneFeature(key) {
       if (!FORTUNE_FEATURE_KEYS.includes(key)) return;
       const profile = typeof getProfileBirth === 'function' ? getProfileBirth() : null;
@@ -45211,6 +46164,7 @@
     const GANTT_FOLDER = '__SYSTEM__';
     const GANTT_FILE = 'gantt';
     const GANTT_CACHE_KEY = 'gantt_tasks_v1';
+    const GANTT_TOMBSTONE_KEY = 'gantt_tombstones_v1';
     const GANTT_UPDATED_AT_KEY = 'gantt_updated_at';
     const GANTT_DIRTY_KEY = 'gantt_dirty';
     const GANTT_VIEW_DAYS = 21;
@@ -45283,6 +46237,7 @@
       if (!ganttParseDate(end)) end = start;
       if (end < start) { const t = start; start = end; end = t; }
       const color = String(raw.color || GANTT_COLORS[(i || 0) % GANTT_COLORS.length]);
+      const updatedAtMs = new Date(raw.updatedAt || 0).getTime();
       return {
         id: String(raw.id || ganttNewId()),
         title: title || '無題',
@@ -45290,7 +46245,8 @@
         end,
         color,
         done: !!raw.done,
-        googleEventId: raw.googleEventId ? String(raw.googleEventId) : ''
+        googleEventId: raw.googleEventId ? String(raw.googleEventId) : '',
+        updatedAt: Number.isFinite(updatedAtMs) && updatedAtMs > 0 ? new Date(updatedAtMs).toISOString() : ''
       };
     }
     function normalizeGanttTasks(list) {
@@ -45308,7 +46264,7 @@
       try { localStorage.setItem(GANTT_DIRTY_KEY, '1'); } catch (e) { }
     }
     function ganttShouldProtectLocal() {
-      if (ganttDirty) return true;
+      if (ganttBarDrag && ganttBarDrag.started) return true;
       if (ganttLocalEditGen > 0 && (Date.now() - ganttLastLocalEditAt) < GANTT_EDIT_GRACE_MS) return true;
       return false;
     }
@@ -45316,6 +46272,10 @@
       ganttDirty = false;
       try { localStorage.removeItem(GANTT_DIRTY_KEY); } catch (e) { }
     }
+    const GANTT_SYNC_POLL_MS = 15000;
+    let ganttTombstones = [];
+    let ganttPollTimer = null;
+    let ganttPollChecking = false;
     function loadGanttCache() {
       try {
         const raw = JSON.parse(localStorage.getItem(GANTT_CACHE_KEY) || '[]');
@@ -45324,23 +46284,174 @@
         return [];
       }
     }
+    function ganttTaskContentKey(task) {
+      return [
+        task.title,
+        task.start,
+        task.end,
+        task.color,
+        task.done ? 1 : 0,
+        task.googleEventId || ''
+      ].join('\u001f');
+    }
+    function ganttTaskStamp(task, fallback) {
+      const ts = new Date(task && task.updatedAt || 0).getTime();
+      if (Number.isFinite(ts) && ts > 0) return ts;
+      return fallback || 0;
+    }
+    function pruneGanttTombstones(list) {
+      const cutoff = Date.now() - 90 * 86400000;
+      const byId = new Map();
+      (Array.isArray(list) ? list : []).forEach((item) => {
+        const id = String(item && item.id || '');
+        const ts = new Date(item && item.updatedAt || 0).getTime();
+        if (!id || !Number.isFinite(ts) || ts < cutoff) return;
+        const prev = byId.get(id);
+        if (!prev || ts >= prev.ts) byId.set(id, { id, updatedAt: new Date(ts).toISOString(), ts });
+      });
+      return [...byId.values()]
+        .sort((a, b) => b.ts - a.ts)
+        .slice(0, 300)
+        .map((item) => ({ id: item.id, updatedAt: item.updatedAt }));
+    }
+    function loadGanttTombstones() {
+      try {
+        return pruneGanttTombstones(JSON.parse(localStorage.getItem(GANTT_TOMBSTONE_KEY) || '[]'));
+      } catch (e) {
+        return [];
+      }
+    }
+    function persistGanttTombstones() {
+      ganttTombstones = pruneGanttTombstones(ganttTombstones);
+      try { localStorage.setItem(GANTT_TOMBSTONE_KEY, JSON.stringify(ganttTombstones)); } catch (e) { }
+    }
+    ganttTombstones = loadGanttTombstones();
     function saveGanttCache(tasks, opts) {
       opts = opts || {};
-      const next = normalizeGanttTasks(tasks);
-      ganttTasks = next;
+      const prev = loadGanttCache();
+      let next = normalizeGanttTasks(tasks);
       try {
-        localStorage.setItem(GANTT_CACHE_KEY, JSON.stringify(next));
         if (opts.touch !== false) {
-          localStorage.setItem(GANTT_UPDATED_AT_KEY, new Date().toISOString());
+          const prevMap = new Map(prev.map((task) => [task.id, task]));
+          const nowIso = new Date().toISOString();
+          next = normalizeGanttTasks(next.map((task) => {
+            const old = prevMap.get(task.id);
+            if (old && ganttTaskContentKey(old) === ganttTaskContentKey(task)) {
+              return { ...task, updatedAt: old.updatedAt || nowIso };
+            }
+            return { ...task, updatedAt: nowIso };
+          }));
+          const nextIds = new Set(next.map((task) => task.id));
+          prev.forEach((task) => {
+            if (!nextIds.has(task.id)) ganttTombstones.push({ id: task.id, updatedAt: nowIso });
+          });
+          persistGanttTombstones();
+          localStorage.setItem(GANTT_UPDATED_AT_KEY, nowIso);
           ganttNoteLocalEdit();
-          if (opts.queueCloud !== false) queueGanttCloudSync();
         }
+        ganttTasks = next;
+        localStorage.setItem(GANTT_CACHE_KEY, JSON.stringify(next));
+        if (opts.touch !== false && opts.queueCloud !== false) queueGanttCloudSync();
       } catch (e) { }
       return next;
     }
     function ganttLocalUpdatedAtMs() {
       const t = new Date(localStorage.getItem(GANTT_UPDATED_AT_KEY) || 0).getTime();
       return Number.isFinite(t) ? t : 0;
+    }
+    function ganttStateSignature(tasks, tombstones) {
+      const body = normalizeGanttTasks(tasks).map((task) => [
+        task.id, task.title, task.start, task.end, task.color, task.done ? 1 : 0, task.googleEventId || '', task.updatedAt || ''
+      ].join('\u001f')).join('\n');
+      const deleted = pruneGanttTombstones(tombstones).map((item) => item.id + '@' + item.updatedAt).join('\n');
+      return body + '\n--\n' + deleted;
+    }
+    function ganttSideIsV2(side) {
+      if (!side) return false;
+      if ((side.v || 1) >= 2) return true;
+      if ((side.tombstones || []).length) return true;
+      return (side.tasks || []).some((task) => task && task.updatedAt);
+    }
+    function currentGanttSide() {
+      return {
+        v: ganttSideIsV2({ tasks: ganttTasks, tombstones: ganttTombstones, v: 1 }) ? 2 : 1,
+        tasks: ganttTasks,
+        tombstones: ganttTombstones,
+        updatedAt: ganttLocalUpdatedAtMs()
+      };
+    }
+    function stampGanttTasks(tasks, fallback) {
+      const iso = new Date(fallback || Date.now()).toISOString();
+      return normalizeGanttTasks((tasks || []).map((task) => ({
+        ...task,
+        updatedAt: task.updatedAt || iso
+      })));
+    }
+    function mergeGanttSides(local, cloud) {
+      const localV2 = ganttSideIsV2(local);
+      const cloudV2 = ganttSideIsV2(cloud);
+      if (cloud && !localV2 && !cloudV2 && local.updatedAt > 0) {
+        const localWins = local.updatedAt > cloud.updatedAt;
+        const newer = localWins ? local : cloud;
+        const older = localWins ? cloud : local;
+        const newerIds = new Set((newer.tasks || []).map((task) => task.id));
+        const tombstones = (older.tasks || [])
+          .filter((task) => task && !newerIds.has(task.id))
+          .map((task) => ({ id: task.id, updatedAt: new Date(newer.updatedAt).toISOString() }));
+        return {
+          v: 2,
+          tasks: stampGanttTasks(newer.tasks, newer.updatedAt),
+          tombstones: pruneGanttTombstones(tombstones),
+          updatedAt: newer.updatedAt,
+          updatedAtIso: new Date(newer.updatedAt).toISOString()
+        };
+      }
+      const taskMap = new Map();
+      const tombMap = new Map();
+      const takeTasks = (tasks, fallback) => {
+        (tasks || []).forEach((raw) => {
+          const task = normalizeGanttTask(raw);
+          if (!task) return;
+          const ts = ganttTaskStamp(task, fallback) || Date.now();
+          task.updatedAt = new Date(ts).toISOString();
+          const prev = taskMap.get(task.id);
+          if (!prev || ts >= prev.ts) taskMap.set(task.id, { task, ts });
+        });
+      };
+      const takeTombs = (list, fallback) => {
+        (list || []).forEach((item) => {
+          const id = String(item && item.id || '');
+          if (!id) return;
+          const ts = ganttTaskStamp(item, fallback);
+          if (!ts) return;
+          const prev = tombMap.get(id);
+          if (prev == null || ts >= prev) tombMap.set(id, ts);
+        });
+      };
+      takeTasks(local.tasks, local.updatedAt);
+      if (cloud) takeTasks(cloud.tasks, cloud.updatedAt);
+      takeTombs(local.tombstones, local.updatedAt);
+      if (cloud) takeTombs(cloud.tombstones, cloud.updatedAt);
+      tombMap.forEach((ts, id) => {
+        const cur = taskMap.get(id);
+        if (cur && ts >= cur.ts) taskMap.delete(id);
+      });
+      const updatedAt = Math.max(
+        local.updatedAt || 0,
+        cloud && cloud.updatedAt || 0,
+        ...[...taskMap.values()].map((item) => item.ts),
+        ...tombMap.values()
+      ) || Date.now();
+      return {
+        v: 2,
+        tasks: normalizeGanttTasks([...taskMap.values()].map((item) => item.task)),
+        tombstones: pruneGanttTombstones([...tombMap.entries()].map(([id, ts]) => ({
+          id,
+          updatedAt: new Date(ts).toISOString()
+        }))),
+        updatedAt,
+        updatedAtIso: new Date(updatedAt).toISOString()
+      };
     }
     let ganttStoreReady = false;
     async function ensureGanttStore() {
@@ -45355,9 +46466,12 @@
         const tasks = normalizeGanttTasks(payload && payload.tasks);
         const updatedAt = new Date(payload && payload.updatedAt).getTime();
         if (!Number.isFinite(updatedAt)) return null;
+        const tombstones = pruneGanttTombstones(payload && payload.tombstones);
         return {
+          v: payload.v || (tombstones.length || tasks.some((task) => task.updatedAt) ? 2 : 1),
           cloudId: row.id != null ? String(row.id) : '',
           tasks,
+          tombstones,
           updatedAt,
           updatedAtIso: new Date(updatedAt).toISOString()
         };
@@ -45377,45 +46491,65 @@
       list[0].extraIds = list.slice(1).map((x) => x.cloudId).filter(Boolean);
       return list[0];
     }
-    function applyGanttFromCloud(tasks, updatedAtIso) {
-      if (ganttShouldProtectLocal()) return false;
-      ganttTasks = normalizeGanttTasks(tasks);
+    function ganttTabIsActive() {
+      const el = document.getElementById('gantt-mode');
+      return !!(el && el.classList.contains('active'));
+    }
+    function applyGanttMerged(merged) {
+      if (ganttBarDrag && ganttBarDrag.started) return false;
+      ganttTasks = normalizeGanttTasks(merged.tasks);
+      ganttTombstones = pruneGanttTombstones(merged.tombstones);
       try {
         localStorage.setItem(GANTT_CACHE_KEY, JSON.stringify(ganttTasks));
-        if (updatedAtIso) localStorage.setItem(GANTT_UPDATED_AT_KEY, updatedAtIso);
+        localStorage.setItem(GANTT_TOMBSTONE_KEY, JSON.stringify(ganttTombstones));
+        if (merged.updatedAtIso) localStorage.setItem(GANTT_UPDATED_AT_KEY, merged.updatedAtIso);
       } catch (e) { }
-      ganttClearDirty();
       return true;
     }
     async function publishGanttLibrary(prefetched) {
-      await ensureGanttStore();
+      if (ganttBarDrag && ganttBarDrag.started) {
+        queueGanttCloudSync();
+        return false;
+      }
       if (!ganttTasks.length) ganttTasks = loadGanttCache();
-      let localUpdatedAt = ganttLocalUpdatedAtMs();
-      if (!localUpdatedAt) {
-        const nowIso = new Date().toISOString();
-        localStorage.setItem(GANTT_UPDATED_AT_KEY, nowIso);
-        localUpdatedAt = new Date(nowIso).getTime();
-      }
       const existing = prefetched === undefined ? await fetchCloudGanttSnapshot() : prefetched;
-      if (existing && existing.updatedAt > localUpdatedAt && !ganttShouldProtectLocal()) {
-        if (applyGanttFromCloud(existing.tasks, existing.updatedAtIso)) renderGanttAll();
-        return;
+      const beforeSig = ganttStateSignature(ganttTasks, ganttTombstones);
+      const merged = mergeGanttSides(currentGanttSide(), existing);
+      const mergedSig = ganttStateSignature(merged.tasks, merged.tombstones);
+      const cloudSig = existing ? ganttStateSignature(existing.tasks, existing.tombstones) : '';
+      const changedLocal = beforeSig !== mergedSig;
+      if (changedLocal) applyGanttMerged(merged);
+      const nothingToStore = !merged.tasks.length && !merged.tombstones.length;
+      if ((existing && cloudSig === mergedSig) || (!existing && nothingToStore)) {
+        ganttClearDirty();
+        if (changedLocal && ganttTabIsActive()) {
+          setGanttSyncStatus('他端末の予定を反映しました', 'text-emerald-500/80');
+        }
+        return changedLocal;
       }
-      const updatedAt = new Date(Math.max(localUpdatedAt, Date.now())).toISOString();
-      localStorage.setItem(GANTT_UPDATED_AT_KEY, updatedAt);
-      const payload = JSON.stringify({ v: 1, updatedAt, tasks: ganttTasks });
+      await ensureGanttStore();
       try {
+        localStorage.setItem(GANTT_UPDATED_AT_KEY, merged.updatedAtIso);
         await upsertSystemSnapshotRecord({
           cloudId: existing && existing.cloudId,
           extraIds: existing && existing.extraIds,
           folder: GANTT_FOLDER,
           file: GANTT_FILE,
-          content: payload
+          content: JSON.stringify({
+            v: 2,
+            updatedAt: merged.updatedAtIso,
+            tasks: merged.tasks,
+            tombstones: merged.tombstones
+          })
         });
       } catch (_) {
         throw new Error('gantt_sync');
       }
       ganttClearDirty();
+      if (ganttTabIsActive()) {
+        setGanttSyncStatus(changedLocal ? '他端末の予定を反映しました' : '端末間で同期済み', 'text-emerald-500/80');
+      }
+      return changedLocal;
     }
     function queueGanttCloudSync() {
       if (ganttCloudTimer) clearTimeout(ganttCloudTimer);
@@ -45436,22 +46570,29 @@
         if (!ganttTasks.length) ganttTasks = loadGanttCache();
         const startGen = ganttLocalEditGen;
         let cloud = null;
-        try { cloud = await fetchCloudGanttSnapshot(); } catch (_) { cloud = null; }
+        let fetched = false;
+        try {
+          cloud = await fetchCloudGanttSnapshot();
+          fetched = true;
+        } catch (_) {
+          fetched = false;
+        }
         const editedDuringFetch = ganttLocalEditGen !== startGen;
-        if (ganttShouldProtectLocal() || editedDuringFetch) {
+        if (!fetched) {
+          if (ganttDirty || editedDuringFetch) {
+            try { await publishGanttLibrary(); } catch (_) { }
+          }
+          return ganttTasks;
+        }
+        if ((ganttBarDrag && ganttBarDrag.started) || (editedDuringFetch && ganttShouldProtectLocal())) {
           if (ganttDirty || editedDuringFetch) {
             try { await publishGanttLibrary(cloud); } catch (_) { }
           }
           return ganttTasks;
         }
-        const localUpdatedAt = ganttLocalUpdatedAtMs();
-        if (cloud && cloud.updatedAt > localUpdatedAt) {
-          if (applyGanttFromCloud(cloud.tasks, cloud.updatedAtIso) && wantRender) renderGanttAll();
-        } else if (ganttDirty || (!cloud && ganttTasks.length)) {
-          await publishGanttLibrary(cloud);
-        } else if (!cloud) {
-          ensureGanttStore().catch(() => { });
-        }
+        const before = ganttStateSignature(ganttTasks, ganttTombstones);
+        await publishGanttLibrary(cloud);
+        if (wantRender && ganttStateSignature(ganttTasks, ganttTombstones) !== before) renderGanttAll();
         return ganttTasks;
       })();
       try {
@@ -45465,6 +46606,34 @@
         ganttSyncing = false;
       }
     }
+    function startGanttLibraryPoll() {
+      if (ganttPollTimer) return;
+      ganttPollTimer = setInterval(async () => {
+        if (document.visibilityState !== 'visible') return;
+        if (ganttPollChecking || ganttSyncing) return;
+        const onGantt = ganttTabIsActive();
+        if (!onGantt && !ganttDirty) return;
+        if ((ganttBarDrag && ganttBarDrag.started) || !onGantt) {
+          if (ganttDirty) queueGanttCloudSync();
+          return;
+        }
+        ganttPollChecking = true;
+        try {
+          const changed = typeof checkPollStampChanged === 'function'
+            ? await checkPollStampChanged('gantt')
+            : true;
+          if (changed) await syncGanttLibrary({ render: true });
+        } catch (_) {
+        } finally {
+          ganttPollChecking = false;
+        }
+      }, GANTT_SYNC_POLL_MS);
+    }
+    function stopGanttLibraryPoll() {
+      if (!ganttPollTimer) return;
+      clearInterval(ganttPollTimer);
+      ganttPollTimer = null;
+    }
     function setGanttSyncStatus(text, cls) {
       const el = document.getElementById('gantt-sync-status');
       if (!el) return;
@@ -45474,6 +46643,7 @@
     function initGanttMode(opts) {
       opts = opts || {};
       ganttTasks = loadGanttCache();
+      ganttTombstones = loadGanttTombstones();
       if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
       const startEl = document.getElementById('gantt-new-start');
       const endEl = document.getElementById('gantt-new-end');

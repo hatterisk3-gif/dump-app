@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v527';
+    window.__DUMP_BUILD__ = 'v528';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1276,6 +1276,12 @@
       border-color: #d97706 !important;
     }
 
+    html[data-theme-tone="light"] .fortune-hr-open {
+      background: linear-gradient(135deg, #ecfdf5, var(--t-surface-2)) !important;
+      color: #065f46 !important;
+      border-color: #059669 !important;
+    }
+
     html.theme-soft .fortune-hub-unified {
       background: linear-gradient(145deg, #7c4a16, #2a2118) !important;
       color: #fff6e4 !important;
@@ -1304,6 +1310,12 @@
       background: linear-gradient(135deg, #7c4a16, #3f5c4e) !important;
       color: #fff6e4 !important;
       border-color: #e8b86d !important;
+    }
+
+    html.theme-soft .fortune-hr-open {
+      background: linear-gradient(135deg, #3f5c4e, #2a2118) !important;
+      color: #e7f6ee !important;
+      border-color: #8fbfa8 !important;
     }
 
     /* ===== 設定画面 テーマ選択カード ===== */
@@ -4812,6 +4824,13 @@
       border-color: rgba(251, 191, 36, 0.45);
       background: linear-gradient(135deg, rgba(120, 53, 15, 0.55), rgba(8, 47, 73, 0.62));
       color: #fde68a;
+    }
+
+    .fortune-hr-open {
+      grid-column: 1 / -1;
+      border-color: rgba(52, 211, 153, 0.45);
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.6), rgba(30, 27, 75, 0.62));
+      color: #a7f3d0;
     }
 
     .fortune-quick-screen {
@@ -9463,7 +9482,7 @@
           class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">‹</button>
         <div class="flex-1 min-w-0">
           <div id="gantt-range-label" class="text-xs font-extrabold text-cyan-300 tracking-wide truncate"></div>
-          <div id="gantt-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]"></div>
+          <div id="gantt-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]">予定はこのアカウントの全端末で同期されます</div>
         </div>
         <button type="button" onclick="shiftGanttView(7)"
           class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">›</button>
@@ -9733,6 +9752,10 @@
                   <span class="fortune-hub-title">クイック検索</span>
                   <span class="fortune-hub-desc">生年月日で陰占・陽占・天中殺</span>
                 </button>
+                <button type="button" class="fortune-hub-btn fortune-hr-open" onclick="openFortuneHrScreen()">
+                  <span class="fortune-hub-title">採用・組織相性</span>
+                  <span class="fortune-hub-desc">会社×個人の噛み合い・面接質問・トリセツ</span>
+                </button>
               </div>
             </div>
           </section>
@@ -9779,6 +9802,104 @@
           </div>
 
           <div id="fortune-quick-result" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <section id="fortune-hr-screen" class="hidden fortune-quick-screen" aria-label="採用・組織相性">
+        <div class="fortune-quick-inner">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="closeFortuneHrScreen()"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition active:scale-[0.97]">
+              ← トップへ
+            </button>
+            <span class="text-xs font-black text-emerald-200">採用・組織相性</span>
+          </div>
+
+          <p class="text-[10px] text-slate-500 font-bold leading-relaxed">命式は相性の“傾向”を見る参考情報です。合否の判断には使わず、面接での対話や配属設計のヒントとして使ってください。時柱は使いません（年・月・日の3柱）。</p>
+
+          <!-- 会社 -->
+          <div class="bg-slate-950/75 border border-emerald-800/40 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center gap-2 pb-2 border-b border-emerald-900/40">
+              <span class="text-base">🏢</span>
+              <span class="text-xs font-black text-emerald-100 tracking-wider">会社</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">会社名</span>
+                <input type="text" id="hr-company-name" maxlength="40" placeholder="例: 株式会社〇〇" onchange="hrSaveForm()"
+                  class="w-full h-9 px-3 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-emerald-400">
+              </label>
+              <label class="block space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">設立日（登記日）</span>
+                <input type="date" id="hr-company-date" onchange="hrSaveForm()"
+                  class="w-full h-9 px-3 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-emerald-400">
+              </label>
+            </div>
+          </div>
+
+          <!-- 既存メンバー -->
+          <div class="bg-slate-950/75 border border-sky-800/40 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-sky-900/40">
+              <div class="flex items-center gap-2">
+                <span class="text-base">👥</span>
+                <span class="text-xs font-black text-sky-100 tracking-wider">既存メンバー</span>
+              </div>
+              <select id="hr-member-profile" onchange="hrFillFromProfile('member')" aria-label="登録済みプロファイルから追加"
+                class="max-w-[180px] h-8 px-2 rounded-lg bg-slate-900 border border-sky-800/60 text-sky-200 text-[11px] font-bold focus:outline-none focus:border-sky-400">
+                <option value="">登録済みプロファイルから選ぶ</option>
+              </select>
+            </div>
+            <div id="hr-member-list" class="space-y-2"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_135px_120px_auto] gap-2 pt-1">
+              <input type="text" id="hr-member-name" maxlength="24" placeholder="名前（例: 佐藤）"
+                class="h-9 px-3 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-sky-400">
+              <input type="date" id="hr-member-date" aria-label="メンバー生年月日"
+                class="h-9 px-2.5 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-sky-400">
+              <select id="hr-member-role" aria-label="役割"
+                class="h-9 px-2 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-sky-400">
+                <option value="boss">上司</option>
+                <option value="mentor">教育担当候補</option>
+                <option value="member" selected>メンバー</option>
+              </select>
+              <button type="button" onclick="hrAddMember()"
+                class="h-9 px-3 rounded-lg bg-sky-700/80 hover:bg-sky-600 text-white text-xs font-extrabold border border-sky-400/40 transition active:scale-[0.97] shrink-0">
+                ＋追加
+              </button>
+            </div>
+          </div>
+
+          <!-- 応募者・対象者 -->
+          <div class="bg-slate-950/75 border border-fuchsia-800/40 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-fuchsia-900/40">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🧑</span>
+                <span class="text-xs font-black text-fuchsia-100 tracking-wider">応募者・対象者</span>
+              </div>
+              <select id="hr-applicant-profile" onchange="hrFillFromProfile('applicant')" aria-label="応募者を登録済みプロファイルから選ぶ"
+                class="max-w-[180px] h-8 px-2 rounded-lg bg-slate-900 border border-fuchsia-800/60 text-fuchsia-200 text-[11px] font-bold focus:outline-none focus:border-fuchsia-400">
+                <option value="">登録済みプロファイルから選ぶ</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">名前</span>
+                <input type="text" id="hr-applicant-name" maxlength="24" placeholder="例: 田中さん（空欄でも組織分析のみ可）" onchange="hrSaveForm()"
+                  class="w-full h-9 px-3 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-fuchsia-400">
+              </label>
+              <label class="block space-y-1">
+                <span class="text-[11px] font-bold text-slate-300">生年月日</span>
+                <input type="date" id="hr-applicant-date" onchange="hrSaveForm()"
+                  class="w-full h-9 px-3 rounded-lg bg-black/60 border border-slate-700 text-slate-100 text-xs font-bold focus:outline-none focus:border-fuchsia-400">
+              </label>
+            </div>
+          </div>
+
+          <button type="button" onclick="runFortuneHrDiagnosis()"
+            class="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 text-white text-sm font-extrabold border border-emerald-400/40 shadow-md transition active:scale-[0.98]">
+            診断する
+          </button>
+
+          <div id="hr-result" class="space-y-3"></div>
         </div>
       </section>
 

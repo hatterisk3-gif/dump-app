@@ -1116,10 +1116,12 @@
       const tasks = [];
       if (typeof syncProfileBirthState === 'function') tasks.push(syncProfileBirthState());
       if (typeof syncGanttLibrary === 'function') {
-        if (!(typeof ganttShouldProtectLocal === 'function' && ganttShouldProtectLocal())) {
+        if (typeof ganttShouldProtectLocal === 'function' && ganttShouldProtectLocal()) {
+          if (typeof ganttDirty !== 'undefined' && ganttDirty && typeof queueGanttCloudSync === 'function') {
+            queueGanttCloudSync();
+          }
+        } else {
           tasks.push(syncGanttLibrary({ render: tab === 'gantt-mode' && !silent }));
-        } else if (typeof ganttDirty !== 'undefined' && ganttDirty && typeof queueGanttCloudSync === 'function') {
-          queueGanttCloudSync();
         }
       }
       if (typeof syncAbstinenceTimerState === 'function') {
@@ -1467,6 +1469,7 @@
           if (typeof resumePendingInboxWrites === 'function') resumePendingInboxWrites({ silent: false });
           startCrossDevicePoll();
           if (typeof startTreeLibraryPoll === 'function') startTreeLibraryPoll();
+          if (typeof startGanttLibraryPoll === 'function') startGanttLibraryPoll();
           if (typeof startFavoritesPoll === 'function') startFavoritesPoll();
           if (typeof syncFavorites === 'function') syncFavorites().catch(() => { });
           if (typeof syncTreeLibrary === 'function') {
@@ -1486,6 +1489,7 @@
           flushPendingWritesOnLeave();
           stopCrossDevicePoll();
           if (typeof stopTreeLibraryPoll === 'function') stopTreeLibraryPoll();
+          if (typeof stopGanttLibraryPoll === 'function') stopGanttLibraryPoll();
           if (typeof stopFavoritesPoll === 'function') stopFavoritesPoll();
           if (typeof publishFavorites === 'function') publishFavorites().catch(() => { });
           if (typeof publishTreeLibrary === 'function') {
@@ -1536,6 +1540,7 @@
       });
       startCrossDevicePoll();
       if (typeof startTreeLibraryPoll === 'function') startTreeLibraryPoll();
+      if (typeof startGanttLibraryPoll === 'function') startGanttLibraryPoll();
       if (typeof startFavoritesPoll === 'function') startFavoritesPoll();
       // お気に入り・ツリー・ガントの先読みは、最初の操作が終わってから
       const preloadSideLibraries = () => {

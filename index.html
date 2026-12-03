@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v525';
+    window.__DUMP_BUILD__ = 'v527';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -363,6 +363,34 @@
       document.documentElement.dataset.themeTone = info.tone;
       var meta = document.getElementById('meta-theme-color');
       if (meta) meta.setAttribute('content', info.meta);
+    })();
+    (function () {
+      var APP_FONT_URLS = {
+        'gothic': 'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap',
+        'maru': 'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap',
+        'ud': 'https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap',
+        'mincho': 'https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;700;800&display=swap',
+        'mono': 'https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;500;700&display=swap'
+      };
+      var ALLOWED_FONTS = { 'system': 1, 'gothic': 1, 'maru': 1, 'ud': 1, 'mincho': 1, 'mono': 1 };
+      var fontId = 'system';
+      try {
+        var savedFont = localStorage.getItem('setting_app_font');
+        if (savedFont && Object.prototype.hasOwnProperty.call(ALLOWED_FONTS, savedFont)) {
+          fontId = savedFont;
+        }
+      } catch (e) { }
+      document.documentElement.dataset.appFont = fontId;
+      var cssUrl = APP_FONT_URLS[fontId];
+      if (cssUrl && document.head && !document.head.querySelector('link[data-dump-app-font-css="' + fontId + '"]')) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = cssUrl;
+        link.media = 'print';
+        link.setAttribute('data-dump-app-font-css', fontId);
+        link.onload = function () { this.media = 'all'; };
+        document.head.appendChild(link);
+      }
     })();
   </script>
   <!-- Tailwind は defer（同期だと CDN 不通時に body まで到達せず起動不能） -->
@@ -1354,6 +1382,77 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
+    }
+
+    /* ===== アプリ内フォント（全6種・CSSトークン） ===== */
+    :root {
+      --app-font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+      --app-mono-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html[data-app-font="system"] {
+      --app-font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+    }
+
+    html[data-app-font="gothic"] {
+      --app-font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    }
+
+    html[data-app-font="maru"] {
+      --app-font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
+    }
+
+    html[data-app-font="ud"] {
+      --app-font-family: "BIZ UDPGothic", "Hiragino Sans", "Meiryo", sans-serif;
+    }
+
+    html[data-app-font="mincho"] {
+      --app-font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
+    }
+
+    html[data-app-font="mono"] {
+      --app-font-family: "M PLUS 1 Code", "BIZ UDGothic", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-app-font],
+    html[data-app-font] body {
+      font-family: var(--app-font-family) !important;
+    }
+
+    html[data-app-font] button,
+    html[data-app-font] input,
+    html[data-app-font] select,
+    html[data-app-font] textarea {
+      font-family: var(--app-font-family);
+    }
+
+    html[data-app-font] .dump-memo-font,
+    html[data-app-font] textarea:not(.font-mono) {
+      font-family: var(--app-font-family) !important;
+    }
+
+    html[data-app-font] .font-mono {
+      font-family: var(--app-mono-family) !important;
+    }
+
+    html[data-app-font]:not([data-app-font="system"]) .fortune-home,
+    html[data-app-font]:not([data-app-font="system"]) .abstinence-home {
+      font-family: var(--app-font-family);
+    }
+
+    .font-choice-sample {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--t-accent-strong);
+      letter-spacing: 0.01em;
+    }
+
+    #app-font-preview-box {
+      border: 1px solid var(--t-border);
+      background: var(--t-input-bg);
+      border-radius: 0.85rem;
+      padding: 0.7rem 0.85rem;
     }
 
     /* スマホフォーカス時のズームを完全に防止し、文字をクッキリさせる */
@@ -6872,7 +6971,7 @@
     .tree-memo-card-body {
       font-size: 0.78rem;
       line-height: 1.35;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--app-font-family);
       white-space: pre-wrap;
       word-break: break-word;
       display: -webkit-box;
@@ -8348,6 +8447,9 @@
         try {
           var fontLink = document.getElementById('dump-google-fonts-link');
           if (fontLink && fontLink.media !== 'all') fontLink.media = 'all';
+          document.querySelectorAll('link[data-dump-app-font-css]').forEach(function (el) {
+            if (el.media !== 'all') el.media = 'all';
+          });
         } catch (_) { }
         var q = afterSplashQueue.splice(0, afterSplashQueue.length);
         q.forEach(function (item, idx) {
@@ -8976,7 +9078,7 @@
             <div id="capture-compose" class="shrink-0">
               <div id="dump-compose-shell">
                 <textarea id="input-content" rows="6"
-                  class="w-full p-2.5 sm:p-3 text-cyan-50 focus:outline-none placeholder-cyan-700 font-mono text-base sm:text-lg block leading-relaxed resize-y min-h-[140px] sm:min-h-[220px] max-h-[38vh] sm:max-h-[50vh] select-text"
+                  class="w-full p-2.5 sm:p-3 text-cyan-50 focus:outline-none placeholder-cyan-700 dump-memo-font text-base sm:text-lg block leading-relaxed resize-y min-h-[140px] sm:min-h-[220px] max-h-[38vh] sm:max-h-[50vh] select-text"
                   placeholder="文字を書きながら、写真も同じ欄に足せます...&#13;&#10;- Tabでインデント / Shift+Tabで戻す&#13;&#10;- 写真は貼付け・ドロップ・📷&#13;&#10;&#13;&#10;（空行で分割されます）"
                   autocomplete="off" spellcheck="true"></textarea>
                 <div id="dump-compose-images" aria-label="添付写真"></div>
@@ -9075,7 +9177,7 @@
       <div id="organize-source-buttons" class="hidden"></div>
       <div id="organize-container">
         <textarea id="current-content"
-          class="w-full bg-black/40 text-cyan-100 p-4 rounded-xl mb-5 min-h-[140px] max-h-[280px] overflow-y-auto font-mono text-base leading-relaxed border-2 border-cyan-900/50 shadow-inner focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 resize-y"
+          class="w-full bg-black/40 text-cyan-100 p-4 rounded-xl mb-5 min-h-[140px] max-h-[280px] overflow-y-auto dump-memo-font text-base leading-relaxed border-2 border-cyan-900/50 shadow-inner focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 resize-y"
           placeholder="データ内容を編集できます..."></textarea>
         <input type="hidden" id="current-id">
         <input type="hidden" id="current-original-content">
@@ -9159,7 +9261,7 @@
         <div id="review-add-section">
           <label class="block text-base font-extrabold text-cyan-300 mb-2 drop-shadow-sm">➕ このファイルに直に情報を追加</label>
           <textarea id="review-add-content" rows="8"
-            class="w-full p-4 sm:p-5 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl font-mono text-base sm:text-lg leading-relaxed focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 resize-y min-h-[200px] max-h-[45vh]"
+            class="w-full p-4 sm:p-5 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl dump-memo-font text-base sm:text-lg leading-relaxed focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 resize-y min-h-[200px] max-h-[45vh]"
             placeholder="追加内容を入力...&#10;&#10;（空行で複数件に分割されます）"></textarea>
           <button onclick="submitReviewAdd()"
             class="w-full mt-3 bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white font-extrabold h-14 rounded-xl text-base transition shadow-[0_0_15px_rgba(34,211,238,0.2)] border border-cyan-500/30">このファイルへ直接追加保存</button>
@@ -9193,7 +9295,7 @@
       </div>
       <div id="review-detail-view" class="flex-1 w-full max-w-3xl mx-auto min-h-0 flex flex-col">
         <textarea id="review-edit-textarea"
-          class="flex-1 w-full min-h-[180px] p-5 bg-black/50 border-2 border-cyan-500/70 text-cyan-50 rounded-xl focus:outline-none focus:border-cyan-400 font-mono text-base sm:text-lg leading-relaxed resize-y shadow-[inset_0_0_10px_rgba(34,211,238,0.15)]"
+          class="flex-1 w-full min-h-[180px] p-5 bg-black/50 border-2 border-cyan-500/70 text-cyan-50 rounded-xl focus:outline-none focus:border-cyan-400 dump-memo-font text-base sm:text-lg leading-relaxed resize-y shadow-[inset_0_0_10px_rgba(34,211,238,0.15)]"
           placeholder="内容を編集…"></textarea>
         <div id="review-detail-actions" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pb-1 shrink-0">
           <button type="button" id="review-detail-fav-btn" onclick="toggleFavoriteFromReviewDetail(this)"
@@ -9329,7 +9431,7 @@
             class="w-10 h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none">×</button>
         </div>
         <textarea id="check-blocks-editor" rows="12" placeholder="内容を入力..."
-          class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 font-mono text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
+          class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 dump-memo-font text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
         <div id="check-blocks-compose-images" aria-label="添付写真"></div>
         <div id="check-blocks-compose-toolbar">
           <button type="button" class="dump-compose-image-add" onclick="pickCheckBlockImages()"
@@ -10452,7 +10554,8 @@
 
     <div id="settings-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50 pb-28">
-      <h2 class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
+      <h2 class="mb-1 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
+      <p id="app-prefs-sync-status" class="text-[10px] font-bold text-cyan-600/80 mb-4">テーマや入力設定は、このアカウントの全端末で同期されます</p>
 
       <div id="settings-panel-memo" class="settings-acc-list space-y-3" data-settings-category="memo">
         <div id="settings-account-card" data-settings-skip-acc="1"
@@ -10679,6 +10782,77 @@
               <span class="theme-choice-title">ミストセージ</span>
               <span class="theme-choice-sub">白磁セージ・深緑</span>
             </button>
+          </div>
+        </div>
+
+        <!-- アプリ内フォント設定 -->
+        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between mb-3 gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">アプリ内フォント</h3>
+              <span id="app-font-status" class="text-[11px] text-slate-400 font-bold">システム標準</span>
+              <span id="app-font-sync-status" class="block text-[10px] text-cyan-600/80 font-bold mt-0.5">全端末同期対応</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-3" role="group" aria-label="アプリ内フォントの選択">
+            <button type="button" id="font-btn-system" class="theme-choice-btn" onclick="setAppFont('system')"
+              aria-pressed="true">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: ui-sans-serif, system-ui, sans-serif;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">システム標準</span>
+              <span class="theme-choice-sub">OS標準・高速</span>
+            </button>
+            <button type="button" id="font-btn-gothic" class="theme-choice-btn" onclick="setAppFont('gothic')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">角ゴシック</span>
+              <span class="theme-choice-sub">Zen角ゴシック</span>
+            </button>
+            <button type="button" id="font-btn-maru" class="theme-choice-btn" onclick="setAppFont('maru')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">丸ゴシック</span>
+              <span class="theme-choice-sub">Zen丸ゴシック</span>
+            </button>
+            <button type="button" id="font-btn-ud" class="theme-choice-btn" onclick="setAppFont('ud')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: 'BIZ UDPGothic', 'Hiragino Sans', sans-serif;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">UDゴシック</span>
+              <span class="theme-choice-sub">BIZ UDP・読みやすい</span>
+            </button>
+            <button type="button" id="font-btn-mincho" class="theme-choice-btn" onclick="setAppFont('mincho')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">明朝</span>
+              <span class="theme-choice-sub">しっぽり明朝</span>
+            </button>
+            <button type="button" id="font-btn-mono" class="theme-choice-btn" onclick="setAppFont('mono')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="font-choice-sample" style="font-family: 'M PLUS 1 Code', 'BIZ UDGothic', ui-monospace, monospace;">あいう Aa</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">等幅</span>
+              <span class="theme-choice-sub">M PLUS Code</span>
+            </button>
+          </div>
+          <div id="app-font-preview-box" class="space-y-1">
+            <div class="dump-memo-font text-sm font-medium text-cyan-50 leading-relaxed">思考をそのまま書き出す。今日のメモ ABC abc</div>
+            <div class="font-mono text-[11px] font-bold text-slate-400">タイマー数値: 12:34:56（等幅を維持）</div>
           </div>
         </div>
 

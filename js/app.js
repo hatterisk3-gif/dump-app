@@ -382,7 +382,7 @@
           header.appendChild(time);
 
           const content = document.createElement('div');
-          content.className = 'whitespace-pre-wrap font-mono text-sm text-cyan-50 leading-relaxed bg-black/50 p-3 rounded-lg border border-cyan-900/30';
+          content.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-3 rounded-lg border border-cyan-900/30';
           if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
           else content.textContent = item.content || '';
 
@@ -22680,6 +22680,293 @@
         root.dataset.accordionReady = '1';
       });
     }
+    // ========== 設定画面の表示・入力設定（全端末同期） ==========
+    const APP_PREFS_SYNC_FOLDER = '__SYSTEM__';
+    const APP_PREFS_SYNC_FILE = 'app_prefs';
+    const APP_PREFS_TS_PREFIX = 'app_prefs_ts:';
+    const APP_PREFS_DEFAULTS = {
+      setting_color_theme: 'dark',
+      setting_lightweight_mode: 'false',
+      setting_prevent_duplicates: 'true',
+      setting_blank_line_split: 'true',
+      dump_boot_splash_style: 'cyber-ring',
+      setting_dump_lane_sparkle_style: 'starlight'
+    };
+    let appPrefsSyncTimer = null;
+    let appPrefsSyncing = false;
+    let appPrefsRepublish = false;
+    let appPrefsStoreReady = false;
+
+    function normalizeAppPrefValue(key, raw) {
+      const value = raw == null ? '' : String(raw);
+      if (key === 'setting_color_theme') return normalizeColorTheme(value);
+      if (key === 'setting_lightweight_mode') return value === 'true' ? 'true' : 'false';
+      if (key === 'setting_prevent_duplicates' || key === 'setting_blank_line_split') {
+        return value === 'false' ? 'false' : 'true';
+      }
+      if (key === 'dump_boot_splash_style') {
+        return BOOT_SPLASH_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
+      }
+      if (key === 'setting_dump_lane_sparkle_style') {
+        return DUMP_SPARKLE_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
+      }
+      return APP_PREFS_DEFAULTS[key] || '';
+    }
+
+    function readLocalAppPref(key) {
+      let raw = null;
+      try { raw = localStorage.getItem(key); } catch (_) { }
+      if (raw == null || raw === '') return APP_PREFS_DEFAULTS[key];
+      return normalizeAppPrefValue(key, raw);
+    }
+
+    function getAppPrefTs(key) {
+      try {
+        const t = new Date(localStorage.getItem(APP_PREFS_TS_PREFIX + key) || 0).getTime();
+        return Number.isFinite(t) && t > 0 ? t : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function setAppPrefsSyncStatus(text, tone) {
+      const el = document.getElementById('app-prefs-sync-status');
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = tone === 'error'
+        ? 'text-[10px] font-bold text-rose-500/90 mb-4'
+        : 'text-[10px] font-bold text-cyan-600/80 mb-4';
+    }
+
+    function touchAppPrefKey(key) {
+      if (!Object.prototype.hasOwnProperty.call(APP_PREFS_DEFAULTS, key)) return;
+      try { localStorage.setItem(APP_PREFS_TS_PREFIX + key, new Date().toISOString()); } catch (_) { }
+      queueAppPrefsSync();
+    }
+
+    function readExplicitLocalAppPrefs() {
+      const map = {};
+      Object.keys(APP_PREFS_DEFAULTS).forEach((key) => {
+        const ts = getAppPrefTs(key);
+        if (ts <= 0) return;
+        map[key] = { value: readLocalAppPref(key), updatedAt: ts, updatedAtIso: new Date(ts).toISOString() };
+      });
+      return map;
+    }
+
+    function mergeAppPrefMaps(base, overlay) {
+      const out = {};
+      Object.keys(APP_PREFS_DEFAULTS).forEach((key) => {
+        const a = base && base[key];
+        const b = overlay && overlay[key];
+        if (a && b) out[key] = b.updatedAt >= a.updatedAt ? b : a;
+        else if (b) out[key] = b;
+        else if (a) out[key] = a;
+      });
+      return out;
+    }
+
+    function appPrefsMapEqual(a, b) {
+      const left = a || {};
+      const right = b || {};
+      return Object.keys(APP_PREFS_DEFAULTS).every((key) => {
+        const x = left[key];
+        const y = right[key];
+        if (!x && !y) return true;
+        if (!x || !y) return false;
+        return x.value === y.value && x.updatedAt === y.updatedAt;
+      });
+    }
+
+    function applySyncedAppPrefsToUi() {
+      const preventEl = document.getElementById('setting-prevent-duplicates');
+      if (preventEl) preventEl.checked = readLocalAppPref('setting_prevent_duplicates') !== 'false';
+      const blank = readLocalAppPref('setting_blank_line_split') !== 'false';
+      const blankEl = document.getElementById('setting-blank-line-split');
+      if (blankEl) blankEl.checked = blank;
+      if (typeof updateBlankLineSplitUI === 'function') updateBlankLineSplitUI(blank);
+      const light = readLocalAppPref('setting_lightweight_mode') === 'true';
+      const lightEl = document.getElementById('setting-lightweight-mode');
+      if (lightEl) lightEl.checked = light;
+      applyLightweightMode(light);
+      applyColorTheme(readLocalAppPref('setting_color_theme'));
+      if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
+      if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+    }
+
+    function adoptAppPrefIfNewer(key, spec) {
+      if (!spec) return false;
+      const localTs = getAppPrefTs(key);
+      if (localTs > spec.updatedAt) return false;
+      const current = readLocalAppPref(key);
+      if (current === spec.value && localTs === spec.updatedAt) return false;
+      try {
+        localStorage.setItem(key, spec.value);
+        localStorage.setItem(APP_PREFS_TS_PREFIX + key, spec.updatedAtIso);
+      } catch (_) { }
+      return true;
+    }
+
+    function seedUnsyncedLocalAppPrefs(cloudMap) {
+      let seeded = false;
+      Object.keys(APP_PREFS_DEFAULTS).forEach((key) => {
+        if (cloudMap && cloudMap[key]) return;
+        if (getAppPrefTs(key) > 0) return;
+        const value = readLocalAppPref(key);
+        if (value === APP_PREFS_DEFAULTS[key]) return;
+        const nowIso = new Date().toISOString();
+        try { localStorage.setItem(APP_PREFS_TS_PREFIX + key, nowIso); } catch (_) { }
+        seeded = true;
+      });
+      return seeded;
+    }
+
+    async function ensureAppPrefsSyncStore() {
+      if (appPrefsStoreReady) return;
+      await callAPI('addConfigRecord', {
+        folder: APP_PREFS_SYNC_FOLDER,
+        file: APP_PREFS_SYNC_FILE
+      }, { silent: true });
+      appPrefsStoreReady = true;
+    }
+
+    function parseAppPrefsSnapshot(row) {
+      if (!row || row.content == null) return null;
+      try {
+        const payload = JSON.parse(row.content);
+        if (!payload || !payload.keys || typeof payload.keys !== 'object') return null;
+        const keys = {};
+        Object.keys(APP_PREFS_DEFAULTS).forEach((key) => {
+          const entry = payload.keys[key];
+          if (!entry || typeof entry.value !== 'string') return;
+          const updatedAt = new Date(entry.updatedAt).getTime();
+          if (!Number.isFinite(updatedAt) || updatedAt <= 0) return;
+          keys[key] = {
+            value: normalizeAppPrefValue(key, entry.value),
+            updatedAt,
+            updatedAtIso: new Date(updatedAt).toISOString()
+          };
+        });
+        return { cloudId: row.id ? String(row.id) : '', keys };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function fetchCloudAppPrefsSnapshots() {
+      const items = await callAPI('getFolderFileItems', {
+        folder: APP_PREFS_SYNC_FOLDER,
+        file: APP_PREFS_SYNC_FILE
+      }, { silent: true });
+      if (!Array.isArray(items)) return [];
+      return items.map(parseAppPrefsSnapshot).filter(Boolean);
+    }
+
+    function newestAppPrefsSnapshot(snapshots) {
+      const list = Array.isArray(snapshots) ? snapshots : [];
+      if (!list.length) return null;
+      return list.slice().sort((a, b) => {
+        const aTs = Math.max(0, ...Object.values(a.keys || {}).map((x) => x.updatedAt || 0));
+        const bTs = Math.max(0, ...Object.values(b.keys || {}).map((x) => x.updatedAt || 0));
+        return bTs - aTs;
+      })[0];
+    }
+
+    async function publishAppPrefsSnapshot(localMap) {
+      await ensureAppPrefsSyncStore();
+      const snapshots = await fetchCloudAppPrefsSnapshots();
+      if (snapshots.length) appPrefsStoreReady = true;
+      const primary = newestAppPrefsSnapshot(snapshots);
+      const merged = mergeAppPrefMaps(primary && primary.keys, localMap);
+      const cloudKeys = primary && primary.keys;
+      if (appPrefsMapEqual(merged, cloudKeys)) {
+        setAppPrefsSyncStatus('端末間で同期済み');
+        return false;
+      }
+      const keys = {};
+      Object.keys(merged).forEach((key) => {
+        keys[key] = { value: merged[key].value, updatedAt: merged[key].updatedAtIso };
+      });
+      const extraIds = snapshots
+        .map((s) => s.cloudId)
+        .filter((id) => id && (!primary || id !== primary.cloudId));
+      await upsertSystemSnapshotRecord({
+        cloudId: primary ? primary.cloudId : '',
+        extraIds,
+        folder: APP_PREFS_SYNC_FOLDER,
+        file: APP_PREFS_SYNC_FILE,
+        content: JSON.stringify({ v: 1, keys })
+      });
+      setAppPrefsSyncStatus('端末間で同期済み');
+      return true;
+    }
+
+    function queueAppPrefsSync() {
+      clearTimeout(appPrefsSyncTimer);
+      setAppPrefsSyncStatus('同期中…');
+      appPrefsSyncTimer = setTimeout(() => {
+        publishAppPrefsFromLocal().catch(() => {
+          setAppPrefsSyncStatus('同期に失敗（端末内は保存済み）', 'error');
+        });
+      }, 250);
+    }
+
+    async function publishAppPrefsFromLocal() {
+      if (appPrefsSyncing) {
+        appPrefsRepublish = true;
+        return false;
+      }
+      appPrefsSyncing = true;
+      try {
+        return await publishAppPrefsSnapshot(readExplicitLocalAppPrefs());
+      } finally {
+        appPrefsSyncing = false;
+        if (appPrefsRepublish) {
+          appPrefsRepublish = false;
+          queueAppPrefsSync();
+        }
+      }
+    }
+
+    async function syncAppPrefs() {
+      if (appPrefsSyncing) return false;
+      appPrefsSyncing = true;
+      try {
+        const snapshots = await fetchCloudAppPrefsSnapshots();
+        if (snapshots.length) appPrefsStoreReady = true;
+        const cloud = newestAppPrefsSnapshot(snapshots);
+        const cloudKeys = (cloud && cloud.keys) || {};
+        let changedLocal = false;
+        Object.keys(cloudKeys).forEach((key) => {
+          if (adoptAppPrefIfNewer(key, cloudKeys[key])) changedLocal = true;
+        });
+        const seeded = seedUnsyncedLocalAppPrefs(cloudKeys);
+        if (changedLocal) applySyncedAppPrefsToUi();
+        const localMap = readExplicitLocalAppPrefs();
+        const merged = mergeAppPrefMaps(cloudKeys, localMap);
+        if (!appPrefsMapEqual(merged, cloudKeys)) {
+          await publishAppPrefsSnapshot(localMap);
+          if (seeded) setAppPrefsSyncStatus('この端末の設定を同期しました');
+          else if (!changedLocal) setAppPrefsSyncStatus('端末間で同期済み');
+        } else if (changedLocal) {
+          setAppPrefsSyncStatus('他端末の最新設定を反映しました');
+        } else {
+          setAppPrefsSyncStatus('端末間で同期済み');
+        }
+        return true;
+      } catch (_) {
+        setAppPrefsSyncStatus('同期に失敗（端末内設定を使用）', 'error');
+        return false;
+      } finally {
+        appPrefsSyncing = false;
+        if (appPrefsRepublish) {
+          appPrefsRepublish = false;
+          queueAppPrefsSync();
+        }
+      }
+    }
+
     function loadSettings() {
       initSettingsAccordions();
       initBirthPartControls();
@@ -22702,6 +22989,10 @@
       document.getElementById('setting-lightweight-mode').checked = lightweightMode;
       updateLightweightModeStatus(lightweightMode);
       applyColorTheme(getColorTheme());
+      applyAppFont(getAppFont(), { immediateCss: true });
+      if (typeof ensureAllAppFontPreviewStylesheets === 'function') {
+        ensureAllAppFontPreviewStylesheets();
+      }
       const keepDirect = localStorage.getItem('setting_keep_direct_destination') === 'true';
       const keepDirectEl = document.getElementById('keep-direct-destination');
       if (keepDirectEl) keepDirectEl.checked = keepDirect;
@@ -22843,6 +23134,9 @@
       localStorage.setItem('setting_blank_line_split', blankLineSplit ? 'true' : 'false');
       localStorage.setItem('setting_skip_input_top', skipInputTop ? 'true' : 'false');
       localStorage.setItem('setting_lightweight_mode', lightweightMode ? 'true' : 'false');
+      touchAppPrefKey('setting_prevent_duplicates');
+      touchAppPrefKey('setting_blank_line_split');
+      touchAppPrefKey('setting_lightweight_mode');
       updateBlankLineSplitUI(blankLineSplit);
       updateSkipInputTopUI(skipInputTop);
       applyLightweightMode(lightweightMode);
@@ -27757,6 +28051,246 @@
       const t = normalizeColorTheme(theme);
       try { localStorage.setItem('setting_color_theme', t); } catch (_) { }
       applyColorTheme(t);
+      touchAppPrefKey('setting_color_theme');
+    }
+
+    // ========== アプリ内フォント設定・全端末同期 ==========
+    const APP_FONT_STORAGE_KEY = 'setting_app_font';
+    const APP_FONT_UPDATED_AT_KEY = 'setting_app_font_updated_at';
+    const APP_FONT_SYNC_FOLDER = '__SYSTEM__';
+    const APP_FONT_SYNC_FILE = 'app_font_setting';
+    const APP_FONT_META = {
+      system: {
+        label: 'システム標準',
+        cssUrl: '',
+        statusClass: 'text-[11px] text-slate-400 font-bold'
+      },
+      gothic: {
+        label: '角ゴシック（Zen角ゴシック）',
+        cssUrl: 'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap',
+        statusClass: 'text-[11px] text-cyan-300 font-bold'
+      },
+      maru: {
+        label: '丸ゴシック（Zen丸ゴシック）',
+        cssUrl: 'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap',
+        statusClass: 'text-[11px] text-cyan-300 font-bold'
+      },
+      ud: {
+        label: 'UDゴシック（BIZ UDP）',
+        cssUrl: 'https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap',
+        statusClass: 'text-[11px] text-emerald-300 font-bold'
+      },
+      mincho: {
+        label: '明朝（しっぽり明朝）',
+        cssUrl: 'https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;700;800&display=swap',
+        statusClass: 'text-[11px] text-amber-300 font-bold'
+      },
+      mono: {
+        label: '等幅（M PLUS 1 Code）',
+        cssUrl: 'https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;500;700&display=swap',
+        statusClass: 'text-[11px] text-indigo-300 font-bold'
+      }
+    };
+    const APP_FONT_IDS = Object.keys(APP_FONT_META);
+    let appFontSyncTimer = null;
+    let appFontSyncing = false;
+    let appFontStoreReady = false;
+
+    function normalizeAppFont(fontId) {
+      return Object.prototype.hasOwnProperty.call(APP_FONT_META, fontId) ? fontId : 'system';
+    }
+
+    function getAppFont() {
+      try {
+        return normalizeAppFont(localStorage.getItem(APP_FONT_STORAGE_KEY));
+      } catch (_) {
+        return 'system';
+      }
+    }
+
+    function ensureAppFontStylesheet(fontId, immediate = true) {
+      const id = normalizeAppFont(fontId);
+      const info = APP_FONT_META[id];
+      if (!info || !info.cssUrl || !document.head) return;
+      const existing = document.head.querySelector(`link[data-dump-app-font-css="${id}"]`);
+      if (existing) {
+        if (immediate && existing.media !== 'all') {
+          existing.media = 'all';
+        }
+        return;
+      }
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = info.cssUrl;
+      link.setAttribute('data-dump-app-font-css', id);
+      if (immediate) {
+        link.media = 'all';
+      } else {
+        link.media = 'print';
+        link.onload = function () { this.media = 'all'; };
+      }
+      document.head.appendChild(link);
+    }
+
+    function ensureAllAppFontPreviewStylesheets() {
+      for (const id of APP_FONT_IDS) {
+        if (APP_FONT_META[id] && APP_FONT_META[id].cssUrl) {
+          ensureAppFontStylesheet(id, false);
+        }
+      }
+    }
+
+    function updateAppFontUI(fontId) {
+      const id = normalizeAppFont(fontId);
+      const info = APP_FONT_META[id];
+      const status = document.getElementById('app-font-status');
+      if (status) {
+        status.textContent = info.label;
+        status.className = info.statusClass;
+      }
+      for (const fid of APP_FONT_IDS) {
+        const btn = document.getElementById('font-btn-' + fid);
+        if (!btn) continue;
+        const active = id === fid;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    function applyAppFont(fontId, opts) {
+      opts = opts || {};
+      const id = normalizeAppFont(fontId);
+      document.documentElement.dataset.appFont = id;
+      ensureAppFontStylesheet(id, opts.immediateCss !== false);
+      updateAppFontUI(id);
+    }
+
+    function setAppFontSyncStatus(text, tone = 'normal') {
+      const el = document.getElementById('app-font-sync-status');
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = tone === 'error'
+        ? 'block text-[10px] text-rose-500/90 font-bold mt-0.5'
+        : 'block text-[10px] text-cyan-600/80 font-bold mt-0.5';
+    }
+
+    async function ensureAppFontSyncStore() {
+      if (appFontStoreReady) return;
+      await callAPI('addConfigRecord', {
+        folder: APP_FONT_SYNC_FOLDER,
+        file: APP_FONT_SYNC_FILE
+      }, { silent: true });
+      appFontStoreReady = true;
+    }
+
+    function parseAppFontSnapshot(row) {
+      if (!row || row.content == null) return null;
+      try {
+        const payload = JSON.parse(row.content);
+        if (!payload || typeof payload.font !== 'string') return null;
+        if (!Object.prototype.hasOwnProperty.call(APP_FONT_META, payload.font)) return null;
+        const updatedAt = new Date(payload.updatedAt).getTime();
+        if (!Number.isFinite(updatedAt)) return null;
+        return {
+          cloudId: row.id ? String(row.id) : '',
+          font: payload.font,
+          updatedAt,
+          updatedAtIso: new Date(updatedAt).toISOString()
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function fetchCloudAppFontSnapshots() {
+      const items = await callAPI('getFolderFileItems', {
+        folder: APP_FONT_SYNC_FOLDER,
+        file: APP_FONT_SYNC_FILE
+      }, { silent: true });
+      if (!Array.isArray(items)) return [];
+      return items
+        .map(parseAppFontSnapshot)
+        .filter(Boolean)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+
+    async function publishAppFontSnapshot() {
+      const font = getAppFont();
+      let updatedAt = '';
+      try { updatedAt = localStorage.getItem(APP_FONT_UPDATED_AT_KEY) || ''; } catch (_) { }
+      if (!updatedAt) {
+        updatedAt = new Date().toISOString();
+        try { localStorage.setItem(APP_FONT_UPDATED_AT_KEY, updatedAt); } catch (_) { }
+      }
+      await ensureAppFontSyncStore();
+      const oldSnapshots = await fetchCloudAppFontSnapshots();
+      const primaryId = oldSnapshots[0] ? oldSnapshots[0].cloudId : '';
+      const extraIds = oldSnapshots.slice(1).map((s) => s.cloudId).filter(Boolean);
+      await upsertSystemSnapshotRecord({
+        cloudId: primaryId,
+        extraIds,
+        folder: APP_FONT_SYNC_FOLDER,
+        file: APP_FONT_SYNC_FILE,
+        content: JSON.stringify({ v: 1, font, updatedAt })
+      });
+      setAppFontSyncStatus('端末間で同期済み');
+      return true;
+    }
+
+    function queueAppFontSync() {
+      clearTimeout(appFontSyncTimer);
+      setAppFontSyncStatus('同期中…');
+      appFontSyncTimer = setTimeout(() => {
+        publishAppFontSnapshot().catch(() => {
+          setAppFontSyncStatus('同期に失敗（端末内は保存済み）', 'error');
+        });
+      }, 200);
+    }
+
+    function setAppFont(fontId) {
+      const id = normalizeAppFont(fontId);
+      const nowIso = new Date().toISOString();
+      try {
+        localStorage.setItem(APP_FONT_STORAGE_KEY, id);
+        localStorage.setItem(APP_FONT_UPDATED_AT_KEY, nowIso);
+      } catch (_) { }
+      applyAppFont(id, { immediateCss: true });
+      queueAppFontSync();
+      if (typeof showToast === 'function') {
+        showToast(`フォントを「${APP_FONT_META[id].label}」に変更しました`);
+      }
+    }
+
+    async function syncAppFontSetting() {
+      if (appFontSyncing) return false;
+      appFontSyncing = true;
+      try {
+        const snapshots = await fetchCloudAppFontSnapshots();
+        if (snapshots.length) appFontStoreReady = true;
+        const cloud = snapshots[0] || null;
+        let rawUpdatedAt = 0;
+        try { rawUpdatedAt = localStorage.getItem(APP_FONT_UPDATED_AT_KEY) || 0; } catch (_) { }
+        const localUpdatedAt = rawUpdatedAt ? new Date(rawUpdatedAt).getTime() : 0;
+
+        if (cloud && (!Number.isFinite(localUpdatedAt) || localUpdatedAt <= 0 || cloud.updatedAt > localUpdatedAt)) {
+          try {
+            localStorage.setItem(APP_FONT_STORAGE_KEY, cloud.font);
+            localStorage.setItem(APP_FONT_UPDATED_AT_KEY, cloud.updatedAtIso);
+          } catch (_) { }
+          applyAppFont(cloud.font, { immediateCss: true });
+          setAppFontSyncStatus('他端末の最新設定を反映しました');
+        } else if (Number.isFinite(localUpdatedAt) && localUpdatedAt > 0 && (!cloud || localUpdatedAt > cloud.updatedAt)) {
+          await publishAppFontSnapshot();
+        } else {
+          setAppFontSyncStatus('端末間で同期済み');
+        }
+        return true;
+      } catch (_) {
+        setAppFontSyncStatus('同期に失敗（端末内設定を使用）', 'error');
+        return false;
+      } finally {
+        appFontSyncing = false;
+      }
     }
 
     // ========== 起動時の演出（スプラッシュ演出）設定・プレビュー ==========
@@ -27784,6 +28318,7 @@
       try {
         localStorage.setItem(BOOT_SPLASH_STORAGE_KEY, styleId);
       } catch (_) { }
+      touchAppPrefKey(BOOT_SPLASH_STORAGE_KEY);
       updateBootSplashSettingsUI();
       if (typeof showToast === 'function') {
         const item = BOOT_SPLASH_STYLES.find(s => s.id === styleId);
@@ -27922,6 +28457,7 @@
       try {
         localStorage.setItem(DUMP_SPARKLE_STORAGE_KEY, target);
       } catch (_) { }
+      touchAppPrefKey(DUMP_SPARKLE_STORAGE_KEY);
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       updateDumpSparkleSettingsUI();
       if (typeof showToast === 'function') {
@@ -41315,14 +41851,14 @@
       const lane = typeof historyEntryLane === 'function' ? historyEntryLane(entry) : 'inbox';
       const laneClass = dumpLaneToneClass(lane);
       if (tone === 'new') {
-        item.className = 'ith-tone-new bg-emerald-950/30 border-2 border-emerald-500/50 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer min-w-0 ' + laneClass;
+        item.className = 'ith-tone-new bg-emerald-950/30 border-2 border-emerald-500/50 rounded-2xl p-2.5 text-base text-cyan-100 dump-memo-font flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer min-w-0 ' + laneClass;
       } else if (tone === 'old') {
-        item.className = 'ith-tone-old bg-amber-950/25 border-2 border-amber-500/50 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer min-w-0 ' + laneClass;
+        item.className = 'ith-tone-old bg-amber-950/25 border-2 border-amber-500/50 rounded-2xl p-2.5 text-base text-cyan-100 dump-memo-font flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer min-w-0 ' + laneClass;
       } else if (editing) {
-        item.className = 'ith-tone-edit border-2 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 cursor-pointer ' + laneClass + ' is-history-editing';
+        item.className = 'ith-tone-edit border-2 rounded-2xl p-2.5 text-base text-cyan-100 dump-memo-font flex flex-col gap-1.5 cursor-pointer ' + laneClass + ' is-history-editing';
         item.dataset.editing = '1';
       } else {
-        item.className = 'ith-tone-normal border-2 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer ' + laneClass;
+        item.className = 'ith-tone-normal border-2 rounded-2xl p-2.5 text-base text-cyan-100 dump-memo-font flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer ' + laneClass;
       }
       // カード全体の title はボタン上でツールチップが競合して押しにくくなるため付けない
       item.removeAttribute('title');
@@ -41489,7 +42025,7 @@
       const item = document.createElement('div');
       item.setAttribute('data-history-card', '1');
       item.setAttribute('data-stored-match', '1');
-      item.className = 'ith-tone-old bg-amber-950/25 border-2 border-amber-500/50 rounded-2xl p-2.5 text-base text-cyan-100 font-mono flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer transition min-w-0';
+      item.className = 'ith-tone-old bg-amber-950/25 border-2 border-amber-500/50 rounded-2xl p-2.5 text-base text-cyan-100 dump-memo-font flex flex-col gap-1.5 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer transition min-w-0';
       item.title = '重複情報（開くときは📂）';
       item.onclick = (e) => {
         e.stopPropagation();
@@ -42523,7 +43059,7 @@
       card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] '
         + laneClass + (hasImage ? ' has-image' : '');
       const body = document.createElement('div');
-      body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed font-mono';
+      body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed dump-memo-font';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(body, rawContent);
       else body.textContent = rawContent;
       const actions = document.createElement('div');
@@ -43683,7 +44219,7 @@
         head.appendChild(score);
 
         const preview = document.createElement('div');
-        preview.className = 'text-xs text-cyan-100/90 font-mono whitespace-pre-wrap line-clamp-4 leading-relaxed bg-[#02040a]/50 border border-cyan-900/40 rounded-xl p-2.5 cursor-pointer';
+        preview.className = 'text-xs text-cyan-100/90 dump-memo-font whitespace-pre-wrap line-clamp-4 leading-relaxed bg-[#02040a]/50 border border-cyan-900/40 rounded-xl p-2.5 cursor-pointer';
         if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(preview, match.content || '');
         else preview.textContent = match.content || '';
         preview.title = 'タップで全文表示';
@@ -46304,7 +46840,7 @@
         header.className = 'text-xs font-black text-cyan-400 mb-2';
         header.textContent = `情報 ${index + 1} / ${chunks.length}`;
         const textarea = document.createElement('textarea');
-        textarea.className = 'split-content w-full min-h-[110px] p-3 bg-black/40 border border-cyan-800/60 text-cyan-50 rounded-xl font-mono text-sm leading-relaxed resize-y focus:outline-none focus:border-cyan-400';
+        textarea.className = 'split-content w-full min-h-[110px] p-3 bg-black/40 border border-cyan-800/60 text-cyan-50 rounded-xl dump-memo-font text-sm leading-relaxed resize-y focus:outline-none focus:border-cyan-400';
         textarea.value = chunk;
         const selects = document.createElement('div');
         selects.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3';
@@ -47000,7 +47536,7 @@
           meta.appendChild(arrow);
         }
         const preview = document.createElement('div');
-        preview.className = 'whitespace-pre-wrap font-mono text-base text-cyan-50 leading-relaxed bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner line-clamp-8';
+        preview.className = 'whitespace-pre-wrap dump-memo-font text-base text-cyan-50 leading-relaxed bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner line-clamp-8';
         if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(preview, item.content || '');
         else preview.textContent = item.content || '';
         contentCol.appendChild(meta);
@@ -50403,8 +50939,8 @@
 
       const content = document.createElement('div');
       content.className = hasSimilar
-        ? 'whitespace-pre-wrap font-mono mt-1 bg-amber-950/30 p-2.5 border border-amber-700/40 rounded-xl shadow-inner text-[13px] text-amber-50 leading-relaxed'
-        : 'whitespace-pre-wrap font-mono mt-1 bg-[#02040a]/60 p-2.5 border border-emerald-900/40 rounded-xl shadow-inner text-[13px] text-cyan-100 leading-relaxed';
+        ? 'whitespace-pre-wrap dump-memo-font mt-1 bg-amber-950/30 p-2.5 border border-amber-700/40 rounded-xl shadow-inner text-[13px] text-amber-50 leading-relaxed'
+        : 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 p-2.5 border border-emerald-900/40 rounded-xl shadow-inner text-[13px] text-cyan-100 leading-relaxed';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, entry.content || '');
       else content.textContent = entry.content || '';
 
@@ -50461,7 +50997,7 @@
           loc.className = 'text-[11px] font-bold text-amber-200/90 mb-1';
           loc.textContent = `${match.folder || ''} ＞ ${match.file || ''} · 一致率 ${Math.round((match.matchScore || 0) * 100)}%`;
           const preview = document.createElement('div');
-          preview.className = 'text-xs text-cyan-100/90 font-mono line-clamp-2 whitespace-pre-wrap';
+          preview.className = 'text-xs text-cyan-100/90 dump-memo-font line-clamp-2 whitespace-pre-wrap';
           if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(preview, match.content || '');
           else preview.textContent = match.content || '';
           meta.appendChild(loc);
@@ -52213,7 +52749,7 @@
         header.appendChild(badges);
         header.appendChild(time);
         const content = document.createElement('div');
-        content.className = 'whitespace-pre-wrap font-mono mt-1 bg-[#02040a]/60 px-1.5 py-1.5 sm:p-3 border border-amber-900/40 hover:border-cyan-600/60 rounded-lg sm:rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed cursor-pointer transition active:scale-[0.99]';
+        content.className = 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 px-1.5 py-1.5 sm:p-3 border border-amber-900/40 hover:border-cyan-600/60 rounded-lg sm:rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed cursor-pointer transition active:scale-[0.99]';
         if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, shown);
         else content.textContent = shown;
         content.title = 'タップして開く・編集';
@@ -53681,7 +54217,7 @@
         html += `<div class="text-[10px] text-indigo-400/80 font-bold mt-1">${escapeHtmlText(folder)} ＞ ${escapeHtmlText(file || '未整理')}</div>`;
       }
       if (preview) {
-        html += `<div class="mt-2 text-xs text-indigo-300 font-mono opacity-80 whitespace-pre-wrap truncate max-h-[72px]">${escapeHtmlText(preview)}</div>`;
+        html += `<div class="mt-2 text-xs text-indigo-300 dump-memo-font opacity-80 whitespace-pre-wrap truncate max-h-[72px]">${escapeHtmlText(preview)}</div>`;
       }
       return html;
     }
@@ -53919,7 +54455,7 @@
       header.appendChild(badges);
       header.appendChild(time);
       const content = document.createElement('div');
-      content.className = 'whitespace-pre-wrap font-mono mt-1 bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed';
+      content.className = 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
       else content.textContent = item.content || '';
       const hint = document.createElement('div');
@@ -54039,6 +54575,7 @@
         const lightweightMode = localStorage.getItem('setting_lightweight_mode') === 'true';
         applyLightweightMode(lightweightMode);
         applyColorTheme(getColorTheme());
+        applyAppFont(getAppFont(), { immediateCss: true });
         if (typeof restoreLiveInputDraftFromCacheStorage === 'function') {
           void restoreLiveInputDraftFromCacheStorage();
         }

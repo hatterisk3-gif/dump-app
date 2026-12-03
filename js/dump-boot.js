@@ -1201,6 +1201,12 @@
         }
         const tab = getActiveTabId();
         const fastTasks = [syncOrganizerQuick({ fresh: force || isManual })];
+        if (typeof syncAppFontSetting === 'function') {
+          fastTasks.push(syncAppFontSetting().catch(() => false));
+        }
+        if (typeof syncAppPrefs === 'function') {
+          fastTasks.push(syncAppPrefs().catch(() => false));
+        }
         if (typeof syncDumpLanes === 'function') {
           fastTasks.push(syncDumpLanes({ force: force || isManual, reason: options.reason || 'sync' }).catch(() => null));
         }

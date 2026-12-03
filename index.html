@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v528';
+    window.__DUMP_BUILD__ = 'v531';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2123,11 +2123,12 @@
       pointer-events: none;
       border-radius: inherit;
       z-index: 1;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cpath d='M16 4L18.2 10.8L25 13L18.2 15.2L16 22L13.8 15.2L7 13L13.8 10.8Z' fill='%23ffffff' fill-opacity='0.96'/%3E%3Cpath d='M62 19L63.5 23.5L68 25L63.5 26.5L62 31L60.5 26.5L56 25L60.5 23.5Z' fill='%23fef08a' fill-opacity='0.95'/%3E%3Cpath d='M102 6L104.2 12.8L111 15L104.2 17.2L102 24L99.8 17.2L93 15L99.8 12.8Z' fill='%23e0f2fe' fill-opacity='0.96'/%3E%3Cpath d='M36 28L37.4 32.6L42 34L37.4 35.4L36 40L34.6 35.4L30 34L34.6 32.6Z' fill='%23ffffff' fill-opacity='0.9'/%3E%3Cpath d='M86 30L87.3 33.7L91 35L87.3 36.3L86 40L84.7 36.3L81 35L84.7 33.7Z' fill='%23fef9c3' fill-opacity='0.92'/%3E%3Ccircle cx='46' cy='10' r='1.7' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='78' cy='11' r='1.5' fill='%23bae6fd' fill-opacity='0.9'/%3E%3Ccircle cx='12' cy='37' r='1.4' fill='%23fef08a' fill-opacity='0.88'/%3E%3Ccircle cx='110' cy='38' r='1.6' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
-      background-size: 100% 100%;
-      background-repeat: no-repeat;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5L13.4 10.6L17.5 12L13.4 13.4L12 17.5L10.6 13.4L6.5 12L10.6 10.6Z' fill='%23ffffff' fill-opacity='0.98'/%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23fef9c3' fill-opacity='0.95'/%3E%3Ccircle cx='24' cy='0' r='1.4' fill='%23fef9c3' fill-opacity='0.95'/%3E%3Ccircle cx='0' cy='24' r='1.4' fill='%23fef9c3' fill-opacity='0.95'/%3E%3Ccircle cx='24' cy='24' r='1.4' fill='%23fef9c3' fill-opacity='0.95'/%3E%3C/svg%3E");
+      background-size: 22px 22px;
+      background-repeat: repeat;
+      background-position: center;
       mix-blend-mode: screen;
-      animation: dumpLaneTwinkle 1.35s ease-in-out infinite alternate;
+      animation: dumpLaneStarlightTwinkle 1.6s ease-in-out infinite;
       will-change: opacity, transform;
     }
 
@@ -2399,6 +2400,225 @@
       will-change: background-position, opacity;
     }
 
+    /* 6) neon（ネオンサイン） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn {
+      border-color: var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)) !important;
+      text-shadow: 0 0 4px #ffffff, 0 0 10px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), 0 0 20px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+      animation: dumpLaneNeonFlicker 3.2s linear infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneNeonFlickerCurrent 3.2s linear infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 3px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 6px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), inset 0 0 6px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+      animation: dumpLaneNeonTube 3.2s linear infinite;
+    }
+
+    /* 7) heartbeat（ハートビート） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn {
+      border-color: rgba(255, 255, 255, 0.85) !important;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+      animation: dumpLaneHeartbeat 1.4s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneHeartbeatCurrent 1.4s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 40%, transparent 70%);
+      animation: dumpLaneHeartGlow 1.4s ease-in-out infinite;
+    }
+
+    /* 8) rainbow-wave（レインボーウェーブ） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn {
+      border-color: rgba(255, 255, 255, 0.7) !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 8px rgba(255, 255, 255, 0.6);
+      animation: dumpLaneSparkleGlow 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneSparkleGlowCurrent 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image: repeating-linear-gradient(90deg, rgba(255, 0, 76, 0.6) 0px, rgba(255, 166, 0, 0.6) 20px, rgba(255, 230, 0, 0.6) 40px, rgba(0, 255, 136, 0.6) 60px, rgba(0, 229, 255, 0.6) 80px, rgba(99, 102, 241, 0.6) 100px, rgba(255, 0, 230, 0.6) 120px, rgba(255, 0, 76, 0.6) 140px);
+      background-size: 140px 100%;
+      mix-blend-mode: overlay;
+      animation: dumpLaneRainbowFlow 1.6s linear infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48' preserveAspectRatio='none'%3E%3Cpath d='M0 36 Q10 28 20 36 T40 36' fill='none' stroke='%23ffffff' stroke-opacity='0.85' stroke-width='2'/%3E%3Cpath d='M0 14 Q10 8 20 14 T40 14' fill='none' stroke='%23ffffff' stroke-opacity='0.4' stroke-width='1.2'/%3E%3C/svg%3E");
+      background-size: 40px 100%;
+      background-repeat: repeat-x;
+      mix-blend-mode: screen;
+      animation: dumpLaneWaveSlide 1.2s linear infinite;
+    }
+
+    /* 9) sakura（桜吹雪） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn {
+      border-color: rgba(251, 207, 232, 0.9) !important;
+      text-shadow: 0 1px 3px rgba(80, 7, 36, 0.6), 0 0 10px rgba(251, 207, 232, 0.8);
+      animation: dumpLaneSakuraGlow 3s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneSakuraGlowCurrent 3s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 120%, rgba(244, 114, 182, 0.45), transparent 65%);
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cellipse cx='10' cy='8' rx='3.2' ry='1.8' fill='%23fbcfe8' fill-opacity='0.95' transform='rotate(30 10 8)'/%3E%3Cellipse cx='38' cy='20' rx='2.8' ry='1.6' fill='%23f9a8d4' fill-opacity='0.92' transform='rotate(-25 38 20)'/%3E%3Cellipse cx='22' cy='40' rx='3' ry='1.7' fill='%23ffffff' fill-opacity='0.9' transform='rotate(60 22 40)'/%3E%3Cellipse cx='50' cy='50' rx='2.6' ry='1.5' fill='%23fbcfe8' fill-opacity='0.94' transform='rotate(10 50 50)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cellipse cx='8' cy='12' rx='2' ry='1.1' fill='%23fdf2f8' fill-opacity='0.9' transform='rotate(45 8 12)'/%3E%3Cellipse cx='28' cy='6' rx='1.9' ry='1.05' fill='%23fbcfe8' fill-opacity='0.9' transform='rotate(-35 28 6)'/%3E%3Cellipse cx='20' cy='30' rx='2.1' ry='1.15' fill='%23fdf2f8' fill-opacity='0.88' transform='rotate(20 20 30)'/%3E%3C/svg%3E");
+      background-size: 60px 60px, 40px 40px;
+      background-repeat: repeat, repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneSakuraFall 4s linear infinite;
+    }
+
+    /* 10) snow（スノーフォール） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn {
+      border-color: rgba(224, 242, 254, 0.9) !important;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.6), 0 0 10px rgba(224, 242, 254, 0.9);
+      animation: dumpLaneFrostGlow 3.4s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneFrostGlowCurrent 3.4s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 40%), linear-gradient(0deg, rgba(255, 255, 255, 0.45) 0%, transparent 22%);
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='6' cy='8' r='1.8' fill='%23ffffff' fill-opacity='0.94'/%3E%3Ccircle cx='30' cy='4' r='2.1' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='18' cy='24' r='1.6' fill='%23ffffff' fill-opacity='0.9'/%3E%3Ccircle cx='42' cy='30' r='2.2' fill='%23ffffff' fill-opacity='0.95'/%3E%3Ccircle cx='10' cy='40' r='1.7' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='5' cy='6' r='1' fill='%23e0f2fe' fill-opacity='0.9'/%3E%3Ccircle cx='20' cy='14' r='1.1' fill='%23e0f2fe' fill-opacity='0.92'/%3E%3Ccircle cx='12' cy='25' r='0.9' fill='%23e0f2fe' fill-opacity='0.88'/%3E%3C/svg%3E");
+      background-size: 48px 48px, 30px 30px;
+      background-repeat: repeat, repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneSnowFall 5s linear infinite;
+    }
+
+    /* 11) fire（ファイア） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn {
+      border-color: rgba(253, 186, 116, 0.95) !important;
+      text-shadow: 0 1px 2px rgba(69, 10, 10, 0.8), 0 0 8px rgba(254, 215, 170, 0.9), 0 0 16px rgba(249, 115, 22, 0.8);
+      animation: dumpLaneFireGlow 0.9s ease-in-out infinite alternate;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-lane-filter {
+      animation: dumpLaneFireGlowCurrent 0.9s ease-in-out infinite alternate;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image:
+        radial-gradient(ellipse 60% 70% at 25% 110%, rgba(254, 240, 138, 0.75), rgba(249, 115, 22, 0.55) 40%, transparent 70%),
+        radial-gradient(ellipse 55% 80% at 70% 115%, rgba(254, 215, 170, 0.7), rgba(239, 68, 68, 0.5) 45%, transparent 72%);
+      transform-origin: 50% 100%;
+      mix-blend-mode: screen;
+      animation: dumpLaneFlameFlicker 0.6s ease-in-out infinite alternate;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'%3E%3Ccircle cx='6' cy='40' r='1.4' fill='%23fde047' fill-opacity='0.94'/%3E%3Ccircle cx='18' cy='30' r='1.1' fill='%23fb923c' fill-opacity='0.9'/%3E%3Ccircle cx='30' cy='42' r='1.6' fill='%23fef3c7' fill-opacity='0.95'/%3E%3Ccircle cx='12' cy='14' r='1.2' fill='%23fb923c' fill-opacity='0.88'/%3E%3Ccircle cx='34' cy='20' r='1.0' fill='%23fde047' fill-opacity='0.92'/%3E%3Ccircle cx='24' cy='6' r='1.5' fill='%23fef3c7' fill-opacity='0.9'/%3E%3C/svg%3E");
+      background-size: 40px 48px;
+      background-repeat: repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneEmberRise 1.8s linear infinite;
+    }
+
     /* 各ボタンでタイミングを少しずらして波形・きらめきに奥行きを出す（負遅延で即座に反映） */
     #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(2),
     #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(2)::before,
@@ -2446,6 +2666,23 @@
     #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(8)::before,
     #capture-dump-bar.is-draft-sparkle .dump-lane-btn:nth-child(8):not(.is-current-lane):not(.is-lane-filter)::after {
       animation-delay: -1.54s;
+    }
+
+    /* スターライト・ハートビートは全ボタン同時に（ずらし無効化） */
+    #capture-dump-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn,
+    #capture-dump-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn::before,
+    #capture-dump-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn::before,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn:not(.is-current-lane):not(.is-lane-filter)::after,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn::before {
+      animation-delay: 0s;
     }
 
     @keyframes dumpLaneBorderOrbit {
@@ -2703,6 +2940,249 @@
       100% {
         opacity: 0.45;
         transform: scale(0.98);
+      }
+    }
+
+    @keyframes dumpLaneStarlightTwinkle {
+      0%, 100% {
+        opacity: 0.12;
+        transform: scale(0.97);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes dumpLaneNeonFlicker {
+      0%, 18%, 22%, 26%, 53%, 57%, 100% {
+        box-shadow: 0 0 6px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), 0 0 16px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), 0 0 30px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.15) saturate(1.3);
+      }
+      20%, 24%, 55% {
+        box-shadow: 0 0 2px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(0.72) saturate(0.85);
+      }
+    }
+
+    @keyframes dumpLaneNeonFlickerCurrent {
+      0%, 18%, 22%, 26%, 53%, 57%, 100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 6px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), 0 0 16px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85)), 0 0 30px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.15) saturate(1.3);
+      }
+      20%, 24%, 55% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 2px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(0.72) saturate(0.85);
+      }
+    }
+
+    @keyframes dumpLaneNeonTube {
+      0%, 18%, 22%, 26%, 53%, 57%, 100% {
+        opacity: 1;
+      }
+      20%, 24%, 55% {
+        opacity: 0.2;
+      }
+    }
+
+    @keyframes dumpLaneHeartbeat {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.05);
+      }
+      14% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 4px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.22);
+      }
+      28% {
+        transform: scale(1);
+      }
+      42% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.25);
+        filter: brightness(1.15);
+      }
+      70%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 12px rgba(255, 255, 255, 0);
+        filter: brightness(1.05);
+      }
+    }
+
+    @keyframes dumpLaneHeartbeatCurrent {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 0 var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.05);
+      }
+      14% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 4px var(--lane-sparkle-glow, rgba(103, 232, 249, 0.85));
+        filter: brightness(1.22);
+      }
+      28% {
+        transform: scale(1);
+      }
+      42% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 7px rgba(255, 255, 255, 0.25);
+        filter: brightness(1.15);
+      }
+      70%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 12px rgba(255, 255, 255, 0);
+        filter: brightness(1.05);
+      }
+    }
+
+    @keyframes dumpLaneHeartGlow {
+      0% {
+        opacity: 0.2;
+      }
+      14% {
+        opacity: 1;
+      }
+      28% {
+        opacity: 0.35;
+      }
+      42% {
+        opacity: 0.85;
+      }
+      70%, 100% {
+        opacity: 0.2;
+      }
+    }
+
+    @keyframes dumpLaneRainbowFlow {
+      from {
+        background-position: 0 0;
+      }
+      to {
+        background-position: 140px 0;
+      }
+    }
+
+    @keyframes dumpLaneWaveSlide {
+      from {
+        background-position: 0 0;
+      }
+      to {
+        background-position: -40px 0;
+      }
+    }
+
+    @keyframes dumpLaneSakuraFall {
+      from {
+        background-position: 0 0, 0 0;
+      }
+      to {
+        background-position: 60px 60px, 40px 80px;
+      }
+    }
+
+    @keyframes dumpLaneSakuraGlow {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(244, 114, 182, 0.5), 0 0 20px rgba(251, 207, 232, 0.35);
+        filter: brightness(1.06) saturate(1.15);
+      }
+      50% {
+        box-shadow: 0 0 14px rgba(244, 114, 182, 0.7), 0 0 26px rgba(251, 207, 232, 0.55);
+        filter: brightness(1.15) saturate(1.25);
+      }
+    }
+
+    @keyframes dumpLaneSakuraGlowCurrent {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 10px rgba(244, 114, 182, 0.5), 0 0 20px rgba(251, 207, 232, 0.35);
+        filter: brightness(1.06) saturate(1.15);
+      }
+      50% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 14px rgba(244, 114, 182, 0.7), 0 0 26px rgba(251, 207, 232, 0.55);
+        filter: brightness(1.15) saturate(1.25);
+      }
+    }
+
+    @keyframes dumpLaneSnowFall {
+      from {
+        background-position: 0 0, 0 0;
+      }
+      to {
+        background-position: 0 48px, 0 60px;
+      }
+    }
+
+    @keyframes dumpLaneFrostGlow {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(186, 230, 253, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.25);
+        filter: brightness(1.08) saturate(0.95);
+      }
+      50% {
+        box-shadow: 0 0 16px rgba(224, 242, 254, 0.8), inset 0 0 14px rgba(255, 255, 255, 0.38);
+        filter: brightness(1.16) saturate(1);
+      }
+    }
+
+    @keyframes dumpLaneFrostGlowCurrent {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 10px rgba(186, 230, 253, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.25);
+        filter: brightness(1.08) saturate(0.95);
+      }
+      50% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 16px rgba(224, 242, 254, 0.8), inset 0 0 14px rgba(255, 255, 255, 0.38);
+        filter: brightness(1.16) saturate(1);
+      }
+    }
+
+    @keyframes dumpLaneFlameFlicker {
+      0% {
+        transform: scaleY(0.9) scaleX(1.02);
+        opacity: 0.8;
+      }
+      50% {
+        transform: scaleY(1.12);
+        opacity: 1;
+      }
+      100% {
+        transform: scaleY(0.96) translateX(1px);
+        opacity: 0.88;
+      }
+    }
+
+    @keyframes dumpLaneEmberRise {
+      0% {
+        background-position: 0 48px;
+        opacity: 0.6;
+      }
+      50% {
+        opacity: 1;
+      }
+      100% {
+        background-position: 0 0;
+        opacity: 0.6;
+      }
+    }
+
+    @keyframes dumpLaneFireGlow {
+      0% {
+        box-shadow: 0 0 10px rgba(249, 115, 22, 0.6), 0 -2px 16px rgba(239, 68, 68, 0.45), inset 0 -6px 12px rgba(254, 215, 170, 0.35);
+        filter: brightness(1.08) saturate(1.3);
+      }
+      100% {
+        box-shadow: 0 0 16px rgba(251, 146, 60, 0.85), 0 -4px 24px rgba(239, 68, 68, 0.6), inset 0 -8px 14px rgba(254, 240, 138, 0.45);
+        filter: brightness(1.2) saturate(1.45);
+      }
+    }
+
+    @keyframes dumpLaneFireGlowCurrent {
+      0% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 10px rgba(249, 115, 22, 0.6), 0 -2px 16px rgba(239, 68, 68, 0.45), inset 0 -6px 12px rgba(254, 215, 170, 0.35);
+        filter: brightness(1.08) saturate(1.3);
+      }
+      100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 16px rgba(251, 146, 60, 0.85), 0 -4px 24px rgba(239, 68, 68, 0.6), inset 0 -8px 14px rgba(254, 240, 138, 0.45);
+        filter: brightness(1.2) saturate(1.45);
       }
     }
 
@@ -10727,6 +11207,28 @@
           </p>
         </div>
 
+        <div id="settings-card-release-notes"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>📋 リリースノート</span>
+            <span id="release-notes-new-badge"
+              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">NEW</span>
+          </h3>
+          <span id="release-notes-status" class="text-[11px] text-slate-400 font-bold block truncate">読み込み中...</span>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="release-notes-meta" class="text-[11px] font-bold text-slate-400">デプロイ履歴</span>
+            <button type="button" id="release-notes-refresh-btn" onclick="loadReleaseNotes({ force: true })"
+              class="shrink-0 h-8 px-2.5 rounded-lg border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900/70 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
+              🔄 更新
+            </button>
+          </div>
+          <div id="release-notes-list" class="space-y-2.5"></div>
+          <button type="button" id="release-notes-more-btn" onclick="toggleReleaseNotesShowAll()"
+            class="hidden w-full h-9 rounded-xl border border-cyan-800/60 bg-cyan-950/40 hover:bg-cyan-900/50 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
+            もっと見る
+          </button>
+        </div>
+
         <div id="settings-card-dump-lanes"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between gap-2 mb-1">
@@ -10762,15 +11264,15 @@
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between mb-3 gap-3">
             <div class="min-w-0">
-              <h3 class="text-base font-extrabold text-cyan-300">入力タブのキラキラ演出</h3>
+              <h3 class="text-base font-extrabold text-cyan-300">入力タブのエフェクト設定</h3>
               <span id="dump-sparkle-style-status" class="text-[11px] text-cyan-400 font-extrabold">スターライト（標準）</span>
             </div>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
-            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンが光って知らせます。プレビューを見ながらパターンを切り替えたり、「なし」で無効化したりできます。
+            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンにエフェクトがかかって知らせます。「▶ 再生」でプレビューを確認し、カードをタップして切り替えます（「なし」で無効化）。
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="dump-sparkle-style-list">
-            <!-- JavaScript (updateDumpSparkleSettingsUI) で動的描画 -->
+            <!-- JavaScript (updateDumpSparkleSettingsUI) で動的描画。プレビューは再生ボタン押下時のみアニメーション -->
           </div>
         </div>
 

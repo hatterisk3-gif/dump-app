@@ -23532,7 +23532,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #release-notes-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -23620,6 +23620,9 @@
             btn.setAttribute('aria-expanded', open ? 'true' : 'false');
             chev.style.transform = open ? 'rotate(180deg)' : '';
             setSettingsAccOpenPreferred(card, open);
+            if (card.id === 'settings-card-release-notes' && open && typeof markReleaseNotesSeen === 'function') {
+              markReleaseNotesSeen();
+            }
           });
 
           card.classList.remove('p-5');
@@ -23956,6 +23959,7 @@
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
+      if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
 
       initAbstinenceHub();
       initFortuneHub();
@@ -29386,15 +29390,21 @@
       }).join('');
     }
 
-    // ========== 入力タブのキラキラ演出設定・ライブプレビュー ==========
+    // ========== 入力タブのエフェクト設定・再生プレビュー ==========
     const DUMP_SPARKLE_STORAGE_KEY = 'setting_dump_lane_sparkle_style';
     const DUMP_SPARKLE_STYLES = [
-      { id: 'starlight', name: 'スターライト（標準）', icon: '✨', desc: '宝石のような発光と斜めの光沢スイープ、瞬く星がきらめく定番スタイル' },
+      { id: 'starlight', name: 'スターライト（標準）', icon: '✨', desc: '宝石のような発光と斜めの光沢スイープ、等間隔に並んだ星が一斉にきらめく定番スタイル' },
       { id: 'border-orbit', name: '枠ぐるぐるキラキラ', icon: '💫', desc: 'ボタンの枠線に沿って白金と星光がぐるっと周回しながら輝く演出' },
       { id: 'pachinko', name: '虹金・確定演出', icon: '🎰', desc: '虹色と黄金が枠を高速回転し大当たりの確定フラッシュのように激しく光る演出' },
       { id: 'aurora-prism', name: 'オーロラプリズム', icon: '🌈', desc: '水色・桃色・翡翠色のオーロラカーテンが揺らめきホログラムのように色変化する演出' },
       { id: 'gold-luxury', name: 'ゴールドラグジュアリー', icon: '👑', desc: '黄金の二重枠と艶めく金箔の光沢、舞い上がる金粉で高級感を演出するスタイル' },
-      { id: 'none', name: 'なし（光らせない）', icon: '🔕', desc: '打ち込み中も割り振りフォルダボタンを光らせないシンプル表示' }
+      { id: 'neon', name: 'ネオンサイン', icon: '💡', desc: 'レーン色のネオン管が灯り、ときどきチカチカ瞬く夜の看板風エフェクト' },
+      { id: 'heartbeat', name: 'ハートビート', icon: '💓', desc: '鼓動のようにドクンドクンと膨らみ、波紋の光が外へ広がるエフェクト' },
+      { id: 'rainbow-wave', name: 'レインボーウェーブ', icon: '🌊', desc: '虹色の帯と白い波線がボタンを横切って流れ続けるエフェクト' },
+      { id: 'sakura', name: '桜吹雪', icon: '🌸', desc: '桜の花びらが斜めにひらひら舞い落ちる和風エフェクト' },
+      { id: 'snow', name: 'スノーフォール', icon: '❄️', desc: '粉雪が静かに降り積もる、冷たく澄んだ冬のエフェクト' },
+      { id: 'fire', name: 'ファイア', icon: '🔥', desc: '下から炎が揺らめき、火の粉が舞い上がる熱いエフェクト' },
+      { id: 'none', name: 'なし（エフェクトなし）', icon: '🔕', desc: '打ち込み中も保存先フォルダボタンにエフェクトをかけないシンプル表示' }
     ];
 
     function getDumpLaneSparkleStyle() {
@@ -29415,8 +29425,39 @@
       updateDumpSparkleSettingsUI();
       if (typeof showToast === 'function') {
         const item = DUMP_SPARKLE_STYLES.find((s) => s.id === target);
-        showToast(`入力タブのキラキラ演出を「${item ? item.name : target}」に設定しました`);
+        showToast(`入力タブのエフェクトを「${item ? item.name : target}」に設定しました`);
       }
+    }
+
+    var dumpEffectPreviewTimer = null;
+    var dumpEffectPreviewId = '';
+    var DUMP_EFFECT_PREVIEW_MS = 6000;
+
+    function stopDumpEffectPreview() {
+      if (dumpEffectPreviewTimer) { clearTimeout(dumpEffectPreviewTimer); dumpEffectPreviewTimer = null; }
+      dumpEffectPreviewId = '';
+      const listEl = document.getElementById('dump-sparkle-style-list');
+      if (!listEl) return;
+      listEl.querySelectorAll('.dump-sparkle-preview-bar.is-draft-sparkle').forEach((el) => el.classList.remove('is-draft-sparkle'));
+      listEl.querySelectorAll('[data-effect-play]').forEach((btn) => {
+        btn.innerHTML = '<span>▶</span><span>再生</span>';
+        btn.setAttribute('aria-pressed', 'false');
+      });
+    }
+
+    function toggleDumpEffectPreview(styleId) {
+      const wasPlaying = dumpEffectPreviewId === styleId;
+      stopDumpEffectPreview();
+      if (wasPlaying || styleId === 'none') return;
+      const listEl = document.getElementById('dump-sparkle-style-list');
+      if (!listEl) return;
+      const bar = listEl.querySelector(`.dump-sparkle-preview-bar[data-sparkle-style="${styleId}"]`);
+      if (!bar) return;
+      bar.classList.add('is-draft-sparkle');
+      const btn = listEl.querySelector(`[data-effect-play="${styleId}"]`);
+      if (btn) { btn.innerHTML = '<span>■</span><span>停止</span>'; btn.setAttribute('aria-pressed', 'true'); }
+      dumpEffectPreviewId = styleId;
+      dumpEffectPreviewTimer = setTimeout(stopDumpEffectPreview, DUMP_EFFECT_PREVIEW_MS);
     }
 
     function updateDumpSparkleSettingsUI() {
@@ -29427,10 +29468,10 @@
 
       const listEl = document.getElementById('dump-sparkle-style-list');
       if (!listEl) return;
+      stopDumpEffectPreview();
 
       listEl.innerHTML = DUMP_SPARKLE_STYLES.map((s) => {
         const isActive = s.id === current;
-        const previewActiveClass = s.id === 'none' ? '' : ' is-draft-sparkle';
         return `
           <div
             onclick="setDumpLaneSparkleStyle('${s.id}')"
@@ -29458,10 +29499,14 @@
             </div>
 
             <div class="mt-3 pt-2.5 border-t border-cyan-900/30">
-              <div class="dump-sparkle-preview-bar${previewActiveClass}" data-sparkle-style="${s.id}" aria-hidden="true">
+              <div class="dump-sparkle-preview-bar" data-sparkle-style="${s.id}" aria-hidden="true">
                 <span class="dump-lane-btn bg-gradient-to-r from-cyan-500 to-indigo-600" data-dump-lane="inbox">INBOX</span>
                 <span class="dump-lane-btn bg-gradient-to-r from-amber-500 to-orange-600" data-dump-lane="todo">やること</span>
                 <span class="dump-lane-btn bg-gradient-to-r from-violet-500 to-fuchsia-700" data-dump-lane="log">ログ</span>
+              </div>
+              <div class="flex items-center justify-between mt-2">
+                <span class="text-[10px] font-extrabold text-slate-400">${s.id === 'none' ? 'エフェクトなし' : 'タップで再生プレビュー'}</span>
+                ${s.id !== 'none' ? `<button type="button" data-effect-play="${s.id}" aria-pressed="false" onclick="event.stopPropagation(); toggleDumpEffectPreview('${s.id}')" onkeydown="event.stopPropagation()" class="px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-950 to-blue-950 hover:from-cyan-900 hover:to-blue-900 text-cyan-200 hover:text-white border border-cyan-500/50 text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"><span>▶</span><span>再生</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -55781,6 +55826,199 @@
         const el = document.getElementById(id);
         if (el) el.textContent = APP_BUILD;
       });
+    }
+
+    const RELEASE_NOTES_SEEN_KEY = 'dump_last_seen_release_build';
+    const RELEASE_NOTES_INITIAL_LIMIT = 5;
+    let releaseNotesCache = null;
+    let releaseNotesShowAll = false;
+    let releaseNotesFetchPromise = null;
+
+    function formatReleaseNoteDate(entry) {
+      const dateStr = String((entry && entry.date) || '').trim().replace(/-/g, '/');
+      const timeStr = String((entry && entry.time) || '').trim();
+      if (!dateStr) return timeStr;
+      return timeStr ? `${dateStr} ${timeStr}` : dateStr;
+    }
+
+    function markReleaseNotesSeen() {
+      const notes = Array.isArray(releaseNotesCache) ? releaseNotesCache : [];
+      const latestBuild = notes.length > 0 ? String(notes[0].build || '').trim() : '';
+      if (latestBuild) {
+        try {
+          localStorage.setItem(RELEASE_NOTES_SEEN_KEY, latestBuild);
+        } catch (_) { }
+      }
+      const badgeEl = document.getElementById('release-notes-new-badge');
+      if (badgeEl) badgeEl.classList.add('hidden');
+    }
+
+    function renderReleaseNotes(notes, errorMsg) {
+      const statusEl = document.getElementById('release-notes-status');
+      const metaEl = document.getElementById('release-notes-meta');
+      const badgeEl = document.getElementById('release-notes-new-badge');
+      const listEl = document.getElementById('release-notes-list');
+      const moreBtn = document.getElementById('release-notes-more-btn');
+      const cardEl = document.getElementById('settings-card-release-notes');
+
+      const list = Array.isArray(notes) ? notes : [];
+
+      if (errorMsg && list.length === 0) {
+        if (statusEl) statusEl.textContent = errorMsg;
+        if (metaEl) metaEl.textContent = `現在 ${APP_BUILD}`;
+        if (badgeEl) badgeEl.classList.add('hidden');
+        if (listEl) {
+          listEl.innerHTML = `<div class="rounded-xl border border-rose-800/40 bg-rose-950/25 px-3.5 py-3 text-xs font-bold text-rose-200">${escapeHtmlText(errorMsg)}</div>`;
+        }
+        if (moreBtn) moreBtn.classList.add('hidden');
+        return;
+      }
+
+      if (list.length === 0) {
+        if (statusEl) statusEl.textContent = 'まだリリースノートはありません';
+        if (metaEl) metaEl.textContent = `現在 ${APP_BUILD} · 0件`;
+        if (badgeEl) badgeEl.classList.add('hidden');
+        if (listEl) {
+          listEl.innerHTML = '<div class="rounded-xl border border-cyan-900/50 bg-black/30 px-3.5 py-3 text-xs font-bold text-slate-400">デプロイ履歴が記録されるとここに表示されます。</div>';
+        }
+        if (moreBtn) moreBtn.classList.add('hidden');
+        return;
+      }
+
+      const latest = list[0] || {};
+      const latestBuild = String(latest.build || '').trim();
+      const latestDate = String(latest.date || '').trim().replace(/-/g, '/');
+      const latestTitle = String(latest.title || '').trim();
+      if (statusEl) {
+        const parts = [];
+        if (latestBuild) parts.push(latestBuild);
+        if (latestDate) parts.push(latestDate);
+        const head = parts.join(' · ');
+        statusEl.textContent = head && latestTitle ? `${head} — ${latestTitle}` : (head || latestTitle || '最新');
+      }
+      if (metaEl) {
+        metaEl.textContent = `現在 ${APP_BUILD} · 全 ${list.length} 件`;
+      }
+
+      let seenBuild = '';
+      try {
+        seenBuild = String(localStorage.getItem(RELEASE_NOTES_SEEN_KEY) || '').trim();
+      } catch (_) { }
+      const isExpanded = !!(cardEl && cardEl.querySelector('.settings-acc-btn[aria-expanded="true"]'));
+      if (latestBuild && isExpanded) {
+        markReleaseNotesSeen();
+      } else if (badgeEl) {
+        const hasNew = !!(latestBuild && latestBuild.toLowerCase() !== seenBuild.toLowerCase());
+        badgeEl.classList.toggle('hidden', !hasNew);
+      }
+
+      if (listEl) {
+        const visible = releaseNotesShowAll ? list : list.slice(0, RELEASE_NOTES_INITIAL_LIMIT);
+        const currentBuildLower = String(APP_BUILD || '').trim().toLowerCase();
+        listEl.innerHTML = visible.map((entry, idx) => {
+          const build = String((entry && entry.build) || '').trim();
+          const title = String((entry && entry.title) || '').trim();
+          const dateLabel = formatReleaseNoteDate(entry);
+          const items = Array.isArray(entry && entry.items) ? entry.items.map((s) => String(s || '').trim()).filter(Boolean) : [];
+          const targets = Array.isArray(entry && entry.targets) ? entry.targets.map((s) => String(s || '').trim()).filter(Boolean) : [];
+          const isLatest = idx === 0;
+          const isCurrent = !!(build && build.toLowerCase() === currentBuildLower);
+
+          const cardClass = isLatest
+            ? 'rounded-xl bg-cyan-950/35 border border-cyan-500/40 p-3.5 space-y-2'
+            : 'rounded-xl bg-black/30 border border-cyan-900/50 p-3.5 space-y-2';
+
+          const badgesHtml = [
+            build
+              ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-black tracking-wide bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-mono">${escapeHtmlText(build)}</span>`
+              : '',
+            isLatest
+              ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">最新</span>'
+              : '',
+            isCurrent
+              ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-500/20 border border-amber-400/40 text-amber-200">使用中</span>'
+              : '',
+            ...targets.map((t) => `<span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-slate-800/80 border border-slate-600/50 text-slate-300">${escapeHtmlText(t)}</span>`)
+          ].filter(Boolean).join('');
+
+          const itemsHtml = items.length > 0
+            ? `<ul class="space-y-1 pl-3.5 list-disc text-[11px] font-bold text-cyan-100/80 leading-relaxed">${items.map((it) => `<li>${escapeHtmlText(it)}</li>`).join('')}</ul>`
+            : '';
+
+          return `
+            <div class="${cardClass}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">${badgesHtml}</div>
+                ${dateLabel ? `<span class="text-[10px] font-bold text-slate-400 font-mono">${escapeHtmlText(dateLabel)}</span>` : ''}
+              </div>
+              ${title ? `<p class="text-xs font-extrabold text-cyan-50 leading-snug">${escapeHtmlText(title)}</p>` : ''}
+              ${itemsHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (moreBtn) {
+        if (list.length > RELEASE_NOTES_INITIAL_LIMIT) {
+          moreBtn.classList.remove('hidden');
+          const rest = list.length - RELEASE_NOTES_INITIAL_LIMIT;
+          moreBtn.textContent = releaseNotesShowAll
+            ? '折りたたむ'
+            : `過去のリリースをすべて表示（残り ${rest} 件）`;
+        } else {
+          moreBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    async function loadReleaseNotes(opts = {}) {
+      const force = !!(opts && opts.force);
+      if (!force && Array.isArray(releaseNotesCache)) {
+        renderReleaseNotes(releaseNotesCache);
+        return releaseNotesCache;
+      }
+      if (releaseNotesFetchPromise) return releaseNotesFetchPromise;
+
+      const refreshBtn = document.getElementById('release-notes-refresh-btn');
+      if (refreshBtn) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '読込中…';
+      }
+
+      releaseNotesFetchPromise = (async () => {
+        try {
+          const qs = `?v=${encodeURIComponent(APP_BUILD)}${force ? '&ts=' + Date.now() : ''}`;
+          const res = await fetch(`./release-notes.json${qs}`, { cache: 'no-store' });
+          if (!res || !res.ok) throw new Error(`HTTP ${res ? res.status : 'error'}`);
+          const data = await res.json();
+          const notes = Array.isArray(data)
+            ? data
+            : (data && Array.isArray(data.notes) ? data.notes : []);
+          releaseNotesCache = notes.filter((n) => n && typeof n === 'object');
+          renderReleaseNotes(releaseNotesCache);
+          return releaseNotesCache;
+        } catch (err) {
+          if (Array.isArray(releaseNotesCache)) {
+            renderReleaseNotes(releaseNotesCache);
+            return releaseNotesCache;
+          }
+          renderReleaseNotes([], 'リリースノートの取得に失敗しました（オフラインの可能性があります）');
+          return [];
+        } finally {
+          releaseNotesFetchPromise = null;
+          if (refreshBtn) {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = '🔄 更新';
+          }
+        }
+      })();
+
+      return releaseNotesFetchPromise;
+    }
+
+    function toggleReleaseNotesShowAll() {
+      releaseNotesShowAll = !releaseNotesShowAll;
+      renderReleaseNotes(releaseNotesCache || []);
     }
 
     // 手動クリア専用。起動処理からは絶対に呼ばない（控えが消えて起動不能になるため）

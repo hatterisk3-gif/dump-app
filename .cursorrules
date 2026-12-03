@@ -9,4 +9,4 @@
    - `version.json` (`{"build":"vNNN"}`)
    - `index.html` (`window.__DUMP_BUILD__ = 'vNNN';`)
    - `service-worker.js` (`const CACHE_NAME = 'dump-app-vNNN';`)
-6. デプロイ時は `.cursor/commands/deploy.md`（または `.agents/workflows/deploy.md`）の手順に従い、変更のあった領域のみデプロイして最後に `git push` すること。
+6. デプロイ時は `.cursor/commands/deploy.md`（または `.agents/workflows/deploy.md`）の手順に従い、コミット前に `node tools/add-release-note.js --build vNNN --title "..." --item "..."` を実行して `release-notes.json` を更新し、変更のあった領域のみデプロイして最後に `git push` すること。

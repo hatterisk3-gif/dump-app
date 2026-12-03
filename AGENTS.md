@@ -1,7 +1,7 @@
 # DUMP App Architecture & Editor Guide
 
 ## Architecture Overview
-- **Frontend (Cloudflare Pages)**: `index.html`, `supplement.html`, `js/dump-boot.js`, `js/app.js`, `js/supplement.js`, `service-worker.js`, `manifest.json`, `version.json`
+- **Frontend (Cloudflare Pages)**: `index.html`, `supplement.html`, `js/dump-boot.js`, `js/app.js`, `js/supplement.js`, `service-worker.js`, `manifest.json`, `version.json`, `release-notes.json`
   - Auto-deployed from GitHub `main` (`dump-app.pages.dev`).
 - **Database (Supabase)**: Project ID `nxtrrqkxcmkfjblbwleo` (`https://nxtrrqkxcmkfjblbwleo.supabase.co`)
   - Schema & RPC entrypoint: `supabase/schema.sql` (`public.dump_api(payload jsonb)`).
@@ -20,6 +20,8 @@
 - `js/supplement.js` & `supplement.html` — Supplement manager UI and logic
 - `service-worker.js` — PWA offline cache (`CACHE_NAME = 'dump-app-vNNN'`) & background sync
 - `version.json` — Build version (`{"build":"vNNN"}`); must match `index.html` and `service-worker.js`
+- `release-notes.json` — Release notes displayed in the Settings tab (`#settings-card-release-notes`)
+- `tools/add-release-note.js` — CLI helper to prepend/upsert a release note entry into `release-notes.json` during deploy
 - `supabase/schema.sql` — Supabase Postgres schema, RLS, indexes, triggers, and `public.dump_api` RPC source
 - `cloudflare/dump-media-worker.js` & `cloudflare/wrangler.jsonc` — Cloudflare R2 media Worker & Wrangler config
 - `gas/コード.js` — GAS auxiliary backend (Calendar sync, JAN lookup, legacy Drive fallback)
@@ -33,6 +35,7 @@
    - `index.html` (`window.__DUMP_BUILD__ = 'vNNN';`)
    - `service-worker.js` (`const CACHE_NAME = 'dump-app-vNNN';`)
 4. **Deployment**:
+   - Release notes (before committing): `node tools/add-release-note.js --build vNNN --title "..." --item "..."` (updates `release-notes.json` so the Settings tab records every deploy).
    - Frontend: `git add .` -> `git commit` -> `git push` (triggers Cloudflare Pages deploy).
    - Cloudflare R2 Worker (only when `cloudflare/` changed): `npx wrangler deploy --config cloudflare/wrangler.jsonc` (or Cloudflare MCP).
    - Supabase (only when `supabase/schema.sql` changed): `npx supabase db query --linked -f supabase/schema.sql` (or Supabase MCP `apply_migration` / `execute_sql`). Note: `supabase/schema.sql` uses idempotent DDL and `create or replace function`.

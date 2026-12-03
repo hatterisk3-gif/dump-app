@@ -7,7 +7,7 @@ alwaysApply: true
 # DUMP App 開発・編集ルール
 
 ## 現在のシステム構成
-- **フロントエンド (Cloudflare Pages)**: `index.html`, `supplement.html`, `js/dump-boot.js`, `js/app.js`, `js/supplement.js`, `service-worker.js`, `manifest.json`, `version.json`
+- **フロントエンド (Cloudflare Pages)**: `index.html`, `supplement.html`, `js/dump-boot.js`, `js/app.js`, `js/supplement.js`, `service-worker.js`, `manifest.json`, `version.json`, `release-notes.json`
   - `git push`（`main` ブランチ）で `dump-app.pages.dev` へ自動デプロイされます。
 - **メインデータベース (Supabase)**: プロジェクト ID `nxtrrqkxcmkfjblbwleo`（`https://nxtrrqkxcmkfjblbwleo.supabase.co`）
   - スキーマ・RPC正本: `supabase/schema.sql`（`public.dump_api(payload jsonb)`）
@@ -27,6 +27,7 @@ alwaysApply: true
    - `index.html` (`window.__DUMP_BUILD__ = 'vNNN';`)
    - `service-worker.js` (`const CACHE_NAME = 'dump-app-vNNN';`)
 4. **デプロイコマンド**:
+   - リリースノート追記（コミット前）: `node tools/add-release-note.js --build vNNN --title "..." --item "..."`（`release-notes.json` を更新）
    - Cloudflare R2 Worker (`cloudflare/` 変更時のみ): `npx wrangler deploy --config cloudflare/wrangler.jsonc`
    - Supabase (`supabase/schema.sql` 変更時のみ): `npx supabase db query --linked -f supabase/schema.sql`（または Supabase MCP）
    - GAS (`gas/` 変更時のみ): `clasp push` ＆ `clasp deploy -i AKfycbxP-ENobvgAGiVgXKgzLmKBLZn4_6KzZXwXXZAbDBqmSdLxiJOCf5whFrUv5ikUo5evvQ`

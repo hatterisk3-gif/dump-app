@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v528';
+const CACHE_NAME = 'dump-app-v531';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -14,6 +14,7 @@ const APP_SHELL_PATH = './';
 const NAV_NETWORK_TIMEOUT_MS = 2500;
 const ASSETS = [
   './manifest.json',
+  './release-notes.json',
   './iztro.min.js',
   './splash-dark.png',
   './js/dump-auth.js',
@@ -691,6 +692,26 @@ self.addEventListener('fetch', (e) => {
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
         }))
     );
+    return;
+  }
+  if (url.includes('release-notes.json')) {
+    e.respondWith((async () => {
+      try {
+        const net = await fetch(request, { cache: 'no-store' });
+        if (net && net.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put('./release-notes.json', net.clone()).catch(() => { });
+          return net;
+        }
+      } catch (_) { }
+      try {
+        const cached = (await caches.match('./release-notes.json')) || (await caches.match(request));
+        if (cached) return cached;
+      } catch (_) { }
+      return new Response('{"notes":[]}', {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    })());
     return;
   }
   if (url.includes('service-worker.js')) {

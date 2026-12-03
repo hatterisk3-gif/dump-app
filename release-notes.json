@@ -1,0 +1,314 @@
+{
+  "updatedAt": "2026-12-03T20:42:41+09:00",
+  "notes": [
+    {
+      "build": "v531",
+      "date": "2026-12-03",
+      "time": "20:42",
+      "title": "入力エフェクトを追加しリリースノートを表示",
+      "items": [
+        "入力タブのエフェクトを追加し、再生ボタンを押したときだけプレビューするように変更",
+        "設定タブにリリースノート一覧を追加"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
+    {
+      "build": "v529",
+      "date": "2026-12-03",
+      "time": "12:51",
+      "title": "設定タブにリリースノート表示とデプロイ時自動記録を追加",
+      "items": [
+        "設定タブにリリースノート一覧カードを追加（最新NEWバッジ・手動更新・折りたたみ表示に対応）",
+        "デプロイ時に release-notes.json へ追記するスクリプトと手順を整備"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
+    {
+      "build": "v528",
+      "date": "2026-12-03",
+      "time": "09:52",
+      "title": "ガントを端末間同期し採用相性を追加",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "80b2c7b"
+    },
+    {
+      "build": "v527",
+      "date": "2026-12-03",
+      "time": "09:36",
+      "title": "設定を端末間で同期しフォント選択を追加",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "9de59c7"
+    },
+    {
+      "build": "v525",
+      "date": "2026-12-03",
+      "time": "08:14",
+      "title": "前回の食事とその前の間隔も表示する",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "a503d83"
+    },
+    {
+      "build": "v524",
+      "date": "2026-12-03",
+      "time": "07:32",
+      "title": "食事内容を複数枠で登録できるようにする",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "b0a2015"
+    },
+    {
+      "build": "v523",
+      "date": "2026-12-03",
+      "time": "05:57",
+      "title": "睡眠設定の自動同期対応と年運一覧追加",
+      "items": [],
+      "targets": [
+        "Pages",
+        "Supabase",
+        "R2 Worker"
+      ],
+      "commit": "eceeb0f"
+    },
+    {
+      "build": "v521",
+      "date": "2026-12-03",
+      "time": "05:34",
+      "title": "筋トレ記録タブを追加し摂取間隔グラフを改善",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "d0563eb"
+    },
+    {
+      "build": "v519",
+      "date": "2026-12-02",
+      "time": "18:17",
+      "title": "Add Android sleep sensor app, APK build workflow, and sleep sync UI",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "a721b16"
+    },
+    {
+      "build": "v513",
+      "date": "2026-12-02",
+      "time": "07:48",
+      "title": "睡眠記録・Webhook連携と同期/レーン改善を追加",
+      "items": [],
+      "targets": [
+        "Pages",
+        "Supabase",
+        "R2 Worker"
+      ],
+      "commit": "8e74ac5"
+    },
+    {
+      "build": "v500",
+      "date": "2026-12-01",
+      "time": "20:22",
+      "title": "Add login screen (Google/LINE/Email) and per-account DB isolation",
+      "items": [],
+      "targets": [
+        "Pages",
+        "Supabase",
+        "R2 Worker"
+      ],
+      "commit": "aea5202"
+    },
+    {
+      "build": "v499",
+      "date": "2026-12-01",
+      "time": "12:07",
+      "title": "保存先の幅を揃えブロックタブを下へ移す",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "9a639ab"
+    },
+    {
+      "build": "v498",
+      "date": "2026-12-01",
+      "time": "11:49",
+      "title": "追加フォルダを全端末で同期する",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "4d55306"
+    },
+    {
+      "build": "v497",
+      "date": "2026-12-01",
+      "time": "11:21",
+      "title": "ガント候補のフォルダ選択とレーンタブの可変レイアウト",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "ebc15cb"
+    },
+    {
+      "build": "v496",
+      "date": "2026-12-01",
+      "time": "11:06",
+      "title": "保存先ボタンを1行のまま列を増やす",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "b76f8f3"
+    },
+    {
+      "build": "v495",
+      "date": "2026-12-01",
+      "time": "10:39",
+      "title": "バーコードの商品画像を選んでサプリ写真に取り込む",
+      "items": [],
+      "targets": [
+        "Pages",
+        "R2 Worker",
+        "GAS"
+      ],
+      "commit": "1024711"
+    },
+    {
+      "build": "v494",
+      "date": "2026-11-30",
+      "time": "21:29",
+      "title": "入力レーンの追加カスタム化に対応",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "a60a746"
+    },
+    {
+      "build": "v492",
+      "date": "2026-11-30",
+      "time": "16:19",
+      "title": "完了ガントタスクをGoogleカレンダーから削除するよう改善",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "03f0b55"
+    },
+    {
+      "build": "v491",
+      "date": "2026-11-30",
+      "time": "08:32",
+      "title": "履歴選択の重複を1種化し摂取確認で数量変更可能に",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "66c32df"
+    },
+    {
+      "build": "v490",
+      "date": "2026-11-30",
+      "time": "08:27",
+      "title": "サプリUI簡素化と在庫調整・お気に入り自動保存を追加",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "c972d96"
+    },
+    {
+      "build": "v484",
+      "date": "2026-11-30",
+      "time": "08:15",
+      "title": "摂取履歴の選択から即時再記録できるように改善",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "015d92c"
+    },
+    {
+      "build": "v483",
+      "date": "2026-11-30",
+      "time": "08:03",
+      "title": "サプリ在庫から即時摂取記録と選択リストのスクロール表示改善",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "b674e68"
+    },
+    {
+      "build": "v481",
+      "date": "2026-11-30",
+      "time": "04:01",
+      "title": "ガントの完了タスクをバー非表示＆一覧末尾へ移動",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "41d22ae"
+    },
+    {
+      "build": "v480",
+      "date": "2026-11-29",
+      "time": "13:39",
+      "title": "アプリ全体のインフォメーションボタンを全撤去",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "d31ddca"
+    },
+    {
+      "build": "v479",
+      "date": "2026-11-29",
+      "time": "13:16",
+      "title": "入力タブ右上のインフォメーションボタンを撤去",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "f2f50ab"
+    },
+    {
+      "build": "v478",
+      "date": "2026-11-28",
+      "time": "22:08",
+      "title": "サプリ摂取履歴からのクイックセット登録に対応",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "934c3fa"
+    },
+    {
+      "build": "v477",
+      "date": "2026-11-27",
+      "time": "18:44",
+      "title": "起動スプラッシュの完全遮蔽・ゼロDOM検証・SW再検証遅延化",
+      "items": [],
+      "targets": [
+        "Pages"
+      ],
+      "commit": "739aff1"
+    }
+  ]
+}

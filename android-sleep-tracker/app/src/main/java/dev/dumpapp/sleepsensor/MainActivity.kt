@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPingTest: Button
     private lateinit var previewContainer: LinearLayout
     private lateinit var tvPreviewEmpty: TextView
+    private lateinit var tvDiagnostics: TextView
     private lateinit var etToken: EditText
     private lateinit var etEndpoint: EditText
     private lateinit var etMinSleep: EditText
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         btnPingTest = findViewById(R.id.btnPingTest)
         previewContainer = findViewById(R.id.previewContainer)
         tvPreviewEmpty = findViewById(R.id.tvPreviewEmpty)
+        tvDiagnostics = findViewById(R.id.tvDiagnostics)
         etToken = findViewById(R.id.etToken)
         etEndpoint = findViewById(R.id.etEndpoint)
         etMinSleep = findViewById(R.id.etMinSleep)
@@ -331,17 +333,39 @@ class MainActivity : AppCompatActivity() {
         if (!SleepUsageDetector.hasUsageStatsPermission(this)) {
             tvPreviewEmpty.text = "権限を許可すると、直近72時間の睡眠候補が表示されます"
             tvPreviewEmpty.visibility = View.VISIBLE
+            tvDiagnostics.text = ""
+            tvDiagnostics.visibility = View.GONE
             return
         }
-        val sessions = SleepUsageDetector.detectSleepSessions(
+        val minSleep = SleepPrefs.getMinSleepMinutes(this)
+        val mergeGap = SleepPrefs.getMergeGapMinutes(this)
+        val diag = SleepUsageDetector.detectWithDiagnostics(
             context = this,
             lookbackHours = 72,
-            minSleepMinutes = SleepPrefs.getMinSleepMinutes(this),
-            mergeGapMinutes = SleepPrefs.getMergeGapMinutes(this),
+            minSleepMinutes = minSleep,
+            mergeGapMinutes = mergeGap,
             minEndedAgoMinutes = 1
         )
+
+        val diagLines = mutableListOf(
+            "OS履歴(72h): 画面オフ ${diag.screenOffEvents} / オン ${diag.screenOnEvents} / 解除 ${diag.unlockEvents}"
+        )
+        if (diag.screenOffEvents == 0) {
+            diagLines.add("※ OSから画面オフ履歴が取得できていません（権限または端末仕様を確認してください）")
+        } else if (diag.sessions.isEmpty() && diag.candidates.isNotEmpty()) {
+            for (c in diag.candidates.take(3)) {
+                val startStr = Instant.ofEpochMilli(c.startMs).atZone(jstZone).format(spanFmt)
+                val endStr = Instant.ofEpochMilli(c.endMs).atZone(jstZone).format(spanFmt)
+                val reason = if (!c.passedMinSleep) " [最小${minSleep}分未満]" else " [直近終了]"
+                diagLines.add("$startStr→$endStr (${c.durationMinutes}分・覚醒${c.awakeMinutes}分)$reason")
+            }
+        }
+        tvDiagnostics.text = diagLines.joinToString("\n")
+        tvDiagnostics.visibility = View.VISIBLE
+
+        val sessions = diag.sessions
         if (sessions.isEmpty()) {
-            tvPreviewEmpty.text = "条件に合う睡眠候補はまだありません（最小 ${SleepPrefs.getMinSleepMinutes(this)}分以上）"
+            tvPreviewEmpty.text = "条件に合う睡眠候補はまだありません（最小 ${minSleep}分以上）"
             tvPreviewEmpty.visibility = View.VISIBLE
             return
         }

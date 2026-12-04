@@ -49194,15 +49194,7 @@
       overlay.classList.remove('hidden');
       document.documentElement.classList.add('review-detail-open');
       document.body.style.overflow = 'hidden';
-      requestAnimationFrame(() => {
-        if (textarea) {
-          textarea.focus({ preventScroll: true });
-          try {
-            const len = textarea.value.length;
-            textarea.setSelectionRange(len, len);
-          } catch (e) { }
-        }
-      });
+      // Keep the memo visible without opening the software keyboard immediately.
     }
     function applyReviewDetailActionsMode() {
       const fromFav = !!reviewOpenedFromFavorites;

@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etEndpoint: EditText
     private lateinit var etMinSleep: EditText
     private lateinit var etMergeGap: EditText
+    private lateinit var etStartDelay: EditText
     private lateinit var btnSaveSettings: Button
     private lateinit var btnClearSentCache: Button
     private lateinit var tvLogs: TextView
@@ -64,6 +65,7 @@ class MainActivity : AppCompatActivity() {
         etEndpoint = findViewById(R.id.etEndpoint)
         etMinSleep = findViewById(R.id.etMinSleep)
         etMergeGap = findViewById(R.id.etMergeGap)
+        etStartDelay = findViewById(R.id.etStartDelay)
         btnSaveSettings = findViewById(R.id.btnSaveSettings)
         btnClearSentCache = findViewById(R.id.btnClearSentCache)
         tvLogs = findViewById(R.id.tvLogs)
@@ -96,6 +98,7 @@ class MainActivity : AppCompatActivity() {
             val endpoint = SleepPrefs.getEndpointUrl(this)
             val minSleep = SleepPrefs.getMinSleepMinutes(this)
             val mergeGap = SleepPrefs.getMergeGapMinutes(this)
+            val startDelay = SleepPrefs.getStartDelayMinutes(this)
             if (token.isBlank()) {
                 SleepPrefs.appendLog(this, "設定を保存しました（端末内のみ）")
                 Toast.makeText(this, "設定を保存しました", Toast.LENGTH_SHORT).show()
@@ -106,7 +109,7 @@ class MainActivity : AppCompatActivity() {
             uiScope.launch {
                 try {
                     val res = withContext(Dispatchers.IO) {
-                        SleepApiClient.updateConfig(endpoint, token, minSleep, mergeGap)
+                        SleepApiClient.updateConfig(endpoint, token, minSleep, mergeGap, startDelay)
                     }
                     val msg = if (res.ok) {
                         "設定を保存しWebへ同期しました"
@@ -145,10 +148,11 @@ class MainActivity : AppCompatActivity() {
                     configUpdated = SleepPrefs.applyRemoteConfig(this@MainActivity, remoteCfg)
                     etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
                     etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
+                    etStartDelay.setText(SleepPrefs.getStartDelayMinutes(this@MainActivity).toString())
                 }
                 val msg = if (res.ok) {
                     if (configUpdated && remoteCfg != null) {
-                        "接続テスト成功（Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分）"
+                        "接続テスト成功（Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分 / 開始待機${remoteCfg.startDelayMinutes}分）"
                     } else {
                         "接続テスト成功（DUMPへ疎通しました）"
                     }
@@ -173,6 +177,7 @@ class MainActivity : AppCompatActivity() {
                 btnSyncNow.text = "今すぐ検出・送信"
                 etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
                 etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
+                etStartDelay.setText(SleepPrefs.getStartDelayMinutes(this@MainActivity).toString())
                 Toast.makeText(this@MainActivity, summary.message, Toast.LENGTH_SHORT).show()
                 refreshAll()
             }
@@ -207,6 +212,7 @@ class MainActivity : AppCompatActivity() {
         val endpoint = uri.getQueryParameter("endpoint")?.trim().orEmpty()
         val minAutoParam = uri.getQueryParameter("minAutoMinutes")?.trim()?.toIntOrNull()
         val mergeGapParam = uri.getQueryParameter("mergeGapMinutes")?.trim()?.toIntOrNull()
+        val startDelayParam = uri.getQueryParameter("startDelayMinutes")?.trim()?.toIntOrNull()
         var changed = false
         if (token.isNotEmpty()) {
             SleepPrefs.setToken(this, token)
@@ -222,6 +228,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (mergeGapParam != null) {
             SleepPrefs.setMergeGapMinutes(this, mergeGapParam)
+            changed = true
+        }
+        if (startDelayParam != null) {
+            SleepPrefs.setStartDelayMinutes(this, startDelayParam)
             changed = true
         }
         if (changed) {
@@ -247,11 +257,12 @@ class MainActivity : AppCompatActivity() {
                 if (res.ok && cfg != null && SleepPrefs.applyRemoteConfig(this@MainActivity, cfg)) {
                     SleepPrefs.appendLog(
                         this@MainActivity,
-                        "Web設定を自動反映: 最小${cfg.minAutoMinutes}分 / 結合${cfg.mergeGapMinutes}分"
+                        "Web設定を自動反映: 最小${cfg.minAutoMinutes}分 / 結合${cfg.mergeGapMinutes}分 / 開始待機${cfg.startDelayMinutes}分"
                     )
-                    if (!etMinSleep.hasFocus() && !etMergeGap.hasFocus()) {
+                    if (!etMinSleep.hasFocus() && !etMergeGap.hasFocus() && !etStartDelay.hasFocus()) {
                         etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this@MainActivity).toString())
                         etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this@MainActivity).toString())
+                        etStartDelay.setText(SleepPrefs.getStartDelayMinutes(this@MainActivity).toString())
                     }
                     refreshPreviewList()
                     refreshLogs()
@@ -267,6 +278,7 @@ class MainActivity : AppCompatActivity() {
         etEndpoint.setText(SleepPrefs.getEndpointUrl(this))
         etMinSleep.setText(SleepPrefs.getMinSleepMinutes(this).toString())
         etMergeGap.setText(SleepPrefs.getMergeGapMinutes(this).toString())
+        etStartDelay.setText(SleepPrefs.getStartDelayMinutes(this).toString())
         switchAutoSync.isChecked = SleepPrefs.isAutoSyncEnabled(this)
     }
 
@@ -283,11 +295,13 @@ class MainActivity : AppCompatActivity() {
         val endpoint = etEndpoint.text.toString().trim().ifEmpty { SleepPrefs.DEFAULT_ENDPOINT }
         val minSleep = etMinSleep.text.toString().toIntOrNull() ?: 120
         val mergeGap = etMergeGap.text.toString().toIntOrNull() ?: 30
+        val startDelay = etStartDelay.text.toString().toIntOrNull() ?: 0
 
         SleepPrefs.setToken(this, token)
         SleepPrefs.setEndpointUrl(this, endpoint)
         SleepPrefs.setMinSleepMinutes(this, minSleep)
         SleepPrefs.setMergeGapMinutes(this, mergeGap)
+        SleepPrefs.setStartDelayMinutes(this, startDelay)
         SleepSyncManager.scheduleOrCancelPeriodicWork(this)
 
         if (showToast) {
@@ -339,11 +353,13 @@ class MainActivity : AppCompatActivity() {
         }
         val minSleep = SleepPrefs.getMinSleepMinutes(this)
         val mergeGap = SleepPrefs.getMergeGapMinutes(this)
+        val startDelay = SleepPrefs.getStartDelayMinutes(this)
         val diag = SleepUsageDetector.detectWithDiagnostics(
             context = this,
             lookbackHours = 72,
             minSleepMinutes = minSleep,
             mergeGapMinutes = mergeGap,
+            startDelayMinutes = startDelay,
             minEndedAgoMinutes = 1
         )
 

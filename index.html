@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v531';
+    window.__DUMP_BUILD__ = 'v533';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -5319,11 +5319,24 @@
 
     .fortune-quick-inner {
       width: 100%;
-      max-width: 720px;
+      max-width: 860px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 0.85rem;
+    }
+
+    .fortune-quick-result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+      align-items: stretch;
+    }
+
+    @media (max-width: 379px) {
+      .fortune-quick-result-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     /* ミチシルベ：生年月日・出生時間ドラムピッカー（ホイールピッカー） */
@@ -10230,7 +10243,7 @@
                 </button>
                 <button type="button" class="fortune-hub-btn fortune-quick-open" onclick="openFortuneQuickSearch()">
                   <span class="fortune-hub-title">クイック検索</span>
-                  <span class="fortune-hub-desc">生年月日で陰占・陽占・天中殺</span>
+                  <span class="fortune-hub-desc">陰占・陽占を並べて確認・節入り切替対応</span>
                 </button>
                 <button type="button" class="fortune-hub-btn fortune-hr-open" onclick="openFortuneHrScreen()">
                   <span class="fortune-hub-title">採用・組織相性</span>
@@ -10277,11 +10290,21 @@
                 <div id="fortune-quick-wheel-day" class="fortune-wheel-col" aria-label="日"></div>
               </div>
             </div>
-            <p class="text-[10px] text-slate-500 font-bold leading-relaxed">年・月・日の3柱だけを見ます。出生時間は使わず、節入り当日の蔵干は正午扱いで出します。
+            <p class="text-[10px] text-slate-500 font-bold leading-relaxed">年・月・日の3柱だけを見ます。日を月末より先へ回すと翌月1日へ進みます。節入り当日は下の切替で前後の月干支を選べます。
             </p>
+            <label id="fortune-quick-setsuiri-row"
+              class="hidden items-start gap-2.5 rounded-xl border border-amber-700/40 bg-amber-950/30 px-3 py-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="fortune-quick-setsuiri-toggle"
+                class="mt-0.5 w-4 h-4 rounded border-amber-500/60 bg-slate-900 text-amber-500 focus:ring-amber-500/40"
+                onchange="onFortuneQuickSetsuiriToggle()">
+              <span class="min-w-0 space-y-0.5">
+                <span class="block text-[11px] font-black text-amber-100">節入り前の月干支で表示する</span>
+                <span id="fortune-quick-setsuiri-note" class="block text-[10px] font-bold text-amber-200/70 leading-relaxed"></span>
+              </span>
+            </label>
           </div>
 
-          <div id="fortune-quick-result" class="space-y-3"></div>
+          <div id="fortune-quick-result" class="fortune-quick-result-grid"></div>
         </div>
       </section>
 
@@ -16964,6 +16987,12 @@
                 <input type="number" id="sleep-setting-merge-gap" min="0" max="120" step="5"
                   class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono">
                 <span class="sleep-muted block text-[10px]">例: 30分以内の再就寝は1つの睡眠に結合</span>
+              </label>
+              <label class="space-y-1 sm:col-span-2">
+                <span class="block text-xs font-bold">置いてから計測開始まで（分）</span>
+                <input type="number" id="sleep-setting-start-delay" min="0" max="60" step="5"
+                  class="sleep-input w-full h-10 rounded-xl px-3 text-sm font-bold font-mono">
+                <span class="sleep-muted block text-[10px]">画面オフ後、この分数を睡眠開始から除外（例: 15分）</span>
               </label>
             </div>
 

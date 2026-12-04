@@ -13,7 +13,8 @@ import java.time.format.DateTimeFormatter
 
 data class RemoteSleepConfig(
     val minAutoMinutes: Int,
-    val mergeGapMinutes: Int
+    val mergeGapMinutes: Int,
+    val startDelayMinutes: Int = 0
 )
 
 data class ApiCallResult(
@@ -56,7 +57,8 @@ object SleepApiClient {
         endpointUrl: String,
         token: String,
         minAutoMinutes: Int,
-        mergeGapMinutes: Int
+        mergeGapMinutes: Int,
+        startDelayMinutes: Int
     ): ApiCallResult {
         if (token.isBlank()) {
             return ApiCallResult(false, "トークンが未設定です")
@@ -66,6 +68,7 @@ object SleepApiClient {
             .put("event", "update_config")
             .put("minAutoMinutes", minAutoMinutes.coerceIn(30, 480))
             .put("mergeGapMinutes", mergeGapMinutes.coerceIn(0, 120))
+            .put("startDelayMinutes", startDelayMinutes.coerceIn(0, 60))
         return executePostJson(endpointUrl.trim(), body.toString())
     }
 
@@ -149,7 +152,8 @@ object SleepApiClient {
             ) {
                 RemoteSleepConfig(
                     minAutoMinutes = json.optInt("minAutoMinutes", 120).coerceIn(30, 480),
-                    mergeGapMinutes = json.optInt("mergeGapMinutes", 30).coerceIn(0, 120)
+                    mergeGapMinutes = json.optInt("mergeGapMinutes", 30).coerceIn(0, 120),
+                    startDelayMinutes = json.optInt("startDelayMinutes", 0).coerceIn(0, 60)
                 )
             } else {
                 null

@@ -10,6 +10,7 @@
     goalMinutes: 450,
     minAutoMinutes: 120,
     mergeGapMinutes: 30,
+    startDelayMinutes: 0,
     activeSleepStart: null,
     activeSleepSource: null,
     lastScreenOffAt: null,
@@ -100,10 +101,12 @@
     const parsedGoal = parseInt(s.goalMinutes, 10);
     const parsedMinAuto = parseInt(s.minAutoMinutes, 10);
     const parsedMergeGap = parseInt(s.mergeGapMinutes, 10);
+    const parsedStartDelay = parseInt(s.startDelayMinutes, 10);
     return {
       goalMinutes: Math.max(180, Math.min(720, Number.isFinite(parsedGoal) ? parsedGoal : 450)),
       minAutoMinutes: Math.max(30, Math.min(480, Number.isFinite(parsedMinAuto) ? parsedMinAuto : 120)),
       mergeGapMinutes: Math.max(0, Math.min(120, Number.isFinite(parsedMergeGap) ? parsedMergeGap : 30)),
+      startDelayMinutes: Math.max(0, Math.min(60, Number.isFinite(parsedStartDelay) ? parsedStartDelay : 0)),
       activeSleepStart: s.activeSleepStart || null,
       activeSleepSource: s.activeSleepSource || null,
       lastScreenOffAt: s.lastScreenOffAt || null,
@@ -1060,6 +1063,7 @@
     const mEl = document.getElementById('sleep-setting-goal-m');
     const minAutoEl = document.getElementById('sleep-setting-min-auto');
     const mergeGapEl = document.getElementById('sleep-setting-merge-gap');
+    const startDelayEl = document.getElementById('sleep-setting-start-delay');
     const tokenViewEl = document.getElementById('sleep-webhook-token-view');
     const urlOffEl = document.getElementById('sleep-webhook-url-off');
     const urlOnEl = document.getElementById('sleep-webhook-url-on');
@@ -1070,6 +1074,7 @@
     if (mEl) mEl.value = String(cfg.goalMinutes % 60);
     if (minAutoEl) minAutoEl.value = String(cfg.minAutoMinutes);
     if (mergeGapEl) mergeGapEl.value = String(cfg.mergeGapMinutes);
+    if (startDelayEl) startDelayEl.value = String(cfg.startDelayMinutes);
     if (tokenViewEl) tokenViewEl.value = cfg.webhookToken || '';
     if (urlOffEl) urlOffEl.value = buildSleepWebhookUrl('screen_off');
     if (urlOnEl) urlOnEl.value = buildSleepWebhookUrl('screen_on');
@@ -1130,12 +1135,14 @@
     const rawM = parseInt((document.getElementById('sleep-setting-goal-m') || {}).value || '30', 10);
     const rawMinAuto = parseInt((document.getElementById('sleep-setting-min-auto') || {}).value || '120', 10);
     const rawMergeGap = parseInt((document.getElementById('sleep-setting-merge-gap') || {}).value || '30', 10);
+    const rawStartDelay = parseInt((document.getElementById('sleep-setting-start-delay') || {}).value || '0', 10);
 
     const h = Math.max(3, Math.min(12, Number.isFinite(rawH) ? rawH : 7));
     const m = Math.max(0, Math.min(59, Number.isFinite(rawM) ? rawM : 30));
     const goalMinutes = Math.max(180, Math.min(720, h * 60 + m));
     const minAutoMinutes = Math.max(30, Math.min(480, Number.isFinite(rawMinAuto) ? rawMinAuto : 120));
     const mergeGapMinutes = Math.max(0, Math.min(120, Number.isFinite(rawMergeGap) ? rawMergeGap : 30));
+    const startDelayMinutes = Math.max(0, Math.min(60, Number.isFinite(rawStartDelay) ? rawStartDelay : 0));
 
     const saveBtn = document.getElementById('sleep-settings-save-btn');
     const resEl = document.getElementById('sleep-settings-save-result');
@@ -1149,7 +1156,8 @@
       const res = await callAPI('updateSleepSettings', {
         goalMinutes,
         minAutoMinutes,
-        mergeGapMinutes
+        mergeGapMinutes,
+        startDelayMinutes
       });
       if (!res || res.error || res.success === false) {
         if (resEl) {
@@ -1245,12 +1253,15 @@
     const endpoint = getSleepWorkerBaseUrl();
     const rawMinAuto = parseInt(sleepState.settings && sleepState.settings.minAutoMinutes, 10);
     const rawMergeGap = parseInt(sleepState.settings && sleepState.settings.mergeGapMinutes, 10);
+    const rawStartDelay = parseInt(sleepState.settings && sleepState.settings.startDelayMinutes, 10);
     const minAutoMinutes = Math.max(30, Math.min(480, Number.isFinite(rawMinAuto) ? rawMinAuto : 120));
     const mergeGapMinutes = Math.max(0, Math.min(120, Number.isFinite(rawMergeGap) ? rawMergeGap : 30));
+    const startDelayMinutes = Math.max(0, Math.min(60, Number.isFinite(rawStartDelay) ? rawStartDelay : 0));
     const deepLink = 'dumpsleep://setup?token=' + encodeURIComponent(token)
       + '&endpoint=' + encodeURIComponent(endpoint)
       + '&minAutoMinutes=' + encodeURIComponent(String(minAutoMinutes))
-      + '&mergeGapMinutes=' + encodeURIComponent(String(mergeGapMinutes));
+      + '&mergeGapMinutes=' + encodeURIComponent(String(mergeGapMinutes))
+      + '&startDelayMinutes=' + encodeURIComponent(String(startDelayMinutes));
     window.location.href = deepLink;
   }
 

@@ -20,6 +20,7 @@ object SleepPrefs {
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
     private const val KEY_MIN_SLEEP = "min_sleep_minutes"
     private const val KEY_MERGE_GAP = "merge_gap_minutes"
+    private const val KEY_START_DELAY = "start_delay_minutes"
     private const val KEY_LAST_SYNC_AT = "last_sync_at"
     private const val KEY_LAST_SYNC_MSG = "last_sync_message"
     private const val KEY_SENT_SESSIONS = "sent_sessions_json"
@@ -73,14 +74,25 @@ object SleepPrefs {
         prefs(context).edit().putInt(KEY_MERGE_GAP, minutes.coerceIn(0, 120)).apply()
     }
 
+    fun getStartDelayMinutes(context: Context): Int =
+        prefs(context).getInt(KEY_START_DELAY, 0).coerceIn(0, 60)
+
+    fun setStartDelayMinutes(context: Context, minutes: Int) {
+        prefs(context).edit().putInt(KEY_START_DELAY, minutes.coerceIn(0, 60)).apply()
+    }
+
     fun applyRemoteConfig(context: Context, config: RemoteSleepConfig): Boolean {
         val newMin = config.minAutoMinutes.coerceIn(30, 480)
         val newGap = config.mergeGapMinutes.coerceIn(0, 120)
-        val changed = getMinSleepMinutes(context) != newMin || getMergeGapMinutes(context) != newGap
+        val newDelay = config.startDelayMinutes.coerceIn(0, 60)
+        val changed = getMinSleepMinutes(context) != newMin ||
+            getMergeGapMinutes(context) != newGap ||
+            getStartDelayMinutes(context) != newDelay
         if (changed) {
             prefs(context).edit()
                 .putInt(KEY_MIN_SLEEP, newMin)
                 .putInt(KEY_MERGE_GAP, newGap)
+                .putInt(KEY_START_DELAY, newDelay)
                 .apply()
         }
         return changed

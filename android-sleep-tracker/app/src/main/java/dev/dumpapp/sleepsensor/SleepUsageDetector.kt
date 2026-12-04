@@ -97,6 +97,7 @@ object SleepUsageDetector {
         lookbackHours: Int = 72,
         minSleepMinutes: Int = 120,
         mergeGapMinutes: Int = 30,
+        startDelayMinutes: Int = 0,
         minEndedAgoMinutes: Int = 15
     ): List<DetectedSleepSession> {
         return detectWithDiagnostics(
@@ -104,6 +105,7 @@ object SleepUsageDetector {
             lookbackHours = lookbackHours,
             minSleepMinutes = minSleepMinutes,
             mergeGapMinutes = mergeGapMinutes,
+            startDelayMinutes = startDelayMinutes,
             minEndedAgoMinutes = minEndedAgoMinutes
         ).sessions
     }
@@ -113,6 +115,7 @@ object SleepUsageDetector {
         lookbackHours: Int = 72,
         minSleepMinutes: Int = 120,
         mergeGapMinutes: Int = 30,
+        startDelayMinutes: Int = 0,
         minEndedAgoMinutes: Int = 15
     ): SleepDetectionDiagnostics {
         val emptyDiag = SleepDetectionDiagnostics(
@@ -256,14 +259,17 @@ object SleepUsageDetector {
             merged.add(seg.copy())
         }
 
-        // 4. 候補の構築と最小睡眠時間・終了経過時間でフィルタリング
+        // 4. 置いてからの待機時間を差し引き、候補を構築して最小睡眠・終了経過でフィルタ
+        val delayMs = startDelayMinutes.coerceIn(0, 60).toLong() * 60_000L
         val endCutoff = now - minEndedAgoMinutes.toLong() * 60_000L
         val candidates = merged.mapNotNull { seg ->
-            val totalMin = ((seg.endMs - seg.startMs) / 60_000.0).roundToInt()
+            val adjStart = seg.startMs + delayMs
+            if (adjStart >= seg.endMs) return@mapNotNull null
+            val totalMin = ((seg.endMs - adjStart) / 60_000.0).roundToInt()
             val durationMin = totalMin - seg.awakeMinutes
             if (totalMin in 1..MAX_SPAN_MINUTES && durationMin > 0) {
                 ScreenOffCandidate(
-                    startMs = seg.startMs,
+                    startMs = adjStart,
                     endMs = seg.endMs,
                     durationMinutes = durationMin,
                     awakeMinutes = seg.awakeMinutes,

@@ -51,6 +51,7 @@ create table if not exists public.sleep_settings (
   goal_minutes integer not null default 450 check (goal_minutes between 180 and 720),
   min_auto_minutes integer not null default 120 check (min_auto_minutes between 30 and 480),
   merge_gap_minutes integer not null default 30 check (merge_gap_minutes between 0 and 120),
+  start_delay_minutes integer not null default 0 check (start_delay_minutes between 0 and 60),
   active_sleep_start timestamptz,
   active_sleep_source text,
   last_screen_off_at timestamptz,
@@ -60,6 +61,9 @@ create table if not exists public.sleep_settings (
   webhook_token text not null unique default (replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 16)),
   updated_at timestamptz not null default now()
 );
+
+alter table public.sleep_settings
+  add column if not exists start_delay_minutes integer not null default 0;
 
 create table if not exists public.sleep_records (
   id text primary key default (gen_random_uuid())::text,
@@ -643,6 +647,7 @@ as $$
     'goalMinutes', s.goal_minutes,
     'minAutoMinutes', s.min_auto_minutes,
     'mergeGapMinutes', s.merge_gap_minutes,
+    'startDelayMinutes', s.start_delay_minutes,
     'activeSleepStart', s.active_sleep_start,
     'activeSleepSource', s.active_sleep_source,
     'lastScreenOffAt', s.last_screen_off_at,
@@ -2043,6 +2048,10 @@ begin
           when nullif(params->>'mergeGapMinutes', '') is null then merge_gap_minutes
           else greatest(0, least(120, (params->>'mergeGapMinutes')::int))
         end,
+        start_delay_minutes = case
+          when nullif(params->>'startDelayMinutes', '') is null then start_delay_minutes
+          else greatest(0, least(60, (params->>'startDelayMinutes')::int))
+        end,
         updated_at = now()
     where user_id = v_uid
     returning * into v_sleep_cfg;
@@ -2168,6 +2177,7 @@ begin
       'event', 'config',
       'minAutoMinutes', v_cfg.min_auto_minutes,
       'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'startDelayMinutes', v_cfg.start_delay_minutes,
       'goalMinutes', v_cfg.goal_minutes,
       'updatedAt', v_cfg.updated_at
     );
@@ -2213,6 +2223,7 @@ begin
       'at', v_at,
       'minAutoMinutes', v_cfg.min_auto_minutes,
       'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'startDelayMinutes', v_cfg.start_delay_minutes,
       'goalMinutes', v_cfg.goal_minutes,
       'updatedAt', v_cfg.updated_at
     );
@@ -2530,7 +2541,8 @@ begin
       'id', v_rec.id,
       'durationMinutes', v_rec.duration_minutes,
       'minAutoMinutes', v_cfg.min_auto_minutes,
-      'mergeGapMinutes', v_cfg.merge_gap_minutes
+      'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'startDelayMinutes', v_cfg.start_delay_minutes
     );
 
   elsif v_event = 'update_config' then
@@ -2544,6 +2556,11 @@ begin
           when public.js_trim(coalesce(p_payload->>'mergeGapMinutes', '')) ~ '^\d+$'
             then greatest(0, least(120, (public.js_trim(p_payload->>'mergeGapMinutes'))::int))
           else merge_gap_minutes
+        end,
+        start_delay_minutes = case
+          when public.js_trim(coalesce(p_payload->>'startDelayMinutes', '')) ~ '^\d+$'
+            then greatest(0, least(60, (public.js_trim(p_payload->>'startDelayMinutes'))::int))
+          else start_delay_minutes
         end,
         updated_at = now()
     where user_id = v_cfg.user_id
@@ -2560,6 +2577,7 @@ begin
       'event', 'update_config',
       'minAutoMinutes', v_cfg.min_auto_minutes,
       'mergeGapMinutes', v_cfg.merge_gap_minutes,
+      'startDelayMinutes', v_cfg.start_delay_minutes,
       'goalMinutes', v_cfg.goal_minutes,
       'updatedAt', v_cfg.updated_at
     );

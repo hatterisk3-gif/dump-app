@@ -22197,6 +22197,8 @@
     const fortuneQuickInput = { year: 1995, month: 1, day: 1 };
     let fortuneQuickReady = false;
     let fortuneQuickMaxDay = 0;
+    let fortuneQuickUsePreSetsuiri = false;
+    let fortuneQuickDaySettleTimer = null;
     const fortuneQuickLock = { year: false, month: false, day: false };
     const fortuneQuickRaf = {};
 
@@ -22241,14 +22243,43 @@
       requestAnimationFrame(() => { fortuneQuickLock[type] = false; });
     }
 
-    function fortuneQuickRebuildDay(maxDay) {
-      if (fortuneQuickMaxDay === maxDay && document.getElementById('fortune-quick-wheel-day')?.children.length === maxDay) return;
+    function fortuneQuickRebuildDay(maxDay, force) {
+      const dayEl = document.getElementById('fortune-quick-wheel-day');
+      const expectedLen = maxDay + 2; // ▲前月 + 1..max + ▼翌月
+      if (!force && fortuneQuickMaxDay === maxDay && dayEl && dayEl.children.length === expectedLen) return;
       fortuneQuickMaxDay = maxDay;
-      const days = [];
+      const days = ['__prev__'];
       for (let d = 1; d <= maxDay; d++) days.push(d);
+      days.push('__next__');
       fortuneQuickLock.day = true;
-      fortuneQuickPopulate('day', days, (d) => `${d}日`);
-      fortuneQuickScrollTo('day', Math.min(fortuneQuickInput.day, maxDay), false);
+      fortuneQuickPopulate('day', days, (d) => {
+        if (d === '__prev__') return '▲前月';
+        if (d === '__next__') return '▼翌月';
+        return `${d}日`;
+      });
+      fortuneQuickScrollTo('day', Math.min(Math.max(1, fortuneQuickInput.day), maxDay), false);
+    }
+
+    function fortuneQuickShiftCalendar(dir) {
+      let y = fortuneQuickInput.year;
+      let m = fortuneQuickInput.month + (dir > 0 ? 1 : -1);
+      while (m > 12) { m -= 12; y += 1; }
+      while (m < 1) { m += 12; y -= 1; }
+      if (y < FORTUNE_WHEEL_MIN_YEAR || y > FORTUNE_WHEEL_MAX_YEAR) {
+        const maxDay = new Date(fortuneQuickInput.year, fortuneQuickInput.month, 0).getDate();
+        fortuneQuickInput.day = dir > 0 ? maxDay : 1;
+        fortuneQuickScrollTo('day', fortuneQuickInput.day, true);
+        renderFortuneQuickSanmei();
+        return;
+      }
+      fortuneQuickInput.year = y;
+      fortuneQuickInput.month = m;
+      fortuneQuickInput.day = dir > 0 ? 1 : new Date(y, m, 0).getDate();
+      fortuneQuickRebuildDay(new Date(y, m, 0).getDate(), true);
+      fortuneQuickScrollTo('year', y, false);
+      fortuneQuickScrollTo('month', m, false);
+      fortuneQuickScrollTo('day', fortuneQuickInput.day, false);
+      renderFortuneQuickSanmei();
     }
 
     function fortuneQuickOnChange(type, val) {
@@ -22307,7 +22338,22 @@
           const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / FORTUNE_QUICK_ITEM_H)));
           fortuneQuickMarkSelected(el, idx);
           if (fortuneQuickLock[type]) return;
-          const val = Number(items[idx].dataset.val);
+          const raw = items[idx].dataset.val;
+          if (type === 'day' && (raw === '__prev__' || raw === '__next__')) {
+            if (fortuneQuickDaySettleTimer) clearTimeout(fortuneQuickDaySettleTimer);
+            fortuneQuickDaySettleTimer = setTimeout(() => {
+              const still = el.children[Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / FORTUNE_QUICK_ITEM_H)))];
+              const stillVal = still && still.dataset ? still.dataset.val : '';
+              if (stillVal === '__next__') fortuneQuickShiftCalendar(1);
+              else if (stillVal === '__prev__') fortuneQuickShiftCalendar(-1);
+            }, 140);
+            return;
+          }
+          if (fortuneQuickDaySettleTimer) {
+            clearTimeout(fortuneQuickDaySettleTimer);
+            fortuneQuickDaySettleTimer = null;
+          }
+          const val = Number(raw);
           if (Number.isNaN(val)) return;
           fortuneQuickOnChange(type, val);
         });
@@ -22322,12 +22368,49 @@
       for (let m = 1; m <= 12; m++) months.push(m);
       fortuneQuickPopulate('month', months, (m) => `${m}月`);
       fortuneQuickMaxDay = 0;
-      fortuneQuickRebuildDay(new Date(fortuneQuickInput.year, fortuneQuickInput.month, 0).getDate());
+      fortuneQuickRebuildDay(new Date(fortuneQuickInput.year, fortuneQuickInput.month, 0).getDate(), true);
       ['year', 'month', 'day'].forEach(fortuneQuickBind);
       fortuneQuickScrollTo('year', fortuneQuickInput.year, false);
       fortuneQuickScrollTo('month', fortuneQuickInput.month, false);
       fortuneQuickScrollTo('day', fortuneQuickInput.day, false);
     }
+
+    function fortuneQuickFindSetsuiri(y, m, d) {
+      if (typeof sanmeiGetYearJieList !== 'function') return null;
+      const years = [y - 1, y, y + 1];
+      for (let i = 0; i < years.length; i++) {
+        const list = sanmeiGetYearJieList(years[i]) || [];
+        for (let j = 0; j < list.length; j++) {
+          const jie = list[j];
+          if (jie && jie.m === m && jie.d === d) return jie;
+        }
+      }
+      return null;
+    }
+
+    function fortuneQuickTimeStr(h, min) {
+      return `${String(Math.max(0, h)).padStart(2, '0')}:${String(Math.max(0, min)).padStart(2, '0')}`;
+    }
+
+    function fortuneQuickChartTimeForDate(y, m, d) {
+      const jie = fortuneQuickFindSetsuiri(y, m, d);
+      if (!jie) return { timeStr: '12:00', jie: null };
+      if (fortuneQuickUsePreSetsuiri) {
+        let h = jie.h || 0;
+        let min = (jie.min || 0) - 1;
+        if (min < 0) { min = 59; h -= 1; }
+        if (h < 0) return { timeStr: '00:00', jie };
+        return { timeStr: fortuneQuickTimeStr(h, min), jie };
+      }
+      return { timeStr: fortuneQuickTimeStr(jie.h || 0, jie.min || 0), jie };
+    }
+
+    function onFortuneQuickSetsuiriToggle() {
+      const el = document.getElementById('fortune-quick-setsuiri-toggle');
+      fortuneQuickUsePreSetsuiri = !!(el && el.checked);
+      renderFortuneQuickSanmei();
+    }
+    window.onFortuneQuickSetsuiriToggle = onFortuneQuickSetsuiriToggle;
 
     function fortuneQuickWx(elem) {
       return sanmeiWuxingClass(elem);
@@ -22345,18 +22428,61 @@
     function renderFortuneQuickSanmei() {
       const box = document.getElementById('fortune-quick-result');
       const badge = document.getElementById('fortune-quick-date-badge');
+      const setsuiriRow = document.getElementById('fortune-quick-setsuiri-row');
+      const setsuiriNote = document.getElementById('fortune-quick-setsuiri-note');
+      const setsuiriToggle = document.getElementById('fortune-quick-setsuiri-toggle');
       const y = fortuneQuickInput.year;
       const m = fortuneQuickInput.month;
       const d = fortuneQuickInput.day;
       const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       if (badge) badge.textContent = dateStr;
       if (!box || typeof calculateSanmeiChart !== 'function') return;
-      const chart = calculateSanmeiChart(dateStr, '12:00');
+
+      const timed = fortuneQuickChartTimeForDate(y, m, d);
+      const jie = timed.jie;
+      if (setsuiriRow) {
+        if (jie) {
+          setsuiriRow.classList.remove('hidden');
+          setsuiriRow.classList.add('flex');
+          const clock = `${String(jie.h || 0).padStart(2, '0')}:${String(jie.min || 0).padStart(2, '0')}`;
+          let preH = jie.h || 0;
+          let preMin = (jie.min || 0) - 1;
+          if (preMin < 0) { preMin = 59; preH -= 1; }
+          const beforeTime = preH < 0 ? '00:00' : fortuneQuickTimeStr(preH, preMin);
+          const afterTime = fortuneQuickTimeStr(jie.h || 0, jie.min || 0);
+          const beforeChart = calculateSanmeiChart(dateStr, beforeTime);
+          const afterChart = calculateSanmeiChart(dateStr, afterTime);
+          const monthDiffers = beforeChart.month.ganzi !== afterChart.month.ganzi;
+          const yearDiffers = beforeChart.year.ganzi !== afterChart.year.ganzi;
+          if (monthDiffers || yearDiffers) {
+            if (setsuiriNote) {
+              setsuiriNote.textContent = `この日 ${clock} に節入り。前=${beforeChart.month.ganzi} / 後=${afterChart.month.ganzi}` +
+                (yearDiffers ? `（年柱も ${beforeChart.year.ganzi}→${afterChart.year.ganzi}）` : '');
+            }
+            if (setsuiriToggle) setsuiriToggle.checked = fortuneQuickUsePreSetsuiri;
+          } else {
+            setsuiriRow.classList.add('hidden');
+            setsuiriRow.classList.remove('flex');
+            fortuneQuickUsePreSetsuiri = false;
+            if (setsuiriToggle) setsuiriToggle.checked = false;
+          }
+        } else {
+          setsuiriRow.classList.add('hidden');
+          setsuiriRow.classList.remove('flex');
+          fortuneQuickUsePreSetsuiri = false;
+          if (setsuiriToggle) setsuiriToggle.checked = false;
+        }
+      }
+
+      const chart = calculateSanmeiChart(dateStr, timed.timeStr);
       const hits = sanmeiAnalyzeShukumeiChusatsu(chart);
       const dayCount = chart.zokan ? chart.zokan.dayCount : null;
       const tenchu = sanmeiTenchusatsuName(chart.day.stem, chart.day.branch);
       const tenchuKey = sanmeiTenchusatsuKey(chart.day.stem, chart.day.branch);
       const typeGuide = (tenchuKey && SANMEI_TENCHUSATSU_TYPE_GUIDE[tenchuKey]) || null;
+      const phaseLabel = jie
+        ? (fortuneQuickUsePreSetsuiri ? `節入り前・${chart.month.ganzi}` : `節入り後・${chart.month.ganzi}`)
+        : '';
       const pillars = [
         { key: 'year', label: '年柱', pillar: chart.year, hit: hits.year, hitName: '生年中殺' },
         { key: 'month', label: '月柱', pillar: chart.month, hit: hits.month, hitName: '生月中殺' },
@@ -22365,11 +22491,11 @@
       const pillarCells = pillars.map((p) => {
         const stemWx = fortuneQuickWx(sanmeiWuxingNameFromStem(p.pillar.stem));
         const branchWx = fortuneQuickWx(sanmeiWuxingNameFromBranch(p.pillar.branch));
-        return `<div class="rounded-xl border ${p.hit ? 'border-rose-500/60 bg-rose-950/25' : 'border-cyan-900/50 bg-black/40'} px-1.5 py-2 text-center">
-          <div class="text-[10px] font-bold text-cyan-400/80">${p.label}</div>
-          <div class="mt-1 text-xl font-black ${stemWx ? '' : 'text-cyan-50'}"><span class="inline-flex justify-center min-w-[1.6rem] rounded-md px-1 ${stemWx || ''}">${SANMEI_STEMS[p.pillar.stem]}</span></div>
-          <div class="text-xl font-black ${p.key === 'day' ? 'text-amber-100' : ''}"><span class="inline-flex justify-center min-w-[1.6rem] rounded-md px-1 ${branchWx || ''}">${SANMEI_BRANCHES[p.pillar.branch]}</span></div>
-          <div class="mt-1 text-[11px] font-bold tracking-wide">${fortuneQuickZokanHtml(p.pillar.branch, dayCount)}</div>
+        return `<div class="rounded-lg border ${p.hit ? 'border-rose-500/60 bg-rose-950/25' : 'border-cyan-900/50 bg-black/40'} px-1 py-1.5 text-center">
+          <div class="text-[9px] font-bold text-cyan-400/80">${p.label}</div>
+          <div class="mt-0.5 text-lg font-black ${stemWx ? '' : 'text-cyan-50'}"><span class="inline-flex justify-center min-w-[1.4rem] rounded-md px-0.5 ${stemWx || ''}">${SANMEI_STEMS[p.pillar.stem]}</span></div>
+          <div class="text-lg font-black ${p.key === 'day' ? 'text-amber-100' : ''}"><span class="inline-flex justify-center min-w-[1.4rem] rounded-md px-0.5 ${branchWx || ''}">${SANMEI_BRANCHES[p.pillar.branch]}</span></div>
+          <div class="mt-0.5 text-[10px] font-bold tracking-wide">${fortuneQuickZokanHtml(p.pillar.branch, dayCount)}</div>
           ${p.hit ? `<div class="sanmei-chusatsu-chip">${p.hitName}</div>` : ''}
         </div>`;
       }).join('');
@@ -22389,39 +22515,42 @@
         if (!slot) return '<div></div>';
         const elem = sanmeiWuxingNameFromStar(slot.star);
         const wx = fortuneQuickWx(elem);
-        return `<div class="rounded-xl border px-1 py-1.5 text-center ${slot.hit ? 'sanmei-chusatsu-cell border-rose-500/50' : slot.core ? 'border-amber-600/50 bg-amber-950/30' : slot.ju ? 'border-violet-800/50 bg-violet-950/25' : 'border-cyan-900/50 bg-black/40'}">
-          <div class="text-[9px] font-bold ${slot.ju ? 'text-violet-300/90' : 'text-cyan-400/80'}">${slot.title}</div>
-          <div class="text-[12px] font-black leading-tight mt-0.5 ${wx ? '' : 'text-cyan-50'}"><span class="inline-block rounded px-1 ${wx || ''}">${slot.star || ''}</span></div>
-          <div class="text-[9px] font-bold text-slate-500 mt-0.5">${slot.sub}</div>
+        return `<div class="rounded-lg border px-0.5 py-1 text-center ${slot.hit ? 'sanmei-chusatsu-cell border-rose-500/50' : slot.core ? 'border-amber-600/50 bg-amber-950/30' : slot.ju ? 'border-violet-800/50 bg-violet-950/25' : 'border-cyan-900/50 bg-black/40'}">
+          <div class="text-[8px] font-bold ${slot.ju ? 'text-violet-300/90' : 'text-cyan-400/80'}">${slot.title}</div>
+          <div class="text-[11px] font-black leading-tight mt-0.5 ${wx ? '' : 'text-cyan-50'}"><span class="inline-block rounded px-0.5 ${wx || ''}">${slot.star || ''}</span></div>
+          <div class="text-[8px] font-bold text-slate-500 mt-0.5">${slot.sub}</div>
           ${slot.hit ? '<div class="sanmei-chusatsu-chip">中殺</div>' : ''}
         </div>`;
       }).join('');
       const shuku = (hits.items || []).filter((it) => it.id !== 'seiji');
       const shukuHtml = shuku.length
-        ? shuku.map((it) => `<span class="px-2 py-1 rounded-lg border border-rose-600/50 bg-rose-950/40 text-[11px] font-extrabold text-rose-100">${it.name}・${it.hitBranch}</span>`).join('')
-        : '<span class="text-[11px] font-bold text-slate-400">この3柱に宿命中殺はありません</span>';
+        ? shuku.map((it) => `<span class="px-1.5 py-0.5 rounded-md border border-rose-600/50 bg-rose-950/40 text-[10px] font-extrabold text-rose-100">${it.name}・${it.hitBranch}</span>`).join('')
+        : '<span class="text-[10px] font-bold text-slate-400">宿命中殺なし</span>';
       box.innerHTML = `
-        <div class="rounded-2xl border border-cyan-800/50 bg-slate-950/70 p-3.5 space-y-2">
-          <div class="text-xs font-black text-cyan-200">陰占（3柱）</div>
-          <div class="grid grid-cols-3 gap-1.5">${pillarCells}</div>
-          <p class="text-[10px] text-slate-500 font-bold">上から天干・地支・蔵干。明るい蔵干がいま使っている気です。</p>
+        <div class="rounded-2xl border border-cyan-800/50 bg-slate-950/70 p-3 space-y-1.5 h-full">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-black text-cyan-200">陰占（3柱）</div>
+            ${phaseLabel ? `<div class="text-[10px] font-bold text-amber-200/90">${phaseLabel}</div>` : ''}
+          </div>
+          <div class="grid grid-cols-3 gap-1">${pillarCells}</div>
+          <p class="text-[9px] text-slate-500 font-bold">上から天干・地支・蔵干</p>
         </div>
-        <div class="rounded-2xl border border-violet-800/50 bg-slate-950/70 p-3.5 space-y-3">
+        <div class="rounded-2xl border border-violet-800/50 bg-slate-950/70 p-3 space-y-2 h-full">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-xs font-black text-violet-200">陽占</div>
-              <div class="text-[10px] text-slate-500 font-bold mt-0.5">人体星図（正面・右手が左）</div>
+              <div class="text-[9px] text-slate-500 font-bold mt-0.5">人体星図</div>
             </div>
             <div class="text-right">
-              <div class="text-[10px] font-bold text-rose-300/80">天中殺</div>
+              <div class="text-[9px] font-bold text-rose-300/80">天中殺</div>
               <div class="text-sm font-black text-rose-100">${tenchu || '—'}</div>
             </div>
           </div>
-          ${typeGuide ? `<p class="text-[11px] font-bold text-rose-100/90 leading-relaxed">${typeGuide.role}</p>` : ''}
-          <div class="grid grid-cols-3 gap-1.5">${bodyCells}</div>
+          ${typeGuide ? `<p class="text-[10px] font-bold text-rose-100/90 leading-snug">${typeGuide.role}</p>` : ''}
+          <div class="grid grid-cols-3 gap-1">${bodyCells}</div>
           <div>
-            <div class="text-[11px] font-black text-rose-200 mb-1.5">宿命中殺</div>
-            <div class="flex flex-wrap gap-1.5">${shukuHtml}</div>
+            <div class="text-[10px] font-black text-rose-200 mb-1">宿命中殺</div>
+            <div class="flex flex-wrap gap-1">${shukuHtml}</div>
           </div>
         </div>`;
     }

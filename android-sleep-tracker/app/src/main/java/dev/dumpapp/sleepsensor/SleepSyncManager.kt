@@ -64,13 +64,14 @@ object SleepSyncManager {
             if (SleepPrefs.applyRemoteConfig(context, remoteCfg)) {
                 SleepPrefs.appendLog(
                     context,
-                    "Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分"
+                    "Web設定を反映: 最小${remoteCfg.minAutoMinutes}分 / 結合${remoteCfg.mergeGapMinutes}分 / 開始待機${remoteCfg.startDelayMinutes}分"
                 )
             }
         }
 
         val minSleep = SleepPrefs.getMinSleepMinutes(context)
         val mergeGap = SleepPrefs.getMergeGapMinutes(context)
+        val startDelay = SleepPrefs.getStartDelayMinutes(context)
         val minEndedAgo = if (isBackground) 15 else 1
 
         val sessions = SleepUsageDetector.detectSleepSessions(
@@ -78,6 +79,7 @@ object SleepSyncManager {
             lookbackHours = 72,
             minSleepMinutes = minSleep,
             mergeGapMinutes = mergeGap,
+            startDelayMinutes = startDelay,
             minEndedAgoMinutes = minEndedAgo
         )
 

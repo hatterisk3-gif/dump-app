@@ -39317,7 +39317,7 @@
       const specs = listDumpLaneSpecs();
       specs.forEach((spec, idx) => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
+        row.className = 'flex items-center gap-2 min-w-0 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
         row.setAttribute('data-dump-lane-row', spec.builtin ? spec.key : spec.id);
         if (!spec.builtin && dumpLanesInlineEditId === spec.id) {
           row.classList.add('flex-wrap');
@@ -39392,12 +39392,17 @@
           row.appendChild(dot);
         }
         const info = document.createElement('div');
-        info.className = 'flex flex-col min-w-0 flex-1 leading-tight';
+        // min-w を確保しないと「名前」「外す」に押されて幅が潰れ、追加フォルダ名が見えなくなる
+        info.className = 'flex flex-col min-w-[7rem] flex-1 overflow-hidden leading-tight';
         const name = document.createElement('div');
-        name.className = 'text-sm font-extrabold text-cyan-50 truncate';
-        name.textContent = dumpLaneLabel(spec.key);
+        name.className = 'text-sm font-extrabold text-cyan-50 truncate whitespace-nowrap';
+        const displayName = spec.builtin
+          ? dumpLaneLabel(spec.key)
+          : (String(spec.folder || '').trim() || dumpLaneLabel(spec.key) || '（名称なし）');
+        name.textContent = displayName;
+        name.title = displayName;
         const meta = document.createElement('span');
-        meta.className = 'text-[10px] font-bold ' + (spec.builtin ? 'text-slate-500' : 'text-cyan-300');
+        meta.className = 'text-[10px] font-bold truncate whitespace-nowrap ' + (spec.builtin ? 'text-slate-500' : 'text-cyan-300');
         if (spec.builtin) {
           meta.textContent = '標準';
         } else {
@@ -39406,6 +39411,8 @@
         }
         info.appendChild(name);
         info.appendChild(meta);
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1.5 shrink-0 ml-auto';
         const ren = document.createElement('button');
         ren.type = 'button';
         ren.setAttribute('data-lane-rename-btn', '1');
@@ -39415,16 +39422,17 @@
           if (spec.builtin) editDumpLaneLabel(spec.key);
           else startInlineRenameDumpExtraLane(spec.id);
         });
-        row.appendChild(info);
-        row.appendChild(ren);
+        actions.appendChild(ren);
         if (!spec.builtin) {
           const del = document.createElement('button');
           del.type = 'button';
           del.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-rose-800/60 bg-rose-950/40 text-[11px] font-extrabold text-rose-300';
           del.textContent = '外す';
           del.addEventListener('click', () => removeDumpExtraLane(spec.id));
-          row.appendChild(del);
+          actions.appendChild(del);
         }
+        row.appendChild(info);
+        row.appendChild(actions);
         list.appendChild(row);
       });
     }

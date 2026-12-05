@@ -3837,8 +3837,6 @@ async function pasteSuppleImageFromClipboard() {
 // ==========================================
 const MEAL_MAX_IMAGE_DIM = 640;
 const MEAL_MAX_B64_LENGTH = 65000;
-var mealRecentPresetItems = [];
-
 function initMealTypeSelector() {
   const c = document.getElementById('meal-type-container');
   if (!c) return;
@@ -3879,10 +3877,17 @@ function onMealTimeInputChange() {
 }
 
 const MEAL_CONTENT_SLOT_MAX = 20;
+var mealContentActiveSlotIndex = 0;
+var mealRecentItemPresets = [];
 
 function readMealContentSlotValues() {
   return Array.from(document.querySelectorAll('#meal-content-slots .meal-content-slot-input'))
     .map((el) => el.value);
+}
+
+function setMealContentActiveSlot(index) {
+  const n = Number(index);
+  mealContentActiveSlotIndex = Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 function renderMealContentSlots(values, focusIndex = -1) {
@@ -3898,6 +3903,7 @@ function renderMealContentSlots(values, focusIndex = -1) {
     + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(val) + '"'
     + ' placeholder="' + (i === 0 ? '例: 鶏むね肉' : '例: 味噌汁') + '"'
     + ' class="meal-content-slot-input flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all"'
+    + ' onfocus="setMealContentActiveSlot(' + i + ')"'
     + ' onkeydown="onMealContentSlotKeydown(event, ' + i + ')" />'
     + '<button type="button" onclick="removeMealContentSlot(' + i + ')" title="この枠を削除"'
     + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
@@ -3906,16 +3912,19 @@ function renderMealContentSlots(values, focusIndex = -1) {
   const addBtn = document.getElementById('meal-btn-add-slot');
   if (addBtn) addBtn.classList.toggle('hidden', list.length >= MEAL_CONTENT_SLOT_MAX);
   if (focusIndex >= 0) {
+    setMealContentActiveSlot(focusIndex);
     const input = host.querySelector('[data-slot-index="' + focusIndex + '"]');
     if (input) input.focus();
   }
 }
 
-function addMealContentSlot() {
+function addMealContentSlot(focusNew = true) {
   const values = readMealContentSlotValues();
-  if (values.length >= MEAL_CONTENT_SLOT_MAX) return;
+  if (values.length >= MEAL_CONTENT_SLOT_MAX) return -1;
   values.push('');
-  renderMealContentSlots(values, values.length - 1);
+  const nextIndex = values.length - 1;
+  renderMealContentSlots(values, focusNew ? nextIndex : -1);
+  return nextIndex;
 }
 
 function removeMealContentSlot(index) {
@@ -3931,16 +3940,37 @@ function removeMealContentSlot(index) {
 function onMealContentSlotKeydown(ev, index) {
   if (!ev || ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
   ev.preventDefault();
+  ev.stopPropagation();
   const values = readMealContentSlotValues();
-  if (index >= values.length - 1) addMealContentSlot();
-  else {
-    const next = document.querySelector('#meal-content-slots [data-slot-index="' + (index + 1) + '"]');
-    if (next) next.focus();
+  const current = document.querySelector('#meal-content-slots [data-slot-index="' + index + '"]');
+  if (current) values[index] = current.value;
+  if (index >= values.length - 1) {
+    if (values.length >= MEAL_CONTENT_SLOT_MAX) return;
+    values.push('');
+    renderMealContentSlots(values, index + 1);
+    return;
   }
+  setMealContentActiveSlot(index + 1);
+  const next = document.querySelector('#meal-content-slots [data-slot-index="' + (index + 1) + '"]');
+  if (next) next.focus();
 }
 
 function collectMealContentItems() {
   return readMealContentSlotValues().map((s) => String(s || '').trim()).filter(Boolean);
+}
+
+function resolveMealHistoryTargetIndex(values) {
+  const list = Array.isArray(values) ? values : [];
+  let target = mealContentActiveSlotIndex;
+  if (!Number.isFinite(target) || target < 0 || target >= Math.max(list.length, 1)) target = 0;
+  if (list.length && String(list[target] || '').trim()) {
+    const emptyFromActive = list.findIndex((v, i) => i >= target && !String(v || '').trim());
+    if (emptyFromActive >= 0) return emptyFromActive;
+    const emptyAny = list.findIndex((v) => !String(v || '').trim());
+    if (emptyAny >= 0) return emptyAny;
+    return list.length; // append new slot
+  }
+  return target;
 }
 
 function renderMealRecentChips() {
@@ -3953,33 +3983,52 @@ function renderMealRecentChips() {
     return ka < kb ? 1 : ka > kb ? -1 : 0;
   });
   const seen = new Set();
-  mealRecentPresetItems = [];
+  mealRecentItemPresets = [];
   for (const m of sorted) {
-    const text = mealContentLabel(m, '\n');
-    if (!text || seen.has(text)) continue;
-    seen.add(text);
-    mealRecentPresetItems.push({ content: text, items: mealContentItemsOf(m), mealType: m.mealType || '' });
-    if (mealRecentPresetItems.length >= 6) break;
+    const parts = mealContentItemsOf(m);
+    for (const part of parts) {
+      const text = String(part || '').trim();
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      mealRecentItemPresets.push(text);
+      if (mealRecentItemPresets.length >= 12) break;
+    }
+    if (mealRecentItemPresets.length >= 12) break;
   }
-  if (!mealRecentPresetItems.length) {
+  if (!mealRecentItemPresets.length) {
     wrap.classList.add('hidden');
     chips.innerHTML = '';
     return;
   }
   wrap.classList.remove('hidden');
-  chips.innerHTML = mealRecentPresetItems.map((it, idx) => (
-    '<button type="button" onclick="applyRecentMealPreset(' + idx + ')"'
+  chips.innerHTML = mealRecentItemPresets.map((text, idx) => (
+    '<button type="button" onclick="applyRecentMealItem(' + idx + ')"'
     + ' class="px-2.5 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 text-amber-100 text-[10px] font-bold max-w-[12rem] truncate active:scale-95 transition">'
-    + escapeHtml(String(it.content || '').replace(/\n/g, '、'))
+    + escapeHtml(text)
     + '</button>'
   )).join('');
 }
 
+function applyRecentMealItem(idx) {
+  const text = mealRecentItemPresets[idx];
+  if (!text) return;
+  const values = readMealContentSlotValues();
+  let target = resolveMealHistoryTargetIndex(values);
+  if (target >= values.length) {
+    if (values.length >= MEAL_CONTENT_SLOT_MAX) {
+      target = values.length - 1;
+    } else {
+      values.push('');
+      target = values.length - 1;
+    }
+  }
+  values[target] = text;
+  renderMealContentSlots(values, target);
+}
+
 function applyRecentMealPreset(idx) {
-  const item = mealRecentPresetItems[idx];
-  if (!item) return;
-  const parts = splitMealContentItems(item.content, item.items);
-  renderMealContentSlots(parts.length ? parts : [''], 0);
+  // 互換: 旧呼び出しがあっても品目チップとして扱う
+  applyRecentMealItem(idx);
 }
 
 function setMealPhotoStatus(msg, type = 'info') {

@@ -24146,8 +24146,8 @@
       if (typeof openCaptureOverlay === 'function') {
         openCaptureOverlay({
           skipGhostShield: true,
-          quickFocus: !opts.skipAutoFocus,
-          skipAutoFocus: !!opts.skipAutoFocus,
+          // 入力タブを開いただけではキーボードを出さない（タップで入力開始）
+          skipAutoFocus: true,
           skipHistoryCloudSync: !!opts.skipHistoryCloudSync,
           skipHistoryPaint: !!opts.skipHistoryPaint,
           isBoot: !!opts.isBoot
@@ -35620,7 +35620,6 @@
         updateCaptureOverlayDateHeading();
         if (typeof ensureInputTopPreferenceApplied === 'function') {
           ensureInputTopPreferenceApplied({
-            skipAutoFocus: !!(options && options.skipAutoFocus),
             skipHistoryCloudSync: !!(options && options.skipHistoryCloudSync),
             skipHistoryPaint: !!(options && options.skipHistoryPaint),
             isBoot: !!(options && options.isBoot)
@@ -41484,7 +41483,9 @@
         syncCaptureOverlayViewport();
       }, 50);
       revealInputCaret(input);
-      if (!opts.skipAutoFocus) {
+      // 入力欄への自動フォーカスはしない（開いた瞬間にキーボードが出るのを防ぐ）
+      // 明示的に autoFocus: true のときだけフォーカスする
+      if (opts.autoFocus === true) {
         const focusDelay = opts.quickFocus ? 80 : 150;
         setTimeout(() => {
           ensureSubmitInboxReady({ force: true, reason: 'open_capture_late' });
@@ -41501,6 +41502,9 @@
           ensureSubmitInboxReady({ force: true, reason: 'open_capture_late' });
           syncCaptureOverlayViewport();
           revealInputCaret(input);
+          if (input && document.activeElement === input) {
+            try { input.blur(); } catch (_) { }
+          }
         }, 120);
       }
     }

@@ -12,6 +12,7 @@
   <link rel="preload" href="./js/app.js" as="script">
   <link rel="preload" href="./js/sleep.js" as="script">
   <link rel="preload" href="./js/workout.js" as="script">
+  <link rel="preload" href="./js/checklist.js" as="script">
   <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -271,7 +272,7 @@
 
     #app-bottom-nav > div {
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       height: 5rem;
     }
 
@@ -299,9 +300,28 @@
     #memo-sub-nav.hidden {
       display: none !important;
     }
+
+    #health-sub-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 5rem;
+      height: 3.5rem;
+      z-index: 48;
+    }
+
+    #health-sub-nav > div {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      height: 3.5rem;
+    }
+
+    #health-sub-nav.hidden {
+      display: none !important;
+    }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v538';
+    window.__DUMP_BUILD__ = 'v540';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -807,7 +827,8 @@
     }
 
     #app-bottom-nav,
-    #memo-sub-nav {
+    #memo-sub-nav,
+    #health-sub-nav {
       background: var(--t-nav-bg) !important;
       border-color: var(--t-border) !important;
       box-shadow: var(--t-nav-shadow) !important;
@@ -828,7 +849,8 @@
     }
 
     #app-bottom-nav button,
-    #memo-sub-nav button {
+    #memo-sub-nav button,
+    #health-sub-nav button {
       color: var(--t-text-subtle) !important;
       background: transparent;
     }
@@ -837,7 +859,11 @@
     #app-bottom-nav button.is-active,
     #memo-sub-nav button.text-cyan-300,
     #memo-sub-nav button.is-active,
-    #tab-memo-mode.text-cyan-300 {
+    #health-sub-nav button.text-cyan-300,
+    #health-sub-nav button.is-active,
+    #health-sub-nav .health-sub-btn.active,
+    #tab-memo-mode.text-cyan-300,
+    #tab-health-mode.text-cyan-300 {
       color: var(--t-accent) !important;
       background: var(--t-accent-soft) !important;
       border-radius: 0.85rem;
@@ -4446,8 +4472,8 @@
 
     .splash-briefing-kanshi {
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 5px;
       padding: 8px 12px;
       margin-bottom: 10px;
       border-radius: 12px;
@@ -4456,6 +4482,12 @@
       will-change: transform, opacity;
       backface-visibility: hidden;
       animation: splashBriefingItemIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both;
+    }
+
+    .splash-briefing-kanshi-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .splash-briefing-kanshi-label {
@@ -4473,6 +4505,21 @@
       line-height: 1.35;
       color: var(--t-text, #e0f2fe);
       min-width: 0;
+    }
+
+    .splash-briefing-quote {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--t-text, #f1f5f9);
+      font-family: 'Shippori Mincho', serif, system-ui;
+      padding-top: 5px;
+      border-top: 1px solid var(--t-accent-border, rgba(56, 189, 248, 0.22));
+    }
+
+    .splash-briefing-quote.is-solo {
+      padding-top: 0;
+      border-top: none;
     }
 
     .splash-briefing-list {
@@ -5290,7 +5337,8 @@
       bottom: calc(9.25rem + env(safe-area-inset-bottom, 0px));
     }
 
-    .memo-sub-btn.active {
+    .memo-sub-btn.active,
+    .health-sub-btn.active {
       color: rgb(103 232 249);
       filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.8));
     }
@@ -6411,10 +6459,19 @@
     body:has(#modal-supple-stock:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-stock-adjust:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-intake-confirm:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-supple-intake:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-meal:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-master:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-scanner:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-stock:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-stock-adjust:not(.hidden)) #health-sub-nav,
+    body:has(#modal-supple-intake-confirm:not(.hidden)) #health-sub-nav,
     html.supple-modal-open #supple-fab-add,
     body.supple-modal-open #supple-fab-add,
     html.supple-modal-open #app-bottom-nav,
-    body.supple-modal-open #app-bottom-nav {
+    body.supple-modal-open #app-bottom-nav,
+    html.supple-modal-open #health-sub-nav,
+    body.supple-modal-open #health-sub-nav {
       display: none !important;
     }
 
@@ -6517,7 +6574,7 @@
       left: 0;
       right: 0;
       top: 0;
-      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
       overflow-x: clip;
@@ -6604,7 +6661,9 @@
     }
 
     body:has(#modal-sleep-edit:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-sleep-settings:not(.hidden)) #app-bottom-nav {
+    body:has(#modal-sleep-settings:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-sleep-edit:not(.hidden)) #health-sub-nav,
+    body:has(#modal-sleep-settings:not(.hidden)) #health-sub-nav {
       display: none !important;
       pointer-events: none !important;
     }
@@ -6614,7 +6673,7 @@
       left: 0;
       right: 0;
       top: 0;
-      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
       overflow-x: clip;
@@ -6710,7 +6769,9 @@
     }
 
     body:has(#modal-workout-exercise:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-workout-log:not(.hidden)) #app-bottom-nav {
+    body:has(#modal-workout-log:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-workout-exercise:not(.hidden)) #health-sub-nav,
+    body:has(#modal-workout-log:not(.hidden)) #health-sub-nav {
       display: none !important;
       pointer-events: none !important;
     }
@@ -6720,7 +6781,7 @@
       left: 0;
       right: 0;
       top: 0;
-      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
       overflow-x: clip;
@@ -6799,6 +6860,121 @@
       background: var(--t-accent-soft);
       border-color: var(--t-accent);
       color: var(--t-accent-strong);
+    }
+
+    /* ===== チェックリストタブ（全6テーマ対応） ===== */
+    #checklist-mode.active~#cross-device-sync-btn,
+    body:has(#checklist-mode.active) #cross-device-sync-btn {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    body:not(:has(#checklist-mode.active)) #modal-checklist-edit,
+    body:not(:has(#checklist-mode.active)) #modal-checklist-item-edit,
+    body:not(:has(#checklist-mode.active)) #modal-checklist-genres {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    body:has(#modal-checklist-edit:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-checklist-item-edit:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-checklist-genres:not(.hidden)) #app-bottom-nav {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #checklist-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow-y: auto;
+      overflow-x: clip;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scrollbar-gutter: stable;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #checklist-mode .checklist-header {
+      background: var(--t-nav-bg);
+      border-bottom: 1px solid var(--t-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    #checklist-mode .checklist-card,
+    .checklist-card,
+    .checklist-modal-panel {
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+      color: var(--t-text);
+    }
+
+    #checklist-mode .checklist-subcard,
+    .checklist-subcard {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+    }
+
+    #checklist-mode .checklist-muted,
+    .checklist-muted {
+      color: var(--t-text-muted);
+    }
+
+    #checklist-mode .checklist-subtle,
+    .checklist-subtle {
+      color: var(--t-text-subtle);
+    }
+
+    .checklist-input {
+      background: var(--t-input-bg);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    .checklist-input:focus {
+      outline: none;
+      border-color: var(--t-accent);
+      box-shadow: 0 0 0 2px var(--t-accent-soft);
+    }
+
+    .checklist-seg-wrap {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .checklist-seg-btn {
+      color: var(--t-text-muted);
+    }
+
+    .checklist-seg-btn.is-active {
+      background: var(--t-accent);
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .checklist-chip.is-selected {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent-strong);
+    }
+
+    .checklist-item-row.is-checked .checklist-item-text {
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      opacity: 0.55;
     }
 
     #qr-mode.active {
@@ -9260,13 +9436,24 @@
           target.innerHTML = '<div class="splash-fade-in splash-insight-box"><div class="splash-insight-badge">◇ 本日の道標</div>' + kanshiHtml + '<div class="splash-insight-quote">' + splashEscapeHtml(pack.quote) + '</div><div class="splash-insight-brand">DUMP · ' + b + '</div></div>';
         } else if (style === 'mission-briefing') {
           var insightPack = splashReadDailyInsightPack();
-          var briefingKanshiHtml = '';
-          if (insightPack && insightPack.kanshi) {
-            var briefingKanshiLine = insightPack.kanshi + (insightPack.guide ? '（' + insightPack.guide + '）' : '');
-            briefingKanshiHtml = '<div class="splash-briefing-kanshi">'
-              + '<span class="splash-briefing-kanshi-label">◇ 今日の干支</span>'
-              + '<span class="splash-briefing-kanshi-text">' + splashEscapeHtml(briefingKanshiLine) + '</span>'
-              + '</div>';
+          var briefingDailyHtml = '';
+          var hasKanshi = !!(insightPack && insightPack.kanshi);
+          var hasQuote = !!(insightPack && insightPack.quote);
+          if (hasKanshi || hasQuote) {
+            var dailyParts = [];
+            if (hasKanshi) {
+              var briefingKanshiLine = insightPack.kanshi + (insightPack.guide ? '（' + insightPack.guide + '）' : '');
+              dailyParts.push('<div class="splash-briefing-kanshi-row">'
+                + '<span class="splash-briefing-kanshi-label">◇ 今日の干支</span>'
+                + '<span class="splash-briefing-kanshi-text">' + splashEscapeHtml(briefingKanshiLine) + '</span>'
+                + '</div>');
+            }
+            if (hasQuote) {
+              dailyParts.push('<div class="splash-briefing-quote' + (hasKanshi ? '' : ' is-solo') + '">'
+                + splashEscapeHtml(insightPack.quote)
+                + '</div>');
+            }
+            briefingDailyHtml = '<div class="splash-briefing-kanshi">' + dailyParts.join('') + '</div>';
           }
           var mission = splashReadMissionBriefing();
           var rows = [];
@@ -9307,7 +9494,7 @@
             + '<span class="splash-briefing-badge">🎯 TARGET BRIEFING</span>'
             + '<span class="splash-briefing-build">DUMP · ' + splashEscapeHtml(b) + '</span>'
             + '</div>'
-            + briefingKanshiHtml
+            + briefingDailyHtml
             + listHtml
             + '<div class="splash-briefing-foot">'
             + '<div class="splash-briefing-progress-track"><div class="splash-briefing-progress-bar"></div></div>'
@@ -11024,6 +11211,142 @@
         <button type="button" onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">DNSロック</button>
       </nav>
       <div id="abstinence-panel-root" class="abstinence-panel-root settings-acc-list space-y-3 hidden"></div>
+    </div>
+
+    <!-- ===== チェックリストタブ ===== -->
+    <div id="checklist-mode" class="tab-content">
+      <div class="min-h-full flex flex-col pb-24">
+        <!-- 一覧ビュー -->
+        <div id="checklist-list-view" class="flex-1 flex flex-col">
+          <div
+            class="checklist-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-cyan-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-cyan-500/25 text-lg shrink-0">
+                ☑️
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">チェックリスト</h2>
+                <p id="checklist-sync-status" class="checklist-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="checklist-sync-btn" onclick="syncChecklistData({ render: true })"
+                title="チェックリストを同期" aria-label="チェックリストを同期"
+                class="checklist-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
+                <span class="sync-icon leading-none">↻</span>
+              </button>
+              <button type="button" onclick="openChecklistGenresModal()"
+                title="ジャンル管理" aria-label="ジャンル管理"
+                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
+                <span>🏷️</span><span class="hidden sm:inline">ジャンル</span>
+              </button>
+              <button type="button" onclick="openChecklistModal()"
+                class="h-8 px-3 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white text-[11px] font-black shadow-md shadow-cyan-500/25 flex items-center gap-1 active:scale-95 transition">
+                <span>＋</span><span>作成</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
+            <!-- 種別フィルター・件数 -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="checklist-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold shrink-0" role="group"
+                aria-label="リスト種別フィルター">
+                <button type="button" id="checklist-type-all" onclick="setChecklistTypeFilter('all')"
+                  aria-pressed="true"
+                  class="checklist-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">すべて</button>
+                <button type="button" id="checklist-type-master" onclick="setChecklistTypeFilter('master')"
+                  aria-pressed="false"
+                  class="checklist-seg-btn px-2.5 py-1 rounded-lg transition-all">⭐ マスター</button>
+                <button type="button" id="checklist-type-normal" onclick="setChecklistTypeFilter('normal')"
+                  aria-pressed="false"
+                  class="checklist-seg-btn px-2.5 py-1 rounded-lg transition-all">通常</button>
+              </div>
+              <span id="checklist-summary-badge" class="checklist-muted text-[11px] font-bold">0件</span>
+            </div>
+
+            <!-- 検索ボックス -->
+            <div class="relative">
+              <input type="text" id="checklist-search-input" oninput="onChecklistSearchInput(this.value)"
+                placeholder="リスト名・ジャンル・項目を検索…"
+                class="checklist-input w-full h-10 rounded-2xl pl-3.5 pr-9 text-xs font-bold">
+              <button type="button" id="checklist-search-clear" onclick="clearChecklistSearch()" aria-label="検索をクリア"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full checklist-subcard text-[11px] font-black flex items-center justify-center active:scale-95">✕</button>
+            </div>
+
+            <!-- ジャンルフィルター -->
+            <div id="checklist-genre-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+
+            <!-- リスト一覧 -->
+            <div id="checklist-cards-container" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- 詳細ビュー -->
+        <div id="checklist-detail-view" class="hidden flex-1 flex flex-col">
+          <div
+            class="checklist-header flex justify-between items-center gap-2 px-3 sm:px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <button type="button" onclick="closeChecklistDetail()"
+                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95 transition">
+                <span>←</span><span>一覧</span>
+              </button>
+              <div class="min-w-0 flex-1">
+                <h2 id="checklist-detail-title" class="text-sm sm:text-base font-black truncate leading-tight">—</h2>
+                <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                  <span id="checklist-detail-genre-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border"></span>
+                  <span id="checklist-detail-master-badge"
+                    class="hidden inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/35">⭐ マスター</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openChecklistModal(localStorage.getItem('dump_checklist_active_id_v1') || '')"
+                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold active:scale-95 transition">✏️ 編集</button>
+              <button type="button" onclick="deleteChecklistById()" aria-label="リストを削除"
+                class="h-8 px-2.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[11px] font-black active:scale-95 transition">🗑️</button>
+            </div>
+          </div>
+
+          <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
+            <!-- 進捗＆リセット／マスター操作カード -->
+            <section class="checklist-card rounded-3xl p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span id="checklist-detail-progress-text" class="text-xs font-black">0 / 0 完了</span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" id="checklist-detail-use-master-btn" onclick="duplicateChecklistFromMaster(localStorage.getItem('dump_checklist_active_id_v1') || '')"
+                    class="hidden checklist-subcard h-8 px-2.5 rounded-xl text-[11px] font-extrabold active:scale-95 transition">📋 コピーして使う</button>
+                  <button type="button" id="checklist-detail-save-master-btn" onclick="saveChecklistAsMaster()"
+                    class="hidden h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">⭐ マスターに登録</button>
+                  <button type="button" id="checklist-detail-reset-btn" onclick="resetChecklistChecks()"
+                    class="h-8 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95 transition">
+                    ↺ チェックをリセット
+                  </button>
+                </div>
+              </div>
+              <div class="w-full h-2 rounded-full checklist-subcard overflow-hidden">
+                <div id="checklist-detail-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+            </section>
+
+            <!-- クイック項目追加 -->
+            <div class="flex items-center gap-2">
+              <input type="text" id="checklist-quick-add-input" maxlength="200"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
+                placeholder="項目を追加して Enter…"
+                class="checklist-input flex-1 min-w-0 h-11 rounded-2xl px-3.5 text-sm font-bold">
+              <button type="button" onclick="quickAddChecklistItem()"
+                class="h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
+                ＋ 追加
+              </button>
+            </div>
+
+            <!-- チェック項目リスト -->
+            <div id="checklist-detail-items" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ===== サプリ / 食事タブ ===== -->
@@ -16213,9 +16536,29 @@
     <!-- 旧整理バッジ互換（常時非表示・件数同期のみ） -->
     <span id="badge-count" class="hidden" aria-hidden="true" style="display:none!important" hidden>0</span>
   </nav>
+  <nav id="health-sub-nav"
+    class="hidden fixed bottom-20 left-0 right-0 z-[48] bg-[#070a14]/90 backdrop-blur-xl border-t border-cyan-900/40 shadow-[0_-6px_24px_rgba(34,211,238,0.08)]">
+    <div class="w-full grid grid-cols-3 h-14">
+      <button type="button" onclick="switchHealthSubTab('supplement-mode')" id="health-sub-supplement-mode"
+        class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
+        <span class="text-base">💊</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">食事/サプリ</span>
+      </button>
+      <button type="button" onclick="switchHealthSubTab('sleep-mode')" id="health-sub-sleep-mode"
+        class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
+        <span class="text-base">🌙</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">睡眠</span>
+      </button>
+      <button type="button" onclick="switchHealthSubTab('workout-mode')" id="health-sub-workout-mode"
+        class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
+        <span class="text-base">💪</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">筋トレ</span>
+      </button>
+    </div>
+  </nav>
   <!-- サプリ・食事用フローティングアクション（スピードダイアル） -->
   <div id="supple-fab-add" class="fixed z-[55]"
-    style="display: none; bottom: calc(6.2rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem;"
+    style="display: none; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem;"
     aria-label="サプリ・食事操作メニュー">
     <div id="supple-fab-backdrop" onclick="closeSuppleFabMenu()" aria-hidden="true"></div>
     <div id="supple-fab-actions">
@@ -16250,7 +16593,7 @@
 
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
-    <div class="w-full grid grid-cols-8 h-20">
+    <div class="w-full grid grid-cols-7 h-20">
       <button type="button" onclick="switchTab('fortune-mode')" id="tab-fortune-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <span class="text-base sm:text-xl">◇</span><span
@@ -16262,20 +16605,15 @@
         <span class="text-base sm:text-xl">📝</span><span
           class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
-      <button type="button" onclick="switchTab('supplement-mode')" id="tab-supplement-mode"
+      <button type="button" onclick="switchTab('checklist-mode')" id="tab-checklist-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">💊</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">サプリ/食事</span>
+        <span class="text-base sm:text-xl">☑️</span><span
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">チェック</span>
       </button>
-      <button type="button" onclick="switchTab('sleep-mode')" id="tab-sleep-mode"
+      <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">🌙</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">睡眠</span>
-      </button>
-      <button type="button" onclick="switchTab('workout-mode')" id="tab-workout-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">💪</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">筋トレ</span>
+        <span class="text-base sm:text-xl">🩺</span><span
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
       </button>
       <button type="button" onclick="switchTab('qr-mode')" id="tab-qr-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
@@ -17826,6 +18164,193 @@
     </div>
   </div>
 
+  <!-- ===== ☑️ チェックリスト作成・編集モーダル ===== -->
+  <div id="modal-checklist-edit"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10010; display: none;">
+    <div
+      class="checklist-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">☑️</span>
+          <h3 id="checklist-edit-modal-title" class="font-black text-base">チェックリストを作成</h3>
+        </div>
+        <button type="button" onclick="closeChecklistModal()"
+          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="checklist-edit-id" value="">
+
+        <div id="checklist-master-picker-wrap" class="hidden checklist-subcard rounded-2xl p-3 space-y-1.5">
+          <label for="checklist-master-picker" class="block text-[11px] font-black checklist-muted">⭐ マスターから呼び出して作成</label>
+          <select id="checklist-master-picker" onchange="applyChecklistMasterTemplate(this.value)"
+            class="checklist-input w-full h-10 rounded-xl px-3 text-xs font-bold"></select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="checklist-form-title" class="block text-xs font-black">リスト名</label>
+          <input type="text" id="checklist-form-title" maxlength="80" placeholder="例: いつもの買い物リスト / 旅行の持ち物"
+            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </div>
+
+        <div class="space-y-2">
+          <span class="block text-xs font-black">ジャンル</span>
+          <div id="checklist-form-genre-chips" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="checklist-form-new-genre" maxlength="24"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addChecklistInlineGenre();}"
+              placeholder="新しいジャンルを追加…"
+              class="checklist-input flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-bold">
+            <button type="button" onclick="addChecklistInlineGenre()"
+              class="checklist-subcard h-9 px-3 rounded-xl text-[11px] font-black active:scale-95 transition shrink-0">＋ 追加</button>
+          </div>
+        </div>
+
+        <label class="checklist-subcard rounded-2xl px-3.5 py-2.5 flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" id="checklist-form-is-master" checked class="w-4 h-4 accent-cyan-400 rounded shrink-0">
+          <div class="min-w-0">
+            <span class="block text-xs font-black">⭐ マスターとして登録する</span>
+            <span class="block text-[10px] checklist-muted font-bold">「いつもの買い物リスト」など、繰り返し使うテンプレートとして保存します</span>
+          </div>
+        </label>
+
+        <div class="space-y-2">
+          <span class="block text-xs font-black">項目一覧</span>
+          <div id="checklist-form-items-list" class="space-y-1.5"></div>
+        </div>
+
+        <div class="checklist-subcard rounded-2xl p-3 space-y-2">
+          <label for="checklist-form-bulk-items" class="block text-[11px] font-black checklist-muted">まとめて項目を追加（1行につき1項目）</label>
+          <textarea id="checklist-form-bulk-items" rows="3"
+            placeholder="牛乳&#10;卵&#10;食パン"
+            class="checklist-input w-full rounded-xl p-2.5 text-xs font-bold resize-y"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="appendChecklistModalBulkItems()"
+              class="h-8 px-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-[11px] font-black active:scale-95 transition">
+              ＋ リストに追加
+            </button>
+          </div>
+        </div>
+
+        <p id="checklist-form-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="checklist-form-delete-btn" onclick="deleteChecklistFromModal()"
+          class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeChecklistModal()"
+            class="checklist-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveChecklistForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white text-xs font-black shadow-md active:scale-95 transition">
+            保存する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ☑️ チェック項目編集モーダル ===== -->
+  <div id="modal-checklist-item-edit"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10020; display: none;">
+    <div
+      class="checklist-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">✏️</span>
+          <h3 class="font-black text-base">項目を編集</h3>
+        </div>
+        <button type="button" onclick="closeChecklistItemEditModal()"
+          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="checklist-item-edit-list-id" value="">
+        <input type="hidden" id="checklist-item-edit-id" value="">
+
+        <div class="space-y-1.5">
+          <label for="checklist-item-form-text" class="block text-xs font-black">項目名</label>
+          <input type="text" id="checklist-item-form-text" maxlength="200"
+            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="checklist-item-form-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="checklist-item-form-memo" maxlength="200" placeholder="個数やメーカーなど"
+            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+        </div>
+
+        <div class="checklist-subcard rounded-2xl p-3 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold checklist-muted">並び順</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="moveChecklistItemFromModal(-1)"
+              class="checklist-card h-8 px-3 rounded-xl text-xs font-black active:scale-95 transition">▲ 上へ</button>
+            <button type="button" onclick="moveChecklistItemFromModal(1)"
+              class="checklist-card h-8 px-3 rounded-xl text-xs font-black active:scale-95 transition">▼ 下へ</button>
+          </div>
+        </div>
+
+        <p id="checklist-item-form-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" onclick="deleteChecklistItemFromModal()"
+          class="h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeChecklistItemEditModal()"
+            class="checklist-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveChecklistItemEditForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition">
+            保存する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 🏷️ ジャンル管理モーダル ===== -->
+  <div id="modal-checklist-genres"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10020; display: none;">
+    <div
+      class="checklist-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🏷️</span>
+          <h3 class="font-black text-base">ジャンル管理</h3>
+        </div>
+        <button type="button" onclick="closeChecklistGenresModal()"
+          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <div class="flex items-center gap-2">
+          <input type="text" id="checklist-genre-new-input" maxlength="24"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();addChecklistCustomGenre();}"
+            placeholder="新しいジャンル名…"
+            class="checklist-input flex-1 min-w-0 h-10 rounded-xl px-3 text-xs font-bold">
+          <button type="button" onclick="addChecklistCustomGenre()"
+            class="h-10 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black active:scale-95 transition shrink-0">
+            ＋ 追加
+          </button>
+        </div>
+        <p id="checklist-genre-error" class="hidden text-xs font-bold text-rose-400"></p>
+        <div id="checklist-genre-manager-list" class="space-y-3"></div>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex justify-end shrink-0">
+        <button type="button" onclick="closeChecklistGenresModal()"
+          class="checklist-subcard px-5 h-10 rounded-xl text-xs font-black active:scale-95 transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
@@ -17833,6 +18358,7 @@
   <script src="./js/supplement.js" defer></script>
   <script src="./js/sleep.js" defer></script>
   <script src="./js/workout.js" defer></script>
+  <script src="./js/checklist.js" defer></script>
 </body>
 
 </html>

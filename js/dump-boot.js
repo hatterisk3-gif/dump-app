@@ -1106,6 +1106,10 @@
       }
       if (tab === 'workout-mode' && typeof syncWorkoutData === 'function') {
         await syncWorkoutData({ render: true });
+        return;
+      }
+      if (tab === 'checklist-mode' && typeof syncChecklistData === 'function') {
+        await syncChecklistData({ render: true });
       }
     }
 
@@ -1141,6 +1145,9 @@
       }
       if (typeof syncWorkoutData === 'function') {
         tasks.push(syncWorkoutData({ render: tab === 'workout-mode' && !silent }));
+      }
+      if (typeof syncChecklistData === 'function') {
+        tasks.push(syncChecklistData({ render: tab === 'checklist-mode' && !silent }));
       }
       if (typeof syncTreeLibrary === 'function') {
         // ツリー編集中／未送信は deep sync で上書きしない
@@ -1492,7 +1499,7 @@
           if (typeof stopGanttLibraryPoll === 'function') stopGanttLibraryPoll();
           if (typeof stopFavoritesPoll === 'function') stopFavoritesPoll();
           if (typeof publishFavorites === 'function') publishFavorites().catch(() => { });
-          if (typeof publishTreeLibrary === 'function') {
+          if (typeof publishTreeLibrary === 'function' && typeof treeLibraryDirty !== 'undefined' && treeLibraryDirty) {
             publishTreeLibrary().catch(() => { });
           }
           if (typeof publishGanttLibrary === 'function') {
@@ -1525,7 +1532,9 @@
       });
       window.addEventListener('pagehide', () => {
         flushPendingWritesOnLeave();
-        if (typeof publishTreeLibrary === 'function') publishTreeLibrary().catch(() => { });
+        if (typeof publishTreeLibrary === 'function' && typeof treeLibraryDirty !== 'undefined' && treeLibraryDirty) {
+          publishTreeLibrary().catch(() => { });
+        }
         if (typeof publishGanttLibrary === 'function') publishGanttLibrary().catch(() => { });
         if (typeof publishFavorites === 'function') publishFavorites().catch(() => { });
       });

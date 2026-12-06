@@ -141,14 +141,62 @@
     };
   }
 
+  function normalizeChecklistQuantity(val) {
+    if (val === '' || val === null || val === undefined) return 0;
+    const n = parseInt(val, 10);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(999, n);
+  }
+
+  function parseChecklistLineWithQuantity(line) {
+    const trimmed = String(line || '').trim();
+    const m = trimmed.match(/^(.*?)\s*[×xX*]\s*(\d{1,3})$/);
+    if (m && m[1].trim()) {
+      const q = normalizeChecklistQuantity(m[2]);
+      if (q > 0) {
+        return { text: m[1].trim().slice(0, 200), quantity: q };
+      }
+    }
+    return { text: trimmed.slice(0, 200), quantity: 0 };
+  }
+
+  function applyQuantityChangeToItem(item, nextQty, prevQtyOverride) {
+    const prevQty = prevQtyOverride !== undefined
+      ? normalizeChecklistQuantity(prevQtyOverride)
+      : normalizeChecklistQuantity(item && item.quantity);
+    const qty = normalizeChecklistQuantity(nextQty);
+    if (qty === 0) {
+      return { quantity: 0, checkedCount: 0, checked: !!(item && item.checked) };
+    }
+    if (prevQty === 0) {
+      const cc = (item && item.checked) ? qty : 0;
+      return { quantity: qty, checkedCount: cc, checked: cc >= qty };
+    }
+    const cc = Math.max(0, Math.min(qty, parseInt(item && item.checkedCount, 10) || 0));
+    return { quantity: qty, checkedCount: cc, checked: cc >= qty };
+  }
+
   function normalizeChecklistItem(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const text = String(raw.text != null ? raw.text : '').trim();
     if (!text) return null;
+    const quantity = normalizeChecklistQuantity(raw.quantity);
+    let checkedCount = 0;
+    let checked = !!raw.checked;
+    if (quantity > 0) {
+      if (raw.checkedCount != null) {
+        checkedCount = Math.max(0, Math.min(quantity, parseInt(raw.checkedCount, 10) || 0));
+      } else {
+        checkedCount = raw.checked ? quantity : 0;
+      }
+      checked = checkedCount >= quantity;
+    }
     return {
       id: String(raw.id || genChecklistId('cli')),
       text: text.slice(0, 200),
-      checked: !!raw.checked,
+      checked,
+      quantity,
+      checkedCount,
       memo: String(raw.memo || '').trim().slice(0, 200)
     };
   }
@@ -466,8 +514,10 @@
     const items = Array.isArray(list && list.items) ? list.items : [];
     const total = items.length;
     const checked = items.filter((it) => !!it.checked).length;
+    const inProgress = items.filter((it) => !it.checked && it.quantity > 0 && it.checkedCount > 0).length;
+    const hasAnyProgress = checked > 0 || inProgress > 0;
     const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
-    return { total, checked, pct, allDone: total > 0 && checked === total };
+    return { total, checked, inProgress, hasAnyProgress, pct, allDone: total > 0 && checked === total };
   }
 
   function getFilteredChecklists() {
@@ -479,7 +529,7 @@
       if (q) {
         const hitTitle = list.title.toLowerCase().includes(q);
         const hitGenre = list.genre.toLowerCase().includes(q);
-        const hitItem = list.items.some((it) => it.text.toLowerCase().includes(q));
+        const hitItem = list.items.some((it) => it.text.toLowerCase().includes(q) || (it.memo && it.memo.toLowerCase().includes(q)));
         if (!hitTitle && !hitGenre && !hitItem) return false;
       }
       return true;
@@ -571,13 +621,29 @@
 
     const previewHtml = previewItems.length
       ? '<div class="space-y-1 pt-1">' + previewItems.map((it) => {
+        const qty = it.quantity || 0;
+        const cc = qty > 0 ? Math.max(0, Math.min(qty, it.checkedCount || 0)) : 0;
+        const isPartial = !it.checked && qty > 0 && cc > 0;
+        const qtyLabel = qty > 0
+          ? ((qty >= 2 && cc > 0) ? (cc + '/' + qty) : ('×' + qty))
+          : '';
         return '<div class="flex items-center gap-2 text-xs">'
           + '<span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 '
           + (it.checked
             ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-400'
-            : 'border-slate-500/40 checklist-subtle') + '">'
-          + (it.checked ? '✓' : '') + '</span>'
-          + '<span class="truncate ' + (it.checked ? 'line-through opacity-50' : '') + '">' + escapeChecklistHtml(it.text) + '</span>'
+            : isPartial
+              ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-400'
+              : 'border-slate-500/40 checklist-subtle') + '">'
+          + (it.checked ? '✓' : (isPartial ? cc : '')) + '</span>'
+          + '<span class="truncate flex-1 ' + (it.checked ? 'line-through opacity-50' : '') + '">' + escapeChecklistHtml(it.text) + '</span>'
+          + (qtyLabel
+            ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums '
+            + (it.checked
+              ? 'bg-emerald-500/15 text-emerald-400'
+              : isPartial
+                ? 'bg-cyan-500/15 text-cyan-400'
+                : 'checklist-subcard checklist-muted') + '">' + qtyLabel + '</span>'
+            : '')
           + '</div>';
       }).join('')
         + (remainCount > 0 ? '<p class="text-[10px] checklist-subtle pl-6 font-bold">ほか ' + remainCount + ' 項目…</p>' : '')
@@ -623,7 +689,7 @@
       + '<button type="button" onclick="duplicateChecklistFromMaster(\'' + safeId + '\')" '
       + 'class="checklist-subcard h-8 px-2.5 rounded-xl text-[11px] font-extrabold active:scale-95 transition">'
       + (list.isMaster ? '📋 使う' : '📋 コピー') + '</button>'
-      + (stats.checked > 0
+      + (stats.hasAnyProgress
         ? '<button type="button" onclick="resetChecklistChecks(\'' + safeId + '\')" '
         + 'class="h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">↺ リセット</button>'
         : '')
@@ -753,8 +819,8 @@
         + (stats.allDone ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-emerald-400');
     }
     if (resetBtn) {
-      resetBtn.disabled = stats.checked === 0;
-      resetBtn.classList.toggle('opacity-45', stats.checked === 0);
+      resetBtn.disabled = !stats.hasAnyProgress;
+      resetBtn.classList.toggle('opacity-45', !stats.hasAnyProgress);
     }
     if (useMasterBtn) {
       useMasterBtn.classList.toggle('hidden', !list.isMaster);
@@ -775,20 +841,43 @@
 
     itemsEl.innerHTML = list.items.map((it) => {
       const safeItemId = escapeChecklistHtml(it.id).replace(/'/g, '&#39;');
-      return '<div class="checklist-item-row checklist-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 transition '
+      const qty = it.quantity || 0;
+      const cc = qty > 0 ? Math.max(0, Math.min(qty, it.checkedCount || 0)) : 0;
+      const isPartial = !it.checked && qty > 0 && cc > 0;
+      const qtyBadgeClass = it.checked
+        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+        : isPartial
+          ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/35'
+          : 'checklist-subcard checklist-muted';
+      const counterClass = it.checked
+        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
+        : isPartial
+          ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40'
+          : 'checklist-subcard checklist-muted';
+      const qtyPct = qty > 0 ? Math.round((cc / qty) * 100) : 0;
+
+      return '<div class="checklist-item-row checklist-card rounded-2xl px-3.5 py-2.5 space-y-2 transition '
         + (it.checked ? 'is-checked' : '') + '">'
+        + '<div class="flex items-center gap-2.5">'
         + '<button type="button" onclick="toggleChecklistItem(\'' + safeListId + '\', \'' + safeItemId + '\')" '
         + 'aria-pressed="' + (it.checked ? 'true' : 'false') + '" '
         + 'class="flex-1 min-w-0 flex items-center gap-3 text-left py-0.5 active:scale-[0.99] transition">'
         + '<span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-black shrink-0 transition '
         + (it.checked
           ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/30'
-          : 'border-slate-500/50 checklist-subcard') + '">'
-        + (it.checked ? '✓' : '')
+          : isPartial
+            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-400'
+            : 'border-slate-500/50 checklist-subcard') + '">'
+        + (it.checked ? '✓' : (isPartial ? cc : ''))
         + '</span>'
         + '<span class="min-w-0 flex-1">'
-        + '<span class="checklist-item-text block text-sm font-bold leading-snug break-words">'
+        + '<span class="flex items-center gap-1.5 flex-wrap">'
+        + '<span class="checklist-item-text text-sm font-bold leading-snug break-words">'
         + escapeChecklistHtml(it.text) + '</span>'
+        + (qty > 0
+          ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ' + qtyBadgeClass + '">×' + qty + '</span>'
+          : '')
+        + '</span>'
         + (it.memo
           ? '<span class="block text-[11px] checklist-muted font-medium mt-0.5 break-words">' + escapeChecklistHtml(it.memo) + '</span>'
           : '')
@@ -800,6 +889,24 @@
         + '<button type="button" onclick="deleteChecklistItem(\'' + safeListId + '\', \'' + safeItemId + '\')" aria-label="項目を削除" '
         + 'class="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs flex items-center justify-center active:scale-95 transition">✕</button>'
         + '</div>'
+        + '</div>'
+        + (qty >= 2
+          ? '<div class="pl-9 flex items-center justify-between gap-2.5">'
+          + '<div class="flex items-center gap-1.5 shrink-0">'
+          + '<button type="button" onclick="stepChecklistItemCount(\'' + safeListId + '\', \'' + safeItemId + '\', -1)" '
+          + (cc <= 0 ? 'disabled ' : '')
+          + 'aria-label="1つ減らす" class="checklist-subcard w-8 h-7 rounded-lg text-sm font-black flex items-center justify-center disabled:opacity-35 active:scale-95 transition">−</button>'
+          + '<span class="min-w-[3.5rem] h-7 px-2 rounded-lg text-xs font-black tabular-nums flex items-center justify-center ' + counterClass + '">'
+          + cc + ' / ' + qty + '</span>'
+          + '<button type="button" onclick="stepChecklistItemCount(\'' + safeListId + '\', \'' + safeItemId + '\', 1)" '
+          + (cc >= qty ? 'disabled ' : '')
+          + 'aria-label="1つ増やす" class="w-8 h-7 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-sm font-black flex items-center justify-center disabled:opacity-35 active:scale-95 transition">＋</button>'
+          + '</div>'
+          + '<div class="flex-1 max-w-[140px] h-1.5 rounded-full checklist-subcard overflow-hidden">'
+          + '<div class="h-full rounded-full transition-all duration-200 ' + (it.checked ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-teal-400') + '" style="width:' + qtyPct + '%"></div>'
+          + '</div>'
+          + '</div>'
+          : '')
         + '</div>';
     }).join('');
   }
@@ -904,7 +1011,31 @@
     if (!list) return;
     const item = list.items.find((it) => it.id === itemId);
     if (!item) return;
-    item.checked = !item.checked;
+    if (item.quantity > 0) {
+      if (item.checked) {
+        item.checkedCount = 0;
+        item.checked = false;
+      } else {
+        item.checkedCount = item.quantity;
+        item.checked = true;
+      }
+    } else {
+      item.checked = !item.checked;
+    }
+    list.updatedAt = new Date().toISOString();
+    saveChecklistToLocal();
+    renderChecklistAll();
+  }
+
+  function stepChecklistItemCount(listId, itemId, delta) {
+    const list = findChecklistById(listId);
+    if (!list) return;
+    const item = list.items.find((it) => it.id === itemId);
+    if (!item || !(item.quantity > 0)) return;
+    const next = Math.max(0, Math.min(item.quantity, (item.checkedCount || 0) + delta));
+    if (next === item.checkedCount && item.checked === (next >= item.quantity)) return;
+    item.checkedCount = next;
+    item.checked = next >= item.quantity;
     list.updatedAt = new Date().toISOString();
     saveChecklistToLocal();
     renderChecklistAll();
@@ -914,37 +1045,65 @@
     const id = listId || activeChecklistId;
     const list = findChecklistById(id);
     if (!list) return;
-    const checkedCount = list.items.filter((it) => it.checked).length;
-    if (checkedCount === 0) {
+    const progressCount = list.items.filter((it) => it.checked || (it.quantity > 0 && it.checkedCount > 0)).length;
+    if (progressCount === 0) {
       notifyChecklistToast('チェックされた項目がありません');
       return;
     }
-    if (!confirm('「' + list.title + '」のチェック（' + checkedCount + '件）をすべてリセットしますか？')) return;
-    list.items.forEach((it) => { it.checked = false; });
+    if (!confirm('「' + list.title + '」のチェック（' + progressCount + '件）をすべてリセットしますか？')) return;
+    list.items.forEach((it) => {
+      it.checked = false;
+      it.checkedCount = 0;
+    });
     list.updatedAt = new Date().toISOString();
     saveChecklistToLocal();
     renderChecklistAll();
     notifyChecklistToast('チェックをリセットしました');
   }
 
+  function toggleChecklistQuickAddMemo() {
+    const wrap = document.getElementById('checklist-quick-add-memo-wrap');
+    const btn = document.getElementById('checklist-quick-add-memo-toggle');
+    const memoInp = document.getElementById('checklist-quick-add-memo');
+    if (!wrap) return;
+    const willShow = wrap.classList.contains('hidden');
+    wrap.classList.toggle('hidden', !willShow);
+    if (btn) {
+      btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+      btn.classList.toggle('border-cyan-500/50', willShow);
+      btn.classList.toggle('text-cyan-400', willShow);
+    }
+    if (willShow && memoInp) memoInp.focus();
+  }
+
   function quickAddChecklistItem() {
     const list = findChecklistById(activeChecklistId);
     const inp = document.getElementById('checklist-quick-add-input');
+    const qtyEl = document.getElementById('checklist-quick-add-qty');
+    const memoEl = document.getElementById('checklist-quick-add-memo');
     if (!list || !inp) return;
     const raw = String(inp.value || '').trim();
     if (!raw) return;
     const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     if (!lines.length) return;
+    const explicitQty = normalizeChecklistQuantity(qtyEl ? qtyEl.value : '');
+    const memo = String(memoEl ? memoEl.value : '').trim().slice(0, 200);
     lines.forEach((line) => {
+      const parsed = parseChecklistLineWithQuantity(line);
+      const qty = explicitQty > 0 ? explicitQty : parsed.quantity;
       list.items.push({
         id: genChecklistId('cli'),
-        text: line.slice(0, 200),
+        text: parsed.text,
         checked: false,
-        memo: ''
+        quantity: qty,
+        checkedCount: 0,
+        memo
       });
     });
     list.updatedAt = new Date().toISOString();
     inp.value = '';
+    if (qtyEl) qtyEl.value = '';
+    if (memoEl) memoEl.value = '';
     saveChecklistToLocal();
     renderChecklistDetailView();
     notifyChecklistToast(lines.length > 1 ? (lines.length + '件追加しました') : '項目を追加しました');
@@ -976,6 +1135,8 @@
         id: genChecklistId('cli'),
         text: it.text,
         checked: false,
+        quantity: it.quantity || 0,
+        checkedCount: 0,
         memo: it.memo || ''
       })),
       createdAt: nowIso,
@@ -1082,11 +1243,22 @@
   function syncModalChecklistItemsFromDom() {
     const listEl = document.getElementById('checklist-form-items-list');
     if (!listEl) return;
-    const inputs = listEl.querySelectorAll('input[data-modal-item-idx]');
-    inputs.forEach((inp) => {
+    listEl.querySelectorAll('input[data-modal-item-idx]').forEach((inp) => {
       const idx = parseInt(inp.getAttribute('data-modal-item-idx') || '-1', 10);
       if (idx >= 0 && idx < modalChecklistItems.length) {
         modalChecklistItems[idx].text = inp.value;
+      }
+    });
+    listEl.querySelectorAll('input[data-modal-item-qty-idx]').forEach((inp) => {
+      const idx = parseInt(inp.getAttribute('data-modal-item-qty-idx') || '-1', 10);
+      if (idx >= 0 && idx < modalChecklistItems.length) {
+        modalChecklistItems[idx].quantity = normalizeChecklistQuantity(inp.value);
+      }
+    });
+    listEl.querySelectorAll('input[data-modal-item-memo-idx]').forEach((inp) => {
+      const idx = parseInt(inp.getAttribute('data-modal-item-memo-idx') || '-1', 10);
+      if (idx >= 0 && idx < modalChecklistItems.length) {
+        modalChecklistItems[idx].memo = inp.value;
       }
     });
   }
@@ -1095,21 +1267,48 @@
     const listEl = document.getElementById('checklist-form-items-list');
     if (!listEl) return;
     if (!modalChecklistItems.length) {
-      listEl.innerHTML = '<p class="text-[11px] checklist-subtle font-bold py-2 text-center">項目がありません。下の入力欄から追加できます。</p>';
+      listEl.innerHTML = '<p class="text-[11px] checklist-subtle font-bold py-2 text-center">項目がありません。「＋ 項目を追加」または下のまとめて追加欄から追加できます。</p>';
       return;
     }
     listEl.innerHTML = modalChecklistItems.map((it, idx) => {
-      return '<div class="flex items-center gap-1.5">'
+      const qtyVal = it.quantity > 0 ? String(it.quantity) : '';
+      return '<div class="checklist-subcard rounded-2xl p-2.5 space-y-1.5">'
+        + '<div class="flex items-center gap-1.5">'
         + '<input type="text" data-modal-item-idx="' + idx + '" value="' + escapeChecklistHtml(it.text) + '" maxlength="200" '
         + 'placeholder="項目名" class="checklist-input flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-bold">'
+        + '<input type="number" data-modal-item-qty-idx="' + idx + '" value="' + qtyVal + '" min="0" max="999" inputmode="numeric" '
+        + 'placeholder="個数" aria-label="個数マスタ" class="checklist-input checklist-qty-input w-16 h-9 rounded-xl px-2 text-center text-xs font-black tabular-nums shrink-0">'
         + '<button type="button" onclick="moveChecklistModalItem(' + idx + ', -1)" ' + (idx === 0 ? 'disabled ' : '')
-        + 'class="checklist-subcard w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▲</button>'
+        + 'class="checklist-card w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▲</button>'
         + '<button type="button" onclick="moveChecklistModalItem(' + idx + ', 1)" ' + (idx === modalChecklistItems.length - 1 ? 'disabled ' : '')
-        + 'class="checklist-subcard w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▼</button>'
+        + 'class="checklist-card w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▼</button>'
         + '<button type="button" onclick="removeChecklistModalItem(' + idx + ')" '
         + 'class="w-8 h-9 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-black shrink-0 active:scale-95 transition">✕</button>'
+        + '</div>'
+        + '<input type="text" data-modal-item-memo-idx="' + idx + '" value="' + escapeChecklistHtml(it.memo || '') + '" maxlength="200" '
+        + 'placeholder="メモ・確認事項（任意）" class="checklist-input w-full h-8 rounded-lg px-2.5 text-[11px] font-medium">'
         + '</div>';
     }).join('');
+  }
+
+  function addChecklistModalEmptyItem() {
+    syncModalChecklistItemsFromDom();
+    modalChecklistItems.push({
+      id: genChecklistId('cli'),
+      text: '',
+      checked: false,
+      quantity: 0,
+      checkedCount: 0,
+      memo: '',
+      _origQuantity: 0
+    });
+    renderChecklistModalItemsList();
+    const listEl = document.getElementById('checklist-form-items-list');
+    if (listEl) {
+      const inputs = listEl.querySelectorAll('input[data-modal-item-idx]');
+      const last = inputs[inputs.length - 1];
+      if (last) last.focus();
+    }
   }
 
   function moveChecklistModalItem(idx, dir) {
@@ -1136,11 +1335,15 @@
     const lines = String(bulkEl.value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     if (!lines.length) return;
     lines.forEach((line) => {
+      const parsed = parseChecklistLineWithQuantity(line);
       modalChecklistItems.push({
         id: genChecklistId('cli'),
-        text: line.slice(0, 200),
+        text: parsed.text,
         checked: false,
-        memo: ''
+        quantity: parsed.quantity,
+        checkedCount: 0,
+        memo: '',
+        _origQuantity: parsed.quantity
       });
     });
     bulkEl.value = '';
@@ -1160,7 +1363,10 @@
       id: genChecklistId('cli'),
       text: it.text,
       checked: false,
-      memo: it.memo || ''
+      quantity: it.quantity || 0,
+      checkedCount: 0,
+      memo: it.memo || '',
+      _origQuantity: it.quantity || 0
     }));
     if (masterCheckEl) masterCheckEl.checked = false;
     renderChecklistModalItemsList();
@@ -1201,7 +1407,10 @@
         id: it.id,
         text: it.text,
         checked: !!it.checked,
-        memo: it.memo || ''
+        quantity: it.quantity || 0,
+        checkedCount: it.checkedCount || 0,
+        memo: it.memo || '',
+        _origQuantity: it.quantity || 0
       }));
       if (delBtn) delBtn.classList.remove('hidden');
     } else {
@@ -1266,18 +1475,25 @@
     if (bulkEl && String(bulkEl.value || '').trim()) {
       const extraLines = String(bulkEl.value).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       extraLines.forEach((line) => {
+        const parsed = parseChecklistLineWithQuantity(line);
         modalChecklistItems.push({
           id: genChecklistId('cli'),
-          text: line.slice(0, 200),
+          text: parsed.text,
           checked: false,
-          memo: ''
+          quantity: parsed.quantity,
+          checkedCount: 0,
+          memo: '',
+          _origQuantity: parsed.quantity
         });
       });
       bulkEl.value = '';
     }
 
     const cleanedItems = modalChecklistItems
-      .map((it) => normalizeChecklistItem(it))
+      .map((it) => {
+        const nextState = applyQuantityChangeToItem(it, it.quantity, it._origQuantity);
+        return normalizeChecklistItem(Object.assign({}, it, nextState));
+      })
       .filter(Boolean);
 
     const nowIso = new Date().toISOString();
@@ -1337,12 +1553,14 @@
     const listIdEl = document.getElementById('checklist-item-edit-list-id');
     const itemIdEl = document.getElementById('checklist-item-edit-id');
     const textEl = document.getElementById('checklist-item-form-text');
+    const qtyEl = document.getElementById('checklist-item-form-qty');
     const memoEl = document.getElementById('checklist-item-form-memo');
     const errEl = document.getElementById('checklist-item-form-error');
 
     if (listIdEl) listIdEl.value = list.id;
     if (itemIdEl) itemIdEl.value = item.id;
     if (textEl) textEl.value = item.text;
+    if (qtyEl) qtyEl.value = item.quantity > 0 ? String(item.quantity) : '';
     if (memoEl) memoEl.value = item.memo || '';
     if (errEl) {
       errEl.textContent = '';
@@ -1362,10 +1580,24 @@
     modal.style.display = 'none';
   }
 
+  function adjustChecklistItemFormQty(delta) {
+    const qtyEl = document.getElementById('checklist-item-form-qty');
+    if (!qtyEl) return;
+    const cur = normalizeChecklistQuantity(qtyEl.value);
+    const next = Math.max(0, Math.min(999, cur + delta));
+    qtyEl.value = next > 0 ? String(next) : '';
+  }
+
+  function clearChecklistItemFormQty() {
+    const qtyEl = document.getElementById('checklist-item-form-qty');
+    if (qtyEl) qtyEl.value = '';
+  }
+
   function saveChecklistItemEditForm() {
     const listId = String((document.getElementById('checklist-item-edit-list-id') || {}).value || '').trim();
     const itemId = String((document.getElementById('checklist-item-edit-id') || {}).value || '').trim();
     const text = String((document.getElementById('checklist-item-form-text') || {}).value || '').trim();
+    const qtyEl = document.getElementById('checklist-item-form-qty');
     const memo = String((document.getElementById('checklist-item-form-memo') || {}).value || '').trim();
     const errEl = document.getElementById('checklist-item-form-error');
 
@@ -1381,7 +1613,11 @@
     if (!list) return;
     const item = list.items.find((it) => it.id === itemId);
     if (!item) return;
+    const nextState = applyQuantityChangeToItem(item, qtyEl ? qtyEl.value : '');
     item.text = text.slice(0, 200);
+    item.quantity = nextState.quantity;
+    item.checkedCount = nextState.checkedCount;
+    item.checked = nextState.checked;
     item.memo = memo.slice(0, 200);
     list.updatedAt = new Date().toISOString();
     saveChecklistToLocal();
@@ -1588,7 +1824,9 @@
   window.clearChecklistSearch = clearChecklistSearch;
   window.resetChecklistViewFilters = resetChecklistViewFilters;
   window.toggleChecklistItem = toggleChecklistItem;
+  window.stepChecklistItemCount = stepChecklistItemCount;
   window.resetChecklistChecks = resetChecklistChecks;
+  window.toggleChecklistQuickAddMemo = toggleChecklistQuickAddMemo;
   window.quickAddChecklistItem = quickAddChecklistItem;
   window.deleteChecklistItem = deleteChecklistItem;
   window.duplicateChecklistFromMaster = duplicateChecklistFromMaster;
@@ -1601,12 +1839,15 @@
   window.addChecklistInlineGenre = addChecklistInlineGenre;
   window.moveChecklistModalItem = moveChecklistModalItem;
   window.removeChecklistModalItem = removeChecklistModalItem;
+  window.addChecklistModalEmptyItem = addChecklistModalEmptyItem;
   window.appendChecklistModalBulkItems = appendChecklistModalBulkItems;
   window.applyChecklistMasterTemplate = applyChecklistMasterTemplate;
   window.saveChecklistForm = saveChecklistForm;
   window.deleteChecklistFromModal = deleteChecklistFromModal;
   window.openChecklistItemEditModal = openChecklistItemEditModal;
   window.closeChecklistItemEditModal = closeChecklistItemEditModal;
+  window.adjustChecklistItemFormQty = adjustChecklistItemFormQty;
+  window.clearChecklistItemFormQty = clearChecklistItemFormQty;
   window.saveChecklistItemEditForm = saveChecklistItemEditForm;
   window.moveChecklistItemFromModal = moveChecklistItemFromModal;
   window.deleteChecklistItemFromModal = deleteChecklistItemFromModal;

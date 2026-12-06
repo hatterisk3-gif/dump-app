@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v541';
+    window.__DUMP_BUILD__ = 'v542';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -6977,6 +6977,16 @@
       opacity: 0.55;
     }
 
+    .checklist-qty-input::-webkit-outer-spin-button,
+    .checklist-qty-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .checklist-qty-input {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
     #qr-mode.active {
       position: fixed;
       left: 0;
@@ -11339,15 +11349,30 @@
             </section>
 
             <!-- クイック項目追加 -->
-            <div class="flex items-center gap-2">
-              <input type="text" id="checklist-quick-add-input" maxlength="200"
-                onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
-                placeholder="項目を追加して Enter…"
-                class="checklist-input flex-1 min-w-0 h-11 rounded-2xl px-3.5 text-sm font-bold">
-              <button type="button" onclick="quickAddChecklistItem()"
-                class="h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
-                ＋ 追加
-              </button>
+            <div class="space-y-2">
+              <div class="flex items-center gap-1.5 sm:gap-2">
+                <input type="text" id="checklist-quick-add-input" maxlength="200"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
+                  placeholder="項目を追加（例: 牛乳 ×2）…"
+                  class="checklist-input flex-1 min-w-0 h-11 rounded-2xl px-3.5 text-sm font-bold">
+                <input type="number" id="checklist-quick-add-qty" min="0" max="999" inputmode="numeric"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
+                  placeholder="個数" aria-label="個数"
+                  class="checklist-input checklist-qty-input w-16 sm:w-20 h-11 rounded-2xl px-2 text-center text-xs font-black tabular-nums shrink-0">
+                <button type="button" id="checklist-quick-add-memo-toggle" onclick="toggleChecklistQuickAddMemo()"
+                  title="メモを入力" aria-label="メモを入力" aria-expanded="false"
+                  class="checklist-subcard w-11 h-11 rounded-2xl text-sm flex items-center justify-center shrink-0 active:scale-95 transition">📝</button>
+                <button type="button" onclick="quickAddChecklistItem()"
+                  class="h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
+                  ＋ 追加
+                </button>
+              </div>
+              <div id="checklist-quick-add-memo-wrap" class="hidden">
+                <input type="text" id="checklist-quick-add-memo" maxlength="200"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
+                  placeholder="メモ・確認事項（任意）"
+                  class="checklist-input w-full h-9 rounded-xl px-3 text-xs font-medium">
+              </div>
             </div>
 
             <!-- チェック項目リスト -->
@@ -18224,14 +18249,20 @@
         </label>
 
         <div class="space-y-2">
-          <span class="block text-xs font-black">項目一覧</span>
-          <div id="checklist-form-items-list" class="space-y-1.5"></div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="block text-xs font-black">項目一覧</span>
+            <button type="button" onclick="addChecklistModalEmptyItem()"
+              class="h-7 px-2.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-[11px] font-black active:scale-95 transition">
+              ＋ 項目を追加
+            </button>
+          </div>
+          <div id="checklist-form-items-list" class="space-y-2"></div>
         </div>
 
         <div class="checklist-subcard rounded-2xl p-3 space-y-2">
-          <label for="checklist-form-bulk-items" class="block text-[11px] font-black checklist-muted">まとめて項目を追加（1行につき1項目）</label>
+          <label for="checklist-form-bulk-items" class="block text-[11px] font-black checklist-muted">まとめて項目を追加（1行につき1項目・「×3」で個数指定可）</label>
           <textarea id="checklist-form-bulk-items" rows="3"
-            placeholder="牛乳&#10;卵&#10;食パン"
+            placeholder="牛乳 ×2&#10;卵&#10;食パン"
             class="checklist-input w-full rounded-xl p-2.5 text-xs font-bold resize-y"></textarea>
           <div class="flex justify-end">
             <button type="button" onclick="appendChecklistModalBulkItems()"
@@ -18287,8 +18318,23 @@
         </div>
 
         <div class="space-y-1.5">
-          <label for="checklist-item-form-memo" class="block text-xs font-black">メモ（任意）</label>
-          <input type="text" id="checklist-item-form-memo" maxlength="200" placeholder="個数やメーカーなど"
+          <label for="checklist-item-form-qty" class="block text-xs font-black">個数マスタ（任意）</label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="adjustChecklistItemFormQty(-1)" aria-label="個数を減らす"
+              class="checklist-subcard w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95 transition">−</button>
+            <input type="number" id="checklist-item-form-qty" min="0" max="999" inputmode="numeric" placeholder="未設定"
+              class="checklist-input checklist-qty-input flex-1 min-w-0 h-11 rounded-xl px-3 text-center text-sm font-black tabular-nums">
+            <button type="button" onclick="adjustChecklistItemFormQty(1)" aria-label="個数を増やす"
+              class="bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95 transition">＋</button>
+            <button type="button" onclick="clearChecklistItemFormQty()"
+              class="checklist-subcard h-11 px-3 rounded-xl text-xs font-bold shrink-0 active:scale-95 transition">クリア</button>
+          </div>
+          <p class="text-[10px] checklist-muted font-bold">設定するとチェック画面で 0/3 のようにカウントできます（空欄または0で通常チェック）</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="checklist-item-form-memo" class="block text-xs font-black">メモ・確認事項（任意）</label>
+          <input type="text" id="checklist-item-form-memo" maxlength="200" placeholder="確認事項やメーカー・補足など"
             class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-medium">
         </div>
 

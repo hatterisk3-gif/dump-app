@@ -301,7 +301,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v537';
+    window.__DUMP_BUILD__ = 'v538';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4397,6 +4397,275 @@
 
       55% {
         transform: scaleX(0.72);
+      }
+
+      100% {
+        transform: scaleX(1);
+      }
+    }
+
+    /* 7. mission-briefing（目標・課題・制約・期限ブリーフィング） */
+    .splash-briefing-wrap {
+      width: min(92vw, 400px);
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      color: var(--t-text, #eef2f7);
+    }
+
+    .splash-briefing-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .splash-briefing-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      color: var(--t-accent-strong, #93c5fd);
+      background: var(--t-accent-soft, rgba(110, 168, 254, 0.14));
+      border: 1px solid var(--t-accent-border, rgba(110, 168, 254, 0.36));
+    }
+
+    .splash-briefing-build {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--t-text-subtle, #6b7a90);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .splash-briefing-kanshi {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: var(--t-accent-soft, rgba(14, 165, 233, 0.12));
+      border: 1px solid var(--t-accent-border, rgba(56, 189, 248, 0.3));
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      animation: splashBriefingItemIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both;
+    }
+
+    .splash-briefing-kanshi-label {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--t-accent-strong, #7dd3fc);
+      white-space: nowrap;
+    }
+
+    .splash-briefing-kanshi-text {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--t-text, #e0f2fe);
+      min-width: 0;
+    }
+
+    .splash-briefing-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .splash-briefing-item {
+      --item-accent: var(--t-accent, #6ea8fe);
+      padding: 10px 13px;
+      border-radius: 14px;
+      background: var(--t-surface, rgba(17, 22, 33, 0.9));
+      border: 1px solid var(--t-border, rgba(148, 163, 184, 0.2));
+      border-left: 3px solid var(--item-accent);
+      box-shadow: var(--t-shadow, 0 10px 26px rgba(0, 0, 0, 0.32));
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      animation: splashBriefingItemIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .splash-briefing-item.is-goal {
+      --item-accent: #38bdf8;
+    }
+
+    .splash-briefing-item.is-issue {
+      --item-accent: #f59e0b;
+    }
+
+    .splash-briefing-item.is-constraint {
+      --item-accent: #a78bfa;
+    }
+
+    .splash-briefing-item.is-deadline {
+      --item-accent: #34d399;
+    }
+
+    .splash-briefing-item.is-deadline.is-soon {
+      --item-accent: #fbbf24;
+    }
+
+    .splash-briefing-item.is-deadline.is-urgent {
+      --item-accent: #fb7185;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-goal {
+      --item-accent: #0284c7;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-issue {
+      --item-accent: #d97706;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-constraint {
+      --item-accent: #7c3aed;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-deadline {
+      --item-accent: #059669;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-deadline.is-soon {
+      --item-accent: #d97706;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-deadline.is-urgent {
+      --item-accent: #e11d48;
+    }
+
+    .splash-briefing-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--item-accent);
+      margin-bottom: 3px;
+    }
+
+    .splash-briefing-value {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--t-text, #eef2f7);
+      white-space: pre-line;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .splash-briefing-item.is-goal .splash-briefing-value {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .splash-briefing-deadline-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .splash-briefing-countdown {
+      display: inline-block;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      color: var(--item-accent);
+      padding: 2px 9px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+    }
+
+    .splash-briefing-date {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text-muted, #9aa7bc);
+    }
+
+    .splash-briefing-empty {
+      padding: 18px 16px;
+      border-radius: 14px;
+      background: var(--t-surface, rgba(17, 22, 33, 0.9));
+      border: 1px dashed var(--t-border-strong, rgba(110, 168, 254, 0.36));
+      text-align: center;
+      animation: splashBriefingItemIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .splash-briefing-empty-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--t-text, #eef2f7);
+      margin-bottom: 4px;
+    }
+
+    .splash-briefing-empty-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--t-text-muted, #9aa7bc);
+    }
+
+    .splash-briefing-foot {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .splash-briefing-progress-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+
+    .splash-briefing-progress-bar {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--t-accent, #6ea8fe);
+      transform-origin: left center;
+      will-change: transform;
+      animation: splashBriefingProgress 2.5s linear forwards;
+    }
+
+    .splash-briefing-hint {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--t-text-subtle, #6b7a90);
+    }
+
+    @keyframes splashBriefingItemIn {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes splashBriefingProgress {
+      0% {
+        transform: scaleX(0);
       }
 
       100% {
@@ -8816,6 +9085,7 @@
         'ripple-warp': 1050,
         'zoom-through': 1450,
         'daily-insight': 1650,
+        'mission-briefing': 2500,
         'minimal-bar': 1050,
         'instant': 0
       };
@@ -8922,6 +9192,53 @@
         return pack;
       }
 
+      function splashParseIsoDate(dateStr) {
+        var m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return null;
+        var y = parseInt(m[1], 10);
+        var mo = parseInt(m[2], 10);
+        var da = parseInt(m[3], 10);
+        var dt = new Date(y, mo - 1, da);
+        if (dt.getFullYear() !== y || (dt.getMonth() + 1) !== mo || dt.getDate() !== da) return null;
+        return { y: y, mo: mo, da: da, date: dt };
+      }
+
+      function splashReadMissionBriefing() {
+        var out = { goal: '', issue: '', constraint: '', deadline: '' };
+        try {
+          out.goal = String(localStorage.getItem('dump_boot_mission_goal') || '').replace(/\r\n?/g, '\n').trim().slice(0, 160);
+          out.issue = String(localStorage.getItem('dump_boot_mission_issue') || '').replace(/\r\n?/g, '\n').trim().slice(0, 160);
+          out.constraint = String(localStorage.getItem('dump_boot_mission_constraint') || '').replace(/\r\n?/g, '\n').trim().slice(0, 160);
+          var rawDeadline = String(localStorage.getItem('dump_boot_mission_deadline') || '').trim();
+          if (splashParseIsoDate(rawDeadline)) out.deadline = rawDeadline;
+        } catch (_) { }
+        return out;
+      }
+
+      function splashFormatMissionDeadline(dateStr) {
+        var parsed = splashParseIsoDate(dateStr);
+        if (!parsed) return null;
+        var now = new Date();
+        var todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        var targetUtc = Date.UTC(parsed.y, parsed.mo - 1, parsed.da);
+        var diffDays = Math.round((targetUtc - todayUtc) / 86400000);
+        var countdown = '';
+        var tone = 'normal';
+        if (diffDays > 0) {
+          countdown = 'あと ' + diffDays + ' 日';
+          if (diffDays <= 3) tone = 'urgent';
+          else if (diffDays <= 7) tone = 'soon';
+        } else if (diffDays === 0) {
+          countdown = '今日が期限';
+          tone = 'urgent';
+        } else {
+          countdown = Math.abs(diffDays) + ' 日超過';
+          tone = 'urgent';
+        }
+        var formatted = parsed.y + '/' + String(parsed.mo).padStart(2, '0') + '/' + String(parsed.da).padStart(2, '0');
+        return { countdown: countdown, dateLabel: formatted, tone: tone };
+      }
+
       window.__renderSplashContent = function (target, style) {
         if (!target) return;
         var b = window.__DUMP_BUILD__ || 'v440';
@@ -8941,6 +9258,62 @@
             kanshiHtml = '<div class="splash-insight-kanshi"><span class="splash-insight-kanshi-label">今日の干支</span><div class="splash-insight-kanshi-text">' + splashEscapeHtml(kanshiLine) + '</div></div>';
           }
           target.innerHTML = '<div class="splash-fade-in splash-insight-box"><div class="splash-insight-badge">◇ 本日の道標</div>' + kanshiHtml + '<div class="splash-insight-quote">' + splashEscapeHtml(pack.quote) + '</div><div class="splash-insight-brand">DUMP · ' + b + '</div></div>';
+        } else if (style === 'mission-briefing') {
+          var insightPack = splashReadDailyInsightPack();
+          var briefingKanshiHtml = '';
+          if (insightPack && insightPack.kanshi) {
+            var briefingKanshiLine = insightPack.kanshi + (insightPack.guide ? '（' + insightPack.guide + '）' : '');
+            briefingKanshiHtml = '<div class="splash-briefing-kanshi">'
+              + '<span class="splash-briefing-kanshi-label">◇ 今日の干支</span>'
+              + '<span class="splash-briefing-kanshi-text">' + splashEscapeHtml(briefingKanshiLine) + '</span>'
+              + '</div>';
+          }
+          var mission = splashReadMissionBriefing();
+          var rows = [];
+          if (mission.goal) rows.push({ cls: 'is-goal', label: '目標', value: mission.goal });
+          if (mission.issue) rows.push({ cls: 'is-issue', label: '課題', value: mission.issue });
+          if (mission.constraint) rows.push({ cls: 'is-constraint', label: '制約', value: mission.constraint });
+          var deadlineInfo = mission.deadline ? splashFormatMissionDeadline(mission.deadline) : null;
+          if (deadlineInfo) rows.push({ cls: 'is-deadline', label: '期限', deadline: deadlineInfo });
+
+          var listHtml = '';
+          if (rows.length) {
+            listHtml = '<div class="splash-briefing-list">' + rows.map(function (row, idx) {
+              var delay = (0.10 + idx * 0.15).toFixed(2) + 's';
+              if (row.deadline) {
+                var toneCls = row.deadline.tone === 'urgent' ? ' is-urgent' : (row.deadline.tone === 'soon' ? ' is-soon' : '');
+                return '<div class="splash-briefing-item ' + row.cls + toneCls + '" style="animation-delay:' + delay + '">'
+                  + '<div class="splash-briefing-label">' + splashEscapeHtml(row.label) + '</div>'
+                  + '<div class="splash-briefing-deadline-row">'
+                  + '<span class="splash-briefing-countdown">' + splashEscapeHtml(row.deadline.countdown) + '</span>'
+                  + '<span class="splash-briefing-date">' + splashEscapeHtml(row.deadline.dateLabel) + '</span>'
+                  + '</div>'
+                  + '</div>';
+              }
+              return '<div class="splash-briefing-item ' + row.cls + '" style="animation-delay:' + delay + '">'
+                + '<div class="splash-briefing-label">' + splashEscapeHtml(row.label) + '</div>'
+                + '<div class="splash-briefing-value">' + splashEscapeHtml(row.value) + '</div>'
+                + '</div>';
+            }).join('') + '</div>';
+          } else {
+            listHtml = '<div class="splash-briefing-empty">'
+              + '<div class="splash-briefing-empty-title">目標・課題・制約・期限が未設定です</div>'
+              + '<div class="splash-briefing-empty-sub">設定 → 起動時の演出 から入力できます</div>'
+              + '</div>';
+          }
+
+          target.innerHTML = '<div class="splash-briefing-wrap">'
+            + '<div class="splash-briefing-head">'
+            + '<span class="splash-briefing-badge">🎯 TARGET BRIEFING</span>'
+            + '<span class="splash-briefing-build">DUMP · ' + splashEscapeHtml(b) + '</span>'
+            + '</div>'
+            + briefingKanshiHtml
+            + listHtml
+            + '<div class="splash-briefing-foot">'
+            + '<div class="splash-briefing-progress-track"><div class="splash-briefing-progress-bar"></div></div>'
+            + '<div class="splash-briefing-hint">タップでスキップ</div>'
+            + '</div>'
+            + '</div>';
         } else if (style === 'minimal-bar') {
           target.innerHTML = '<div class="splash-fade-in splash-minimal-wrap"><div class="splash-minimal-logo">DUMP</div><div class="splash-minimal-progress-track"><div class="splash-minimal-progress-bar"></div></div><div style="margin-top:14px;font-size:10px;font-weight:800;letter-spacing:0.15em;color:rgba(255,255,255,0.4);font-family:ui-monospace,monospace;">' + b + '</div></div>';
         } else if (style === 'instant') {
@@ -11519,6 +11892,71 @@
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="boot-splash-style-list">
             <!-- JavaScript (initBootSplashSettingsUI) で動的描画 -->
+          </div>
+          <div id="boot-mission-editor"
+            class="mt-4 pt-4 border-t border-cyan-900/40 rounded-2xl p-3.5 bg-slate-950/50 border border-cyan-900/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-black text-cyan-200 flex items-center gap-1.5">
+                  <span>🎯</span><span>目標ブリーフィングの内容</span>
+                </div>
+                <div id="boot-mission-save-status" class="text-[11px] font-bold text-slate-400">
+                  入力すると自動保存・端末間で同期されます
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="boot-mission-active-badge"
+                  class="hidden px-2.5 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-black">✓ 適用中</span>
+                <button type="button" id="boot-mission-apply-style-btn"
+                  onclick="setBootSplashStyle('mission-briefing')"
+                  class="px-3 py-1.5 rounded-xl bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-600/50 text-cyan-200 text-[11px] font-black active:scale-95 transition">
+                  この演出を適用
+                </button>
+                <button type="button" onclick="previewBootSplash('mission-briefing')"
+                  class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-900/80 to-blue-900/80 hover:from-cyan-800 hover:to-blue-800 border border-cyan-400/50 text-cyan-100 text-[11px] font-black active:scale-95 transition">
+                  ▶ プレビュー
+                </button>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <div>
+                <label for="boot-mission-goal" class="block text-[11px] font-extrabold text-sky-300 mb-1">目標</label>
+                <textarea id="boot-mission-goal" rows="2" maxlength="160"
+                  placeholder="例: 毎日30分コードを書く / 体重65kgを達成する"
+                  oninput="onBootMissionFieldInput('goal', this)"
+                  class="w-full p-2.5 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 resize-y"></textarea>
+              </div>
+              <div>
+                <label for="boot-mission-issue" class="block text-[11px] font-extrabold text-amber-300 mb-1">課題</label>
+                <textarea id="boot-mission-issue" rows="2" maxlength="160"
+                  placeholder="例: 帰宅後にスマホを見て時間を溶かしがち"
+                  oninput="onBootMissionFieldInput('issue', this)"
+                  class="w-full p-2.5 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 resize-y"></textarea>
+              </div>
+              <div>
+                <label for="boot-mission-constraint" class="block text-[11px] font-extrabold text-violet-300 mb-1">制約</label>
+                <textarea id="boot-mission-constraint" rows="2" maxlength="160"
+                  placeholder="例: 平日は夜22時以降にPCを開かない / 予算月1万円以内"
+                  oninput="onBootMissionFieldInput('constraint', this)"
+                  class="w-full p-2.5 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 resize-y"></textarea>
+              </div>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="boot-mission-deadline" class="text-[11px] font-extrabold text-emerald-300">期限</label>
+                  <span id="boot-mission-deadline-preview" class="text-[11px] font-extrabold text-slate-400 tabular-nums">未設定</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="date" id="boot-mission-deadline"
+                    oninput="onBootMissionFieldInput('deadline', this)"
+                    onchange="onBootMissionFieldInput('deadline', this)"
+                    class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold focus:outline-none focus:border-cyan-400">
+                  <button type="button" id="boot-mission-deadline-clear" onclick="clearBootMissionDeadline()"
+                    class="shrink-0 h-11 px-3.5 rounded-xl border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-slate-300 text-xs font-extrabold active:scale-95 transition">
+                    クリア
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

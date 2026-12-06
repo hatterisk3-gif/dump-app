@@ -23661,7 +23661,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #release-notes-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -23775,7 +23775,11 @@
       setting_prevent_duplicates: 'true',
       setting_blank_line_split: 'true',
       dump_boot_splash_style: 'cyber-ring',
-      setting_dump_lane_sparkle_style: 'starlight'
+      setting_dump_lane_sparkle_style: 'starlight',
+      dump_boot_mission_goal: '',
+      dump_boot_mission_issue: '',
+      dump_boot_mission_constraint: '',
+      dump_boot_mission_deadline: ''
     };
     let appPrefsSyncTimer = null;
     let appPrefsSyncing = false;
@@ -23794,6 +23798,12 @@
       }
       if (key === 'setting_dump_lane_sparkle_style') {
         return DUMP_SPARKLE_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
+      }
+      if (key === 'dump_boot_mission_goal' || key === 'dump_boot_mission_issue' || key === 'dump_boot_mission_constraint') {
+        return value.replace(/\r\n?/g, '\n').trim().slice(0, 160);
+      }
+      if (key === 'dump_boot_mission_deadline') {
+        return isValidBootMissionDate(value) ? value.trim() : '';
       }
       return APP_PREFS_DEFAULTS[key] || '';
     }
@@ -23876,6 +23886,7 @@
       applyLightweightMode(light);
       applyColorTheme(readLocalAppPref('setting_color_theme'));
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
     }
@@ -24085,6 +24096,7 @@
       if (directDestEl) directDestEl.checked = isDirectDestinationEnabled();
       toggleDirectDestinationUI();
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI({ force: true });
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
@@ -29388,6 +29400,7 @@
       { id: 'ripple-warp', name: 'ワープ波紋', icon: '🌊', desc: '中央から光の衝撃波リングが幾重にも広がる演出', duration: 1300 },
       { id: 'zoom-through', name: 'シームレス・ズーム', icon: '🚀', desc: 'ロゴがカメラ手前へ一気に突き抜け空間に突入する3D感', duration: 1500 },
       { id: 'daily-insight', name: '道標・一言インサイト', icon: '⛩️', desc: '今日の干支と一言が静かに浮かび上がり思考を整える', duration: 1800 },
+      { id: 'mission-briefing', name: '目標ブリーフィング', icon: '🎯', desc: '今日の干支と、設定した目標・課題・制約・期限が順番に浮かび上がる起動演出', duration: 2500 },
       { id: 'minimal-bar', name: 'ミニマル・レーザー', icon: '📏', desc: '極細のレーザープログレスバーが滑らかに走る洗練演出', duration: 1100 },
       { id: 'instant', name: '即時起動（演出なし）', icon: '⚡', desc: 'スプラッシュを待たずミリ秒でメモ画面に直行する最速仕様', duration: 0 }
     ];
@@ -29419,12 +29432,17 @@
       const old = document.getElementById('boot-splash-preview-overlay');
       if (old && old.parentNode) old.parentNode.removeChild(old);
 
+      const isLightTheme = document.documentElement.dataset.themeTone === 'light';
       const overlay = document.createElement('div');
       overlay.id = 'boot-splash-preview-overlay';
-      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#030509;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:1;transition:opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);cursor:pointer;';
+      const overlayBg = targetStyle === 'mission-briefing' ? 'var(--t-splash-bg, #030509)' : '#030509';
+      overlay.style.cssText = `position:fixed;inset:0;z-index:2147483647;background:${overlayBg};display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:1;transition:opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);cursor:pointer;`;
 
       const badge = document.createElement('div');
-      badge.style.cssText = 'position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;z-index:2147483647;padding:6px 14px;background:rgba(0,0,0,0.65);border:1px solid rgba(34,211,238,0.3);border-radius:9999px;font-size:11px;font-weight:bold;color:#67e8f9;pointer-events:none;backdrop-filter:blur(4px);';
+      const badgeStyle = (targetStyle === 'mission-briefing' && isLightTheme)
+        ? 'background:rgba(255,255,255,0.85);border:1px solid rgba(15,23,42,0.16);color:#0f172a;'
+        : 'background:rgba(0,0,0,0.65);border:1px solid rgba(34,211,238,0.3);color:#67e8f9;';
+      badge.style.cssText = `position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;z-index:2147483647;padding:6px 14px;${badgeStyle}border-radius:9999px;font-size:11px;font-weight:bold;pointer-events:none;backdrop-filter:blur(4px);`;
       badge.textContent = 'タップで終了';
       overlay.appendChild(badge);
 
@@ -29517,6 +29535,104 @@
           </div>
         `;
       }).join('');
+      if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
+    }
+
+    const BOOT_MISSION_FIELD_MAP = {
+      goal: { key: 'dump_boot_mission_goal', elId: 'boot-mission-goal' },
+      issue: { key: 'dump_boot_mission_issue', elId: 'boot-mission-issue' },
+      constraint: { key: 'dump_boot_mission_constraint', elId: 'boot-mission-constraint' },
+      deadline: { key: 'dump_boot_mission_deadline', elId: 'boot-mission-deadline' }
+    };
+
+    function isValidBootMissionDate(raw) {
+      const m = String(raw || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return false;
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const da = parseInt(m[3], 10);
+      const dt = new Date(y, mo - 1, da);
+      return dt.getFullYear() === y && (dt.getMonth() + 1) === mo && dt.getDate() === da;
+    }
+
+    function formatBootMissionDeadlinePreview(dateStr) {
+      if (!isValidBootMissionDate(dateStr)) return { text: '未設定', tone: 'muted' };
+      const parts = dateStr.trim().split('-');
+      const y = parseInt(parts[0], 10);
+      const mo = parseInt(parts[1], 10);
+      const da = parseInt(parts[2], 10);
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const targetUtc = Date.UTC(y, mo - 1, da);
+      const diffDays = Math.round((targetUtc - todayUtc) / 86400000);
+      if (diffDays > 0) {
+        const tone = diffDays <= 3 ? 'urgent' : (diffDays <= 7 ? 'soon' : 'normal');
+        return { text: `あと ${diffDays} 日`, tone };
+      }
+      if (diffDays === 0) return { text: '今日が期限', tone: 'urgent' };
+      return { text: `${Math.abs(diffDays)} 日超過`, tone: 'urgent' };
+    }
+
+    function updateBootMissionDeadlinePreview(dateStr) {
+      const previewEl = document.getElementById('boot-mission-deadline-preview');
+      if (!previewEl) return;
+      const info = formatBootMissionDeadlinePreview(dateStr);
+      previewEl.textContent = info.text;
+      if (info.tone === 'urgent') {
+        previewEl.className = 'text-[11px] font-black text-rose-400 tabular-nums';
+      } else if (info.tone === 'soon') {
+        previewEl.className = 'text-[11px] font-black text-amber-300 tabular-nums';
+      } else if (info.tone === 'normal') {
+        previewEl.className = 'text-[11px] font-black text-emerald-300 tabular-nums';
+      } else {
+        previewEl.className = 'text-[11px] font-extrabold text-slate-400 tabular-nums';
+      }
+    }
+
+    function loadBootMissionSettingsUI(opts) {
+      const force = !!(opts && opts.force);
+      Object.keys(BOOT_MISSION_FIELD_MAP).forEach((field) => {
+        const spec = BOOT_MISSION_FIELD_MAP[field];
+        const el = document.getElementById(spec.elId);
+        if (!el) return;
+        if (!force && document.activeElement === el) return;
+        el.value = readLocalAppPref(spec.key);
+      });
+      updateBootMissionDeadlinePreview(readLocalAppPref('dump_boot_mission_deadline'));
+
+      const isMissionActive = getBootSplashStyle() === 'mission-briefing';
+      const applyBtn = document.getElementById('boot-mission-apply-style-btn');
+      const activeBadge = document.getElementById('boot-mission-active-badge');
+      const editorEl = document.getElementById('boot-mission-editor');
+      if (applyBtn) applyBtn.classList.toggle('hidden', isMissionActive);
+      if (activeBadge) activeBadge.classList.toggle('hidden', !isMissionActive);
+      if (editorEl) {
+        editorEl.classList.toggle('border-cyan-400/70', isMissionActive);
+        editorEl.classList.toggle('border-cyan-900/40', !isMissionActive);
+      }
+    }
+
+    function onBootMissionFieldInput(field, el) {
+      const spec = BOOT_MISSION_FIELD_MAP[field];
+      if (!spec || !el) return;
+      const value = field === 'deadline'
+        ? (isValidBootMissionDate(el.value) ? el.value.trim() : '')
+        : normalizeAppPrefValue(spec.key, el.value);
+      try { localStorage.setItem(spec.key, value); } catch (_) { }
+      if (field === 'deadline') updateBootMissionDeadlinePreview(value);
+      const statusEl = document.getElementById('boot-mission-save-status');
+      if (statusEl) statusEl.textContent = '保存しました · 端末間で自動同期';
+      touchAppPrefKey(spec.key);
+    }
+
+    function clearBootMissionDeadline() {
+      const el = document.getElementById('boot-mission-deadline');
+      if (el) el.value = '';
+      try { localStorage.setItem('dump_boot_mission_deadline', ''); } catch (_) { }
+      updateBootMissionDeadlinePreview('');
+      const statusEl = document.getElementById('boot-mission-save-status');
+      if (statusEl) statusEl.textContent = '期限をクリアしました · 端末間で自動同期';
+      touchAppPrefKey('dump_boot_mission_deadline');
     }
 
     // ========== 入力タブのエフェクト設定・再生プレビュー ==========

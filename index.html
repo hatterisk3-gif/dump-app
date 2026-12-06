@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v540';
+    window.__DUMP_BUILD__ = 'v541';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -7672,6 +7672,14 @@
       z-index: 6;
       appearance: none;
       pointer-events: auto;
+    }
+
+    /* 見た目はそのまま、タップ／ドラッグの当たり判定だけ拡大 */
+    .tree-port::before {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      border-radius: 9999px;
     }
 
     .tree-port:active,

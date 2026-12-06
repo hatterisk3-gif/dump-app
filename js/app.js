@@ -34094,7 +34094,7 @@
       if (!treeState || !treeState.nodes.length) return null;
       const pt = treeClientToStage(clientX, clientY);
       const zoom = treeGetZoom() || 1;
-      const threshold = 16 / zoom;
+      const threshold = 28 / zoom;
       let best = null;
       let bestDist = threshold;
       for (let i = 0; i < treeState.nodes.length; i++) {
@@ -34515,24 +34515,23 @@
         treeOnPortPointerDown(e);
         return;
       }
-      const nodeEl = e.target.closest('.tree-node');
-      if (!nodeEl) {
-        // タッチずれ対策: ノード外タップ時だけ最寄り接続点を補完
-        const portHit = treePortFromPoint(e.clientX, e.clientY);
-        if (portHit && portHit.port) {
-          const fake = {
-            preventDefault() { e.preventDefault(); },
-            stopPropagation() { e.stopPropagation(); },
-            pointerId: e.pointerId,
-            clientX: e.clientX,
-            clientY: e.clientY,
-            target: portHit.port
-          };
-          treeOnPortPointerDown(fake);
-          try { portHit.port.setPointerCapture(e.pointerId); } catch (_) { }
-        }
+      // ノード本体／外側どちらでも、近い接続点なら矢印伸ばしを優先
+      const portHit = treePortFromPoint(e.clientX, e.clientY);
+      if (portHit && portHit.port) {
+        const fake = {
+          preventDefault() { e.preventDefault(); },
+          stopPropagation() { e.stopPropagation(); },
+          pointerId: e.pointerId,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          target: portHit.port
+        };
+        treeOnPortPointerDown(fake);
+        try { portHit.port.setPointerCapture(e.pointerId); } catch (_) { }
         return;
       }
+      const nodeEl = e.target.closest('.tree-node');
+      if (!nodeEl) return;
       e.preventDefault();
       e.stopPropagation();
       const id = nodeEl.dataset.nodeId;

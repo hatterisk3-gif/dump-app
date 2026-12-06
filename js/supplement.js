@@ -3937,15 +3937,37 @@ function removeMealContentSlot(index) {
   renderMealContentSlots(values, Math.min(index, values.length - 1));
 }
 
+function focusMealNoteInput() {
+  const note = document.getElementById('meal-input-note');
+  if (!note) return;
+  try { note.focus(); } catch (_) { }
+  try {
+    const len = String(note.value || '').length;
+    note.setSelectionRange(len, len);
+  } catch (_) { }
+}
+
 function onMealContentSlotKeydown(ev, index) {
-  if (!ev || ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+  if (!ev) return;
+  const isEnter = ev.key === 'Enter' || ev.keyCode === 13;
+  if (!isEnter || ev.isComposing || ev.keyCode === 229) return;
   ev.preventDefault();
   ev.stopPropagation();
   const values = readMealContentSlotValues();
   const current = document.querySelector('#meal-content-slots [data-slot-index="' + index + '"]');
   if (current) values[index] = current.value;
+  const currentText = String(values[index] || '').trim();
+  // 空欄で改行 → 従来通りメモへ移動
+  if (!currentText) {
+    focusMealNoteInput();
+    return;
+  }
+  // 入力ありで改行 → 次の食事内容枠を作る／進む
   if (index >= values.length - 1) {
-    if (values.length >= MEAL_CONTENT_SLOT_MAX) return;
+    if (values.length >= MEAL_CONTENT_SLOT_MAX) {
+      focusMealNoteInput();
+      return;
+    }
     values.push('');
     renderMealContentSlots(values, index + 1);
     return;
@@ -3953,6 +3975,7 @@ function onMealContentSlotKeydown(ev, index) {
   setMealContentActiveSlot(index + 1);
   const next = document.querySelector('#meal-content-slots [data-slot-index="' + (index + 1) + '"]');
   if (next) next.focus();
+  else focusMealNoteInput();
 }
 
 function collectMealContentItems() {

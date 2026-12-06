@@ -35492,6 +35492,19 @@
         showMemoSubNav(false);
         document.body.classList.toggle('fortune-tab-active', mainTab === 'fortune-mode');
       }
+      // active 付け替え後に必ず同期（メモへ戻るとき closeSuppleAllModals が古い active で FAB を再表示するため）
+      try {
+        if (typeof syncSuppleFabVisibility === 'function') {
+          syncSuppleFabVisibility();
+        } else {
+          const _sFabAfter = document.getElementById('supple-fab-add');
+          if (_sFabAfter) {
+            _sFabAfter.style.setProperty('display', mainTab === 'supplement-mode' ? 'flex' : 'none', 'important');
+          }
+        }
+      } catch (e) {
+        console.error('supplement fab sync failed', e);
+      }
       document.querySelectorAll('#app-bottom-nav [id^="tab-"]').forEach(el => {
         el.classList.remove('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]', 'is-active');
         el.removeAttribute('aria-current');
@@ -35530,19 +35543,6 @@
           } else {
             _syncBtn.style.removeProperty('display');
           }
-        }
-        // サプリFABの表示制御
-        try {
-          if (typeof syncSuppleFabVisibility === 'function') {
-            syncSuppleFabVisibility();
-          } else {
-            const _sFab = document.getElementById('supple-fab-add');
-            if (_sFab) {
-              _sFab.style.setProperty('display', mainTab === 'supplement-mode' ? 'flex' : 'none', 'important');
-            }
-          }
-        } catch (e) {
-          console.error('supplement fab sync failed', e);
         }
         // サプリタブ以外に移動したときはサプリモーダルをすべて閉じる
         if (mainTab !== 'supplement-mode') {

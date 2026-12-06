@@ -1,6 +1,19 @@
 {
-  "updatedAt": "2026-12-07T08:08:36+09:00",
+  "updatedAt": "2026-12-07T08:17:45+09:00",
   "notes": [
+    {
+      "build": "v543",
+      "date": "2026-12-07",
+      "time": "08:17",
+      "title": "食事内容EnterのIME対応",
+      "items": [
+        "入力ありEnterで次枠を追加（Android日本語IMEのkeyCode 229でも動作）",
+        "空欄Enterでメモ欄へフォーカス"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
     {
       "build": "v542",
       "date": "2026-12-07",

@@ -3879,6 +3879,8 @@ function onMealTimeInputChange() {
 const MEAL_CONTENT_SLOT_MAX = 20;
 var mealContentActiveSlotIndex = 0;
 var mealRecentItemPresets = [];
+var mealContentSlotComposing = false;
+var mealContentSlotCompositionEndedAt = 0;
 
 function readMealContentSlotValues() {
   return Array.from(document.querySelectorAll('#meal-content-slots .meal-content-slot-input'))
@@ -3888,6 +3890,15 @@ function readMealContentSlotValues() {
 function setMealContentActiveSlot(index) {
   const n = Number(index);
   mealContentActiveSlotIndex = Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function onMealContentSlotCompositionStart() {
+  mealContentSlotComposing = true;
+}
+
+function onMealContentSlotCompositionEnd() {
+  mealContentSlotComposing = false;
+  mealContentSlotCompositionEndedAt = Date.now();
 }
 
 function renderMealContentSlots(values, focusIndex = -1) {
@@ -3902,8 +3913,11 @@ function renderMealContentSlots(values, focusIndex = -1) {
     + '<span class="w-5 text-center text-[10px] font-black text-amber-400/80 shrink-0">' + (i + 1) + '</span>'
     + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(val) + '"'
     + ' placeholder="' + (i === 0 ? '例: 鶏むね肉' : '例: 味噌汁') + '"'
+    + ' enterkeyhint="next" autocomplete="off"'
     + ' class="meal-content-slot-input flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400 transition-all"'
     + ' onfocus="setMealContentActiveSlot(' + i + ')"'
+    + ' oncompositionstart="onMealContentSlotCompositionStart()"'
+    + ' oncompositionend="onMealContentSlotCompositionEnd()"'
     + ' onkeydown="onMealContentSlotKeydown(event, ' + i + ')" />'
     + '<button type="button" onclick="removeMealContentSlot(' + i + ')" title="この枠を削除"'
     + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
@@ -3914,7 +3928,9 @@ function renderMealContentSlots(values, focusIndex = -1) {
   if (focusIndex >= 0) {
     setMealContentActiveSlot(focusIndex);
     const input = host.querySelector('[data-slot-index="' + focusIndex + '"]');
-    if (input) input.focus();
+    if (input) {
+      try { input.focus({ preventScroll: false }); } catch (_) { try { input.focus(); } catch (__) { } }
+    }
   }
 }
 
@@ -3949,15 +3965,19 @@ function focusMealNoteInput() {
 
 function onMealContentSlotKeydown(ev, index) {
   if (!ev) return;
+  // 変換中の確定Enterは無視。Android日本語IMEは非compositionでも keyCode=229 の Enter が来るため、
+  // keyCode=229 だけでは弾かず、composition 状態と compositionend 直後だけを除外する。
+  if (ev.isComposing || mealContentSlotComposing) return;
   const isEnter = ev.key === 'Enter' || ev.keyCode === 13;
-  if (!isEnter || ev.isComposing || ev.keyCode === 229) return;
+  if (!isEnter) return;
+  if (Date.now() - mealContentSlotCompositionEndedAt < 80) return;
   ev.preventDefault();
   ev.stopPropagation();
   const values = readMealContentSlotValues();
   const current = document.querySelector('#meal-content-slots [data-slot-index="' + index + '"]');
   if (current) values[index] = current.value;
   const currentText = String(values[index] || '').trim();
-  // 空欄で改行 → 従来通りメモへ移動
+  // 空欄で改行 → メモへ移動
   if (!currentText) {
     focusMealNoteInput();
     return;
@@ -3974,8 +3994,11 @@ function onMealContentSlotKeydown(ev, index) {
   }
   setMealContentActiveSlot(index + 1);
   const next = document.querySelector('#meal-content-slots [data-slot-index="' + (index + 1) + '"]');
-  if (next) next.focus();
-  else focusMealNoteInput();
+  if (next) {
+    try { next.focus(); } catch (_) { }
+  } else {
+    focusMealNoteInput();
+  }
 }
 
 function collectMealContentItems() {
@@ -4213,7 +4236,7 @@ function openMealModal() {
 
   if (editEl) editEl.value = '';
   if (titleEl) titleEl.textContent = '食事の記録';
-  if (subEl) subEl.textContent = '日時・区分・食事内容を入力します。内容は枠を追加できます';
+  if (subEl) subEl.textContent = '入力してEnterで次枠、空欄Enterでメモへ';
   if (submitBtn) submitBtn.textContent = '✓ 記録する';
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);

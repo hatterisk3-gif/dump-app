@@ -637,6 +637,114 @@ exception when others then
 end;
 $$;
 
+create or replace function public.is_tree_library_default_or_empty(p_content text)
+returns boolean
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_obj jsonb;
+  v_palettes jsonb;
+  v_pal jsonb;
+  v_state jsonb;
+  v_nodes jsonb;
+begin
+  v_obj := public.parse_jsonb_object_safe(p_content);
+  if v_obj is null then
+    return true;
+  end if;
+  v_palettes := coalesce(v_obj->'library'->'palettes', v_obj->'palettes');
+  if v_palettes is null or jsonb_typeof(v_palettes) <> 'array' or jsonb_array_length(v_palettes) = 0 then
+    return true;
+  end if;
+  if jsonb_array_length(v_palettes) > 1 then
+    return false;
+  end if;
+  v_pal := v_palettes->0;
+  v_state := v_pal->'state';
+  if jsonb_typeof(v_state->'edges') = 'array' and jsonb_array_length(v_state->'edges') > 0 then
+    return false;
+  end if;
+  if (jsonb_typeof(v_state->'laneLabels'->'cols') = 'object'
+      and exists (select 1 from jsonb_object_keys(v_state->'laneLabels'->'cols')))
+     or (jsonb_typeof(v_state->'laneLabels'->'rows') = 'object'
+      and exists (select 1 from jsonb_object_keys(v_state->'laneLabels'->'rows'))) then
+    return false;
+  end if;
+  v_nodes := v_state->'nodes';
+  if v_nodes is null or jsonb_typeof(v_nodes) <> 'array' or jsonb_array_length(v_nodes) = 0 then
+    return true;
+  end if;
+  if jsonb_array_length(v_nodes) = 1 then
+    return public.js_trim(v_pal->>'name') in ('パレット 1', 'パレット1', '')
+      and public.js_trim((v_nodes->0)->>'label') = 'はじまり';
+  end if;
+  return false;
+end;
+$$;
+
+create or replace function public.tree_libraries_share_palette_id(p_a text, p_b text)
+returns boolean
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_oa jsonb;
+  v_ob jsonb;
+  v_pa jsonb;
+  v_pb jsonb;
+begin
+  v_oa := public.parse_jsonb_object_safe(p_a);
+  v_ob := public.parse_jsonb_object_safe(p_b);
+  if v_oa is null or v_ob is null then
+    return false;
+  end if;
+  v_pa := coalesce(v_oa->'library'->'palettes', v_oa->'palettes');
+  v_pb := coalesce(v_ob->'library'->'palettes', v_ob->'palettes');
+  if v_pa is null or v_pb is null or jsonb_typeof(v_pa) <> 'array' or jsonb_typeof(v_pb) <> 'array' then
+    return false;
+  end if;
+  return exists (
+    select 1
+    from jsonb_array_elements(v_pa) a
+    join jsonb_array_elements(v_pb) b
+      on nullif(public.js_trim(a->>'id'), '') = nullif(public.js_trim(b->>'id'), '')
+  );
+end;
+$$;
+
+create or replace function public.bump_tree_library_updated_at(p_content text, p_incoming_content text)
+returns text
+language plpgsql
+volatile
+set search_path = public
+as $$
+declare
+  v_obj jsonb;
+  v_in jsonb;
+  v_next_ts timestamptz;
+begin
+  v_obj := public.parse_jsonb_object_safe(p_content);
+  if v_obj is null then
+    return p_content;
+  end if;
+  v_in := public.parse_jsonb_object_safe(p_incoming_content);
+  v_next_ts := greatest(
+    clock_timestamp(),
+    coalesce(public.parse_timestamptz_safe(v_obj->>'updatedAt'), clock_timestamp()),
+    coalesce(public.parse_timestamptz_safe(v_in->>'updatedAt'), clock_timestamp())
+  ) + interval '5 seconds';
+  return jsonb_set(
+    v_obj,
+    '{updatedAt}',
+    to_jsonb(to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+    true
+  )::text;
+end;
+$$;
+
 create or replace function public.sleep_settings_to_jsonb(s public.sleep_settings)
 returns jsonb
 language sql
@@ -696,6 +804,10 @@ declare
   v_content text;
   v_folder text;
   v_file text;
+  v_cur_id text;
+  v_cur_folder text;
+  v_cur_file text;
+  v_cur_content text;
   v_old_folder text;
   v_old_file text;
   v_new_folder text;
@@ -972,6 +1084,26 @@ begin
     v_file := nullif(params->>'file', '');
     if v_id is null or v_content is null or public.js_trim(v_content) = '' then
       return jsonb_build_object('success', false, 'error', 'invalid');
+    end if;
+    select folder, file, content
+    into v_cur_folder, v_cur_file, v_cur_content
+    from public.data_records
+    where id = v_id
+      and user_id = v_uid
+      and not is_deleted;
+    if found
+       and coalesce(v_folder, v_cur_folder) = '__SYSTEM__'
+       and coalesce(v_file, v_cur_file) = 'tree_library'
+       and not public.is_tree_library_default_or_empty(v_cur_content)
+       and public.is_tree_library_default_or_empty(v_content)
+       and not public.tree_libraries_share_palette_id(v_content, v_cur_content) then
+      update public.data_records
+      set created_at = clock_timestamp(),
+          content = public.bump_tree_library_updated_at(v_cur_content, v_content)
+      where id = v_id
+        and user_id = v_uid
+        and not is_deleted;
+      return jsonb_build_object('success', true, 'id', v_id, 'protected', true);
     end if;
     update public.data_records
     set created_at = now(),
@@ -1702,6 +1834,30 @@ begin
     v_content := params->>'content';
     if v_content is null or public.js_trim(v_content) = '' then
       return jsonb_build_object('success', false);
+    end if;
+    if coalesce(params->>'folder', '') = '__SYSTEM__'
+       and coalesce(params->>'file', '') = 'tree_library'
+       and public.is_tree_library_default_or_empty(v_content) then
+      select id, content
+      into v_cur_id, v_cur_content
+      from public.data_records
+      where user_id = v_uid
+        and folder = '__SYSTEM__'
+        and file = 'tree_library'
+        and not is_deleted
+      order by seq desc
+      limit 1;
+      if v_cur_id is not null
+         and not public.is_tree_library_default_or_empty(v_cur_content)
+         and not public.tree_libraries_share_palette_id(v_content, v_cur_content) then
+        update public.data_records
+        set created_at = clock_timestamp(),
+            content = public.bump_tree_library_updated_at(v_cur_content, v_content)
+        where id = v_cur_id
+          and user_id = v_uid
+          and not is_deleted;
+        return jsonb_build_object('success', true, 'id', v_cur_id, 'protected', true);
+      end if;
     end if;
     v_id := gen_random_uuid()::text;
     insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
@@ -2595,6 +2751,9 @@ revoke all on function public.sleep_webhook_ingest(text, text, jsonb) from publi
 revoke all on function public.generate_sleep_webhook_token() from public, anon;
 revoke all on function public.parse_timestamptz_safe(text) from public, anon;
 revoke all on function public.parse_jsonb_object_safe(text) from public, anon;
+revoke all on function public.is_tree_library_default_or_empty(text) from public, anon;
+revoke all on function public.tree_libraries_share_palette_id(text, text) from public, anon;
+revoke all on function public.bump_tree_library_updated_at(text, text) from public, anon;
 revoke all on function public.sleep_settings_to_jsonb(public.sleep_settings) from public, anon;
 revoke all on function public.sleep_record_to_jsonb(public.sleep_records) from public, anon;
 
@@ -2605,6 +2764,9 @@ grant execute on function public.is_system_snapshot_trash_row(text, text, text) 
 grant execute on function public.generate_sleep_webhook_token() to authenticated;
 grant execute on function public.parse_timestamptz_safe(text) to authenticated;
 grant execute on function public.parse_jsonb_object_safe(text) to authenticated;
+grant execute on function public.is_tree_library_default_or_empty(text) to authenticated;
+grant execute on function public.tree_libraries_share_palette_id(text, text) to authenticated;
+grant execute on function public.bump_tree_library_updated_at(text, text) to authenticated;
 grant execute on function public.sleep_settings_to_jsonb(public.sleep_settings) to authenticated;
 grant execute on function public.sleep_record_to_jsonb(public.sleep_records) to authenticated;
 grant execute on function public.touch_sync_meta() to authenticated;

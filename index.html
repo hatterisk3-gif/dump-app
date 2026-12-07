@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v545';
+    window.__DUMP_BUILD__ = 'v549';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -6872,15 +6872,31 @@
     }
 
     body:not(:has(#checklist-mode.active)) #modal-checklist-edit,
-    body:not(:has(#checklist-mode.active)) #modal-checklist-item-edit,
-    body:not(:has(#checklist-mode.active)) #modal-checklist-genres {
+    body:not(:has(#checklist-mode.active)) #modal-checklist-item-edit {
       display: none !important;
       pointer-events: none !important;
     }
 
     body:has(#modal-checklist-edit:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-checklist-item-edit:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-checklist-genres:not(.hidden)) #app-bottom-nav {
+    body:has(#modal-checklist-item-edit:not(.hidden)) #app-bottom-nav {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #checklist-fab-add {
+      display: none !important;
+      position: fixed;
+      z-index: 55;
+      right: 1.25rem;
+      bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    body:has(#checklist-mode.active):has(#checklist-list-view:not(.hidden)) #checklist-fab-add {
+      display: flex !important;
+    }
+
+    body:has(#modal-checklist-edit:not(.hidden)) #checklist-fab-add,
+    body:has(#modal-checklist-item-edit:not(.hidden)) #checklist-fab-add {
       display: none !important;
       pointer-events: none !important;
     }
@@ -6948,21 +6964,6 @@
       outline: none;
       border-color: var(--t-accent);
       box-shadow: 0 0 0 2px var(--t-accent-soft);
-    }
-
-    .checklist-seg-wrap {
-      background: var(--t-surface-2);
-      border: 1px solid var(--t-border);
-    }
-
-    .checklist-seg-btn {
-      color: var(--t-text-muted);
-    }
-
-    .checklist-seg-btn.is-active {
-      background: var(--t-accent);
-      color: #ffffff !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     }
 
     .checklist-chip.is-selected {
@@ -11254,33 +11255,12 @@
                 class="checklist-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
                 <span class="sync-icon leading-none">↻</span>
               </button>
-              <button type="button" onclick="openChecklistGenresModal()"
-                title="ジャンル管理" aria-label="ジャンル管理"
-                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
-                <span>🏷️</span><span class="hidden sm:inline">ジャンル</span>
-              </button>
-              <button type="button" onclick="openChecklistModal()"
-                class="h-8 px-3 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white text-[11px] font-black shadow-md shadow-cyan-500/25 flex items-center gap-1 active:scale-95 transition">
-                <span>＋</span><span>作成</span>
-              </button>
             </div>
           </div>
 
           <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
-            <!-- 種別フィルター・件数 -->
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="checklist-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold shrink-0" role="group"
-                aria-label="リスト種別フィルター">
-                <button type="button" id="checklist-type-all" onclick="setChecklistTypeFilter('all')"
-                  aria-pressed="true"
-                  class="checklist-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">すべて</button>
-                <button type="button" id="checklist-type-master" onclick="setChecklistTypeFilter('master')"
-                  aria-pressed="false"
-                  class="checklist-seg-btn px-2.5 py-1 rounded-lg transition-all">⭐ マスター</button>
-                <button type="button" id="checklist-type-normal" onclick="setChecklistTypeFilter('normal')"
-                  aria-pressed="false"
-                  class="checklist-seg-btn px-2.5 py-1 rounded-lg transition-all">通常</button>
-              </div>
+            <!-- 件数 -->
+            <div class="flex items-center justify-end">
               <span id="checklist-summary-badge" class="checklist-muted text-[11px] font-bold">0件</span>
             </div>
 
@@ -16583,6 +16563,13 @@
       </button>
     </div>
   </nav>
+  <!-- チェックリスト作成 FAB -->
+  <button type="button" id="checklist-fab-add" onclick="openChecklistModal()" aria-label="チェックリストを作成"
+    class="w-14 h-14 rounded-full bg-gradient-to-tr from-cyan-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(34,211,238,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
+    style="width: 56px; height: 56px;">
+    <span class="text-3xl font-light leading-none select-none pb-0.5" style="display:inline-block; line-height: 1;">＋</span>
+  </button>
+
   <!-- サプリ・食事用フローティングアクション（スピードダイアル） -->
   <div id="supple-fab-add" class="fixed z-[55]"
     style="display: none; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem;"
@@ -18222,7 +18209,10 @@
         </div>
 
         <div class="space-y-2">
-          <span class="block text-xs font-black">ジャンル</span>
+          <div class="flex items-end justify-between gap-2">
+            <span class="block text-xs font-black">ジャンル</span>
+            <span class="text-[10px] checklist-muted font-bold">カスタムは ✎ / 🗑 で管理</span>
+          </div>
           <div id="checklist-form-genre-chips" class="flex flex-wrap gap-1.5"></div>
           <div class="flex items-center gap-1.5">
             <input type="text" id="checklist-form-new-genre" maxlength="24"
@@ -18232,6 +18222,7 @@
             <button type="button" onclick="addChecklistInlineGenre()"
               class="checklist-subcard h-9 px-3 rounded-xl text-[11px] font-black active:scale-95 transition shrink-0">＋ 追加</button>
           </div>
+          <p id="checklist-form-genre-error" class="hidden text-xs font-bold text-rose-400"></p>
         </div>
 
         <label class="checklist-subcard rounded-2xl px-3.5 py-2.5 flex items-center gap-3 cursor-pointer">
@@ -18358,43 +18349,6 @@
             保存する
           </button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== 🏷️ ジャンル管理モーダル ===== -->
-  <div id="modal-checklist-genres"
-    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
-    style="z-index: 10020; display: none;">
-    <div
-      class="checklist-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
-      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
-        <div class="flex items-center gap-2">
-          <span class="text-lg">🏷️</span>
-          <h3 class="font-black text-base">ジャンル管理</h3>
-        </div>
-        <button type="button" onclick="closeChecklistGenresModal()"
-          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
-      </div>
-
-      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
-        <div class="flex items-center gap-2">
-          <input type="text" id="checklist-genre-new-input" maxlength="24"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();addChecklistCustomGenre();}"
-            placeholder="新しいジャンル名…"
-            class="checklist-input flex-1 min-w-0 h-10 rounded-xl px-3 text-xs font-bold">
-          <button type="button" onclick="addChecklistCustomGenre()"
-            class="h-10 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black active:scale-95 transition shrink-0">
-            ＋ 追加
-          </button>
-        </div>
-        <p id="checklist-genre-error" class="hidden text-xs font-bold text-rose-400"></p>
-        <div id="checklist-genre-manager-list" class="space-y-3"></div>
-      </div>
-
-      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex justify-end shrink-0">
-        <button type="button" onclick="closeChecklistGenresModal()"
-          class="checklist-subcard px-5 h-10 rounded-xl text-xs font-black active:scale-95 transition">閉じる</button>
       </div>
     </div>
   </div>

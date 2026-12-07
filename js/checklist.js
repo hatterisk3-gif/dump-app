@@ -7,7 +7,6 @@
   const CHECKLIST_DIRTY_KEY = 'dump_checklist_dirty';
   const CHECKLIST_ACTIVE_ID_KEY = 'dump_checklist_active_id_v1';
   const CHECKLIST_GENRE_FILTER_KEY = 'dump_checklist_genre_filter_v1';
-  const CHECKLIST_TYPE_FILTER_KEY = 'dump_checklist_type_filter_v1';
   const CHECKLIST_CLOUD_FOLDER = '__SYSTEM__';
   const CHECKLIST_CLOUD_FILE = 'checklist_data';
 
@@ -60,7 +59,6 @@
   let checklistSyncPromise = null;
 
   let activeChecklistId = '';
-  let checklistTypeFilter = 'all'; // 'all' | 'master' | 'normal'
   let checklistGenreFilter = 'すべて';
   let checklistSearchQuery = '';
 
@@ -74,10 +72,6 @@
     if (savedActive) activeChecklistId = String(savedActive);
     const savedGenre = localStorage.getItem(CHECKLIST_GENRE_FILTER_KEY);
     if (savedGenre) checklistGenreFilter = String(savedGenre);
-    const savedType = localStorage.getItem(CHECKLIST_TYPE_FILTER_KEY);
-    if (savedType === 'all' || savedType === 'master' || savedType === 'normal') {
-      checklistTypeFilter = savedType;
-    }
   } catch (_) { }
 
   function escapeChecklistHtml(str) {
@@ -523,8 +517,6 @@
   function getFilteredChecklists() {
     const q = checklistSearchQuery.trim().toLowerCase();
     return checklistLists.filter((list) => {
-      if (checklistTypeFilter === 'master' && !list.isMaster) return false;
-      if (checklistTypeFilter === 'normal' && list.isMaster) return false;
       if (checklistGenreFilter !== 'すべて' && list.genre !== checklistGenreFilter) return false;
       if (q) {
         const hitTitle = list.title.toLowerCase().includes(q);
@@ -540,20 +532,10 @@
   // レンダリング
   // ==========================================
   function renderChecklistHeaderFilters() {
-    // 種別セグメント
-    ['all', 'master', 'normal'].forEach((t) => {
-      const btn = document.getElementById('checklist-type-' + t);
-      if (!btn) return;
-      const active = checklistTypeFilter === t;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-
     // サマリーバッジ
     const badgeEl = document.getElementById('checklist-summary-badge');
     if (badgeEl) {
-      const masterCount = checklistLists.filter((l) => l.isMaster).length;
-      badgeEl.textContent = checklistLists.length + '件（マスター' + masterCount + '）';
+      badgeEl.textContent = checklistLists.length + '件';
     }
 
     // 検索クリアボタン
@@ -568,8 +550,6 @@
 
     const genreCounts = {};
     checklistLists.forEach((l) => {
-      if (checklistTypeFilter === 'master' && !l.isMaster) return;
-      if (checklistTypeFilter === 'normal' && l.isMaster) return;
       genreCounts[l.genre] = (genreCounts[l.genre] || 0) + 1;
     });
     const totalVisible = Object.values(genreCounts).reduce((a, b) => a + b, 0);
@@ -602,12 +582,6 @@
         + '</button>'
       );
     });
-
-    chips.push(
-      '<button type="button" onclick="openChecklistGenresModal()" '
-      + 'class="shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold border border-dashed border-slate-500/40 checklist-muted hover:opacity-100 transition active:scale-95">'
-      + '🏷️ ジャンル管理</button>'
-    );
 
     genreWrap.innerHTML = chips.join('');
   }
@@ -643,7 +617,8 @@
       : '<p class="text-[11px] checklist-subtle font-bold pt-1">項目がまだありません（タップして追加）</p>';
 
     return '<div class="checklist-card rounded-3xl p-4 space-y-2.5 transition">'
-      + '<div onclick="openChecklistDetail(\'' + safeId + '\')" class="cursor-pointer space-y-2">'
+      + '<div class="flex items-start gap-2">'
+      + '<div onclick="openChecklistDetail(\'' + safeId + '\')" class="cursor-pointer space-y-2 min-w-0 flex-1">'
       + '<div class="flex items-start justify-between gap-2">'
       + '<div class="min-w-0 flex-1">'
       + '<div class="flex items-center gap-1.5 flex-wrap">'
@@ -674,23 +649,15 @@
         : '')
       + previewHtml
       + '</div>'
-      + '<div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-500/15 flex-wrap">'
-      + '<div class="flex items-center gap-1.5 flex-wrap">'
-      + '<button type="button" onclick="openChecklistDetail(\'' + safeId + '\')" '
-      + 'class="h-8 px-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-[11px] font-black active:scale-95 transition">開く</button>'
-      + '<button type="button" onclick="duplicateChecklistFromMaster(\'' + safeId + '\')" '
-      + 'class="checklist-subcard h-8 px-2.5 rounded-xl text-[11px] font-extrabold active:scale-95 transition">'
-      + (list.isMaster ? '📋 使う' : '📋 コピー') + '</button>'
+      + '<div class="shrink-0 flex flex-col items-center gap-1.5 pt-0.5">'
+      + '<button type="button" onclick="event.stopPropagation(); openChecklistModal(\'' + safeId + '\')" aria-label="編集" title="編集" '
+      + 'class="checklist-subcard w-8 h-8 rounded-xl text-sm flex items-center justify-center active:scale-95 transition">✏️</button>'
+      + '<button type="button" onclick="event.stopPropagation(); deleteChecklistById(\'' + safeId + '\')" aria-label="削除" title="削除" '
+      + 'class="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-sm flex items-center justify-center active:scale-95 transition">🗑️</button>'
       + (stats.hasAnyProgress
-        ? '<button type="button" onclick="resetChecklistChecks(\'' + safeId + '\')" '
-        + 'class="h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">↺ リセット</button>'
+        ? '<button type="button" onclick="event.stopPropagation(); resetChecklistChecks(\'' + safeId + '\')" aria-label="リセット" title="リセット" '
+        + 'class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-sm flex items-center justify-center active:scale-95 transition">↺</button>'
         : '')
-      + '</div>'
-      + '<div class="flex items-center gap-1.5 shrink-0">'
-      + '<button type="button" onclick="openChecklistModal(\'' + safeId + '\')" aria-label="編集" '
-      + 'class="checklist-subcard h-8 px-2.5 rounded-xl text-[11px] font-bold active:scale-95 transition">✏️ 編集</button>'
-      + '<button type="button" onclick="deleteChecklistById(\'' + safeId + '\')" aria-label="削除" '
-      + 'class="h-8 px-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-bold active:scale-95 transition">🗑️</button>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -924,13 +891,6 @@
     if (mode) mode.scrollTop = 0;
   }
 
-  function setChecklistTypeFilter(type) {
-    if (type !== 'all' && type !== 'master' && type !== 'normal') type = 'all';
-    checklistTypeFilter = type;
-    try { localStorage.setItem(CHECKLIST_TYPE_FILTER_KEY, type); } catch (_) { }
-    renderChecklistListView();
-  }
-
   function setChecklistGenreFilter(genre) {
     checklistGenreFilter = String(genre || 'すべて');
     try { localStorage.setItem(CHECKLIST_GENRE_FILTER_KEY, checklistGenreFilter); } catch (_) { }
@@ -950,13 +910,11 @@
   }
 
   function resetChecklistViewFilters() {
-    checklistTypeFilter = 'all';
     checklistGenreFilter = 'すべて';
     checklistSearchQuery = '';
     const inp = document.getElementById('checklist-search-input');
     if (inp) inp.value = '';
     try {
-      localStorage.setItem(CHECKLIST_TYPE_FILTER_KEY, 'all');
       localStorage.setItem(CHECKLIST_GENRE_FILTER_KEY, 'すべて');
     } catch (_) { }
     renderChecklistListView();
@@ -1159,11 +1117,23 @@
     wrap.innerHTML = genres.map((gName) => {
       const meta = getGenreMeta(gName);
       const selected = modalChecklistGenre === gName;
-      return '<button type="button" onclick="selectChecklistModalGenre(\'' + escapeChecklistHtml(gName).replace(/'/g, '&#39;') + '\')" '
+      const safeName = escapeChecklistHtml(gName).replace(/'/g, '&#39;');
+      const isCustom = !isPresetGenre(gName);
+      return '<div class="inline-flex items-center gap-0.5">'
+        + '<button type="button" onclick="selectChecklistModalGenre(\'' + safeName + '\')" '
         + 'class="checklist-chip px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition active:scale-95 flex items-center gap-1 '
         + (selected ? 'is-selected' : 'checklist-subcard checklist-muted') + '">'
         + '<span>' + escapeChecklistHtml(meta.emoji) + '</span><span>' + escapeChecklistHtml(gName) + '</span>'
-        + '</button>';
+        + '</button>'
+        + (isCustom
+          ? '<button type="button" onclick="event.stopPropagation(); renameChecklistCustomGenre(\'' + safeName + '\')" '
+          + 'aria-label="ジャンル名を変更" title="名称変更" '
+          + 'class="checklist-subcard w-7 h-7 rounded-lg text-[11px] flex items-center justify-center active:scale-95 transition">✎</button>'
+          + '<button type="button" onclick="event.stopPropagation(); deleteChecklistCustomGenre(\'' + safeName + '\')" '
+          + 'aria-label="ジャンルを削除" title="削除" '
+          + 'class="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] flex items-center justify-center active:scale-95 transition">🗑</button>'
+          : '')
+        + '</div>';
     }).join('');
   }
 
@@ -1174,15 +1144,31 @@
 
   function addChecklistInlineGenre() {
     const inp = document.getElementById('checklist-form-new-genre');
+    const errEl = document.getElementById('checklist-form-genre-error');
     if (!inp) return;
     const raw = String(inp.value || '').trim().slice(0, 24);
-    if (!raw || raw === 'すべて') return;
-    if (!isPresetGenre(raw) && !checklistCustomGenres.includes(raw)) {
-      checklistCustomGenres.push(raw);
+    if (!raw || raw === 'すべて') {
+      if (errEl) {
+        errEl.textContent = 'ジャンル名を入力してください';
+        errEl.classList.remove('hidden');
+      }
+      return;
     }
+    if (isPresetGenre(raw) || checklistCustomGenres.includes(raw)) {
+      modalChecklistGenre = raw;
+      inp.value = '';
+      if (errEl) errEl.classList.add('hidden');
+      renderChecklistModalGenreChips();
+      return;
+    }
+    if (errEl) errEl.classList.add('hidden');
+    checklistCustomGenres.push(raw);
     modalChecklistGenre = raw;
     inp.value = '';
+    saveChecklistToLocal();
     renderChecklistModalGenreChips();
+    renderChecklistAll();
+    notifyChecklistToast('ジャンル「' + raw + '」を追加しました');
   }
 
   function syncModalChecklistItemsFromDom() {
@@ -1331,11 +1317,16 @@
     const isMasterEl = document.getElementById('checklist-form-is-master');
     const bulkEl = document.getElementById('checklist-form-bulk-items');
     const errEl = document.getElementById('checklist-form-error');
+    const genreErrEl = document.getElementById('checklist-form-genre-error');
     const delBtn = document.getElementById('checklist-form-delete-btn');
 
     if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+    }
+    if (genreErrEl) {
+      genreErrEl.textContent = '';
+      genreErrEl.classList.add('hidden');
     }
     if (newGenreEl) newGenreEl.value = '';
     if (bulkEl) bulkEl.value = '';
@@ -1602,106 +1593,10 @@
   }
 
   // ==========================================
-  // ジャンル管理モーダル
+  // ジャンル管理（作成モーダル内）
   // ==========================================
-  function renderChecklistGenreManagerList() {
-    const listEl = document.getElementById('checklist-genre-manager-list');
-    if (!listEl) return;
-
-    const presetHtml = CHECKLIST_PRESET_GENRES.map((g) => {
-      const count = checklistLists.filter((l) => l.genre === g.name).length;
-      return '<div class="checklist-subcard rounded-2xl px-3 py-2 flex items-center justify-between gap-2">'
-        + '<div class="flex items-center gap-2 min-w-0">'
-        + '<span>' + escapeChecklistHtml(g.emoji) + '</span>'
-        + '<span class="text-xs font-black truncate">' + escapeChecklistHtml(g.name) + '</span>'
-        + '<span class="text-[10px] checklist-muted font-bold">(' + count + '件)</span>'
-        + '</div>'
-        + '<span class="text-[10px] checklist-subtle font-bold shrink-0">標準</span>'
-        + '</div>';
-    }).join('');
-
-    const customHtml = checklistCustomGenres.map((gName) => {
-      const count = checklistLists.filter((l) => l.genre === gName).length;
-      const safeName = escapeChecklistHtml(gName).replace(/'/g, '&#39;');
-      return '<div class="checklist-subcard rounded-2xl px-3 py-2 flex items-center justify-between gap-2">'
-        + '<div class="flex items-center gap-2 min-w-0">'
-        + '<span>🏷️</span>'
-        + '<span class="text-xs font-black truncate">' + escapeChecklistHtml(gName) + '</span>'
-        + '<span class="text-[10px] checklist-muted font-bold">(' + count + '件)</span>'
-        + '</div>'
-        + '<div class="flex items-center gap-1 shrink-0">'
-        + '<button type="button" onclick="renameChecklistCustomGenre(\'' + safeName + '\')" '
-        + 'class="checklist-card px-2 py-1 rounded-lg text-[10px] font-bold active:scale-95 transition">名称変更</button>'
-        + '<button type="button" onclick="deleteChecklistCustomGenre(\'' + safeName + '\')" '
-        + 'class="px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[10px] font-bold active:scale-95 transition">削除</button>'
-        + '</div>'
-        + '</div>';
-    }).join('');
-
-    listEl.innerHTML =
-      '<div class="space-y-1.5">'
-      + '<p class="text-[10px] font-black checklist-muted px-1">カスタムジャンル</p>'
-      + (customHtml || '<p class="text-[11px] checklist-subtle font-bold px-1 py-2">追加したジャンルはまだありません</p>')
-      + '</div>'
-      + '<div class="space-y-1.5 pt-2">'
-      + '<p class="text-[10px] font-black checklist-muted px-1">標準ジャンル</p>'
-      + presetHtml
-      + '</div>';
-  }
-
-  function openChecklistGenresModal() {
-    const modal = document.getElementById('modal-checklist-genres');
-    if (!modal) return;
-    const inp = document.getElementById('checklist-genre-new-input');
-    const errEl = document.getElementById('checklist-genre-error');
-    if (inp) inp.value = '';
-    if (errEl) {
-      errEl.textContent = '';
-      errEl.classList.add('hidden');
-    }
-    renderChecklistGenreManagerList();
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    modal.style.display = 'flex';
-  }
-
-  function closeChecklistGenresModal() {
-    const modal = document.getElementById('modal-checklist-genres');
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-    modal.style.display = 'none';
-  }
-
-  function addChecklistCustomGenre() {
-    const inp = document.getElementById('checklist-genre-new-input');
-    const errEl = document.getElementById('checklist-genre-error');
-    if (!inp) return;
-    const name = String(inp.value || '').trim().slice(0, 24);
-    if (!name || name === 'すべて') {
-      if (errEl) {
-        errEl.textContent = 'ジャンル名を入力してください';
-        errEl.classList.remove('hidden');
-      }
-      return;
-    }
-    if (isPresetGenre(name) || checklistCustomGenres.includes(name)) {
-      if (errEl) {
-        errEl.textContent = '同じ名前のジャンルがすでにあります';
-        errEl.classList.remove('hidden');
-      }
-      return;
-    }
-    if (errEl) errEl.classList.add('hidden');
-    checklistCustomGenres.push(name);
-    inp.value = '';
-    saveChecklistToLocal();
-    renderChecklistGenreManagerList();
-    renderChecklistAll();
-    notifyChecklistToast('ジャンル「' + name + '」を追加しました');
-  }
-
   function renameChecklistCustomGenre(oldName) {
+    if (!oldName || isPresetGenre(oldName)) return;
     const next = prompt('新しいジャンル名を入力してください', oldName);
     if (next == null) return;
     const trimmed = String(next).trim().slice(0, 24);
@@ -1721,13 +1616,15 @@
       checklistGenreFilter = trimmed;
       try { localStorage.setItem(CHECKLIST_GENRE_FILTER_KEY, trimmed); } catch (_) { }
     }
+    if (modalChecklistGenre === oldName) modalChecklistGenre = trimmed;
     saveChecklistToLocal();
-    renderChecklistGenreManagerList();
+    renderChecklistModalGenreChips();
     renderChecklistAll();
     notifyChecklistToast('ジャンル名を変更しました');
   }
 
   function deleteChecklistCustomGenre(name) {
+    if (!name || isPresetGenre(name)) return;
     const count = checklistLists.filter((l) => l.genre === name).length;
     const msg = count > 0
       ? ('ジャンル「' + name + '」を削除しますか？（該当する' + count + '件のリストは「その他」に移動します）')
@@ -1744,8 +1641,9 @@
       checklistGenreFilter = 'すべて';
       try { localStorage.setItem(CHECKLIST_GENRE_FILTER_KEY, 'すべて'); } catch (_) { }
     }
+    if (modalChecklistGenre === name) modalChecklistGenre = 'その他';
     saveChecklistToLocal();
-    renderChecklistGenreManagerList();
+    renderChecklistModalGenreChips();
     renderChecklistAll();
     notifyChecklistToast('ジャンルを削除しました');
   }
@@ -1753,7 +1651,6 @@
   function closeChecklistAllModals() {
     closeChecklistModal();
     closeChecklistItemEditModal();
-    closeChecklistGenresModal();
   }
 
   // Expose public handlers on window
@@ -1763,7 +1660,6 @@
   window.isChecklistDetailOpen = isChecklistDetailOpen;
   window.openChecklistDetail = openChecklistDetail;
   window.closeChecklistDetail = closeChecklistDetail;
-  window.setChecklistTypeFilter = setChecklistTypeFilter;
   window.setChecklistGenreFilter = setChecklistGenreFilter;
   window.onChecklistSearchInput = onChecklistSearchInput;
   window.clearChecklistSearch = clearChecklistSearch;
@@ -1795,9 +1691,6 @@
   window.saveChecklistItemEditForm = saveChecklistItemEditForm;
   window.moveChecklistItemFromModal = moveChecklistItemFromModal;
   window.deleteChecklistItemFromModal = deleteChecklistItemFromModal;
-  window.openChecklistGenresModal = openChecklistGenresModal;
-  window.closeChecklistGenresModal = closeChecklistGenresModal;
-  window.addChecklistCustomGenre = addChecklistCustomGenre;
   window.renameChecklistCustomGenre = renameChecklistCustomGenre;
   window.deleteChecklistCustomGenre = deleteChecklistCustomGenre;
   window.closeChecklistAllModals = closeChecklistAllModals;

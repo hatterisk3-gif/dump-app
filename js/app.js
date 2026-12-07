@@ -35955,11 +35955,6 @@
         if (typeof closeChecklistItemEditModal === 'function') closeChecklistItemEditModal();
         return true;
       }
-      const clg = document.getElementById('modal-checklist-genres');
-      if (clg && !clg.classList.contains('hidden') && clg.style.display !== 'none') {
-        if (typeof closeChecklistGenresModal === 'function') closeChecklistGenresModal();
-        return true;
-      }
       const cle = document.getElementById('modal-checklist-edit');
       if (cle && !cle.classList.contains('hidden') && cle.style.display !== 'none') {
         if (typeof closeChecklistModal === 'function') closeChecklistModal();
@@ -36064,8 +36059,6 @@
       if (sls && !sls.classList.contains('hidden') && sls.style.display !== 'none') return true;
       const clie = document.getElementById('modal-checklist-item-edit');
       if (clie && !clie.classList.contains('hidden') && clie.style.display !== 'none') return true;
-      const clg = document.getElementById('modal-checklist-genres');
-      if (clg && !clg.classList.contains('hidden') && clg.style.display !== 'none') return true;
       const cle = document.getElementById('modal-checklist-edit');
       if (cle && !cle.classList.contains('hidden') && cle.style.display !== 'none') return true;
       if (typeof isChecklistDetailOpen === 'function' && isChecklistDetailOpen()) return true;

@@ -25,7 +25,6 @@
     {
       title: 'いつもの買い物リスト',
       genre: '買い物',
-      isMaster: true,
       items: [
         { text: '牛乳', checked: false, memo: '' },
         { text: '卵', checked: false, memo: '' },
@@ -38,7 +37,6 @@
     {
       title: '外出前チェック',
       genre: '持ち物',
-      isMaster: true,
       items: [
         { text: 'スマートフォン', checked: false, memo: '' },
         { text: '財布・カード', checked: false, memo: '' },
@@ -207,7 +205,6 @@
       id: String(raw.id || genChecklistId('cl')),
       title: title.slice(0, 80),
       genre: normalizeGenreName(raw.genre),
-      isMaster: raw.isMaster === undefined ? true : !!raw.isMaster,
       items,
       createdAt: raw.createdAt || nowIso,
       updatedAt: raw.updatedAt || nowIso
@@ -625,9 +622,6 @@
       + '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ' + meta.badge + '">'
       + '<span>' + escapeChecklistHtml(meta.emoji) + '</span><span>' + escapeChecklistHtml(list.genre) + '</span>'
       + '</span>'
-      + (list.isMaster
-        ? '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/35">⭐ マスター</span>'
-        : '')
       + '</div>'
       + '<h4 class="text-sm sm:text-base font-black mt-1.5 leading-snug break-words">' + escapeChecklistHtml(list.title) + '</h4>'
       + '</div>'
@@ -675,7 +669,7 @@
         + '<div class="text-3xl">☑️</div>'
         + '<div class="space-y-1">'
         + '<p class="text-sm font-black">チェックリストがありません</p>'
-        + '<p class="text-xs checklist-muted font-bold">「いつもの買い物リスト」や「持ち物」をマスター登録しておくと、リセットやコピーで何度でも使えます。</p>'
+        + '<p class="text-xs checklist-muted font-bold">買い物や持ち物など、繰り返し使うリストを作成してみましょう。</p>'
         + '</div>'
         + '<div class="flex items-center justify-center gap-2 flex-wrap pt-1">'
         + '<button type="button" onclick="openChecklistModal()" '
@@ -751,20 +745,15 @@
 
     const titleEl = document.getElementById('checklist-detail-title');
     const genreEl = document.getElementById('checklist-detail-genre-badge');
-    const masterEl = document.getElementById('checklist-detail-master-badge');
     const progTextEl = document.getElementById('checklist-detail-progress-text');
     const progBarEl = document.getElementById('checklist-detail-progress-bar');
     const resetBtn = document.getElementById('checklist-detail-reset-btn');
-    const saveMasterBtn = document.getElementById('checklist-detail-save-master-btn');
     const itemsEl = document.getElementById('checklist-detail-items');
 
     if (titleEl) titleEl.textContent = list.title;
     if (genreEl) {
       genreEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ' + meta.badge;
       genreEl.innerHTML = '<span>' + escapeChecklistHtml(meta.emoji) + '</span><span>' + escapeChecklistHtml(list.genre) + '</span>';
-    }
-    if (masterEl) {
-      masterEl.classList.toggle('hidden', !list.isMaster);
     }
     if (progTextEl) {
       progTextEl.textContent = stats.total > 0
@@ -779,9 +768,6 @@
     if (resetBtn) {
       resetBtn.disabled = !stats.hasAnyProgress;
       resetBtn.classList.toggle('opacity-45', !stats.hasAnyProgress);
-    }
-    if (saveMasterBtn) {
-      saveMasterBtn.classList.toggle('hidden', !!list.isMaster);
     }
 
     if (!itemsEl) return;
@@ -1023,48 +1009,6 @@
     renderChecklistDetailView();
   }
 
-  function duplicateChecklistFromMaster(sourceId) {
-    const src = findChecklistById(sourceId);
-    if (!src) return;
-    const nowIso = new Date().toISOString();
-    const baseTitle = src.title;
-    const copyTitle = src.isMaster ? baseTitle : (baseTitle + ' (コピー)');
-    const copy = normalizeChecklist({
-      id: genChecklistId('cl'),
-      title: copyTitle,
-      genre: src.genre,
-      isMaster: false,
-      items: src.items.map((it) => ({
-        id: genChecklistId('cli'),
-        text: it.text,
-        checked: false,
-        quantity: it.quantity || 0,
-        checkedCount: 0,
-        memo: it.memo || ''
-      })),
-      createdAt: nowIso,
-      updatedAt: nowIso
-    });
-    if (!copy) return;
-    checklistLists.unshift(copy);
-    checklistLists = sortChecklists(checklistLists);
-    activeChecklistId = copy.id;
-    persistActiveChecklistId();
-    saveChecklistToLocal();
-    renderChecklistAll();
-    notifyChecklistToast('「' + copy.title + '」を作成しました');
-  }
-
-  function saveChecklistAsMaster(listId) {
-    const list = findChecklistById(listId || activeChecklistId);
-    if (!list) return;
-    list.isMaster = true;
-    list.updatedAt = new Date().toISOString();
-    saveChecklistToLocal();
-    renderChecklistAll();
-    notifyChecklistToast('マスターとして登録しました');
-  }
-
   function deleteChecklistById(listId) {
     const id = listId || activeChecklistId;
     const list = findChecklistById(id);
@@ -1088,7 +1032,6 @@
         id: genChecklistId('cl'),
         title: pack.title,
         genre: pack.genre,
-        isMaster: pack.isMaster,
         items: pack.items.map((it) => ({
           id: genChecklistId('cli'),
           text: it.text,
@@ -1281,28 +1224,6 @@
     renderChecklistModalItemsList();
   }
 
-  function applyChecklistMasterTemplate(masterId) {
-    if (!masterId) return;
-    const master = findChecklistById(masterId);
-    if (!master) return;
-    const titleEl = document.getElementById('checklist-form-title');
-    const masterCheckEl = document.getElementById('checklist-form-is-master');
-    if (titleEl) titleEl.value = master.title;
-    modalChecklistGenre = master.genre;
-    renderChecklistModalGenreChips();
-    modalChecklistItems = master.items.map((it) => ({
-      id: genChecklistId('cli'),
-      text: it.text,
-      checked: false,
-      quantity: it.quantity || 0,
-      checkedCount: 0,
-      memo: it.memo || '',
-      _origQuantity: it.quantity || 0
-    }));
-    if (masterCheckEl) masterCheckEl.checked = false;
-    renderChecklistModalItemsList();
-  }
-
   function openChecklistModal(editId) {
     const modal = document.getElementById('modal-checklist-edit');
     if (!modal) return;
@@ -1310,11 +1231,8 @@
 
     const modalTitleEl = document.getElementById('checklist-edit-modal-title');
     const idEl = document.getElementById('checklist-edit-id');
-    const pickerWrap = document.getElementById('checklist-master-picker-wrap');
-    const pickerSel = document.getElementById('checklist-master-picker');
     const titleEl = document.getElementById('checklist-form-title');
     const newGenreEl = document.getElementById('checklist-form-new-genre');
-    const isMasterEl = document.getElementById('checklist-form-is-master');
     const bulkEl = document.getElementById('checklist-form-bulk-items');
     const errEl = document.getElementById('checklist-form-error');
     const genreErrEl = document.getElementById('checklist-form-genre-error');
@@ -1335,10 +1253,8 @@
     if (existing) {
       if (modalTitleEl) modalTitleEl.textContent = 'チェックリストを編集';
       if (idEl) idEl.value = existing.id;
-      if (pickerWrap) pickerWrap.classList.add('hidden');
       if (titleEl) titleEl.value = existing.title;
       modalChecklistGenre = existing.genre || 'その他';
-      if (isMasterEl) isMasterEl.checked = !!existing.isMaster;
       modalChecklistItems = existing.items.map((it) => ({
         id: it.id,
         text: it.text,
@@ -1352,22 +1268,8 @@
     } else {
       if (modalTitleEl) modalTitleEl.textContent = 'チェックリストを作成';
       if (idEl) idEl.value = '';
-      const masters = checklistLists.filter((l) => l.isMaster);
-      if (pickerWrap && pickerSel) {
-        if (masters.length) {
-          pickerWrap.classList.remove('hidden');
-          pickerSel.innerHTML = '<option value="">テンプレートを選択して呼び出し…</option>'
-            + masters.map((m) => '<option value="' + escapeChecklistHtml(m.id) + '">'
-              + escapeChecklistHtml('[' + m.genre + '] ' + m.title + ' (' + m.items.length + '項目)')
-              + '</option>').join('');
-          pickerSel.value = '';
-        } else {
-          pickerWrap.classList.add('hidden');
-        }
-      }
       if (titleEl) titleEl.value = '';
       modalChecklistGenre = checklistGenreFilter !== 'すべて' ? checklistGenreFilter : '買い物';
-      if (isMasterEl) isMasterEl.checked = true;
       modalChecklistItems = [];
       if (delBtn) delBtn.classList.add('hidden');
     }
@@ -1391,7 +1293,6 @@
     syncModalChecklistItemsFromDom();
     const id = String((document.getElementById('checklist-edit-id') || {}).value || '').trim();
     const title = String((document.getElementById('checklist-form-title') || {}).value || '').trim();
-    const isMaster = !!((document.getElementById('checklist-form-is-master') || {}).checked);
     const bulkEl = document.getElementById('checklist-form-bulk-items');
     const errEl = document.getElementById('checklist-form-error');
 
@@ -1438,7 +1339,6 @@
       id: existingIdx >= 0 ? checklistLists[existingIdx].id : genChecklistId('cl'),
       title,
       genre: modalChecklistGenre,
-      isMaster,
       items: cleanedItems,
       createdAt: existingIdx >= 0 ? checklistLists[existingIdx].createdAt : nowIso,
       updatedAt: nowIso
@@ -1669,8 +1569,6 @@
   window.toggleChecklistQuickAddMemo = toggleChecklistQuickAddMemo;
   window.quickAddChecklistItem = quickAddChecklistItem;
   window.deleteChecklistItem = deleteChecklistItem;
-  window.duplicateChecklistFromMaster = duplicateChecklistFromMaster;
-  window.saveChecklistAsMaster = saveChecklistAsMaster;
   window.deleteChecklistById = deleteChecklistById;
   window.addStarterChecklists = addStarterChecklists;
   window.openChecklistModal = openChecklistModal;
@@ -1681,7 +1579,6 @@
   window.removeChecklistModalItem = removeChecklistModalItem;
   window.addChecklistModalEmptyItem = addChecklistModalEmptyItem;
   window.appendChecklistModalBulkItems = appendChecklistModalBulkItems;
-  window.applyChecklistMasterTemplate = applyChecklistMasterTemplate;
   window.saveChecklistForm = saveChecklistForm;
   window.deleteChecklistFromModal = deleteChecklistFromModal;
   window.openChecklistItemEditModal = openChecklistItemEditModal;

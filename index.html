@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v549';
+    window.__DUMP_BUILD__ = 'v552';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9115,6 +9115,376 @@
       color: #ffffff;
       border-color: transparent;
     }
+
+    /* ===== ガント：優先順位サブタブ ===== */
+    .gantt-subtabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.35rem;
+      padding: 0.25rem;
+      border-radius: 0.9rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      margin-bottom: 0.75rem;
+    }
+
+    .gantt-subtab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      height: 2.35rem;
+      border-radius: 0.7rem;
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .gantt-subtab-btn.is-active {
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
+      border-color: var(--t-accent-border);
+    }
+
+    .gantt-subtab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.15rem;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      background: var(--t-surface);
+      color: var(--t-text-muted);
+      border: 1px solid var(--t-border);
+    }
+
+    .gantt-subtab-btn.is-active .gantt-subtab-badge {
+      background: var(--t-accent);
+      color: #04111a;
+      border-color: transparent;
+    }
+
+    html[data-theme-tone="light"] .gantt-subtab-btn.is-active .gantt-subtab-badge {
+      color: #ffffff;
+    }
+
+    .gantt-star-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      height: 2rem;
+      min-width: 2rem;
+      padding: 0 0.45rem;
+      border-radius: 0.55rem;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      background: var(--t-input-bg);
+      border: 1px solid var(--t-border-strong);
+      flex-shrink: 0;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .gantt-star-btn:active {
+      transform: scale(0.94);
+    }
+
+    .gantt-star-btn.is-starred {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(251, 191, 36, 0.55);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.16);
+    }
+
+    html[data-theme-tone="light"] .gantt-star-btn.is-starred {
+      color: #b45309;
+      background: #fef3c7;
+      border-color: rgba(217, 119, 6, 0.45);
+      box-shadow: none;
+    }
+
+    .gantt-genre-select {
+      height: 2rem;
+      min-width: 0;
+      max-width: 100%;
+      padding: 0 0.45rem;
+      border-radius: 0.55rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-input-bg);
+      color: var(--t-text);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .gantt-genre-select:focus {
+      outline: none;
+      border-color: var(--t-accent);
+    }
+
+    .gantt-list-meta-row {
+      grid-column: 2 / 4;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .gantt-prio-catbar {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.25rem 0.1rem 0.45rem;
+      scrollbar-width: none;
+    }
+
+    .gantt-prio-catbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .gantt-prio-cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      height: 2.1rem;
+      padding: 0 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .gantt-prio-cat-chip.is-active {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent-strong);
+    }
+
+    .gantt-prio-cat-rank {
+      font-size: 10px;
+      font-weight: 900;
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gantt-prio-cat-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .gantt-prio-rank-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.9rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+    }
+
+    .gantt-prio-rank-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border-radius: 1rem;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border-strong);
+    }
+
+    .gantt-prio-rank-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.55rem;
+      border-radius: 0.75rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .gantt-prio-focus-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.85rem;
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent-strong);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .gantt-prio-section {
+      border-radius: 1rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      overflow: hidden;
+    }
+
+    .gantt-prio-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--t-surface-2);
+      border-bottom: 1px solid var(--t-border);
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--t-text);
+    }
+
+    .gantt-prio-section-head.is-starred {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+
+    html[data-theme-tone="light"] .gantt-prio-section-head.is-starred {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .gantt-prio-section-head.is-focused {
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
+    }
+
+    .gantt-prio-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid var(--t-border);
+      background: transparent;
+    }
+
+    .gantt-prio-row:last-child {
+      border-bottom: none;
+    }
+
+    .gantt-prio-row.is-starred {
+      background: rgba(245, 158, 11, 0.06);
+    }
+
+    .gantt-prio-row.is-done {
+      opacity: 0.6;
+    }
+
+    .gantt-prio-rank-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.55rem;
+      height: 1.55rem;
+      padding: 0 0.3rem;
+      border-radius: 0.45rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text-muted);
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .gantt-prio-rank-num.is-starred {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #fcd34d;
+    }
+
+    html[data-theme-tone="light"] .gantt-prio-rank-num.is-starred {
+      background: #fef3c7;
+      border-color: rgba(217, 119, 6, 0.45);
+      color: #b45309;
+    }
+
+    .gantt-prio-title-input {
+      flex: 1 1 0%;
+      min-width: 0;
+      height: 2rem;
+      padding: 0 0.45rem;
+      border-radius: 0.5rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--t-text);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .gantt-prio-title-input:focus {
+      outline: none;
+      background: var(--t-input-bg);
+      border-color: var(--t-accent);
+    }
+
+    .gantt-prio-move-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .gantt-prio-move-btn:disabled {
+      opacity: 0.3;
+    }
+
+    .gantt-prio-date-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 1.85rem;
+      padding: 0 0.45rem;
+      border-radius: 0.5rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+      font-size: 10px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+    }
+
+    .gantt-prio-done-details {
+      border-radius: 1rem;
+      border: 1px dashed var(--t-border-strong);
+      background: var(--t-surface);
+      padding: 0.5rem 0.65rem;
+    }
+
+    .gantt-prio-done-details summary {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      padding: 0.25rem 0.15rem;
+      user-select: none;
+    }
   </style>
 </head>
 
@@ -10544,77 +10914,180 @@
       <div class="flex justify-between items-center mb-3 px-1">
         <h2 class="text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">ガント</h2>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="jumpGanttToToday()"
+          <button type="button" id="gantt-today-btn" onclick="jumpGanttToToday()"
             class="text-xs font-bold text-cyan-300 bg-cyan-950/50 hover:bg-cyan-900/60 px-3 py-1.5 rounded-lg border border-cyan-800/50 transition active:scale-95">今日へ</button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 mb-3 px-1">
-        <button type="button" onclick="shiftGanttView(-7)"
-          class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">‹</button>
-        <div class="flex-1 min-w-0">
-          <div id="gantt-range-label" class="text-xs font-extrabold text-cyan-300 tracking-wide truncate"></div>
-          <div id="gantt-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]">予定はこのアカウントの全端末で同期されます</div>
-        </div>
-        <button type="button" onclick="shiftGanttView(7)"
-          class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">›</button>
-      </div>
-
-      <div id="gantt-chart-wrap" class="gantt-chart-wrap mb-3">
-        <div id="gantt-chart" class="gantt-chart"></div>
-      </div>
-
-      <!-- Googleカレンダー連動バー -->
-      <div
-        class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-800/40 bg-sky-950/25 mb-3 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="text-sm">📅</span>
-          <span class="font-extrabold text-sky-200 text-[11px]">Googleカレンダー同期</span>
-          <label class="relative inline-flex items-center cursor-pointer ml-1" title="Googleカレンダー自動連動">
-            <input type="checkbox" id="gantt-gcal-sync-toggle" onchange="toggleGanttGCalSync(this.checked)"
-              class="sr-only peer">
-            <div
-              class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3.5 after:transition-all peer-checked:bg-sky-500 shadow-inner">
-            </div>
-          </label>
-        </div>
-        <button type="button" id="gantt-gcal-sync-all-btn" onclick="syncAllGanttTasksToGCal()"
-          title="全タスクをGoogleカレンダーに同期"
-          class="px-2.5 py-1 rounded-lg bg-sky-900/60 hover:bg-sky-800/70 border border-sky-500/40 text-sky-200 text-[10px] font-bold transition active:scale-95 flex items-center gap-1">
-          <span>🔄 今すぐ同期</span>
+      <div class="gantt-subtabs" role="tablist" aria-label="ガント表示切替">
+        <button type="button" id="gantt-subtab-chart" role="tab" aria-selected="true"
+          onclick="switchGanttSubTab('chart')" class="gantt-subtab-btn is-active">
+          <span>▤</span><span>ガント</span>
+        </button>
+        <button type="button" id="gantt-subtab-priority" role="tab" aria-selected="false"
+          onclick="switchGanttSubTab('priority')" class="gantt-subtab-btn">
+          <span>⭐</span><span>優先順位</span>
+          <span id="gantt-subtab-priority-count" class="gantt-subtab-badge">0</span>
         </button>
       </div>
 
-      <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
-        <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加</div>
-        <label class="block text-[10px] font-bold text-cyan-500">候補のフォルダ
-          <select id="gantt-source-folder" onchange="setGanttSourceFolder(this.value)"
-            class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"
-            aria-label="候補のフォルダ"></select>
-        </label>
-        <div>
-          <input id="gantt-new-title" list="gantt-todo-datalist" type="text" maxlength="60" placeholder="タスク名"
-            class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
-          <datalist id="gantt-todo-datalist"></datalist>
+      <div id="gantt-panel-chart">
+        <div class="flex items-center gap-2 mb-3 px-1">
+          <button type="button" onclick="shiftGanttView(-7)"
+            class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">‹</button>
+          <div class="flex-1 min-w-0">
+            <div id="gantt-range-label" class="text-xs font-extrabold text-cyan-300 tracking-wide truncate"></div>
+            <div id="gantt-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]">予定はこのアカウントの全端末で同期されます</div>
+          </div>
+          <button type="button" onclick="shiftGanttView(7)"
+            class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">›</button>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block text-[10px] font-bold text-cyan-500">開始
-            <input id="gantt-new-start" type="date"
-              class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
-          </label>
-          <label class="block text-[10px] font-bold text-cyan-500">終了
-            <input id="gantt-new-end" type="date"
-              class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
-          </label>
+
+        <div id="gantt-chart-wrap" class="gantt-chart-wrap mb-3">
+          <div id="gantt-chart" class="gantt-chart"></div>
         </div>
-        <button type="button" onclick="addGanttTaskFromForm()"
-          class="w-full h-11 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-sm font-extrabold border border-cyan-500/30 transition active:scale-[0.98]">追加</button>
+
+        <!-- Googleカレンダー連動バー -->
+        <div
+          class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-800/40 bg-sky-950/25 mb-3 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-sm">📅</span>
+            <span class="font-extrabold text-sky-200 text-[11px]">Googleカレンダー同期</span>
+            <label class="relative inline-flex items-center cursor-pointer ml-1" title="Googleカレンダー自動連動">
+              <input type="checkbox" id="gantt-gcal-sync-toggle" onchange="toggleGanttGCalSync(this.checked)"
+                class="sr-only peer">
+              <div
+                class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3.5 after:transition-all peer-checked:bg-sky-500 shadow-inner">
+              </div>
+            </label>
+          </div>
+          <button type="button" id="gantt-gcal-sync-all-btn" onclick="syncAllGanttTasksToGCal()"
+            title="全タスクをGoogleカレンダーに同期"
+            class="px-2.5 py-1 rounded-lg bg-sky-900/60 hover:bg-sky-800/70 border border-sky-500/40 text-sky-200 text-[10px] font-bold transition active:scale-95 flex items-center gap-1">
+            <span>🔄 今すぐ同期</span>
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
+          <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加</div>
+          <label class="block text-[10px] font-bold text-cyan-500">候補のフォルダ
+            <select id="gantt-source-folder" onchange="setGanttSourceFolder(this.value)"
+              class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"
+              aria-label="候補のフォルダ"></select>
+          </label>
+          <div>
+            <input id="gantt-new-title" list="gantt-todo-datalist" type="text" maxlength="60" placeholder="タスク名"
+              class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
+            <datalist id="gantt-todo-datalist"></datalist>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="flex-1 min-w-0 block text-[10px] font-bold text-cyan-500">ジャンル
+              <select id="gantt-new-genre" aria-label="ジャンル"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
+            </label>
+            <div class="shrink-0 pt-4">
+              <button type="button" id="gantt-new-star-btn" data-starred="0"
+                onclick="toggleGanttNewStarBtn('gantt-new-star-btn')"
+                class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block text-[10px] font-bold text-cyan-500">開始
+              <input id="gantt-new-start" type="date"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
+            </label>
+            <label class="block text-[10px] font-bold text-cyan-500">終了
+              <input id="gantt-new-end" type="date"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
+            </label>
+          </div>
+          <button type="button" onclick="addGanttTaskFromForm()"
+            class="w-full h-11 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-sm font-extrabold border border-cyan-500/30 transition active:scale-[0.98]">追加</button>
+        </div>
+
+        <div class="mt-4 px-1">
+          <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider mb-1">タスク一覧</div>
+          <p class="text-[10px] font-bold text-cyan-700/80 mb-2">名前・ジャンル・★・開始・終了は一覧上でそのまま変更できます</p>
+          <div id="gantt-task-list" class="space-y-2"></div>
+        </div>
       </div>
 
-      <div class="mt-4 px-1">
-        <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider mb-1">タスク一覧</div>
-        <p class="text-[10px] font-bold text-cyan-700/80 mb-2">名前・開始・終了は一覧上でそのまま変更できます</p>
-        <div id="gantt-task-list" class="space-y-2"></div>
+      <div id="gantt-panel-priority" class="hidden space-y-3">
+        <div class="px-1">
+          <div id="gantt-prio-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between px-1 mb-1">
+            <span class="text-[10px] font-extrabold text-cyan-400 tracking-wider">カテゴリを選ぶ（クリックで優先順位を切替）</span>
+          </div>
+          <div id="gantt-prio-catbar" class="gantt-prio-catbar" role="tablist" aria-label="優先順位カテゴリ切替"></div>
+        </div>
+
+        <div id="gantt-prio-rank-bar" class="gantt-prio-rank-bar">
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] font-extrabold text-cyan-400 tracking-wider">カテゴリ順位</div>
+            <div id="gantt-prio-rank-summary" class="text-[11px] font-bold truncate mt-0.5"></div>
+          </div>
+          <button type="button" id="gantt-prio-rank-toggle-btn" onclick="toggleGanttGenreRankPanel()"
+            aria-expanded="false" aria-controls="gantt-prio-rank-panel"
+            class="gantt-list-action shrink-0 px-2.5">順位・ジャンル編集 ▾</button>
+        </div>
+
+        <div id="gantt-prio-rank-panel" class="gantt-prio-rank-panel hidden">
+          <p class="text-[10px] font-bold text-cyan-400/90 leading-relaxed">
+            カテゴリ順位を決めると、下の優先順位表がその順に並びます（★タスクは順位に関係なく常に最上位）
+          </p>
+          <div id="gantt-prio-rank-list" class="space-y-1.5"></div>
+          <div class="flex items-center gap-2 pt-1">
+            <input id="gantt-new-genre-name" type="text" maxlength="24" placeholder="新しいジャンル名"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addGanttGenreFromInput();}"
+              class="flex-1 min-w-0 h-9 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
+            <button type="button" onclick="addGanttGenreFromInput()"
+              class="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">追加</button>
+          </div>
+        </div>
+
+        <div id="gantt-prio-focus-banner" class="gantt-prio-focus-banner hidden">
+          <span id="gantt-prio-focus-text" class="truncate"></span>
+          <button type="button" onclick="selectGanttPriorityCategory('__ALL__')"
+            class="gantt-list-action shrink-0 px-2.5">総合順位に戻す</button>
+        </div>
+
+        <div id="gantt-prio-table" class="space-y-3"></div>
+
+        <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
+          <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加（ガントと共通）</div>
+          <div>
+            <input id="gantt-prio-new-title" list="gantt-todo-datalist" type="text" maxlength="60"
+              placeholder="タスク名（Enterで追加）"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addGanttTaskFromPriorityForm();}"
+              class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="flex-1 min-w-0 block text-[10px] font-bold text-cyan-500">ジャンル
+              <select id="gantt-prio-new-genre" aria-label="ジャンル"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
+            </label>
+            <div class="shrink-0 pt-4">
+              <button type="button" id="gantt-prio-new-star-btn" data-starred="0"
+                onclick="toggleGanttNewStarBtn('gantt-prio-new-star-btn')"
+                class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block text-[10px] font-bold text-cyan-500">開始
+              <input id="gantt-prio-new-start" type="date"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
+            </label>
+            <label class="block text-[10px] font-bold text-cyan-500">終了
+              <input id="gantt-prio-new-end" type="date"
+                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
+            </label>
+          </div>
+          <button type="button" onclick="addGanttTaskFromPriorityForm()"
+            class="w-full h-11 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-sm font-extrabold border border-cyan-500/30 transition active:scale-[0.98]">追加</button>
+        </div>
       </div>
     </div>
 
@@ -11250,8 +11723,8 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="checklist-sync-btn" onclick="syncChecklistData({ render: true })"
-                title="チェックリストを同期" aria-label="チェックリストを同期"
+              <button type="button" id="checklist-sync-btn" onclick="updateDumpToLatest()"
+                title="アプリをリロード" aria-label="アプリをリロード"
                 class="checklist-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
                 <span class="sync-icon leading-none">↻</span>
               </button>
@@ -11294,8 +11767,6 @@
                 <h2 id="checklist-detail-title" class="text-sm sm:text-base font-black truncate leading-tight">—</h2>
                 <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                   <span id="checklist-detail-genre-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border"></span>
-                  <span id="checklist-detail-master-badge"
-                    class="hidden inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/35">⭐ マスター</span>
                 </div>
               </div>
             </div>
@@ -11315,8 +11786,6 @@
                 <div class="flex-1 min-w-[2.5rem] h-1.5 rounded-full checklist-subcard overflow-hidden">
                   <div id="checklist-detail-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
                 </div>
-                <button type="button" id="checklist-detail-save-master-btn" onclick="saveChecklistAsMaster()"
-                  class="hidden shrink-0 h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">⭐ 登録</button>
                 <button type="button" id="checklist-detail-reset-btn" onclick="resetChecklistChecks()"
                   class="shrink-0 h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95 transition">↺ リセット</button>
               </div>
@@ -18196,12 +18665,6 @@
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
         <input type="hidden" id="checklist-edit-id" value="">
 
-        <div id="checklist-master-picker-wrap" class="hidden checklist-subcard rounded-2xl p-3 space-y-1.5">
-          <label for="checklist-master-picker" class="block text-[11px] font-black checklist-muted">⭐ マスターから呼び出して作成</label>
-          <select id="checklist-master-picker" onchange="applyChecklistMasterTemplate(this.value)"
-            class="checklist-input w-full h-10 rounded-xl px-3 text-xs font-bold"></select>
-        </div>
-
         <div class="space-y-1.5">
           <label for="checklist-form-title" class="block text-xs font-black">リスト名</label>
           <input type="text" id="checklist-form-title" maxlength="80" placeholder="例: いつもの買い物リスト / 旅行の持ち物"
@@ -18224,14 +18687,6 @@
           </div>
           <p id="checklist-form-genre-error" class="hidden text-xs font-bold text-rose-400"></p>
         </div>
-
-        <label class="checklist-subcard rounded-2xl px-3.5 py-2.5 flex items-center gap-3 cursor-pointer">
-          <input type="checkbox" id="checklist-form-is-master" checked class="w-4 h-4 accent-cyan-400 rounded shrink-0">
-          <div class="min-w-0">
-            <span class="block text-xs font-black">⭐ マスターとして登録する</span>
-            <span class="block text-[10px] checklist-muted font-bold">「いつもの買い物リスト」など、繰り返し使うテンプレートとして保存します</span>
-          </div>
-        </label>
 
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">

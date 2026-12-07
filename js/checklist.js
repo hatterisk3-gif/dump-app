@@ -796,7 +796,6 @@
     const progTextEl = document.getElementById('checklist-detail-progress-text');
     const progBarEl = document.getElementById('checklist-detail-progress-bar');
     const resetBtn = document.getElementById('checklist-detail-reset-btn');
-    const useMasterBtn = document.getElementById('checklist-detail-use-master-btn');
     const saveMasterBtn = document.getElementById('checklist-detail-save-master-btn');
     const itemsEl = document.getElementById('checklist-detail-items');
 
@@ -810,8 +809,8 @@
     }
     if (progTextEl) {
       progTextEl.textContent = stats.total > 0
-        ? (stats.allDone ? ('すべて完了！ (' + stats.checked + ' / ' + stats.total + ')') : (stats.checked + ' / ' + stats.total + ' 完了'))
-        : '項目がありません';
+        ? (stats.allDone ? ('完了 ' + stats.checked + '/' + stats.total) : (stats.checked + ' / ' + stats.total + ' 完了'))
+        : '項目なし';
     }
     if (progBarEl) {
       progBarEl.style.width = stats.pct + '%';
@@ -821,9 +820,6 @@
     if (resetBtn) {
       resetBtn.disabled = !stats.hasAnyProgress;
       resetBtn.classList.toggle('opacity-45', !stats.hasAnyProgress);
-    }
-    if (useMasterBtn) {
-      useMasterBtn.classList.toggle('hidden', !list.isMaster);
     }
     if (saveMasterBtn) {
       saveMasterBtn.classList.toggle('hidden', !!list.isMaster);

@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v543';
+    window.__DUMP_BUILD__ = 'v544';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -11328,23 +11328,17 @@
           </div>
 
           <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
-            <!-- 進捗＆リセット／マスター操作カード -->
-            <section class="checklist-card rounded-3xl p-4 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <span id="checklist-detail-progress-text" class="text-xs font-black">0 / 0 完了</span>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" id="checklist-detail-use-master-btn" onclick="duplicateChecklistFromMaster(localStorage.getItem('dump_checklist_active_id_v1') || '')"
-                    class="hidden checklist-subcard h-8 px-2.5 rounded-xl text-[11px] font-extrabold active:scale-95 transition">📋 コピーして使う</button>
-                  <button type="button" id="checklist-detail-save-master-btn" onclick="saveChecklistAsMaster()"
-                    class="hidden h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">⭐ マスターに登録</button>
-                  <button type="button" id="checklist-detail-reset-btn" onclick="resetChecklistChecks()"
-                    class="h-8 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95 transition">
-                    ↺ チェックをリセット
-                  </button>
+            <!-- 進捗＆リセット（1行） -->
+            <section class="checklist-card rounded-2xl px-3.5 py-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="checklist-detail-progress-text" class="text-xs font-black tabular-nums shrink-0">0 / 0 完了</span>
+                <div class="flex-1 min-w-[2.5rem] h-1.5 rounded-full checklist-subcard overflow-hidden">
+                  <div id="checklist-detail-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
                 </div>
-              </div>
-              <div class="w-full h-2 rounded-full checklist-subcard overflow-hidden">
-                <div id="checklist-detail-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
+                <button type="button" id="checklist-detail-save-master-btn" onclick="saveChecklistAsMaster()"
+                  class="hidden shrink-0 h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-black active:scale-95 transition">⭐ 登録</button>
+                <button type="button" id="checklist-detail-reset-btn" onclick="resetChecklistChecks()"
+                  class="shrink-0 h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95 transition">↺ リセット</button>
               </div>
             </section>
 

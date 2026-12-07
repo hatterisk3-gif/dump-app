@@ -622,27 +622,19 @@
     const previewHtml = previewItems.length
       ? '<div class="space-y-1 pt-1">' + previewItems.map((it) => {
         const qty = it.quantity || 0;
-        const cc = qty > 0 ? Math.max(0, Math.min(qty, it.checkedCount || 0)) : 0;
-        const isPartial = !it.checked && qty > 0 && cc > 0;
-        const qtyLabel = qty > 0
-          ? ((qty >= 2 && cc > 0) ? (cc + '/' + qty) : ('×' + qty))
-          : '';
+        const qtyLabel = qty > 0 ? ('×' + qty) : '';
         return '<div class="flex items-center gap-2 text-xs">'
           + '<span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 '
           + (it.checked
             ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-400'
-            : isPartial
-              ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-400'
-              : 'border-slate-500/40 checklist-subtle') + '">'
-          + (it.checked ? '✓' : (isPartial ? cc : '')) + '</span>'
+            : 'border-slate-500/40 checklist-subtle') + '">'
+          + (it.checked ? '✓' : '') + '</span>'
           + '<span class="truncate flex-1 ' + (it.checked ? 'line-through opacity-50' : '') + '">' + escapeChecklistHtml(it.text) + '</span>'
           + (qtyLabel
             ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums '
             + (it.checked
               ? 'bg-emerald-500/15 text-emerald-400'
-              : isPartial
-                ? 'bg-cyan-500/15 text-cyan-400'
-                : 'checklist-subcard checklist-muted') + '">' + qtyLabel + '</span>'
+              : 'checklist-subcard checklist-muted') + '">' + qtyLabel + '</span>'
             : '')
           + '</div>';
       }).join('')
@@ -838,21 +830,11 @@
     itemsEl.innerHTML = list.items.map((it) => {
       const safeItemId = escapeChecklistHtml(it.id).replace(/'/g, '&#39;');
       const qty = it.quantity || 0;
-      const cc = qty > 0 ? Math.max(0, Math.min(qty, it.checkedCount || 0)) : 0;
-      const isPartial = !it.checked && qty > 0 && cc > 0;
       const qtyBadgeClass = it.checked
         ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
-        : isPartial
-          ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/35'
-          : 'checklist-subcard checklist-muted';
-      const counterClass = it.checked
-        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
-        : isPartial
-          ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40'
-          : 'checklist-subcard checklist-muted';
-      const qtyPct = qty > 0 ? Math.round((cc / qty) * 100) : 0;
+        : 'checklist-subcard checklist-muted';
 
-      return '<div class="checklist-item-row checklist-card rounded-2xl px-3.5 py-2.5 space-y-2 transition '
+      return '<div class="checklist-item-row checklist-card rounded-2xl px-3.5 py-2.5 transition '
         + (it.checked ? 'is-checked' : '') + '">'
         + '<div class="flex items-center gap-2.5">'
         + '<button type="button" onclick="toggleChecklistItem(\'' + safeListId + '\', \'' + safeItemId + '\')" '
@@ -861,10 +843,8 @@
         + '<span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-black shrink-0 transition '
         + (it.checked
           ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/30'
-          : isPartial
-            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-400'
-            : 'border-slate-500/50 checklist-subcard') + '">'
-        + (it.checked ? '✓' : (isPartial ? cc : ''))
+          : 'border-slate-500/50 checklist-subcard') + '">'
+        + (it.checked ? '✓' : '')
         + '</span>'
         + '<span class="min-w-0 flex-1">'
         + '<span class="flex items-center gap-1.5 flex-wrap">'
@@ -886,23 +866,6 @@
         + 'class="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs flex items-center justify-center active:scale-95 transition">✕</button>'
         + '</div>'
         + '</div>'
-        + (qty >= 2
-          ? '<div class="pl-9 flex items-center justify-between gap-2.5">'
-          + '<div class="flex items-center gap-1.5 shrink-0">'
-          + '<button type="button" onclick="stepChecklistItemCount(\'' + safeListId + '\', \'' + safeItemId + '\', -1)" '
-          + (cc <= 0 ? 'disabled ' : '')
-          + 'aria-label="1つ減らす" class="checklist-subcard w-8 h-7 rounded-lg text-sm font-black flex items-center justify-center disabled:opacity-35 active:scale-95 transition">−</button>'
-          + '<span class="min-w-[3.5rem] h-7 px-2 rounded-lg text-xs font-black tabular-nums flex items-center justify-center ' + counterClass + '">'
-          + cc + ' / ' + qty + '</span>'
-          + '<button type="button" onclick="stepChecklistItemCount(\'' + safeListId + '\', \'' + safeItemId + '\', 1)" '
-          + (cc >= qty ? 'disabled ' : '')
-          + 'aria-label="1つ増やす" class="w-8 h-7 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-sm font-black flex items-center justify-center disabled:opacity-35 active:scale-95 transition">＋</button>'
-          + '</div>'
-          + '<div class="flex-1 max-w-[140px] h-1.5 rounded-full checklist-subcard overflow-hidden">'
-          + '<div class="h-full rounded-full transition-all duration-200 ' + (it.checked ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-teal-400') + '" style="width:' + qtyPct + '%"></div>'
-          + '</div>'
-          + '</div>'
-          : '')
         + '</div>';
     }).join('');
   }
@@ -1018,20 +981,6 @@
     } else {
       item.checked = !item.checked;
     }
-    list.updatedAt = new Date().toISOString();
-    saveChecklistToLocal();
-    renderChecklistAll();
-  }
-
-  function stepChecklistItemCount(listId, itemId, delta) {
-    const list = findChecklistById(listId);
-    if (!list) return;
-    const item = list.items.find((it) => it.id === itemId);
-    if (!item || !(item.quantity > 0)) return;
-    const next = Math.max(0, Math.min(item.quantity, (item.checkedCount || 0) + delta));
-    if (next === item.checkedCount && item.checked === (next >= item.quantity)) return;
-    item.checkedCount = next;
-    item.checked = next >= item.quantity;
     list.updatedAt = new Date().toISOString();
     saveChecklistToLocal();
     renderChecklistAll();
@@ -1820,7 +1769,6 @@
   window.clearChecklistSearch = clearChecklistSearch;
   window.resetChecklistViewFilters = resetChecklistViewFilters;
   window.toggleChecklistItem = toggleChecklistItem;
-  window.stepChecklistItemCount = stepChecklistItemCount;
   window.resetChecklistChecks = resetChecklistChecks;
   window.toggleChecklistQuickAddMemo = toggleChecklistQuickAddMemo;
   window.quickAddChecklistItem = quickAddChecklistItem;

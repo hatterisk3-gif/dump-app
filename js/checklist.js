@@ -789,7 +789,8 @@
 
       return '<div class="checklist-item-row checklist-card rounded-2xl px-3.5 py-2.5 transition '
         + (it.checked ? 'is-checked' : '') + '">'
-        + '<div class="flex items-center gap-2.5">'
+        + '<div class="flex items-center gap-2">'
+        + '<span class="dump-drag-handle" aria-label="ドラッグして並び替え" title="ドラッグして並び替え">⋮⋮</span>'
         + '<button type="button" onclick="toggleChecklistItem(\'' + safeListId + '\', \'' + safeItemId + '\')" '
         + 'aria-pressed="' + (it.checked ? 'true' : 'false') + '" '
         + 'class="flex-1 min-w-0 flex items-center gap-3 text-left py-0.5 active:scale-[0.99] transition">'
@@ -821,6 +822,27 @@
         + '</div>'
         + '</div>';
     }).join('');
+    if (typeof window.bindDumpDragReorder === 'function') {
+      window.bindDumpDragReorder(itemsEl, {
+        itemSelector: '.checklist-item-row',
+        onReorder: function (fromIdx, toIdx) {
+          reorderChecklistDetailItem(list.id, fromIdx, toIdx);
+        }
+      });
+    }
+  }
+
+  function reorderChecklistDetailItem(listId, fromIdx, toIdx) {
+    const list = findChecklistById(listId);
+    if (!list || !Array.isArray(list.items)) return false;
+    if (fromIdx < 0 || fromIdx >= list.items.length || toIdx < 0 || toIdx >= list.items.length || fromIdx === toIdx) return false;
+    const [moved] = list.items.splice(fromIdx, 1);
+    list.items.splice(toIdx, 0, moved);
+    list.updatedAt = new Date().toISOString();
+    saveChecklistToLocal();
+    renderChecklistDetailView();
+    notifyChecklistToast('並び順を変更しました');
+    return true;
   }
 
   function renderChecklistAll() {
@@ -1146,16 +1168,13 @@
     }
     listEl.innerHTML = modalChecklistItems.map((it, idx) => {
       const qtyVal = it.quantity > 0 ? String(it.quantity) : '';
-      return '<div class="checklist-subcard rounded-2xl p-2.5 space-y-1.5">'
+      return '<div class="checklist-modal-item-row checklist-subcard rounded-2xl p-2.5 space-y-1.5">'
         + '<div class="flex items-center gap-1.5">'
+        + '<span class="dump-drag-handle" aria-label="ドラッグして並び替え" title="ドラッグして並び替え">⋮⋮</span>'
         + '<input type="text" data-modal-item-idx="' + idx + '" value="' + escapeChecklistHtml(it.text) + '" maxlength="200" '
         + 'placeholder="項目名" class="checklist-input flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-bold">'
         + '<input type="number" data-modal-item-qty-idx="' + idx + '" value="' + qtyVal + '" min="0" max="999" inputmode="numeric" '
         + 'placeholder="個数" aria-label="個数マスタ" class="checklist-input checklist-qty-input w-16 h-9 rounded-xl px-2 text-center text-xs font-black tabular-nums shrink-0">'
-        + '<button type="button" onclick="moveChecklistModalItem(' + idx + ', -1)" ' + (idx === 0 ? 'disabled ' : '')
-        + 'class="checklist-card w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▲</button>'
-        + '<button type="button" onclick="moveChecklistModalItem(' + idx + ', 1)" ' + (idx === modalChecklistItems.length - 1 ? 'disabled ' : '')
-        + 'class="checklist-card w-8 h-9 rounded-xl text-[11px] font-black shrink-0 disabled:opacity-30 active:scale-95 transition">▼</button>'
         + '<button type="button" onclick="removeChecklistModalItem(' + idx + ')" '
         + 'class="w-8 h-9 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-black shrink-0 active:scale-95 transition">✕</button>'
         + '</div>'
@@ -1163,6 +1182,14 @@
         + 'placeholder="メモ・確認事項（任意）" class="checklist-input w-full h-8 rounded-lg px-2.5 text-[11px] font-medium">'
         + '</div>';
     }).join('');
+    if (typeof window.bindDumpDragReorder === 'function') {
+      window.bindDumpDragReorder(listEl, {
+        itemSelector: '.checklist-modal-item-row',
+        onReorder: function (fromIdx, toIdx) {
+          reorderChecklistModalItem(fromIdx, toIdx);
+        }
+      });
+    }
   }
 
   function addChecklistModalEmptyItem() {
@@ -1185,14 +1212,13 @@
     }
   }
 
-  function moveChecklistModalItem(idx, dir) {
+  function reorderChecklistModalItem(fromIdx, toIdx) {
     syncModalChecklistItemsFromDom();
-    const target = idx + dir;
-    if (idx < 0 || idx >= modalChecklistItems.length || target < 0 || target >= modalChecklistItems.length) return;
-    const tmp = modalChecklistItems[idx];
-    modalChecklistItems[idx] = modalChecklistItems[target];
-    modalChecklistItems[target] = tmp;
+    if (fromIdx < 0 || fromIdx >= modalChecklistItems.length || toIdx < 0 || toIdx >= modalChecklistItems.length || fromIdx === toIdx) return false;
+    const [moved] = modalChecklistItems.splice(fromIdx, 1);
+    modalChecklistItems.splice(toIdx, 0, moved);
     renderChecklistModalItemsList();
+    return true;
   }
 
   function removeChecklistModalItem(idx) {
@@ -1462,23 +1488,6 @@
     notifyChecklistToast('項目を更新しました');
   }
 
-  function moveChecklistItemFromModal(dir) {
-    const listId = String((document.getElementById('checklist-item-edit-list-id') || {}).value || '').trim();
-    const itemId = String((document.getElementById('checklist-item-edit-id') || {}).value || '').trim();
-    const list = findChecklistById(listId);
-    if (!list) return;
-    const idx = list.items.findIndex((it) => it.id === itemId);
-    const target = idx + dir;
-    if (idx < 0 || target < 0 || target >= list.items.length) return;
-    const tmp = list.items[idx];
-    list.items[idx] = list.items[target];
-    list.items[target] = tmp;
-    list.updatedAt = new Date().toISOString();
-    saveChecklistToLocal();
-    renderChecklistDetailView();
-    notifyChecklistToast(dir < 0 ? '1つ上に移動しました' : '1つ下に移動しました');
-  }
-
   function deleteChecklistItemFromModal() {
     const listId = String((document.getElementById('checklist-item-edit-list-id') || {}).value || '').trim();
     const itemId = String((document.getElementById('checklist-item-edit-id') || {}).value || '').trim();
@@ -1575,7 +1584,8 @@
   window.closeChecklistModal = closeChecklistModal;
   window.selectChecklistModalGenre = selectChecklistModalGenre;
   window.addChecklistInlineGenre = addChecklistInlineGenre;
-  window.moveChecklistModalItem = moveChecklistModalItem;
+  window.reorderChecklistDetailItem = reorderChecklistDetailItem;
+  window.reorderChecklistModalItem = reorderChecklistModalItem;
   window.removeChecklistModalItem = removeChecklistModalItem;
   window.addChecklistModalEmptyItem = addChecklistModalEmptyItem;
   window.appendChecklistModalBulkItems = appendChecklistModalBulkItems;
@@ -1586,7 +1596,6 @@
   window.adjustChecklistItemFormQty = adjustChecklistItemFormQty;
   window.clearChecklistItemFormQty = clearChecklistItemFormQty;
   window.saveChecklistItemEditForm = saveChecklistItemEditForm;
-  window.moveChecklistItemFromModal = moveChecklistItemFromModal;
   window.deleteChecklistItemFromModal = deleteChecklistItemFromModal;
   window.renameChecklistCustomGenre = renameChecklistCustomGenre;
   window.deleteChecklistCustomGenre = deleteChecklistCustomGenre;

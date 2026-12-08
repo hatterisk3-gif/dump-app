@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v553';
+    window.__DUMP_BUILD__ = 'v556';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1006,6 +1006,7 @@
     html[data-theme-tone="light"] [class*="bg-slate-950"],
     html[data-theme-tone="light"] [class*="bg-slate-900"],
     html[data-theme-tone="light"] [class*="bg-cyan-950"],
+    html[data-theme-tone="light"] [class*="bg-sky-950"],
     html[data-theme-tone="light"] [class*="bg-indigo-950"],
     html[data-theme-tone="light"] [class*="bg-violet-950"],
     html[data-theme-tone="light"] [class*="bg-rose-950"],
@@ -9488,8 +9489,45 @@
 
     .gantt-prio-rank-panel.hidden,
     .gantt-prio-focus-banner.hidden,
-    #gantt-genre-modal.hidden {
+    #gantt-genre-modal.hidden,
+    #gantt-send-modal.hidden {
       display: none !important;
+    }
+
+    .gantt-prio-gantt-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 1.85rem;
+      padding: 0 0.5rem;
+      border-radius: 0.5rem;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #6ee7b7;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    html[data-theme-tone="light"] .gantt-prio-gantt-badge {
+      background: #ecfdf5;
+      border-color: rgba(5, 150, 105, 0.35);
+      color: #047857;
+    }
+
+    .gantt-prio-send-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      height: 2rem;
+      padding: 0 0.5rem;
+      border-radius: 0.5rem;
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent-strong);
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
     }
 
     .gantt-genre-name-input {
@@ -9546,6 +9584,66 @@
       color: var(--t-text);
       border: 1px solid var(--t-border-strong);
       box-shadow: var(--t-shadow);
+    }
+
+    /* ===== 共通ドラッグ並び替え ===== */
+    .dump-drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.55rem;
+      min-width: 1.55rem;
+      height: 1.9rem;
+      border-radius: 0.45rem;
+      color: var(--t-text-subtle);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: -0.14em;
+      line-height: 1;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      flex-shrink: 0;
+      transition: color 0.12s ease, background 0.12s ease;
+    }
+
+    .dump-drag-handle:hover {
+      color: var(--t-accent-strong);
+      background: var(--t-accent-soft);
+    }
+
+    .dump-drag-handle:active {
+      cursor: grabbing;
+      color: var(--t-accent);
+    }
+
+    .dump-drag-placeholder {
+      opacity: 0.32 !important;
+      outline: 2px dashed var(--t-accent) !important;
+      outline-offset: -2px;
+      background: var(--t-accent-soft) !important;
+    }
+
+    .dump-drag-ghost {
+      position: fixed;
+      z-index: 20000;
+      pointer-events: none;
+      margin: 0 !important;
+      box-sizing: border-box;
+      opacity: 0.96;
+      transform: scale(1.015);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 0 2px var(--t-accent);
+      background: var(--t-surface-solid);
+      border-radius: 0.85rem;
+    }
+
+    body.is-dump-dragging,
+    body.is-dump-dragging * {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      cursor: grabbing !important;
     }
   </style>
 </head>
@@ -11042,22 +11140,6 @@
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
             <datalist id="gantt-todo-datalist"></datalist>
           </div>
-          <div class="flex items-end gap-2">
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <label for="gantt-new-genre" class="text-[10px] font-bold text-cyan-500">ジャンル</label>
-                <button type="button" onclick="openGanttGenreModal('gantt-new-genre')"
-                  class="gantt-genre-manage-trigger">⚙ ジャンル管理</button>
-              </div>
-              <select id="gantt-new-genre" aria-label="ジャンル"
-                class="w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
-            </div>
-            <div class="shrink-0">
-              <button type="button" id="gantt-new-star-btn" data-starred="0"
-                onclick="toggleGanttNewStarBtn('gantt-new-star-btn')"
-                class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
-            </div>
-          </div>
           <div class="grid grid-cols-2 gap-2">
             <label class="block text-[10px] font-bold text-cyan-500">開始
               <input id="gantt-new-start" type="date"
@@ -11074,7 +11156,7 @@
 
         <div class="mt-4 px-1">
           <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider mb-1">タスク一覧</div>
-          <p class="text-[10px] font-bold text-cyan-700/80 mb-2">名前・ジャンル・★・開始・終了は一覧上でそのまま変更できます</p>
+          <p class="text-[10px] font-bold text-cyan-700/80 mb-2">名前・開始・終了は一覧上でそのまま変更できます</p>
           <div id="gantt-task-list" class="space-y-2"></div>
         </div>
       </div>
@@ -11105,7 +11187,7 @@
 
         <div id="gantt-prio-rank-panel" class="gantt-prio-rank-panel hidden">
           <p class="text-[10px] font-bold text-cyan-400/90 leading-relaxed">
-            カテゴリ順位・ジャンル名の編集（✎/入力で変更）・追加・削除ができます（★タスクは常に最上位）
+            ⋮⋮ をドラッグしてカテゴリ順位を変更・名前編集（✎/入力）・追加・削除ができます（★タスクは常に最上位）
           </p>
           <div id="gantt-prio-rank-list" class="space-y-1.5"></div>
           <div class="flex items-center gap-2 pt-1">
@@ -11127,11 +11209,11 @@
         <div id="gantt-prio-table" class="space-y-3"></div>
 
         <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
-          <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加（ガントと共通）</div>
+          <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">優先順位タスクを追加</div>
           <div>
             <input id="gantt-prio-new-title" list="gantt-todo-datalist" type="text" maxlength="60"
               placeholder="タスク名（Enterで追加）"
-              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttTaskFromPriorityForm();}"
+              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttPriorityTaskFromForm();}"
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
           </div>
           <div class="flex items-end gap-2">
@@ -11150,17 +11232,7 @@
                 class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="block text-[10px] font-bold text-cyan-500">開始
-              <input id="gantt-prio-new-start" type="date"
-                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
-            </label>
-            <label class="block text-[10px] font-bold text-cyan-500">終了
-              <input id="gantt-prio-new-end" type="date"
-                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400">
-            </label>
-          </div>
-          <button type="button" onclick="addGanttTaskFromPriorityForm()"
+          <button type="button" onclick="addGanttPriorityTaskFromForm()"
             class="w-full h-11 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-sm font-extrabold border border-cyan-500/30 transition active:scale-[0.98]">追加</button>
         </div>
       </div>
@@ -11943,7 +12015,7 @@
             <div class="flex items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">📊</span>
-                <h3 id="supple-chart-title" class="font-bold text-cyan-100 text-xs sm:text-sm truncate">摂取間隔グラフ（食事）</h3>
+                <h3 id="supple-chart-title" class="font-bold text-cyan-100 text-xs sm:text-sm truncate">摂取間隔グラフ（食事・飲料）</h3>
               </div>
               <!-- グラフ軸切り替え（デフォルト：食事） -->
               <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-extrabold shrink-0" role="group" aria-label="グラフ表示切り替え">
@@ -11956,7 +12028,7 @@
               </div>
             </div>
             <div class="flex items-center justify-between gap-2 mb-3">
-              <span id="supple-chart-subtitle" class="text-[10px] font-bold text-slate-400">0〜24時の摂取タイミングと間隔</span>
+              <div id="supple-chart-subtitle" class="text-[10px] font-bold text-slate-400 flex items-center gap-2 flex-wrap">0〜24時の摂取タイミングと間隔</div>
               <!-- 期間切り替えタブ -->
               <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold">
                 <button type="button" id="supple-btn-period-1" onclick="setSuppleChartPeriod(1)"
@@ -11989,6 +12061,7 @@
                 <p id="supple-stat-label-3" class="text-[10px] text-slate-400 font-medium">今日の食事</p>
                 <p id="supple-stat-count" class="text-base sm:text-lg font-black text-amber-200">0<span
                     class="text-[10px] font-normal text-slate-400 ml-0.5">回</span></p>
+                <p id="supple-stat-drink-today" class="hidden text-[9px] text-sky-300 font-bold mt-0.5 truncate"></p>
               </div>
             </div>
           </section>
@@ -12512,7 +12585,7 @@
               class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-700/50 bg-emerald-950/40 text-emerald-300 transition cursor-pointer">同期済み</button>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
-            入力タブ・ブロックのフォルダを追加したり、↑↓で順番を変更したりできます（上の項目ほど左側に表示）。追加や順番はこのアカウントの全端末で同期されます。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
+            入力タブ・ブロックのフォルダを追加したり、⋮⋮ をドラッグして順番を変更したりできます（上の項目ほど左側に表示）。追加や順番はこのアカウントの全端末で同期されます。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
           </p>
           <div id="dump-extra-lane-list" class="space-y-2 mb-3"></div>
           <div id="dump-lane-order-bar" class="flex items-center justify-between gap-2 mb-3">
@@ -17134,7 +17207,7 @@
       </button>
       <button type="button" onclick="closeSuppleFabMenu(); openMealModal()"
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-amber-500/60 text-amber-50 shadow-lg shadow-black/40 active:scale-95 transition">
-        <span class="text-[11px] font-extrabold whitespace-nowrap">食事を記録</span>
+        <span class="text-[11px] font-extrabold whitespace-nowrap">食事・飲料を記録</span>
         <span
           class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center">🍽️</span>
       </button>
@@ -17463,8 +17536,8 @@
             🍽️
           </div>
           <div class="min-w-0">
-            <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事の記録</h3>
-            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">入力してEnterで次枠、空欄Enterでメモへ</p>
+            <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事・飲料の記録</h3>
+            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">食事と飲料を分けて記録（Enterで次枠／空欄Enterで次へ）</p>
           </div>
         </div>
         <button type="button" onclick="closeMealModal()"
@@ -17478,12 +17551,12 @@
         <!-- 1. 日付・時刻 -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-amber-200 mb-1.5">📅 食事した日付</label>
+            <label class="block text-xs font-bold text-amber-200 mb-1.5">📅 日付</label>
             <input type="date" id="meal-input-date"
               class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-white text-sm font-semibold focus:outline-hidden focus:border-amber-400 transition-all" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-amber-200 mb-1.5">🕐 食事した時刻</label>
+            <label class="block text-xs font-bold text-amber-200 mb-1.5">🕐 時刻</label>
             <input type="time" id="meal-input-time" onchange="onMealTimeInputChange()"
               class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-white text-sm font-semibold focus:outline-hidden focus:border-amber-400 transition-all" />
           </div>
@@ -17499,28 +17572,42 @@
         <!-- 3. 食事内容 -->
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="block text-xs font-bold text-amber-200">🍱 食事内容 <span class="text-rose-400">*</span></label>
+            <label class="block text-xs font-bold text-amber-200">🍽️ 食事 <span class="text-[10px] font-medium text-orange-300/80 ml-1">オレンジ点</span></label>
             <button type="button" id="meal-btn-add-slot" onclick="addMealContentSlot()"
               class="text-[11px] font-extrabold text-amber-100 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/50 hover:bg-amber-900 active:scale-95 transition">＋ 枠を追加</button>
           </div>
           <div id="meal-content-slots" class="space-y-2"></div>
           <div id="meal-recent-wrap" class="hidden mt-2 space-y-1">
-            <span class="text-[10px] font-bold text-slate-400">最近の品目から入力（空いている枠へ）:</span>
+            <span class="text-[10px] font-bold text-slate-400">最近の食事から入力（空いている枠へ）:</span>
             <div id="meal-recent-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 3b. 飲料内容 -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="block text-xs font-bold text-sky-200">🥤 飲料 <span class="text-[10px] font-medium text-sky-300/70 ml-1">水色点</span></label>
+            <button type="button" id="meal-btn-add-drink-slot" onclick="addMealDrinkSlot()"
+              class="text-[11px] font-extrabold text-sky-100 px-2 py-0.5 rounded-lg bg-sky-950/70 border border-sky-700/50 hover:bg-sky-900 active:scale-95 transition">＋ 枠を追加</button>
+          </div>
+          <div id="meal-drink-slots" class="space-y-2"></div>
+          <div id="meal-recent-drink-wrap" class="hidden mt-2 space-y-1">
+            <span class="text-[10px] font-bold text-slate-400">最近の飲料から入力（空いている枠へ）:</span>
+            <div id="meal-recent-drink-chips" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
 
         <!-- 4. メモ（任意） -->
         <div>
           <label for="meal-input-note" class="block text-xs font-bold text-amber-200 mb-1.5">📝 メモ（任意）</label>
-          <input type="text" id="meal-input-note" placeholder="例: 外食、腹八分目、約650kcal"
+          <input type="text" id="meal-input-note" placeholder="例: 外食、腹八分目、無糖"
             class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-amber-800/60 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400" />
         </div>
 
         <!-- 5. 食事写真（任意） -->
         <div class="bg-black/30 p-3.5 rounded-2xl border border-amber-900/40 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <label class="block text-xs font-bold text-amber-200">📸 食事の写真（任意）</label>
+            <label class="block text-xs font-bold text-amber-200">📸 写真（任意）</label>
             <button type="button" onclick="clearMealPhoto()" id="meal-btn-clear-photo"
               class="hidden text-[11px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-lg bg-rose-950/50 border border-rose-800/40 transition-colors active:scale-95">🗑️
               削除</button>
@@ -18853,16 +18940,6 @@
             class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-medium">
         </div>
 
-        <div class="checklist-subcard rounded-2xl p-3 flex items-center justify-between gap-2">
-          <span class="text-xs font-bold checklist-muted">並び順</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="moveChecklistItemFromModal(-1)"
-              class="checklist-card h-8 px-3 rounded-xl text-xs font-black active:scale-95 transition">▲ 上へ</button>
-            <button type="button" onclick="moveChecklistItemFromModal(1)"
-              class="checklist-card h-8 px-3 rounded-xl text-xs font-black active:scale-95 transition">▼ 下へ</button>
-          </div>
-        </div>
-
         <p id="checklist-item-form-error" class="hidden text-xs font-bold text-rose-400"></p>
       </div>
 
@@ -18891,7 +18968,7 @@
       <div class="px-5 py-3.5 border-b border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h3 id="gantt-genre-modal-title" class="text-sm font-black truncate">ジャンル管理</h3>
-          <p class="text-[10px] opacity-75 font-bold mt-0.5">追加・名前変更（✎/入力）・削除・カテゴリ順位</p>
+          <p class="text-[10px] opacity-75 font-bold mt-0.5">追加・名前変更（✎/入力）・削除・ドラッグで順位変更</p>
         </div>
         <button type="button" onclick="closeGanttGenreModal()" aria-label="閉じる"
           class="w-8 h-8 rounded-full border border-slate-500/30 flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
@@ -18913,6 +18990,53 @@
       <div class="px-4 py-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 shrink-0">
         <button type="button" onclick="closeGanttGenreModal()"
           class="w-full h-10 rounded-xl border border-slate-500/30 text-xs font-extrabold active:scale-[0.99] transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ガント：優先順位からガントへ追加モーダル -->
+  <div id="gantt-send-modal" role="dialog" aria-modal="true" aria-labelledby="gantt-send-modal-title"
+    class="fixed inset-0 hidden z-[10000] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+    onclick="if(event.target===this)closeSendPriorityToGanttModal()">
+    <div class="gantt-genre-modal-card w-full max-w-md rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="gantt-send-modal-title" class="text-sm font-black truncate">📅 ガントへ追加</h3>
+          <p class="text-[10px] opacity-75 font-bold mt-0.5">日程を設定してガントチャートに登録します</p>
+        </div>
+        <button type="button" onclick="closeSendPriorityToGanttModal()" aria-label="閉じる"
+          class="w-8 h-8 rounded-full border border-slate-500/30 flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <input type="hidden" id="gantt-send-prio-id" value="">
+        <div>
+          <label for="gantt-send-title" class="block text-[10px] font-bold opacity-80 mb-1">タスク名</label>
+          <input id="gantt-send-title" type="text" maxlength="60" placeholder="タスク名"
+            onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();confirmSendPriorityToGantt();}"
+            class="w-full h-10 px-3 rounded-xl bg-black/25 border border-slate-500/35 text-sm font-bold focus:outline-none focus:border-cyan-400">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block text-[10px] font-bold opacity-80">開始
+            <input id="gantt-send-start" type="date"
+              class="mt-1 w-full h-10 px-2 rounded-xl bg-black/25 border border-slate-500/35 text-xs font-bold focus:outline-none focus:border-cyan-400">
+          </label>
+          <label class="block text-[10px] font-bold opacity-80">終了
+            <input id="gantt-send-end" type="date"
+              class="mt-1 w-full h-10 px-2 rounded-xl bg-black/25 border border-slate-500/35 text-xs font-bold focus:outline-none focus:border-cyan-400">
+          </label>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-bold cursor-pointer select-none pt-1">
+          <input type="checkbox" id="gantt-send-mark-done" class="w-4 h-4 rounded accent-cyan-500">
+          <span>追加後、優先順位側を完了にする</span>
+        </label>
+      </div>
+
+      <div class="px-4 py-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 grid grid-cols-2 gap-2 shrink-0">
+        <button type="button" onclick="closeSendPriorityToGanttModal()"
+          class="h-10 rounded-xl border border-slate-500/30 text-xs font-extrabold active:scale-[0.99] transition">キャンセル</button>
+        <button type="button" onclick="confirmSendPriorityToGantt()"
+          class="h-10 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-xs font-extrabold active:scale-[0.99] transition">ガントへ追加</button>
       </div>
     </div>
   </div>

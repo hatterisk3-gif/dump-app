@@ -53,6 +53,308 @@
       inputHistoryCloudSyncPaused = 0;
     }
 
+    // ===== 共通リストドラッグ並び替え（スマホ長押し/ハンドル＆PC対応） =====
+    (function initDumpDragReorderModule() {
+      let activeDrag = null;
+
+      function getDirectDragItems(containerEl, itemSelector) {
+        if (!containerEl || !itemSelector) return [];
+        return Array.from(containerEl.children || []).filter((el) => el && el.matches && el.matches(itemSelector));
+      }
+
+      function findDumpScrollParent(el) {
+        let cur = el ? el.parentElement : null;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          try {
+            const st = window.getComputedStyle(cur);
+            if ((st.overflowY === 'auto' || st.overflowY === 'scroll' || st.overflowY === 'overlay')
+              && cur.scrollHeight > cur.clientHeight + 2) {
+              return cur;
+            }
+          } catch (_) { }
+          cur = cur.parentElement;
+        }
+        return window;
+      }
+
+      function createDumpDragGhost(itemEl, rect) {
+        const ghost = itemEl.cloneNode(true);
+        if (ghost.removeAttribute) ghost.removeAttribute('id');
+        ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+        const srcInputs = itemEl.querySelectorAll('input, select, textarea');
+        const dstInputs = ghost.querySelectorAll('input, select, textarea');
+        srcInputs.forEach((src, i) => {
+          const dst = dstInputs[i];
+          if (!dst) return;
+          if (src.tagName === 'INPUT' && (src.type === 'checkbox' || src.type === 'radio')) {
+            dst.checked = src.checked;
+          } else {
+            dst.value = src.value;
+          }
+        });
+        ghost.classList.remove('dump-drag-placeholder');
+        ghost.classList.add('dump-drag-ghost');
+        ghost.style.left = rect.left + 'px';
+        ghost.style.top = rect.top + 'px';
+        ghost.style.width = rect.width + 'px';
+        ghost.style.height = rect.height + 'px';
+        return ghost;
+      }
+
+      function autoScrollStep(ts) {
+        const drag = activeDrag;
+        if (!drag || !drag.started) return;
+        const dt = drag.lastScrollTs ? Math.min(48, ts - drag.lastScrollTs) : 16;
+        drag.lastScrollTs = ts;
+        const edge = 48;
+        const maxSpeed = 12 * (dt / 16);
+        let delta = 0;
+        const sp = drag.scrollParent;
+        if (sp && sp !== window) {
+          const sr = sp.getBoundingClientRect();
+          if (drag.lastY < sr.top + edge) {
+            delta = -Math.max(2, ((sr.top + edge - drag.lastY) / edge) * maxSpeed);
+          } else if (drag.lastY > sr.bottom - edge) {
+            delta = Math.max(2, ((drag.lastY - (sr.bottom - edge)) / edge) * maxSpeed);
+          }
+          if (delta !== 0) sp.scrollTop += delta;
+        } else {
+          const vh = window.innerHeight || 0;
+          if (drag.lastY < edge) {
+            delta = -Math.max(2, ((edge - drag.lastY) / edge) * maxSpeed);
+          } else if (drag.lastY > vh - edge) {
+            delta = Math.max(2, ((drag.lastY - (vh - edge)) / edge) * maxSpeed);
+          }
+          if (delta !== 0) window.scrollBy(0, delta);
+        }
+        if (delta !== 0) updateDragOrder(drag, drag.lastY);
+        drag.rafId = requestAnimationFrame(autoScrollStep);
+      }
+
+      function updateDragOrder(drag, clientY) {
+        if (!drag || !drag.started) return;
+        const cfg = drag.containerEl.__dumpDragCfg;
+        if (!cfg) return;
+        const siblings = getDirectDragItems(drag.containerEl, cfg.itemSelector);
+        const others = siblings.filter((el) => el !== drag.itemEl);
+        let targetIndex = others.length;
+        for (let i = 0; i < others.length; i++) {
+          const r = others[i].getBoundingClientRect();
+          if (clientY < r.top + r.height / 2) {
+            targetIndex = i;
+            break;
+          }
+        }
+        if (targetIndex !== drag.currentIndex) {
+          if (targetIndex >= others.length) {
+            drag.containerEl.appendChild(drag.itemEl);
+          } else {
+            drag.containerEl.insertBefore(drag.itemEl, others[targetIndex]);
+          }
+          drag.currentIndex = targetIndex;
+          try { if (navigator.vibrate) navigator.vibrate(6); } catch (_) { }
+        }
+      }
+
+      function restoreOriginalDomPosition(drag) {
+        if (!drag || !drag.containerEl || !drag.itemEl) return;
+        const cfg = drag.containerEl.__dumpDragCfg;
+        if (!cfg) return;
+        const siblings = getDirectDragItems(drag.containerEl, cfg.itemSelector).filter((el) => el !== drag.itemEl);
+        if (drag.fromIndex >= siblings.length) {
+          drag.containerEl.appendChild(drag.itemEl);
+        } else if (drag.fromIndex >= 0) {
+          drag.containerEl.insertBefore(drag.itemEl, siblings[drag.fromIndex]);
+        }
+      }
+
+      function cleanupDrag(commit) {
+        const drag = activeDrag;
+        if (!drag) return;
+        activeDrag = null;
+        if (drag.timer) {
+          clearTimeout(drag.timer);
+          drag.timer = null;
+        }
+        if (drag.rafId) {
+          cancelAnimationFrame(drag.rafId);
+          drag.rafId = 0;
+        }
+        document.removeEventListener('pointermove', onDocPointerMove, true);
+        document.removeEventListener('pointerup', onDocPointerUp, true);
+        document.removeEventListener('pointercancel', onDocPointerCancel, true);
+        document.removeEventListener('keydown', onDocKeyDown, true);
+        window.removeEventListener('touchmove', onWindowTouchMove, true);
+        window.removeEventListener('wheel', onWindowWheel, true);
+        window.removeEventListener('blur', onWindowBlur);
+
+        const wasStarted = drag.started;
+        const fromIdx = drag.fromIndex;
+        const toIdx = drag.currentIndex;
+        const cfg = drag.containerEl ? drag.containerEl.__dumpDragCfg : null;
+
+        if (drag.ghost && drag.ghost.parentNode) {
+          drag.ghost.parentNode.removeChild(drag.ghost);
+        }
+        if (drag.itemEl) {
+          drag.itemEl.classList.remove('dump-drag-placeholder');
+        }
+        document.body.classList.remove('is-dump-dragging');
+        window.__dumpListDragging = false;
+
+        if (!wasStarted) return;
+        if (drag.containerEl) {
+          drag.containerEl.dataset.dumpSuppressClickUntil = String(Date.now() + 320);
+        }
+        if (!commit) {
+          restoreOriginalDomPosition(drag);
+          return;
+        }
+        if (toIdx !== fromIdx && cfg && typeof cfg.onReorder === 'function') {
+          cfg.onReorder(fromIdx, toIdx);
+        }
+      }
+
+      function startDragNow(drag) {
+        if (!drag || drag.started || activeDrag !== drag) return;
+        drag.started = true;
+        if (drag.timer) {
+          clearTimeout(drag.timer);
+          drag.timer = null;
+        }
+        window.__dumpListDragging = true;
+        document.body.classList.add('is-dump-dragging');
+        const rect = drag.itemEl.getBoundingClientRect();
+        drag.origRect = rect;
+        drag.ghost = createDumpDragGhost(drag.itemEl, rect);
+        document.body.appendChild(drag.ghost);
+        drag.itemEl.classList.add('dump-drag-placeholder');
+        drag.scrollParent = findDumpScrollParent(drag.containerEl);
+        window.addEventListener('touchmove', onWindowTouchMove, { capture: true, passive: false });
+        window.addEventListener('wheel', onWindowWheel, { capture: true, passive: false });
+        window.addEventListener('blur', onWindowBlur);
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch (_) { }
+        drag.rafId = requestAnimationFrame(autoScrollStep);
+      }
+
+      function onWindowTouchMove(ev) {
+        if (activeDrag && activeDrag.started && ev.cancelable) {
+          ev.preventDefault();
+        }
+      }
+      function onWindowWheel(ev) {
+        if (activeDrag && activeDrag.started && ev.cancelable) {
+          ev.preventDefault();
+        }
+      }
+      function onWindowBlur() {
+        cleanupDrag(false);
+      }
+      function onDocKeyDown(ev) {
+        if (ev.key === 'Escape' && activeDrag) {
+          if (activeDrag.started) ev.preventDefault();
+          cleanupDrag(false);
+        }
+      }
+      function onDocPointerMove(ev) {
+        const drag = activeDrag;
+        if (!drag || ev.pointerId !== drag.pointerId) return;
+        drag.lastX = ev.clientX;
+        drag.lastY = ev.clientY;
+        if (!drag.started) {
+          const dist = Math.hypot(ev.clientX - drag.startX, ev.clientY - drag.startY);
+          if (drag.onHandle) {
+            if (dist >= 3) startDragNow(drag);
+          } else if (drag.pointerType === 'mouse') {
+            if (dist >= 6) startDragNow(drag);
+          } else if (dist > 8) {
+            cleanupDrag(false);
+          }
+          return;
+        }
+        if (ev.cancelable) ev.preventDefault();
+        if (drag.ghost && drag.origRect) {
+          drag.ghost.style.top = (drag.origRect.top + (ev.clientY - drag.startY)) + 'px';
+        }
+        updateDragOrder(drag, ev.clientY);
+      }
+      function onDocPointerUp(ev) {
+        if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
+        cleanupDrag(true);
+      }
+      function onDocPointerCancel(ev) {
+        if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
+        cleanupDrag(false);
+      }
+
+      function bindDumpDragReorder(containerEl, options) {
+        if (!containerEl || !options || !options.itemSelector) return;
+        containerEl.__dumpDragCfg = options;
+        if (containerEl.dataset.dumpDragBound === '1') return;
+        containerEl.dataset.dumpDragBound = '1';
+
+        containerEl.addEventListener('click', (ev) => {
+          const until = Number(containerEl.dataset.dumpSuppressClickUntil || 0);
+          if (until && Date.now() < until) {
+            ev.preventDefault();
+            ev.stopPropagation();
+          }
+        }, true);
+
+        containerEl.addEventListener('pointerdown', (ev) => {
+          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+          if (activeDrag) cleanupDrag(false);
+          const cfg = containerEl.__dumpDragCfg;
+          if (!cfg || !cfg.itemSelector) return;
+          const itemEl = ev.target && ev.target.closest ? ev.target.closest(cfg.itemSelector) : null;
+          if (!itemEl || itemEl.parentElement !== containerEl) return;
+          if (typeof cfg.canDrag === 'function' && !cfg.canDrag(itemEl)) return;
+          const items = getDirectDragItems(containerEl, cfg.itemSelector);
+          if (items.length < 2) return;
+          const handleSel = cfg.handleSelector || '.dump-drag-handle';
+          const onHandle = !!(ev.target && ev.target.closest && ev.target.closest(handleSel));
+          if (!onHandle && ev.target && ev.target.closest &&
+            ev.target.closest('input, textarea, select, button, a, label, [contenteditable="true"]')) {
+            return;
+          }
+          const idx = items.indexOf(itemEl);
+          if (idx < 0) return;
+          const drag = {
+            pointerId: ev.pointerId,
+            pointerType: ev.pointerType || 'mouse',
+            onHandle,
+            containerEl,
+            itemEl,
+            fromIndex: idx,
+            currentIndex: idx,
+            startX: ev.clientX,
+            startY: ev.clientY,
+            lastX: ev.clientX,
+            lastY: ev.clientY,
+            started: false,
+            timer: null,
+            ghost: null,
+            origRect: null,
+            scrollParent: null,
+            rafId: 0,
+            lastScrollTs: 0
+          };
+          activeDrag = drag;
+          document.addEventListener('pointermove', onDocPointerMove, true);
+          document.addEventListener('pointerup', onDocPointerUp, true);
+          document.addEventListener('pointercancel', onDocPointerCancel, true);
+          document.addEventListener('keydown', onDocKeyDown, true);
+          if (!onHandle && drag.pointerType !== 'mouse') {
+            drag.timer = setTimeout(() => {
+              startDragNow(drag);
+            }, 220);
+          }
+        });
+      }
+
+      window.bindDumpDragReorder = bindDumpDragReorder;
+    })();
+
     function withTimeout(promise, ms, label) {
       const timeoutMs = Math.max(500, Number(ms) || 8000);
       return new Promise((resolve, reject) => {
@@ -39633,27 +39935,12 @@
           list.appendChild(row);
           return;
         }
-        const moveGroup = document.createElement('div');
-        moveGroup.className = 'flex items-center gap-1 shrink-0';
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'w-7 h-8 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-xs font-black text-cyan-200 flex items-center justify-center active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed';
-        upBtn.textContent = '↑';
-        upBtn.disabled = idx === 0;
-        upBtn.title = '左（上）へ移動';
-        upBtn.setAttribute('aria-label', dumpLaneLabel(spec.key) + 'を左へ移動');
-        upBtn.addEventListener('click', () => moveDumpLaneOrder(spec.key, -1));
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'w-7 h-8 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-xs font-black text-cyan-200 flex items-center justify-center active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed';
-        downBtn.textContent = '↓';
-        downBtn.disabled = idx === specs.length - 1;
-        downBtn.title = '右（下）へ移動';
-        downBtn.setAttribute('aria-label', dumpLaneLabel(spec.key) + 'を右へ移動');
-        downBtn.addEventListener('click', () => moveDumpLaneOrder(spec.key, 1));
-        moveGroup.appendChild(upBtn);
-        moveGroup.appendChild(downBtn);
-        row.appendChild(moveGroup);
+        const handle = document.createElement('span');
+        handle.className = 'dump-drag-handle';
+        handle.textContent = '⋮⋮';
+        handle.title = 'ドラッグして順番を変更';
+        handle.setAttribute('aria-label', dumpLaneLabel(spec.key) + 'をドラッグして順番を変更');
+        row.appendChild(handle);
         if (DUMP_LANE_TONE_SWATCH[spec.tone]) {
           const dot = document.createElement('span');
           dot.className = 'shrink-0 w-2.5 h-2.5 rounded-full';
@@ -39704,6 +39991,13 @@
         row.appendChild(actions);
         list.appendChild(row);
       });
+      if (typeof window.bindDumpDragReorder === 'function') {
+        window.bindDumpDragReorder(list, {
+          itemSelector: '[data-dump-lane-row]',
+          canDrag: (el) => !el.hasAttribute('data-dump-lane-edit'),
+          onReorder: (fromIdx, toIdx) => reorderDumpLaneOrder(fromIdx, toIdx)
+        });
+      }
     }
 
     function applyDumpLaneLabels() {
@@ -39959,18 +40253,12 @@
       setDumpExtraLaneFormStatus('「' + name + '」を追加しました', 'ok');
     }
 
-    function moveDumpLaneOrder(laneKey, delta) {
-      const key = String(laneKey || '');
-      const step = Number(delta) < 0 ? -1 : 1;
+    function reorderDumpLaneOrder(fromIdx, toIdx) {
       const order = sanitizeDumpLaneOrder(dumpLaneOrder, dumpExtraLanes);
-      const idx = order.indexOf(key);
-      if (idx < 0) return false;
-      const nextIdx = idx + step;
-      if (nextIdx < 0 || nextIdx >= order.length) return false;
+      if (fromIdx < 0 || fromIdx >= order.length || toIdx < 0 || toIdx >= order.length || fromIdx === toIdx) return false;
       const moved = order.slice();
-      const tmp = moved[idx];
-      moved[idx] = moved[nextIdx];
-      moved[nextIdx] = tmp;
+      const [key] = moved.splice(fromIdx, 1);
+      moved.splice(toIdx, 0, key);
       dumpLaneOrder = moved;
       dumpLaneOrderUpdatedAt = new Date().toISOString();
       saveDumpExtraLanes();
@@ -39978,6 +40266,16 @@
       setDumpExtraLaneFormStatus('「' + dumpLaneLabel(key) + '」の順番を変更しました', 'ok');
       return true;
     }
+
+    function moveDumpLaneOrder(laneKey, delta) {
+      const key = String(laneKey || '');
+      const step = Number(delta) < 0 ? -1 : 1;
+      const order = sanitizeDumpLaneOrder(dumpLaneOrder, dumpExtraLanes);
+      const idx = order.indexOf(key);
+      if (idx < 0) return false;
+      return reorderDumpLaneOrder(idx, idx + step);
+    }
+    window.reorderDumpLaneOrder = reorderDumpLaneOrder;
 
     function resetDumpLaneOrder() {
       if (isDefaultDumpLaneOrder()) return false;
@@ -46620,6 +46918,8 @@
     const GANTT_FILE = 'gantt';
     const GANTT_CACHE_KEY = 'gantt_tasks_v1';
     const GANTT_TOMBSTONE_KEY = 'gantt_tombstones_v1';
+    const GANTT_PRIO_CACHE_KEY = 'gantt_prio_tasks_v1';
+    const GANTT_PRIO_TOMBSTONE_KEY = 'gantt_prio_tombstones_v1';
     const GANTT_UPDATED_AT_KEY = 'gantt_updated_at';
     const GANTT_DIRTY_KEY = 'gantt_dirty';
     const GANTT_GENRES_KEY = 'gantt_genres_v1';
@@ -46633,6 +46933,7 @@
     const GANTT_COLORS = ['#22d3ee', '#34d399', '#a78bfa', '#fbbf24', '#fb7185', '#60a5fa'];
 
     let ganttTasks = [];
+    let ganttPriorityTasks = [];
     let ganttGenres = [];
     let ganttGenresUpdatedAt = '';
     let ganttActiveSubTab = 'chart';
@@ -46728,7 +47029,7 @@
     }
     function getEffectiveGanttGenres() {
       const base = ganttGenresUpdatedAt ? ganttGenres : GANTT_DEFAULT_GENRES;
-      return normalizeGanttGenresList(base, ganttTasks);
+      return normalizeGanttGenresList(base, ganttPriorityTasks);
     }
     function getGanttGenreColor(genreName) {
       const name = normalizeGanttGenreName(genreName);
@@ -46756,7 +47057,7 @@
     }
     function saveGanttGenresCache(nextGenres, opts) {
       opts = opts || {};
-      const next = normalizeGanttGenresList(nextGenres, ganttTasks);
+      const next = normalizeGanttGenresList(nextGenres, ganttPriorityTasks);
       ganttGenres = next;
       try {
         localStorage.setItem(GANTT_GENRES_KEY, JSON.stringify(next));
@@ -46771,6 +47072,37 @@
       } catch (e) { }
       return next;
     }
+    function ganttNewPriorityId() {
+      return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+    function normalizeGanttPriorityTask(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const title = String(raw.title || '').trim().slice(0, 60);
+      const updatedAtMs = new Date(raw.updatedAt || 0).getTime();
+      const rawPrio = Number(raw.priorityOrder);
+      return {
+        id: String(raw.id || ganttNewPriorityId()),
+        title: title || '無題',
+        genre: normalizeGanttGenreName(raw.genre),
+        starred: !!raw.starred,
+        priorityOrder: Number.isFinite(rawPrio) && rawPrio >= 0 ? Math.floor(rawPrio) : 0,
+        done: !!raw.done,
+        ganttTaskId: raw.ganttTaskId ? String(raw.ganttTaskId) : '',
+        updatedAt: Number.isFinite(updatedAtMs) && updatedAtMs > 0 ? new Date(updatedAtMs).toISOString() : ''
+      };
+    }
+    function normalizeGanttPriorityTasks(list) {
+      return (Array.isArray(list) ? list : []).map(normalizeGanttPriorityTask).filter(Boolean)
+        .sort((a, b) => {
+          if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+          const pa = Number(a.priorityOrder) || 0;
+          const pb = Number(b.priorityOrder) || 0;
+          if (pa !== pb) return pa - pb;
+          const t = a.title.localeCompare(b.title);
+          if (t !== 0) return t;
+          return a.id.localeCompare(b.id);
+        });
+    }
     function normalizeGanttTask(raw, i) {
       if (!raw || typeof raw !== 'object') return null;
       const title = String(raw.title || '').trim().slice(0, 60);
@@ -46781,7 +47113,6 @@
       if (end < start) { const t = start; start = end; end = t; }
       const color = String(raw.color || GANTT_COLORS[(i || 0) % GANTT_COLORS.length]);
       const updatedAtMs = new Date(raw.updatedAt || 0).getTime();
-      const rawPrio = Number(raw.priorityOrder);
       return {
         id: String(raw.id || ganttNewId()),
         title: title || '無題',
@@ -46789,9 +47120,6 @@
         end,
         color,
         done: !!raw.done,
-        genre: normalizeGanttGenreName(raw.genre),
-        starred: !!raw.starred,
-        priorityOrder: Number.isFinite(rawPrio) && rawPrio >= 0 ? Math.floor(rawPrio) : 0,
         googleEventId: raw.googleEventId ? String(raw.googleEventId) : '',
         updatedAt: Number.isFinite(updatedAtMs) && updatedAtMs > 0 ? new Date(updatedAtMs).toISOString() : ''
       };
@@ -46811,6 +47139,7 @@
       try { localStorage.setItem(GANTT_DIRTY_KEY, '1'); } catch (e) { }
     }
     function ganttShouldProtectLocal() {
+      if (window.__dumpListDragging) return true;
       if (ganttBarDrag && ganttBarDrag.started) return true;
       if (ganttLocalEditGen > 0 && (Date.now() - ganttLastLocalEditAt) < GANTT_EDIT_GRACE_MS) return true;
       return false;
@@ -46821,6 +47150,7 @@
     }
     const GANTT_SYNC_POLL_MS = 15000;
     let ganttTombstones = [];
+    let ganttPriorityTombstones = [];
     let ganttPollTimer = null;
     let ganttPollChecking = false;
     function loadGanttCache() {
@@ -46838,10 +47168,17 @@
         task.end,
         task.color,
         task.done ? 1 : 0,
+        task.googleEventId || ''
+      ].join('\u001f');
+    }
+    function ganttPriorityTaskContentKey(task) {
+      return [
+        task.title,
         task.genre || '',
         task.starred ? 1 : 0,
         task.priorityOrder || 0,
-        task.googleEventId || ''
+        task.done ? 1 : 0,
+        task.ganttTaskId || ''
       ].join('\u001f');
     }
     function ganttTaskStamp(task, fallback) {
@@ -46875,7 +47212,27 @@
       ganttTombstones = pruneGanttTombstones(ganttTombstones);
       try { localStorage.setItem(GANTT_TOMBSTONE_KEY, JSON.stringify(ganttTombstones)); } catch (e) { }
     }
+    function loadGanttPriorityCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(GANTT_PRIO_CACHE_KEY) || '[]');
+        return normalizeGanttPriorityTasks(raw);
+      } catch (e) {
+        return [];
+      }
+    }
+    function loadGanttPriorityTombstones() {
+      try {
+        return pruneGanttTombstones(JSON.parse(localStorage.getItem(GANTT_PRIO_TOMBSTONE_KEY) || '[]'));
+      } catch (e) {
+        return [];
+      }
+    }
+    function persistGanttPriorityTombstones() {
+      ganttPriorityTombstones = pruneGanttTombstones(ganttPriorityTombstones);
+      try { localStorage.setItem(GANTT_PRIO_TOMBSTONE_KEY, JSON.stringify(ganttPriorityTombstones)); } catch (e) { }
+    }
     ganttTombstones = loadGanttTombstones();
+    ganttPriorityTombstones = loadGanttPriorityTombstones();
     loadGanttGenresCache();
     function saveGanttCache(tasks, opts) {
       opts = opts || {};
@@ -46906,35 +47263,81 @@
       } catch (e) { }
       return next;
     }
+    function saveGanttPriorityCache(tasks, opts) {
+      opts = opts || {};
+      const prev = loadGanttPriorityCache();
+      let next = normalizeGanttPriorityTasks(tasks);
+      try {
+        if (opts.touch !== false) {
+          const prevMap = new Map(prev.map((task) => [task.id, task]));
+          const nowIso = new Date().toISOString();
+          next = normalizeGanttPriorityTasks(next.map((task) => {
+            const old = prevMap.get(task.id);
+            if (old && ganttPriorityTaskContentKey(old) === ganttPriorityTaskContentKey(task)) {
+              return { ...task, updatedAt: old.updatedAt || nowIso };
+            }
+            return { ...task, updatedAt: nowIso };
+          }));
+          const nextIds = new Set(next.map((task) => task.id));
+          prev.forEach((task) => {
+            if (!nextIds.has(task.id)) ganttPriorityTombstones.push({ id: task.id, updatedAt: nowIso });
+          });
+          persistGanttPriorityTombstones();
+          localStorage.setItem(GANTT_UPDATED_AT_KEY, nowIso);
+          ganttNoteLocalEdit();
+        }
+        ganttPriorityTasks = next;
+        localStorage.setItem(GANTT_PRIO_CACHE_KEY, JSON.stringify(next));
+        if (opts.touch !== false && opts.queueCloud !== false) queueGanttCloudSync();
+      } catch (e) { }
+      return next;
+    }
     function ganttLocalUpdatedAtMs() {
       const t = new Date(localStorage.getItem(GANTT_UPDATED_AT_KEY) || 0).getTime();
       return Number.isFinite(t) ? t : 0;
     }
-    function ganttStateSignature(tasks, tombstones, genres, genresUpdatedAt) {
-      const gList = genres !== undefined ? normalizeGanttGenresList(genres, tasks) : normalizeGanttGenresList(ganttGenres, tasks);
+    function ganttStateSignature(tasks, tombstones, genres, genresUpdatedAt, prioTasks, prioTombstones) {
+      const pList = prioTasks !== undefined ? normalizeGanttPriorityTasks(prioTasks) : normalizeGanttPriorityTasks(ganttPriorityTasks);
+      const pTombs = prioTombstones !== undefined ? pruneGanttTombstones(prioTombstones) : pruneGanttTombstones(ganttPriorityTombstones);
+      const gList = genres !== undefined ? normalizeGanttGenresList(genres, pList) : normalizeGanttGenresList(ganttGenres, pList);
       const gStamp = genresUpdatedAt !== undefined ? String(genresUpdatedAt || '') : String(ganttGenresUpdatedAt || '');
       const body = normalizeGanttTasks(tasks).map((task) => [
         task.id, task.title, task.start, task.end, task.color, task.done ? 1 : 0,
-        task.genre || '', task.starred ? 1 : 0, task.priorityOrder || 0,
         task.googleEventId || '', task.updatedAt || ''
       ].join('\u001f')).join('\n');
       const deleted = pruneGanttTombstones(tombstones).map((item) => item.id + '@' + item.updatedAt).join('\n');
-      return body + '\n--\n' + deleted + '\n--g--\n' + gList.join('\u001f') + '@' + gStamp;
+      const prioBody = pList.map((task) => [
+        task.id, task.title, task.genre || '', task.starred ? 1 : 0, task.priorityOrder || 0,
+        task.done ? 1 : 0, task.ganttTaskId || '', task.updatedAt || ''
+      ].join('\u001f')).join('\n');
+      const prioDeleted = pTombs.map((item) => item.id + '@' + item.updatedAt).join('\n');
+      return body + '\n--\n' + deleted + '\n--p--\n' + prioBody + '\n--pt--\n' + prioDeleted + '\n--g--\n' + gList.join('\u001f') + '@' + gStamp;
     }
     function ganttSideIsV2(side) {
       if (!side) return false;
       if ((side.v || 1) >= 2) return true;
       if ((side.tombstones || []).length) return true;
+      if ((side.priorityTombstones || []).length) return true;
       if ((side.genresUpdatedAtMs || 0) > 0) return true;
+      if ((side.priorityTasks || []).some((task) => task && task.updatedAt)) return true;
       return (side.tasks || []).some((task) => task && task.updatedAt);
     }
     function currentGanttSide() {
       const genresUpdatedAtMs = ganttStampMs(ganttGenresUpdatedAt);
       return {
-        v: ganttSideIsV2({ tasks: ganttTasks, tombstones: ganttTombstones, genresUpdatedAtMs, v: 1 }) ? 3 : 1,
+        v: ganttSideIsV2({
+          tasks: ganttTasks,
+          tombstones: ganttTombstones,
+          priorityTasks: ganttPriorityTasks,
+          priorityTombstones: ganttPriorityTombstones,
+          genresUpdatedAtMs,
+          v: 1
+        }) ? 4 : 1,
         tasks: ganttTasks,
         tombstones: ganttTombstones,
-        genres: normalizeGanttGenresList(ganttGenres, ganttTasks),
+        priorityTasks: ganttPriorityTasks,
+        priorityTombstones: ganttPriorityTombstones,
+        genres: normalizeGanttGenresList(ganttGenres, ganttPriorityTasks),
         genresUpdatedAt: genresUpdatedAtMs > 0 ? new Date(genresUpdatedAtMs).toISOString() : '',
         genresUpdatedAtMs,
         updatedAt: Math.max(ganttLocalUpdatedAtMs(), genresUpdatedAtMs)
@@ -46947,7 +47350,7 @@
         updatedAt: task.updatedAt || iso
       })));
     }
-    function mergeGanttGenreSide(local, cloud, mergedTasks) {
+    function mergeGanttGenreSide(local, cloud, mergedPrioTasks) {
       const localMs = ganttStampMs(local && (local.genresUpdatedAtMs || local.genresUpdatedAt));
       const cloudMs = ganttStampMs(cloud && (cloud.genresUpdatedAtMs || cloud.genresUpdatedAt));
       let picked = [];
@@ -46966,13 +47369,56 @@
         pickedMs = 0;
       }
       const genres = (pickedMs > 0 || picked.length > 0)
-        ? normalizeGanttGenresList(picked, mergedTasks)
-        : normalizeGanttGenresList([], mergedTasks);
+        ? normalizeGanttGenresList(picked, mergedPrioTasks)
+        : normalizeGanttGenresList([], mergedPrioTasks);
       return {
         genres,
         genresUpdatedAtMs: pickedMs,
         genresUpdatedAtIso: pickedMs > 0 ? new Date(pickedMs).toISOString() : ''
       };
+    }
+    function mergeGanttSideRecords(localItems, cloudItems, localTombs, cloudTombs, localUpdatedAt, cloudUpdatedAt, normalizerFn, listNormalizerFn) {
+      const itemMap = new Map();
+      const tombMap = new Map();
+      const takeItems = (items, fallback) => {
+        (items || []).forEach((raw) => {
+          const item = normalizerFn(raw);
+          if (!item) return;
+          const ts = ganttTaskStamp(item, fallback) || Date.now();
+          item.updatedAt = new Date(ts).toISOString();
+          const prev = itemMap.get(item.id);
+          if (!prev || ts >= prev.ts) itemMap.set(item.id, { item, ts });
+        });
+      };
+      const takeTombs = (list, fallback) => {
+        (list || []).forEach((entry) => {
+          const id = String(entry && entry.id || '');
+          if (!id) return;
+          const ts = ganttTaskStamp(entry, fallback);
+          if (!ts) return;
+          const prev = tombMap.get(id);
+          if (prev == null || ts >= prev) tombMap.set(id, ts);
+        });
+      };
+      takeItems(localItems, localUpdatedAt);
+      takeItems(cloudItems, cloudUpdatedAt);
+      takeTombs(localTombs, localUpdatedAt);
+      takeTombs(cloudTombs, cloudUpdatedAt);
+      tombMap.forEach((ts, id) => {
+        const cur = itemMap.get(id);
+        if (cur && ts >= cur.ts) itemMap.delete(id);
+      });
+      const mergedItems = listNormalizerFn([...itemMap.values()].map((entry) => entry.item));
+      const mergedTombs = pruneGanttTombstones([...tombMap.entries()].map(([id, ts]) => ({
+        id,
+        updatedAt: new Date(ts).toISOString()
+      })));
+      const maxTs = Math.max(
+        0,
+        ...[...itemMap.values()].map((entry) => entry.ts),
+        ...tombMap.values()
+      );
+      return { items: mergedItems, tombstones: mergedTombs, maxTs };
     }
     function mergeGanttSides(local, cloud) {
       const localV2 = ganttSideIsV2(local);
@@ -46986,11 +47432,19 @@
           .filter((task) => task && !newerIds.has(task.id))
           .map((task) => ({ id: task.id, updatedAt: new Date(newer.updatedAt).toISOString() }));
         const stampedTasks = stampGanttTasks(newer.tasks, newer.updatedAt);
-        const mergedGenres = mergeGanttGenreSide(local, cloud, stampedTasks);
+        const prioMerged = mergeGanttSideRecords(
+          local.priorityTasks, cloud.priorityTasks,
+          local.priorityTombstones, cloud.priorityTombstones,
+          local.updatedAt, cloud.updatedAt,
+          normalizeGanttPriorityTask, normalizeGanttPriorityTasks
+        );
+        const mergedGenres = mergeGanttGenreSide(local, cloud, prioMerged.items);
         return {
-          v: 3,
+          v: 4,
           tasks: stampedTasks,
           tombstones: pruneGanttTombstones(tombstones),
+          priorityTasks: prioMerged.items,
+          priorityTombstones: prioMerged.tombstones,
           genres: mergedGenres.genres,
           genresUpdatedAtMs: mergedGenres.genresUpdatedAtMs,
           genresUpdatedAtIso: mergedGenres.genresUpdatedAtIso,
@@ -46998,52 +47452,32 @@
           updatedAtIso: new Date(newer.updatedAt).toISOString()
         };
       }
-      const taskMap = new Map();
-      const tombMap = new Map();
-      const takeTasks = (tasks, fallback) => {
-        (tasks || []).forEach((raw) => {
-          const task = normalizeGanttTask(raw);
-          if (!task) return;
-          const ts = ganttTaskStamp(task, fallback) || Date.now();
-          task.updatedAt = new Date(ts).toISOString();
-          const prev = taskMap.get(task.id);
-          if (!prev || ts >= prev.ts) taskMap.set(task.id, { task, ts });
-        });
-      };
-      const takeTombs = (list, fallback) => {
-        (list || []).forEach((item) => {
-          const id = String(item && item.id || '');
-          if (!id) return;
-          const ts = ganttTaskStamp(item, fallback);
-          if (!ts) return;
-          const prev = tombMap.get(id);
-          if (prev == null || ts >= prev) tombMap.set(id, ts);
-        });
-      };
-      takeTasks(local.tasks, local.updatedAt);
-      if (cloud) takeTasks(cloud.tasks, cloud.updatedAt);
-      takeTombs(local.tombstones, local.updatedAt);
-      if (cloud) takeTombs(cloud.tombstones, cloud.updatedAt);
-      tombMap.forEach((ts, id) => {
-        const cur = taskMap.get(id);
-        if (cur && ts >= cur.ts) taskMap.delete(id);
-      });
-      const mergedTasks = normalizeGanttTasks([...taskMap.values()].map((item) => item.task));
-      const mergedGenres = mergeGanttGenreSide(local, cloud, mergedTasks);
+      const tasksMerged = mergeGanttSideRecords(
+        local.tasks, cloud && cloud.tasks,
+        local.tombstones, cloud && cloud.tombstones,
+        local.updatedAt, cloud && cloud.updatedAt,
+        normalizeGanttTask, normalizeGanttTasks
+      );
+      const prioMerged = mergeGanttSideRecords(
+        local.priorityTasks, cloud && cloud.priorityTasks,
+        local.priorityTombstones, cloud && cloud.priorityTombstones,
+        local.updatedAt, cloud && cloud.updatedAt,
+        normalizeGanttPriorityTask, normalizeGanttPriorityTasks
+      );
+      const mergedGenres = mergeGanttGenreSide(local, cloud, prioMerged.items);
       const updatedAt = Math.max(
         local.updatedAt || 0,
         cloud && cloud.updatedAt || 0,
         mergedGenres.genresUpdatedAtMs || 0,
-        ...[...taskMap.values()].map((item) => item.ts),
-        ...tombMap.values()
+        tasksMerged.maxTs || 0,
+        prioMerged.maxTs || 0
       ) || Date.now();
       return {
-        v: 3,
-        tasks: mergedTasks,
-        tombstones: pruneGanttTombstones([...tombMap.entries()].map(([id, ts]) => ({
-          id,
-          updatedAt: new Date(ts).toISOString()
-        }))),
+        v: 4,
+        tasks: tasksMerged.items,
+        tombstones: tasksMerged.tombstones,
+        priorityTasks: prioMerged.items,
+        priorityTombstones: prioMerged.tombstones,
         genres: mergedGenres.genres,
         genresUpdatedAtMs: mergedGenres.genresUpdatedAtMs,
         genresUpdatedAtIso: mergedGenres.genresUpdatedAtIso,
@@ -47065,15 +47499,19 @@
         const updatedAt = new Date(payload && payload.updatedAt).getTime();
         if (!Number.isFinite(updatedAt)) return null;
         const tombstones = pruneGanttTombstones(payload && payload.tombstones);
+        const priorityTasks = normalizeGanttPriorityTasks(payload && payload.priorityTasks);
+        const priorityTombstones = pruneGanttTombstones(payload && payload.priorityTombstones);
         const genres = Array.isArray(payload && payload.genres)
-          ? normalizeGanttGenresList(payload.genres, tasks)
+          ? normalizeGanttGenresList(payload.genres, priorityTasks)
           : [];
         const genresUpdatedAtMs = ganttStampMs(payload && payload.genresUpdatedAt);
         return {
-          v: payload.v || (tombstones.length || tasks.some((task) => task.updatedAt) ? 2 : 1),
+          v: payload.v || (tombstones.length || priorityTombstones.length || tasks.some((task) => task.updatedAt) || priorityTasks.some((task) => task.updatedAt) ? 2 : 1),
           cloudId: row.id != null ? String(row.id) : '',
           tasks,
           tombstones,
+          priorityTasks,
+          priorityTombstones,
           genres,
           genresUpdatedAt: genresUpdatedAtMs > 0 ? new Date(genresUpdatedAtMs).toISOString() : '',
           genresUpdatedAtMs,
@@ -47104,11 +47542,15 @@
       if (ganttBarDrag && ganttBarDrag.started) return false;
       ganttTasks = normalizeGanttTasks(merged.tasks);
       ganttTombstones = pruneGanttTombstones(merged.tombstones);
-      ganttGenres = normalizeGanttGenresList(merged.genres, ganttTasks);
+      ganttPriorityTasks = normalizeGanttPriorityTasks(merged.priorityTasks);
+      ganttPriorityTombstones = pruneGanttTombstones(merged.priorityTombstones);
+      ganttGenres = normalizeGanttGenresList(merged.genres, ganttPriorityTasks);
       ganttGenresUpdatedAt = merged.genresUpdatedAtIso || '';
       try {
         localStorage.setItem(GANTT_CACHE_KEY, JSON.stringify(ganttTasks));
         localStorage.setItem(GANTT_TOMBSTONE_KEY, JSON.stringify(ganttTombstones));
+        localStorage.setItem(GANTT_PRIO_CACHE_KEY, JSON.stringify(ganttPriorityTasks));
+        localStorage.setItem(GANTT_PRIO_TOMBSTONE_KEY, JSON.stringify(ganttPriorityTombstones));
         localStorage.setItem(GANTT_GENRES_KEY, JSON.stringify(ganttGenres));
         if (ganttGenresUpdatedAt) localStorage.setItem(GANTT_GENRES_UPDATED_AT_KEY, ganttGenresUpdatedAt);
         else localStorage.removeItem(GANTT_GENRES_UPDATED_AT_KEY);
@@ -47122,15 +47564,16 @@
         return false;
       }
       if (!ganttTasks.length) ganttTasks = loadGanttCache();
+      if (!ganttPriorityTasks.length) ganttPriorityTasks = loadGanttPriorityCache();
       if (!ganttGenresUpdatedAt && !ganttGenres.length) loadGanttGenresCache();
       const existing = prefetched === undefined ? await fetchCloudGanttSnapshot() : prefetched;
-      const beforeSig = ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt);
+      const beforeSig = ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt, ganttPriorityTasks, ganttPriorityTombstones);
       const merged = mergeGanttSides(currentGanttSide(), existing);
-      const mergedSig = ganttStateSignature(merged.tasks, merged.tombstones, merged.genres, merged.genresUpdatedAtIso);
-      const cloudSig = existing ? ganttStateSignature(existing.tasks, existing.tombstones, existing.genres, existing.genresUpdatedAt) : '';
+      const mergedSig = ganttStateSignature(merged.tasks, merged.tombstones, merged.genres, merged.genresUpdatedAtIso, merged.priorityTasks, merged.priorityTombstones);
+      const cloudSig = existing ? ganttStateSignature(existing.tasks, existing.tombstones, existing.genres, existing.genresUpdatedAt, existing.priorityTasks, existing.priorityTombstones) : '';
       const changedLocal = beforeSig !== mergedSig;
       if (changedLocal) applyGanttMerged(merged);
-      const nothingToStore = !merged.tasks.length && !merged.tombstones.length && !merged.genresUpdatedAtMs;
+      const nothingToStore = !merged.tasks.length && !merged.tombstones.length && !merged.priorityTasks.length && !merged.priorityTombstones.length && !merged.genresUpdatedAtMs;
       if ((existing && cloudSig === mergedSig) || (!existing && nothingToStore)) {
         ganttClearDirty();
         if (changedLocal && ganttTabIsActive()) {
@@ -47147,10 +47590,12 @@
           folder: GANTT_FOLDER,
           file: GANTT_FILE,
           content: JSON.stringify({
-            v: 3,
+            v: 4,
             updatedAt: merged.updatedAtIso,
             tasks: merged.tasks,
             tombstones: merged.tombstones,
+            priorityTasks: merged.priorityTasks,
+            priorityTombstones: merged.priorityTombstones,
             genres: merged.genres,
             genresUpdatedAt: merged.genresUpdatedAtIso
           })
@@ -47181,6 +47626,7 @@
       ganttSyncing = true;
       ganttSyncPromise = (async () => {
         if (!ganttTasks.length) ganttTasks = loadGanttCache();
+        if (!ganttPriorityTasks.length) ganttPriorityTasks = loadGanttPriorityCache();
         if (!ganttGenresUpdatedAt && !ganttGenres.length) loadGanttGenresCache();
         const startGen = ganttLocalEditGen;
         let cloud = null;
@@ -47204,9 +47650,9 @@
           }
           return ganttTasks;
         }
-        const before = ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt);
+        const before = ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt, ganttPriorityTasks, ganttPriorityTombstones);
         await publishGanttLibrary(cloud);
-        if (wantRender && ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt) !== before) renderGanttAll();
+        if (wantRender && ganttStateSignature(ganttTasks, ganttTombstones, ganttGenres, ganttGenresUpdatedAt, ganttPriorityTasks, ganttPriorityTombstones) !== before) renderGanttAll();
         return ganttTasks;
       })();
       try {
@@ -47262,16 +47708,15 @@
       opts = opts || {};
       ganttTasks = loadGanttCache();
       ganttTombstones = loadGanttTombstones();
+      ganttPriorityTasks = loadGanttPriorityCache();
+      ganttPriorityTombstones = loadGanttPriorityTombstones();
       loadGanttGenresCache();
       if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
+      const startEl = document.getElementById('gantt-new-start');
+      const endEl = document.getElementById('gantt-new-end');
       const today = ganttTodayStr();
-      const defaultEnd = ganttAddDays(today, 2);
-      [['gantt-new-start', 'gantt-new-end'], ['gantt-prio-new-start', 'gantt-prio-new-end']].forEach(([sId, eId]) => {
-        const sEl = document.getElementById(sId);
-        const eEl = document.getElementById(eId);
-        if (sEl && !sEl.value) sEl.value = today;
-        if (eEl && !eEl.value) eEl.value = defaultEnd;
-      });
+      if (startEl && !startEl.value) startEl.value = today;
+      if (endEl && !endEl.value) endEl.value = ganttAddDays(today, 2);
       const gcalToggle = document.getElementById('gantt-gcal-sync-toggle');
       if (gcalToggle) gcalToggle.checked = isGanttGCalSyncEnabled();
       bindGanttNewTitleTodoTracker();
@@ -47616,16 +48061,11 @@
           const barEnd = Math.min(GANTT_VIEW_DAYS - 1, endOff);
           const left = barStart * GANTT_DAY_W + 3;
           const w = Math.max(GANTT_DAY_W - 6, (barEnd - barStart + 1) * GANTT_DAY_W - 6);
-          const barLabel = (task.starred ? '★ ' : '') + task.title;
-          const barTitle = task.title
-            + (task.genre ? ' [' + task.genre + ']' : '')
-            + (task.starred ? ' ★最優先' : '')
-            + '（' + task.start + '〜' + task.end + '）';
           const barHtml = '<button type="button" class="gantt-bar'
             + '" style="left:' + left + 'px;width:' + w + 'px;background:' + task.color
             + '" data-id="' + escapeHtmlText(task.id) + '" title="'
-            + escapeHtmlText(barTitle) + '">'
-            + escapeHtmlText(barLabel) + '</button>';
+            + escapeHtmlText(task.title + '（' + task.start + '〜' + task.end + '）') + '">'
+            + escapeHtmlText(task.title) + '</button>';
           const grid = days.map((d) => {
             let cls = 'gantt-day-cell';
             if (d === today) cls += ' is-today';
@@ -47683,8 +48123,6 @@
       const pa = Number(a.priorityOrder) || 0;
       const pb = Number(b.priorityOrder) || 0;
       if (pa !== pb) return pa - pb;
-      const s = String(a.start || '').localeCompare(String(b.start || ''));
-      if (s !== 0) return s;
       const t = String(a.title || '').localeCompare(String(b.title || ''));
       if (t !== 0) return t;
       return String(a.id || '').localeCompare(String(b.id || ''));
@@ -47783,20 +48221,18 @@
 
     function renderGanttGenreSelects() {
       const genres = getEffectiveGanttGenres();
-      ['gantt-new-genre', 'gantt-prio-new-genre'].forEach((id) => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        const prev = normalizeGanttGenreName(sel.value);
-        sel.innerHTML = '<option value="">未分類</option>' + genres.map((g) =>
-          '<option value="' + escapeHtmlText(g) + '">' + escapeHtmlText(g) + '</option>'
-        ).join('');
-        if (prev && genres.includes(prev)) sel.value = prev;
-        else if (id === 'gantt-prio-new-genre' && ganttSelectedCategory && ganttSelectedCategory !== '__ALL__' && ganttSelectedCategory !== '__UNCATEGORIZED__' && genres.includes(ganttSelectedCategory)) {
-          sel.value = ganttSelectedCategory;
-        } else {
-          sel.value = '';
-        }
-      });
+      const sel = document.getElementById('gantt-prio-new-genre');
+      if (!sel) return;
+      const prev = normalizeGanttGenreName(sel.value);
+      sel.innerHTML = '<option value="">未分類</option>' + genres.map((g) =>
+        '<option value="' + escapeHtmlText(g) + '">' + escapeHtmlText(g) + '</option>'
+      ).join('');
+      if (prev && genres.includes(prev)) sel.value = prev;
+      else if (ganttSelectedCategory && ganttSelectedCategory !== '__ALL__' && ganttSelectedCategory !== '__UNCATEGORIZED__' && genres.includes(ganttSelectedCategory)) {
+        sel.value = ganttSelectedCategory;
+      } else {
+        sel.value = '';
+      }
     }
 
     function renderGanttSubTabs() {
@@ -47819,7 +48255,7 @@
       if (prioPanel) prioPanel.classList.toggle('hidden', !isPrio);
       if (todayBtn) todayBtn.classList.toggle('hidden', isPrio);
       if (countEl) {
-        const activeCount = ganttTasks.filter((t) => t && !t.done).length;
+        const activeCount = ganttPriorityTasks.filter((t) => t && !t.done).length;
         countEl.textContent = String(activeCount);
       }
     }
@@ -47867,17 +48303,15 @@
       });
     }
 
-    function moveGanttGenreRank(genreName, delta) {
+    function reorderGanttGenreRank(fromIdx, toIdx) {
       const genres = getEffectiveGanttGenres().slice();
-      const idx = genres.indexOf(genreName);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= genres.length) return;
-      const tmp = genres[idx];
-      genres[idx] = genres[nextIdx];
-      genres[nextIdx] = tmp;
+      if (fromIdx < 0 || fromIdx >= genres.length || toIdx < 0 || toIdx >= genres.length || fromIdx === toIdx) return false;
+      const [moved] = genres.splice(fromIdx, 1);
+      genres.splice(toIdx, 0, moved);
       saveGanttGenresCache(genres);
       renderGanttAll();
       setGanttSyncStatus('カテゴリ順位を更新しました', 'text-emerald-500/80');
+      return true;
     }
 
     function addGanttGenreFromInput(inputId, errorElId) {
@@ -47931,20 +48365,18 @@
         ganttSelectedCategory = nextName;
         try { localStorage.setItem(GANTT_PRIO_CATEGORY_KEY, nextName); } catch (e) { }
       }
-      ['gantt-new-genre', 'gantt-prio-new-genre'].forEach((selId) => {
-        const sel = document.getElementById(selId);
-        if (sel && normalizeGanttGenreName(sel.value) === oldKey) {
-          const opt = Array.from(sel.options || []).find((o) => o.value === oldKey);
-          if (opt) opt.value = nextName;
-          sel.value = nextName;
-        }
-      });
-      const hasAffected = ganttTasks.some((t) => normalizeGanttGenreName(t.genre) === oldKey);
+      const prioSel = document.getElementById('gantt-prio-new-genre');
+      if (prioSel && normalizeGanttGenreName(prioSel.value) === oldKey) {
+        const opt = Array.from(prioSel.options || []).find((o) => o.value === oldKey);
+        if (opt) opt.value = nextName;
+        prioSel.value = nextName;
+      }
+      const hasAffected = ganttPriorityTasks.some((t) => normalizeGanttGenreName(t.genre) === oldKey);
       if (hasAffected) {
-        const nextTasks = ganttTasks.map((t) =>
+        const nextTasks = ganttPriorityTasks.map((t) =>
           normalizeGanttGenreName(t.genre) === oldKey ? { ...t, genre: nextName } : t
         );
-        saveGanttCache(nextTasks, { queueCloud: false });
+        saveGanttPriorityCache(nextTasks, { queueCloud: false });
       }
       saveGanttGenresCache(nextGenres);
       setGanttGenreError('');
@@ -47956,7 +48388,7 @@
     function deleteGanttGenre(genreName, errorElId) {
       const name = normalizeGanttGenreName(genreName);
       if (!name) return false;
-      const usedCount = ganttTasks.filter((t) => normalizeGanttGenreName(t.genre) === name).length;
+      const usedCount = ganttPriorityTasks.filter((t) => normalizeGanttGenreName(t.genre) === name).length;
       const msg = usedCount > 0
         ? '「' + name + '」を削除しますか？（' + usedCount + '件のタスクは「未分類」になります）'
         : '「' + name + '」を削除しますか？';
@@ -47967,10 +48399,10 @@
         try { localStorage.setItem(GANTT_PRIO_CATEGORY_KEY, '__ALL__'); } catch (e) { }
       }
       if (usedCount > 0) {
-        const nextTasks = ganttTasks.map((t) =>
+        const nextTasks = ganttPriorityTasks.map((t) =>
           normalizeGanttGenreName(t.genre) === name ? { ...t, genre: '' } : t
         );
-        saveGanttCache(nextTasks, { queueCloud: false });
+        saveGanttPriorityCache(nextTasks, { queueCloud: false });
       }
       saveGanttGenresCache(genres);
       setGanttGenreError('', errorElId);
@@ -47990,6 +48422,12 @@
       effectiveGenres.forEach((g, idx) => {
         const row = document.createElement('div');
         row.className = 'gantt-prio-rank-row';
+
+        const handle = document.createElement('span');
+        handle.className = 'dump-drag-handle';
+        handle.textContent = '⋮⋮';
+        handle.title = 'ドラッグしてカテゴリ順位を変更';
+        handle.setAttribute('aria-label', g + 'をドラッグしてカテゴリ順位を変更');
 
         const num = document.createElement('span');
         num.className = 'gantt-prio-rank-num';
@@ -48034,45 +48472,34 @@
           } catch (_) { }
         };
 
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'gantt-prio-move-btn';
-        upBtn.textContent = '↑';
-        upBtn.title = 'カテゴリ順位を上げる';
-        upBtn.disabled = idx === 0;
-        upBtn.onclick = () => moveGanttGenreRank(g, -1);
-
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'gantt-prio-move-btn';
-        downBtn.textContent = '↓';
-        downBtn.title = 'カテゴリ順位を下げる';
-        downBtn.disabled = idx === effectiveGenres.length - 1;
-        downBtn.onclick = () => moveGanttGenreRank(g, 1);
-
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'gantt-list-action is-danger';
         delBtn.textContent = '削除';
         delBtn.onclick = () => deleteGanttGenre(g, errorElId);
 
+        row.appendChild(handle);
         row.appendChild(num);
         row.appendChild(dot);
         row.appendChild(nameInput);
         row.appendChild(cntEl);
         row.appendChild(editBtn);
-        row.appendChild(upBtn);
-        row.appendChild(downBtn);
         row.appendChild(delBtn);
         containerEl.appendChild(row);
       });
+      if (typeof window.bindDumpDragReorder === 'function') {
+        window.bindDumpDragReorder(containerEl, {
+          itemSelector: '.gantt-prio-rank-row',
+          onReorder: (fromIdx, toIdx) => reorderGanttGenreRank(fromIdx, toIdx)
+        });
+      }
     }
 
     function renderGanttGenreModal() {
       const listEl = document.getElementById('gantt-modal-genre-list');
       if (!listEl) return;
       const counts = {};
-      ganttTasks.forEach((t) => {
+      ganttPriorityTasks.forEach((t) => {
         if (!t || t.done) return;
         const g = normalizeGanttGenreName(t.genre);
         if (g) counts[g] = (counts[g] || 0) + 1;
@@ -48096,40 +48523,47 @@
       ganttGenreModalTargetSelectId = '';
     }
 
-    function toggleGanttTaskStar(id) {
-      const task = ganttTasks.find((t) => t.id === id);
+    function toggleGanttPriorityTaskStar(id) {
+      const task = ganttPriorityTasks.find((t) => t.id === id);
       if (!task) return;
       const nextStarred = !task.starred;
-      const nextOrder = getNextGanttPriorityOrder(ganttTasks, nextStarred, task.genre, task.id);
-      const nextTasks = ganttTasks.map((t) =>
+      const nextOrder = getNextGanttPriorityOrder(ganttPriorityTasks, nextStarred, task.genre, task.id);
+      const nextTasks = ganttPriorityTasks.map((t) =>
         t.id === id ? { ...t, starred: nextStarred, priorityOrder: nextOrder } : t
       );
-      saveGanttCache(nextTasks);
+      saveGanttPriorityCache(nextTasks);
       renderGanttAll();
       setGanttSyncStatus(nextStarred ? '★ 最優先タスクに設定しました' : '★ 最優先を解除しました', 'text-emerald-500/80');
     }
 
-    function moveGanttTaskPriority(id, delta) {
-      const task = ganttTasks.find((t) => t.id === id);
-      if (!task || task.done) return;
-      const targetGenre = normalizeGanttGenreName(task.genre);
-      const groupTasks = ganttTasks
-        .filter((t) => t && !t.done && !!t.starred === !!task.starred && (task.starred || normalizeGanttGenreName(t.genre) === targetGenre))
-        .slice()
-        .sort(ganttPrioritySortCmp);
-      const idx = groupTasks.findIndex((t) => t.id === id);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= groupTasks.length) return;
-      const tmp = groupTasks[idx];
-      groupTasks[idx] = groupTasks[nextIdx];
-      groupTasks[nextIdx] = tmp;
-      const orderById = new Map(groupTasks.map((t, i) => [t.id, i]));
-      const nextTasks = ganttTasks.map((t) =>
+    function reorderGanttPriorityTaskGroup(groupIds, fromIdx, toIdx) {
+      if (!Array.isArray(groupIds) || groupIds.length < 2) return false;
+      if (fromIdx < 0 || fromIdx >= groupIds.length || toIdx < 0 || toIdx >= groupIds.length || fromIdx === toIdx) return false;
+      const nextOrderIds = groupIds.slice();
+      const [movedId] = nextOrderIds.splice(fromIdx, 1);
+      nextOrderIds.splice(toIdx, 0, movedId);
+      const orderById = new Map(nextOrderIds.map((id, i) => [id, i]));
+      const nextTasks = ganttPriorityTasks.map((t) =>
         orderById.has(t.id) ? { ...t, priorityOrder: orderById.get(t.id) } : t
       );
-      saveGanttCache(nextTasks);
+      saveGanttPriorityCache(nextTasks);
       renderGanttAll();
       setGanttSyncStatus('優先順位を並び替えました', 'text-emerald-500/80');
+      return true;
+    }
+
+    function toggleGanttPriorityTaskDone(id) {
+      const next = ganttPriorityTasks.map((t) => t.id === id ? { ...t, done: !t.done } : t);
+      saveGanttPriorityCache(next);
+      renderGanttAll();
+    }
+
+    function deleteGanttPriorityTask(id) {
+      const task = ganttPriorityTasks.find((t) => t.id === id);
+      if (!task) return;
+      if (!confirm('「' + task.title + '」を優先順位から削除しますか？')) return;
+      saveGanttPriorityCache(ganttPriorityTasks.filter((t) => t.id !== id));
+      renderGanttAll();
     }
 
     function toggleGanttNewStarBtn(btnId) {
@@ -48151,6 +48585,39 @@
       btn.textContent = '☆ 最優先';
     }
 
+    function updateGanttPriorityTaskField(id, field, value) {
+      const task = ganttPriorityTasks.find((t) => t.id === id);
+      if (!task) return;
+      const patch = { ...task };
+      if (field === 'title') {
+        const nextTitle = String(value || '').trim().slice(0, 60);
+        if (!nextTitle) {
+          alert('名前を空にはできません');
+          renderGanttPriorityView();
+          return;
+        }
+        if (nextTitle === task.title) return;
+        patch.title = nextTitle;
+      } else if (field === 'genre') {
+        const nextGenre = normalizeGanttGenreName(value);
+        if (nextGenre === normalizeGanttGenreName(task.genre)) return;
+        patch.genre = nextGenre;
+        if (!task.starred) {
+          patch.priorityOrder = getNextGanttPriorityOrder(ganttPriorityTasks, false, nextGenre, task.id);
+        }
+        if (nextGenre && !getEffectiveGanttGenres().includes(nextGenre)) {
+          saveGanttGenresCache(getEffectiveGanttGenres().concat([nextGenre]), { queueCloud: false });
+        }
+      } else {
+        return;
+      }
+      const updated = normalizeGanttPriorityTask(patch);
+      if (!updated) return;
+      saveGanttPriorityCache(ganttPriorityTasks.map((t) => t.id === id ? updated : t));
+      renderGanttAll();
+      setGanttSyncStatus('保存しました', 'text-emerald-500/80');
+    }
+
     function updateGanttTaskField(id, field, value) {
       const task = ganttTasks.find((t) => t.id === id);
       if (!task) return;
@@ -48160,7 +48627,6 @@
         if (!nextTitle) {
           alert('名前を空にはできません');
           renderGanttTaskList();
-          renderGanttPriorityView();
           return;
         }
         if (nextTitle === task.title) return;
@@ -48170,37 +48636,125 @@
         if (!ganttParseDate(next)) {
           alert('日付の形式が不正です');
           renderGanttTaskList();
-          renderGanttPriorityView();
           return;
         }
         if (next === task[field]) return;
         patch[field] = next;
-      } else if (field === 'genre') {
-        const nextGenre = normalizeGanttGenreName(value);
-        if (nextGenre === normalizeGanttGenreName(task.genre)) return;
-        patch.genre = nextGenre;
-        if (!task.starred) {
-          patch.priorityOrder = getNextGanttPriorityOrder(ganttTasks, false, nextGenre, task.id);
-        }
-        if (nextGenre && !getEffectiveGanttGenres().includes(nextGenre)) {
-          saveGanttGenresCache(getEffectiveGanttGenres().concat([nextGenre]), { queueCloud: false });
-        }
       } else {
         return;
       }
       const updated = normalizeGanttTask(patch);
       if (!updated) {
-        alert('入力内容が不正です');
+        alert('日付の形式が不正です');
         renderGanttTaskList();
-        renderGanttPriorityView();
         return;
       }
       saveGanttCache(ganttTasks.map((t) => t.id === id ? updated : t));
       renderGanttAll();
       setGanttSyncStatus('保存しました', 'text-emerald-500/80');
-      if (isGanttGCalSyncEnabled() && (field === 'title' || field === 'start' || field === 'end')) {
+      if (isGanttGCalSyncEnabled()) {
         syncTaskToGCal(updated);
       }
+    }
+
+    function jumpToGanttTaskFromPriority(ganttTaskId) {
+      const target = ganttTasks.find((t) => t && t.id === ganttTaskId);
+      if (!target) {
+        setGanttSyncStatus('対応するガントタスクは削除されています', 'text-amber-400/90');
+        return;
+      }
+      if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
+      const startDiff = ganttDiffDays(ganttViewStart, target.start);
+      if (startDiff < 0 || startDiff >= GANTT_VIEW_DAYS) {
+        ganttViewStart = ganttMondayOf(target.start);
+      }
+      switchGanttSubTab('chart');
+      focusGanttTaskInList(ganttTaskId);
+    }
+
+    function openSendPriorityToGanttModal(prioId) {
+      const prio = ganttPriorityTasks.find((t) => t && t.id === prioId);
+      if (!prio) return;
+      const modal = document.getElementById('gantt-send-modal');
+      if (!modal) return;
+      const idEl = document.getElementById('gantt-send-prio-id');
+      const titleEl = document.getElementById('gantt-send-title');
+      const startEl = document.getElementById('gantt-send-start');
+      const endEl = document.getElementById('gantt-send-end');
+      const doneEl = document.getElementById('gantt-send-mark-done');
+      const today = ganttTodayStr();
+      if (idEl) idEl.value = prio.id;
+      if (titleEl) titleEl.value = prio.title;
+      if (startEl) startEl.value = today;
+      if (endEl) endEl.value = ganttAddDays(today, 2);
+      if (doneEl) doneEl.checked = false;
+      modal.classList.remove('hidden');
+      if (titleEl) {
+        try { titleEl.focus(); } catch (_) { }
+      }
+    }
+
+    function closeSendPriorityToGanttModal() {
+      const modal = document.getElementById('gantt-send-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function sendPriorityTaskToGantt(prioId, opts) {
+      opts = opts || {};
+      const prio = ganttPriorityTasks.find((t) => t && t.id === prioId);
+      if (!prio) return null;
+      const title = String(opts.title != null ? opts.title : prio.title).trim().slice(0, 60);
+      const start = String(opts.start || '').slice(0, 10);
+      const end = String(opts.end || '').slice(0, 10);
+      if (!title || !ganttParseDate(start) || !ganttParseDate(end)) return null;
+
+      const newTask = normalizeGanttTask({
+        id: ganttNewId(),
+        title,
+        start,
+        end,
+        color: GANTT_COLORS[ganttTasks.length % GANTT_COLORS.length],
+        done: false
+      });
+      saveGanttCache(ganttTasks.concat([newTask]), { queueCloud: false });
+      const nextPrio = ganttPriorityTasks.map((t) =>
+        t.id === prioId
+          ? { ...t, ganttTaskId: newTask.id, done: opts.markDone ? true : t.done }
+          : t
+      );
+      saveGanttPriorityCache(nextPrio);
+
+      if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
+      const startDiff = ganttDiffDays(ganttViewStart, newTask.start);
+      if (startDiff < 0 || startDiff >= GANTT_VIEW_DAYS) {
+        ganttViewStart = ganttMondayOf(newTask.start);
+      }
+
+      if (isGanttGCalSyncEnabled()) {
+        syncTaskToGCal(newTask);
+      }
+      return newTask;
+    }
+
+    function confirmSendPriorityToGantt() {
+      const prioId = String((document.getElementById('gantt-send-prio-id') || {}).value || '');
+      const title = String((document.getElementById('gantt-send-title') || {}).value || '').trim().slice(0, 60);
+      const start = String((document.getElementById('gantt-send-start') || {}).value || '').slice(0, 10);
+      const end = String((document.getElementById('gantt-send-end') || {}).value || '').slice(0, 10);
+      const markDone = !!(document.getElementById('gantt-send-mark-done') || {}).checked;
+      if (!title) {
+        alert('タスク名を入力してください');
+        return;
+      }
+      if (!ganttParseDate(start) || !ganttParseDate(end)) {
+        alert('開始日と終了日を指定してください');
+        return;
+      }
+      const created = sendPriorityTaskToGantt(prioId, { title, start, end, markDone });
+      if (!created) return;
+      closeSendPriorityToGanttModal();
+      renderGanttAll();
+      setGanttSyncStatus('📅 「' + created.title + '」をガントに追加しました', 'text-emerald-500/80');
     }
 
     function buildGanttPriorityRowEl(task, opts) {
@@ -48213,6 +48767,13 @@
       top.className = 'flex items-center gap-1.5 min-w-0';
 
       if (!task.done) {
+        const handle = document.createElement('span');
+        handle.className = 'dump-drag-handle';
+        handle.textContent = '⋮⋮';
+        handle.title = 'ドラッグして順位を変更';
+        handle.setAttribute('aria-label', task.title + 'をドラッグして順位を変更');
+        top.appendChild(handle);
+
         const rankBadge = document.createElement('span');
         rankBadge.className = 'gantt-prio-rank-num' + (task.starred ? ' is-starred' : '');
         rankBadge.textContent = '#' + String(opts.rank || 1);
@@ -48226,7 +48787,7 @@
       starBtn.title = task.starred ? '最優先タスクを解除' : '最優先タスク（常に上位固定）にする';
       starBtn.setAttribute('aria-pressed', task.starred ? 'true' : 'false');
       starBtn.setAttribute('aria-label', starBtn.title);
-      starBtn.onclick = () => toggleGanttTaskStar(task.id);
+      starBtn.onclick = () => toggleGanttPriorityTaskStar(task.id);
       top.appendChild(starBtn);
 
       const titleInput = document.createElement('input');
@@ -48237,35 +48798,14 @@
       titleInput.setAttribute('data-id', task.id);
       titleInput.setAttribute('data-field', 'title');
       titleInput.setAttribute('aria-label', 'タスク名');
-      titleInput.onchange = () => updateGanttTaskField(task.id, 'title', titleInput.value);
+      titleInput.onchange = () => updateGanttPriorityTaskField(task.id, 'title', titleInput.value);
       titleInput.onkeydown = (ev) => {
-        if (ev.key === 'Enter') {
+        if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
           ev.preventDefault();
           titleInput.blur();
         }
       };
       top.appendChild(titleInput);
-
-      if (!task.done) {
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'gantt-prio-move-btn';
-        upBtn.textContent = '↑';
-        upBtn.title = '順位を上げる';
-        upBtn.disabled = !!opts.isFirst;
-        upBtn.onclick = () => moveGanttTaskPriority(task.id, -1);
-
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'gantt-prio-move-btn';
-        downBtn.textContent = '↓';
-        downBtn.title = '順位を下げる';
-        downBtn.disabled = !!opts.isLast;
-        downBtn.onclick = () => moveGanttTaskPriority(task.id, 1);
-
-        top.appendChild(upBtn);
-        top.appendChild(downBtn);
-      }
 
       const bottom = document.createElement('div');
       bottom.className = 'flex items-center justify-between gap-2 flex-wrap pl-1';
@@ -48277,28 +48817,44 @@
       genreSel.setAttribute('data-id', task.id);
       genreSel.setAttribute('data-field', 'genre');
       genreSel.setAttribute('aria-label', 'ジャンル');
-      genreSel.onchange = () => updateGanttTaskField(task.id, 'genre', genreSel.value);
+      genreSel.onchange = () => updateGanttPriorityTaskField(task.id, 'genre', genreSel.value);
       leftMeta.appendChild(genreSel);
 
-      const datePill = document.createElement('span');
-      datePill.className = 'gantt-prio-date-pill';
-      datePill.textContent = formatGanttShortRange(task.start, task.end);
-      leftMeta.appendChild(datePill);
+      const linkedGantt = task.ganttTaskId ? ganttTasks.find((g) => g && g.id === task.ganttTaskId) : null;
+      if (linkedGantt) {
+        const ganttBadge = document.createElement('button');
+        ganttBadge.type = 'button';
+        ganttBadge.className = 'gantt-prio-gantt-badge';
+        ganttBadge.textContent = linkedGantt.done ? '📅 ガント完了' : '📅 ガント済';
+        ganttBadge.title = 'ガントタブで表示（' + formatGanttShortRange(linkedGantt.start, linkedGantt.end) + '）';
+        ganttBadge.onclick = () => jumpToGanttTaskFromPriority(linkedGantt.id);
+        leftMeta.appendChild(ganttBadge);
+      }
 
       const rightActions = document.createElement('div');
       rightActions.className = 'flex items-center gap-1.5 shrink-0';
+
+      if (!task.done) {
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'gantt-prio-send-btn';
+        sendBtn.textContent = '📅 ガントへ';
+        sendBtn.title = '日程を指定してガントに追加';
+        sendBtn.onclick = () => openSendPriorityToGanttModal(task.id);
+        rightActions.appendChild(sendBtn);
+      }
 
       const doneBtn = document.createElement('button');
       doneBtn.type = 'button';
       doneBtn.className = 'gantt-list-action';
       doneBtn.textContent = task.done ? '未完' : '完了';
-      doneBtn.onclick = () => toggleGanttTaskDone(task.id);
+      doneBtn.onclick = () => toggleGanttPriorityTaskDone(task.id);
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'gantt-list-action is-danger';
       delBtn.textContent = '削除';
-      delBtn.onclick = () => deleteGanttTask(task.id);
+      delBtn.onclick = () => deleteGanttPriorityTask(task.id);
 
       rightActions.appendChild(doneBtn);
       rightActions.appendChild(delBtn);
@@ -48338,7 +48894,7 @@
         try { localStorage.setItem(GANTT_PRIO_CATEGORY_KEY, '__ALL__'); } catch (e) { }
       }
 
-      const data = getGanttPriorityData(ganttTasks, effectiveGenres, ganttSelectedCategory);
+      const data = getGanttPriorityData(ganttPriorityTasks, effectiveGenres, ganttSelectedCategory);
 
       if (catbar) {
         catbar.innerHTML = '';
@@ -48402,8 +48958,8 @@
       }
 
       tableEl.innerHTML = '';
-      if (!ganttTasks.length) {
-        tableEl.innerHTML = '<div class="text-center py-6 text-cyan-700/80 text-xs font-bold border border-dashed border-cyan-900/40 rounded-2xl">まだタスクがありません。下のフォームから追加できます。</div>';
+      if (!ganttPriorityTasks.length) {
+        tableEl.innerHTML = '<div class="text-center py-6 text-cyan-700/80 text-xs font-bold border border-dashed border-cyan-900/40 rounded-2xl">まだ優先順位タスクがありません。下のフォームから追加できます。</div>';
         return;
       }
 
@@ -48423,14 +48979,20 @@
         head.appendChild(right);
         sec.appendChild(head);
 
-        data.starred.forEach((task, idx) => {
+        const listWrap = document.createElement('div');
+        listWrap.className = 'gantt-prio-list';
+        const starredIds = data.starred.map((t) => t.id);
+        data.starred.forEach((task) => {
           globalRank += 1;
-          sec.appendChild(buildGanttPriorityRowEl(task, {
-            rank: globalRank,
-            isFirst: idx === 0,
-            isLast: idx === data.starred.length - 1
-          }));
+          listWrap.appendChild(buildGanttPriorityRowEl(task, { rank: globalRank }));
         });
+        if (typeof window.bindDumpDragReorder === 'function') {
+          window.bindDumpDragReorder(listWrap, {
+            itemSelector: '.gantt-prio-row',
+            onReorder: (fromIdx, toIdx) => reorderGanttPriorityTaskGroup(starredIds, fromIdx, toIdx)
+          });
+        }
+        sec.appendChild(listWrap);
         tableEl.appendChild(sec);
       }
 
@@ -48473,14 +49035,20 @@
           empty.textContent = 'このカテゴリの通常タスクはありません';
           sec.appendChild(empty);
         } else {
-          group.items.forEach((task, idx) => {
+          const listWrap = document.createElement('div');
+          listWrap.className = 'gantt-prio-list';
+          const groupIds = group.items.map((t) => t.id);
+          group.items.forEach((task) => {
             globalRank += 1;
-            sec.appendChild(buildGanttPriorityRowEl(task, {
-              rank: globalRank,
-              isFirst: idx === 0,
-              isLast: idx === group.items.length - 1
-            }));
+            listWrap.appendChild(buildGanttPriorityRowEl(task, { rank: globalRank }));
           });
+          if (typeof window.bindDumpDragReorder === 'function') {
+            window.bindDumpDragReorder(listWrap, {
+              itemSelector: '.gantt-prio-row',
+              onReorder: (fromIdx, toIdx) => reorderGanttPriorityTaskGroup(groupIds, fromIdx, toIdx)
+            });
+          }
+          sec.appendChild(listWrap);
         }
         tableEl.appendChild(sec);
       });
@@ -48573,15 +49141,6 @@
           calBadge.textContent = '📅';
           actions.appendChild(calBadge);
         }
-        const starBtn = document.createElement('button');
-        starBtn.type = 'button';
-        starBtn.className = 'gantt-star-btn' + (task.starred ? ' is-starred' : '');
-        starBtn.textContent = task.starred ? '★' : '☆';
-        starBtn.title = task.starred ? '最優先タスクを解除' : '最優先タスク（常に上位固定）にする';
-        starBtn.setAttribute('aria-pressed', task.starred ? 'true' : 'false');
-        starBtn.setAttribute('aria-label', starBtn.title);
-        starBtn.onclick = () => toggleGanttTaskStar(task.id);
-        actions.appendChild(starBtn);
         const doneBtn = document.createElement('button');
         doneBtn.type = 'button';
         doneBtn.className = 'gantt-list-action';
@@ -48594,19 +49153,6 @@
         delBtn.onclick = () => deleteGanttTask(task.id);
         actions.appendChild(doneBtn);
         actions.appendChild(delBtn);
-
-        const metaRow = document.createElement('div');
-        metaRow.className = 'gantt-list-meta-row';
-        const genreLabel = document.createElement('span');
-        genreLabel.className = 'text-[9px] font-extrabold tracking-wider opacity-75';
-        genreLabel.textContent = 'ジャンル';
-        const genreSel = createGanttGenreSelectEl(task.genre);
-        genreSel.setAttribute('data-id', task.id);
-        genreSel.setAttribute('data-field', 'genre');
-        genreSel.setAttribute('aria-label', 'ジャンル');
-        genreSel.onchange = () => updateGanttTaskField(task.id, 'genre', genreSel.value);
-        metaRow.appendChild(genreLabel);
-        metaRow.appendChild(genreSel);
 
         const dates = document.createElement('div');
         dates.className = 'gantt-list-dates-row';
@@ -48631,7 +49177,6 @@
         row.appendChild(swatch);
         row.appendChild(titleInput);
         row.appendChild(actions);
-        row.appendChild(metaRow);
         row.appendChild(dates);
         list.appendChild(row);
       });
@@ -48668,53 +49213,33 @@
       });
     }
 
-    function createGanttTaskFromInputs(cfg) {
-      const titleEl = document.getElementById(cfg.titleId);
-      const genreEl = document.getElementById(cfg.genreId);
-      const starBtn = document.getElementById(cfg.starBtnId);
-      const startEl = document.getElementById(cfg.startId);
-      const endEl = document.getElementById(cfg.endId);
-
+    function addGanttTaskFromForm() {
+      const titleEl = document.getElementById('gantt-new-title');
+      const startEl = document.getElementById('gantt-new-start');
+      const endEl = document.getElementById('gantt-new-end');
       const title = String(titleEl && titleEl.value || '').trim().slice(0, 60);
+      const start = String(startEl && startEl.value || '').slice(0, 10);
+      const end = String(endEl && endEl.value || '').slice(0, 10);
       if (!title) {
         alert('タスク名を入力してください');
         return;
-      }
-      const today = ganttTodayStr();
-      let start = String(startEl && startEl.value || '').slice(0, 10);
-      let end = String(endEl && endEl.value || '').slice(0, 10);
-      if (cfg.allowDefaultDates) {
-        if (!start) start = today;
-        if (!end) end = ganttAddDays(start, 2);
       }
       if (!ganttParseDate(start) || !ganttParseDate(end)) {
         alert('開始日と終了日を指定してください');
         return;
       }
-
-      const genre = normalizeGanttGenreName(genreEl ? genreEl.value : '');
-      const starred = !!(starBtn && starBtn.dataset.starred === '1');
-      if (genre && !getEffectiveGanttGenres().includes(genre)) {
-        saveGanttGenresCache(getEffectiveGanttGenres().concat([genre]), { queueCloud: false });
-      }
-
       const matchedTodo = findGanttTodoCandidateByTitle(title) || ganttSelectedTodoCandidate;
       ganttSelectedTodoCandidate = null;
-      const priorityOrder = getNextGanttPriorityOrder(ganttTasks, starred, genre);
       const task = normalizeGanttTask({
         id: ganttNewId(),
         title,
         start,
         end,
-        genre,
-        starred,
-        priorityOrder,
         color: GANTT_COLORS[ganttTasks.length % GANTT_COLORS.length],
         done: false
       });
       saveGanttCache(ganttTasks.concat([task]));
       const removedFromTodo = matchedTodo ? removeGanttTodoCandidateFromTodoList(matchedTodo) : false;
-
       if (titleEl) {
         titleEl.value = '';
         try { titleEl.blur(); } catch (_) { }
@@ -48725,7 +49250,6 @@
       if (endEl) {
         try { endEl.blur(); } catch (_) { }
       }
-      resetGanttNewStarBtn(cfg.starBtnId);
 
       // 追加したタスクの開始日が表示範囲外なら、その週へ自動ジャンプ
       if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
@@ -48735,7 +49259,7 @@
       }
 
       renderGanttAll();
-      if (cfg.scrollTop) scrollGanttToTop();
+      scrollGanttToTop();
       const sourceLabel = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(getGanttSourceLaneKey()) : 'フォルダ';
       setGanttSyncStatus(removedFromTodo ? ('保存しました（' + sourceLabel + 'から削除）') : '保存しました', 'text-emerald-500/80');
 
@@ -48753,28 +49277,41 @@
       }
     }
 
-    function addGanttTaskFromForm() {
-      createGanttTaskFromInputs({
-        titleId: 'gantt-new-title',
-        genreId: 'gantt-new-genre',
-        starBtnId: 'gantt-new-star-btn',
-        startId: 'gantt-new-start',
-        endId: 'gantt-new-end',
-        allowDefaultDates: false,
-        scrollTop: true
+    function addGanttPriorityTaskFromForm() {
+      const titleEl = document.getElementById('gantt-prio-new-title');
+      const genreEl = document.getElementById('gantt-prio-new-genre');
+      const starBtn = document.getElementById('gantt-prio-new-star-btn');
+      const title = String(titleEl && titleEl.value || '').trim().slice(0, 60);
+      if (!title) {
+        alert('タスク名を入力してください');
+        return;
+      }
+      const genre = normalizeGanttGenreName(genreEl ? genreEl.value : '');
+      const starred = !!(starBtn && starBtn.dataset.starred === '1');
+      if (genre && !getEffectiveGanttGenres().includes(genre)) {
+        saveGanttGenresCache(getEffectiveGanttGenres().concat([genre]), { queueCloud: false });
+      }
+      const matchedTodo = findGanttTodoCandidateByTitle(title) || ganttSelectedTodoCandidate;
+      ganttSelectedTodoCandidate = null;
+      const priorityOrder = getNextGanttPriorityOrder(ganttPriorityTasks, starred, genre);
+      const prioTask = normalizeGanttPriorityTask({
+        id: ganttNewPriorityId(),
+        title,
+        genre,
+        starred,
+        priorityOrder,
+        done: false
       });
-    }
-
-    function addGanttTaskFromPriorityForm() {
-      createGanttTaskFromInputs({
-        titleId: 'gantt-prio-new-title',
-        genreId: 'gantt-prio-new-genre',
-        starBtnId: 'gantt-prio-new-star-btn',
-        startId: 'gantt-prio-new-start',
-        endId: 'gantt-prio-new-end',
-        allowDefaultDates: true,
-        scrollTop: false
-      });
+      saveGanttPriorityCache(ganttPriorityTasks.concat([prioTask]));
+      const removedFromTodo = matchedTodo ? removeGanttTodoCandidateFromTodoList(matchedTodo) : false;
+      if (titleEl) {
+        titleEl.value = '';
+        try { titleEl.blur(); } catch (_) { }
+      }
+      resetGanttNewStarBtn('gantt-prio-new-star-btn');
+      renderGanttAll();
+      const sourceLabel = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(getGanttSourceLaneKey()) : 'フォルダ';
+      setGanttSyncStatus(removedFromTodo ? ('追加しました（' + sourceLabel + 'から削除）') : '優先順位に追加しました', 'text-emerald-500/80');
     }
     function toggleGanttTaskDone(id) {
       const next = ganttTasks.map((t) => t.id === id ? { ...t, done: !t.done } : t);
@@ -48803,16 +49340,23 @@
     window.switchGanttSubTab = switchGanttSubTab;
     window.selectGanttPriorityCategory = selectGanttPriorityCategory;
     window.toggleGanttGenreRankPanel = toggleGanttGenreRankPanel;
-    window.moveGanttGenreRank = moveGanttGenreRank;
+    window.reorderGanttGenreRank = reorderGanttGenreRank;
     window.addGanttGenreFromInput = addGanttGenreFromInput;
     window.renameGanttGenre = renameGanttGenre;
     window.deleteGanttGenre = deleteGanttGenre;
     window.openGanttGenreModal = openGanttGenreModal;
     window.closeGanttGenreModal = closeGanttGenreModal;
-    window.toggleGanttTaskStar = toggleGanttTaskStar;
-    window.moveGanttTaskPriority = moveGanttTaskPriority;
+    window.toggleGanttPriorityTaskStar = toggleGanttPriorityTaskStar;
+    window.reorderGanttPriorityTaskGroup = reorderGanttPriorityTaskGroup;
+    window.toggleGanttPriorityTaskDone = toggleGanttPriorityTaskDone;
+    window.deleteGanttPriorityTask = deleteGanttPriorityTask;
+    window.updateGanttPriorityTaskField = updateGanttPriorityTaskField;
     window.toggleGanttNewStarBtn = toggleGanttNewStarBtn;
-    window.addGanttTaskFromPriorityForm = addGanttTaskFromPriorityForm;
+    window.addGanttPriorityTaskFromForm = addGanttPriorityTaskFromForm;
+    window.openSendPriorityToGanttModal = openSendPriorityToGanttModal;
+    window.closeSendPriorityToGanttModal = closeSendPriorityToGanttModal;
+    window.confirmSendPriorityToGantt = confirmSendPriorityToGantt;
+    window.jumpToGanttTaskFromPriority = jumpToGanttTaskFromPriority;
 
     const GANTT_GCAL_SYNC_KEY = 'gantt_gcal_sync';
 

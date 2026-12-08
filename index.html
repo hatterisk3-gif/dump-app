@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v552';
+    window.__DUMP_BUILD__ = 'v553';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9485,6 +9485,68 @@
       padding: 0.25rem 0.15rem;
       user-select: none;
     }
+
+    .gantt-prio-rank-panel.hidden,
+    .gantt-prio-focus-banner.hidden,
+    #gantt-genre-modal.hidden {
+      display: none !important;
+    }
+
+    .gantt-genre-name-input {
+      flex: 1 1 0%;
+      min-width: 0;
+      height: 1.9rem;
+      padding: 0 0.45rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-input-bg);
+      color: var(--t-text);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .gantt-genre-name-input:focus {
+      outline: none;
+      border-color: var(--t-accent);
+    }
+
+    .gantt-genre-edit-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      color: var(--t-text-muted);
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .gantt-genre-manage-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 1.55rem;
+      padding: 0 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--t-accent-border);
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .gantt-genre-modal-card {
+      background: var(--t-surface-solid);
+      color: var(--t-text);
+      border: 1px solid var(--t-border-strong);
+      box-shadow: var(--t-shadow);
+    }
   </style>
 </head>
 
@@ -10980,12 +11042,17 @@
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
             <datalist id="gantt-todo-datalist"></datalist>
           </div>
-          <div class="flex items-center gap-2">
-            <label class="flex-1 min-w-0 block text-[10px] font-bold text-cyan-500">ジャンル
+          <div class="flex items-end gap-2">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="gantt-new-genre" class="text-[10px] font-bold text-cyan-500">ジャンル</label>
+                <button type="button" onclick="openGanttGenreModal('gantt-new-genre')"
+                  class="gantt-genre-manage-trigger">⚙ ジャンル管理</button>
+              </div>
               <select id="gantt-new-genre" aria-label="ジャンル"
-                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
-            </label>
-            <div class="shrink-0 pt-4">
+                class="w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
+            </div>
+            <div class="shrink-0">
               <button type="button" id="gantt-new-star-btn" data-starred="0"
                 onclick="toggleGanttNewStarBtn('gantt-new-star-btn')"
                 class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
@@ -11018,8 +11085,10 @@
         </div>
 
         <div>
-          <div class="flex items-center justify-between px-1 mb-1">
+          <div class="flex items-center justify-between gap-2 px-1 mb-1">
             <span class="text-[10px] font-extrabold text-cyan-400 tracking-wider">カテゴリを選ぶ（クリックで優先順位を切替）</span>
+            <button type="button" onclick="openGanttGenreModal('gantt-prio-new-genre')"
+              class="gantt-genre-manage-trigger">⚙ ジャンル管理</button>
           </div>
           <div id="gantt-prio-catbar" class="gantt-prio-catbar" role="tablist" aria-label="優先順位カテゴリ切替"></div>
         </div>
@@ -11036,16 +11105,17 @@
 
         <div id="gantt-prio-rank-panel" class="gantt-prio-rank-panel hidden">
           <p class="text-[10px] font-bold text-cyan-400/90 leading-relaxed">
-            カテゴリ順位を決めると、下の優先順位表がその順に並びます（★タスクは順位に関係なく常に最上位）
+            カテゴリ順位・ジャンル名の編集（✎/入力で変更）・追加・削除ができます（★タスクは常に最上位）
           </p>
           <div id="gantt-prio-rank-list" class="space-y-1.5"></div>
           <div class="flex items-center gap-2 pt-1">
             <input id="gantt-new-genre-name" type="text" maxlength="24" placeholder="新しいジャンル名"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();addGanttGenreFromInput();}"
+              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttGenreFromInput('gantt-new-genre-name','gantt-prio-genre-error');}"
               class="flex-1 min-w-0 h-9 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
-            <button type="button" onclick="addGanttGenreFromInput()"
+            <button type="button" onclick="addGanttGenreFromInput('gantt-new-genre-name','gantt-prio-genre-error')"
               class="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">追加</button>
           </div>
+          <p id="gantt-prio-genre-error" class="hidden text-[11px] font-bold text-rose-400"></p>
         </div>
 
         <div id="gantt-prio-focus-banner" class="gantt-prio-focus-banner hidden">
@@ -11061,15 +11131,20 @@
           <div>
             <input id="gantt-prio-new-title" list="gantt-todo-datalist" type="text" maxlength="60"
               placeholder="タスク名（Enterで追加）"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();addGanttTaskFromPriorityForm();}"
+              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttTaskFromPriorityForm();}"
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
           </div>
-          <div class="flex items-center gap-2">
-            <label class="flex-1 min-w-0 block text-[10px] font-bold text-cyan-500">ジャンル
+          <div class="flex items-end gap-2">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="gantt-prio-new-genre" class="text-[10px] font-bold text-cyan-500">ジャンル</label>
+                <button type="button" onclick="openGanttGenreModal('gantt-prio-new-genre')"
+                  class="gantt-genre-manage-trigger">⚙ ジャンル管理</button>
+              </div>
               <select id="gantt-prio-new-genre" aria-label="ジャンル"
-                class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
-            </label>
-            <div class="shrink-0 pt-4">
+                class="w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-xs font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"></select>
+            </div>
+            <div class="shrink-0">
               <button type="button" id="gantt-prio-new-star-btn" data-starred="0"
                 onclick="toggleGanttNewStarBtn('gantt-prio-new-star-btn')"
                 class="gantt-star-btn h-10 px-3 text-xs" aria-pressed="false">☆ 最優先</button>
@@ -18804,6 +18879,40 @@
             保存する
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ガント：ジャンル管理モーダル -->
+  <div id="gantt-genre-modal" role="dialog" aria-modal="true" aria-labelledby="gantt-genre-modal-title"
+    class="fixed inset-0 hidden z-[10000] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+    onclick="if(event.target===this)closeGanttGenreModal()">
+    <div class="gantt-genre-modal-card w-full max-w-md max-h-[85vh] rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="gantt-genre-modal-title" class="text-sm font-black truncate">ジャンル管理</h3>
+          <p class="text-[10px] opacity-75 font-bold mt-0.5">追加・名前変更（✎/入力）・削除・カテゴリ順位</p>
+        </div>
+        <button type="button" onclick="closeGanttGenreModal()" aria-label="閉じる"
+          class="w-8 h-8 rounded-full border border-slate-500/30 flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="px-4 pt-3.5 pb-2 border-b border-slate-500/15 space-y-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <input id="gantt-modal-new-genre-name" type="text" maxlength="24" placeholder="新しいジャンル名"
+            onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttGenreFromInput('gantt-modal-new-genre-name','gantt-modal-genre-error');}"
+            class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-black/25 border border-slate-500/35 text-xs font-bold focus:outline-none focus:border-cyan-400">
+          <button type="button" onclick="addGanttGenreFromInput('gantt-modal-new-genre-name','gantt-modal-genre-error')"
+            class="h-10 px-3.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">＋ 追加</button>
+        </div>
+        <p id="gantt-modal-genre-error" class="hidden text-[11px] font-bold text-rose-400"></p>
+      </div>
+
+      <div id="gantt-modal-genre-list" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-1.5"></div>
+
+      <div class="px-4 py-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 shrink-0">
+        <button type="button" onclick="closeGanttGenreModal()"
+          class="w-full h-10 rounded-xl border border-slate-500/30 text-xs font-extrabold active:scale-[0.99] transition">閉じる</button>
       </div>
     </div>
   </div>

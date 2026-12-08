@@ -46638,6 +46638,7 @@
     let ganttActiveSubTab = 'chart';
     let ganttSelectedCategory = '__ALL__';
     let ganttGenrePanelOpen = false;
+    let ganttGenreModalTargetSelectId = '';
     try {
       const savedSubTab = localStorage.getItem(GANTT_SUBTAB_KEY);
       if (savedSubTab === 'priority' || savedSubTab === 'chart') ganttActiveSubTab = savedSubTab;
@@ -47321,6 +47322,7 @@
       renderGanttChart();
       renderGanttTaskList();
       renderGanttPriorityView();
+      renderGanttGenreModal();
       renderGanttTodoCandidates();
     }
     let ganttBarDrag = null;
@@ -47736,13 +47738,20 @@
         });
       });
 
+      const genreTotalCounts = {};
+      active.forEach((t) => {
+        const g = normalizeGanttGenreName(t.genre);
+        if (g) genreTotalCounts[g] = (genreTotalCounts[g] || 0) + 1;
+      });
+
       return {
         starred,
         categoryGroups,
         completed,
         activeCount: active.length,
         uncategorizedCount: (buckets.get('') || []).length,
-        nonStarredCounts: Object.fromEntries([...buckets.entries()].map(([k, v]) => [k, v.length]))
+        nonStarredCounts: Object.fromEntries([...buckets.entries()].map(([k, v]) => [k, v.length])),
+        genreTotalCounts
       };
     }
 
@@ -47843,7 +47852,19 @@
 
     function toggleGanttGenreRankPanel(force) {
       ganttGenrePanelOpen = typeof force === 'boolean' ? force : !ganttGenrePanelOpen;
+      setGanttGenreError('');
       renderGanttPriorityView();
+    }
+
+    function setGanttGenreError(msg, errorElId) {
+      const ids = errorElId ? [errorElId] : ['gantt-prio-genre-error', 'gantt-modal-genre-error'];
+      const text = String(msg || '').trim();
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = text;
+        el.classList.toggle('hidden', !text);
+      });
     }
 
     function moveGanttGenreRank(genreName, delta) {
@@ -47859,32 +47880,87 @@
       setGanttSyncStatus('カテゴリ順位を更新しました', 'text-emerald-500/80');
     }
 
-    function addGanttGenreFromInput() {
-      const input = document.getElementById('gantt-new-genre-name');
+    function addGanttGenreFromInput(inputId, errorElId) {
+      const resolvedInputId = inputId || 'gantt-new-genre-name';
+      const resolvedErrorId = errorElId || 'gantt-prio-genre-error';
+      const input = document.getElementById(resolvedInputId);
       const name = normalizeGanttGenreName(input ? input.value : '');
       if (!name) {
-        alert('ジャンル名を入力してください');
-        return;
+        setGanttGenreError('ジャンル名を入力してください（「未分類」は使えません）', resolvedErrorId);
+        return false;
       }
       const genres = getEffectiveGanttGenres();
       if (genres.includes(name)) {
-        alert('同じ名前のジャンルがすでにあります');
-        return;
+        setGanttGenreError('同じ名前のジャンルがすでにあります', resolvedErrorId);
+        return false;
       }
       saveGanttGenresCache(genres.concat([name]));
       if (input) input.value = '';
+      setGanttGenreError('');
       renderGanttAll();
+      if (ganttGenreModalTargetSelectId) {
+        const targetSel = document.getElementById(ganttGenreModalTargetSelectId);
+        if (targetSel) targetSel.value = name;
+      }
       setGanttSyncStatus('ジャンル「' + name + '」を追加しました', 'text-emerald-500/80');
+      return true;
     }
 
-    function deleteGanttGenre(genreName) {
+    function renameGanttGenre(oldName, rawNewName, errorElId) {
+      const resolvedErrorId = errorElId || 'gantt-prio-genre-error';
+      const oldKey = normalizeGanttGenreName(oldName);
+      const nextName = normalizeGanttGenreName(rawNewName);
+      if (!oldKey) return false;
+      if (!nextName) {
+        setGanttGenreError('ジャンル名を入力してください（「未分類」は使えません）', resolvedErrorId);
+        renderGanttAll();
+        return false;
+      }
+      if (nextName === oldKey) {
+        setGanttGenreError('');
+        return true;
+      }
+      const genres = getEffectiveGanttGenres();
+      if (genres.includes(nextName)) {
+        setGanttGenreError('同じ名前のジャンルがすでにあります', resolvedErrorId);
+        renderGanttAll();
+        return false;
+      }
+      const nextGenres = genres.map((g) => (g === oldKey ? nextName : g));
+      if (ganttSelectedCategory === oldKey) {
+        ganttSelectedCategory = nextName;
+        try { localStorage.setItem(GANTT_PRIO_CATEGORY_KEY, nextName); } catch (e) { }
+      }
+      ['gantt-new-genre', 'gantt-prio-new-genre'].forEach((selId) => {
+        const sel = document.getElementById(selId);
+        if (sel && normalizeGanttGenreName(sel.value) === oldKey) {
+          const opt = Array.from(sel.options || []).find((o) => o.value === oldKey);
+          if (opt) opt.value = nextName;
+          sel.value = nextName;
+        }
+      });
+      const hasAffected = ganttTasks.some((t) => normalizeGanttGenreName(t.genre) === oldKey);
+      if (hasAffected) {
+        const nextTasks = ganttTasks.map((t) =>
+          normalizeGanttGenreName(t.genre) === oldKey ? { ...t, genre: nextName } : t
+        );
+        saveGanttCache(nextTasks, { queueCloud: false });
+      }
+      saveGanttGenresCache(nextGenres);
+      setGanttGenreError('');
+      renderGanttAll();
+      setGanttSyncStatus('ジャンル名を「' + nextName + '」に変更しました', 'text-emerald-500/80');
+      return true;
+    }
+
+    function deleteGanttGenre(genreName, errorElId) {
       const name = normalizeGanttGenreName(genreName);
-      if (!name) return;
+      if (!name) return false;
       const usedCount = ganttTasks.filter((t) => normalizeGanttGenreName(t.genre) === name).length;
       const msg = usedCount > 0
         ? '「' + name + '」を削除しますか？（' + usedCount + '件のタスクは「未分類」になります）'
         : '「' + name + '」を削除しますか？';
-      if (!confirm(msg)) return;
+      if (!confirm(msg)) return false;
       const genres = getEffectiveGanttGenres().filter((g) => g !== name);
       if (ganttSelectedCategory === name) {
         ganttSelectedCategory = '__ALL__';
@@ -47897,8 +47973,127 @@
         saveGanttCache(nextTasks, { queueCloud: false });
       }
       saveGanttGenresCache(genres);
+      setGanttGenreError('', errorElId);
       renderGanttAll();
       setGanttSyncStatus('ジャンルを削除しました', 'text-emerald-500/80');
+      return true;
+    }
+
+    function renderGanttGenreEditorList(containerEl, countsMap, errorElId) {
+      if (!containerEl) return;
+      const effectiveGenres = getEffectiveGanttGenres();
+      containerEl.innerHTML = '';
+      if (!effectiveGenres.length) {
+        containerEl.innerHTML = '<div class="text-[11px] font-bold text-cyan-700/80 py-3 text-center">ジャンルがありません。上の入力欄から追加してください。</div>';
+        return;
+      }
+      effectiveGenres.forEach((g, idx) => {
+        const row = document.createElement('div');
+        row.className = 'gantt-prio-rank-row';
+
+        const num = document.createElement('span');
+        num.className = 'gantt-prio-rank-num';
+        num.textContent = String(idx + 1);
+
+        const dot = document.createElement('span');
+        dot.className = 'gantt-prio-cat-dot';
+        dot.style.background = getGanttGenreColor(g);
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.maxLength = 24;
+        nameInput.className = 'gantt-genre-name-input';
+        nameInput.value = g;
+        nameInput.setAttribute('aria-label', g + 'のジャンル名');
+        nameInput.onchange = () => renameGanttGenre(g, nameInput.value, errorElId);
+        nameInput.onkeydown = (ev) => {
+          if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
+            ev.preventDefault();
+            nameInput.blur();
+          } else if (ev.key === 'Escape') {
+            nameInput.value = g;
+            setGanttGenreError('', errorElId);
+            nameInput.blur();
+          }
+        };
+
+        const cntEl = document.createElement('span');
+        cntEl.className = 'text-[10px] font-bold opacity-70 shrink-0';
+        cntEl.textContent = ((countsMap && countsMap[g]) || 0) + '件';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'gantt-genre-edit-btn';
+        editBtn.textContent = '✎';
+        editBtn.title = '名前を編集';
+        editBtn.setAttribute('aria-label', g + 'の名前を編集');
+        editBtn.onclick = () => {
+          try {
+            nameInput.focus();
+            nameInput.select();
+          } catch (_) { }
+        };
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'gantt-prio-move-btn';
+        upBtn.textContent = '↑';
+        upBtn.title = 'カテゴリ順位を上げる';
+        upBtn.disabled = idx === 0;
+        upBtn.onclick = () => moveGanttGenreRank(g, -1);
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'gantt-prio-move-btn';
+        downBtn.textContent = '↓';
+        downBtn.title = 'カテゴリ順位を下げる';
+        downBtn.disabled = idx === effectiveGenres.length - 1;
+        downBtn.onclick = () => moveGanttGenreRank(g, 1);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'gantt-list-action is-danger';
+        delBtn.textContent = '削除';
+        delBtn.onclick = () => deleteGanttGenre(g, errorElId);
+
+        row.appendChild(num);
+        row.appendChild(dot);
+        row.appendChild(nameInput);
+        row.appendChild(cntEl);
+        row.appendChild(editBtn);
+        row.appendChild(upBtn);
+        row.appendChild(downBtn);
+        row.appendChild(delBtn);
+        containerEl.appendChild(row);
+      });
+    }
+
+    function renderGanttGenreModal() {
+      const listEl = document.getElementById('gantt-modal-genre-list');
+      if (!listEl) return;
+      const counts = {};
+      ganttTasks.forEach((t) => {
+        if (!t || t.done) return;
+        const g = normalizeGanttGenreName(t.genre);
+        if (g) counts[g] = (counts[g] || 0) + 1;
+      });
+      renderGanttGenreEditorList(listEl, counts, 'gantt-modal-genre-error');
+    }
+
+    function openGanttGenreModal(targetSelectId) {
+      ganttGenreModalTargetSelectId = targetSelectId ? String(targetSelectId) : '';
+      setGanttGenreError('');
+      const modal = document.getElementById('gantt-genre-modal');
+      if (!modal) return;
+      renderGanttGenreModal();
+      modal.classList.remove('hidden');
+    }
+
+    function closeGanttGenreModal() {
+      const modal = document.getElementById('gantt-genre-modal');
+      if (modal) modal.classList.add('hidden');
+      setGanttGenreError('');
+      ganttGenreModalTargetSelectId = '';
     }
 
     function toggleGanttTaskStar(id) {
@@ -48194,62 +48389,7 @@
         rankPanel.classList.toggle('hidden', !ganttGenrePanelOpen);
       }
       if (rankList) {
-        rankList.innerHTML = '';
-        if (!effectiveGenres.length) {
-          rankList.innerHTML = '<div class="text-[11px] font-bold text-cyan-700/80 py-2 text-center">ジャンルがありません。下の入力欄から追加してください。</div>';
-        } else {
-          effectiveGenres.forEach((g, idx) => {
-            const row = document.createElement('div');
-            row.className = 'gantt-prio-rank-row';
-
-            const num = document.createElement('span');
-            num.className = 'gantt-prio-rank-num';
-            num.textContent = String(idx + 1);
-
-            const dot = document.createElement('span');
-            dot.className = 'gantt-prio-cat-dot';
-            dot.style.background = getGanttGenreColor(g);
-
-            const nameEl = document.createElement('span');
-            nameEl.className = 'flex-1 min-w-0 truncate text-xs font-black';
-            nameEl.textContent = g;
-
-            const cntEl = document.createElement('span');
-            cntEl.className = 'text-[10px] font-bold opacity-70 shrink-0';
-            cntEl.textContent = (data.nonStarredCounts[g] || 0) + '件';
-
-            const upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'gantt-prio-move-btn';
-            upBtn.textContent = '↑';
-            upBtn.title = 'カテゴリ順位を上げる';
-            upBtn.disabled = idx === 0;
-            upBtn.onclick = () => moveGanttGenreRank(g, -1);
-
-            const downBtn = document.createElement('button');
-            downBtn.type = 'button';
-            downBtn.className = 'gantt-prio-move-btn';
-            downBtn.textContent = '↓';
-            downBtn.title = 'カテゴリ順位を下げる';
-            downBtn.disabled = idx === effectiveGenres.length - 1;
-            downBtn.onclick = () => moveGanttGenreRank(g, 1);
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'gantt-list-action is-danger';
-            delBtn.textContent = '削除';
-            delBtn.onclick = () => deleteGanttGenre(g);
-
-            row.appendChild(num);
-            row.appendChild(dot);
-            row.appendChild(nameEl);
-            row.appendChild(cntEl);
-            row.appendChild(upBtn);
-            row.appendChild(downBtn);
-            row.appendChild(delBtn);
-            rankList.appendChild(row);
-          });
-        }
+        renderGanttGenreEditorList(rankList, data.genreTotalCounts, 'gantt-prio-genre-error');
       }
 
       if (focusBanner && focusText) {
@@ -48665,7 +48805,10 @@
     window.toggleGanttGenreRankPanel = toggleGanttGenreRankPanel;
     window.moveGanttGenreRank = moveGanttGenreRank;
     window.addGanttGenreFromInput = addGanttGenreFromInput;
+    window.renameGanttGenre = renameGanttGenre;
     window.deleteGanttGenre = deleteGanttGenre;
+    window.openGanttGenreModal = openGanttGenreModal;
+    window.closeGanttGenreModal = closeGanttGenreModal;
     window.toggleGanttTaskStar = toggleGanttTaskStar;
     window.moveGanttTaskPriority = moveGanttTaskPriority;
     window.toggleGanttNewStarBtn = toggleGanttNewStarBtn;

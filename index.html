@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v556';
+    window.__DUMP_BUILD__ = 'v557';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -17537,7 +17537,7 @@
           </div>
           <div class="min-w-0">
             <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事・飲料の記録</h3>
-            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">食事と飲料を分けて記録（Enterで次枠／空欄Enterで次へ）</p>
+            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">同じ入力枠で記録し、食事／飲料ボタンで振り分け（Enterで次枠）</p>
           </div>
         </div>
         <button type="button" onclick="closeMealModal()"
@@ -17569,31 +17569,17 @@
           <input type="hidden" id="meal-input-type" value="昼食" />
         </div>
 
-        <!-- 3. 食事内容 -->
+        <!-- 3. 項目内容（食事／飲料をボタンで振り分け） -->
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="block text-xs font-bold text-amber-200">🍽️ 食事 <span class="text-[10px] font-medium text-orange-300/80 ml-1">オレンジ点</span></label>
-            <button type="button" id="meal-btn-add-slot" onclick="addMealContentSlot()"
+            <label class="block text-xs font-bold text-amber-200">🍽️🥤 項目 <span class="text-[10px] font-medium text-slate-400 ml-1">食事／飲料ボタンで分類</span></label>
+            <button type="button" id="meal-btn-add-slot" onclick="addMealItemSlot()"
               class="text-[11px] font-extrabold text-amber-100 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/50 hover:bg-amber-900 active:scale-95 transition">＋ 枠を追加</button>
           </div>
-          <div id="meal-content-slots" class="space-y-2"></div>
+          <div id="meal-item-slots" class="space-y-2"></div>
           <div id="meal-recent-wrap" class="hidden mt-2 space-y-1">
-            <span class="text-[10px] font-bold text-slate-400">最近の食事から入力（空いている枠へ）:</span>
+            <span class="text-[10px] font-bold text-slate-400">最近の項目から入力（空いている枠へ）:</span>
             <div id="meal-recent-chips" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-
-        <!-- 3b. 飲料内容 -->
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="block text-xs font-bold text-sky-200">🥤 飲料 <span class="text-[10px] font-medium text-sky-300/70 ml-1">水色点</span></label>
-            <button type="button" id="meal-btn-add-drink-slot" onclick="addMealDrinkSlot()"
-              class="text-[11px] font-extrabold text-sky-100 px-2 py-0.5 rounded-lg bg-sky-950/70 border border-sky-700/50 hover:bg-sky-900 active:scale-95 transition">＋ 枠を追加</button>
-          </div>
-          <div id="meal-drink-slots" class="space-y-2"></div>
-          <div id="meal-recent-drink-wrap" class="hidden mt-2 space-y-1">
-            <span class="text-[10px] font-bold text-slate-400">最近の飲料から入力（空いている枠へ）:</span>
-            <div id="meal-recent-drink-chips" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
 

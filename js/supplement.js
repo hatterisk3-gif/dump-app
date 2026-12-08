@@ -4159,94 +4159,102 @@ function onMealTimeInputChange() {
 }
 
 const MEAL_CONTENT_SLOT_MAX = 20;
-var mealContentActiveSlotIndex = 0;
+var mealItemActiveSlotIndex = 0;
 var mealRecentItemPresets = [];
-var mealContentSlotComposing = false;
-var mealContentSlotCompositionEndedAt = 0;
-var mealDrinkActiveSlotIndex = 0;
-var mealRecentDrinkPresets = [];
-var mealDrinkSlotComposing = false;
-var mealDrinkSlotCompositionEndedAt = 0;
+var mealItemSlotComposing = false;
+var mealItemSlotCompositionEndedAt = 0;
 
-const MEAL_SLOT_CONFIGS = {
-  food: {
-    hostId: 'meal-content-slots',
-    addBtnId: 'meal-btn-add-slot',
-    inputClass: 'meal-content-slot-input',
-    numClass: 'text-amber-400/80',
-    borderClass: 'border-amber-800/60 focus:border-amber-400',
-    placeholder0: '例: 鶏むね肉',
-    placeholderN: '例: 味噌汁',
-    recentWrapId: 'meal-recent-wrap',
-    recentChipsId: 'meal-recent-chips',
-    recentBtnClass: 'bg-amber-950/50 hover:bg-amber-900/60 border-amber-800/50 text-amber-100',
-    applyFnName: 'applyRecentMealItem',
-    removeFnName: 'removeMealContentSlot',
-    focusFnName: 'setMealContentActiveSlot',
-    compStartFnName: 'onMealContentSlotCompositionStart',
-    compEndFnName: 'onMealContentSlotCompositionEnd',
-    keydownFnName: 'onMealContentSlotKeydown'
-  },
-  drink: {
-    hostId: 'meal-drink-slots',
-    addBtnId: 'meal-btn-add-drink-slot',
-    inputClass: 'meal-drink-slot-input',
-    numClass: 'text-sky-400/80',
-    borderClass: 'border-sky-700/60 focus:border-sky-400',
-    placeholder0: '例: 水',
-    placeholderN: '例: ブラックコーヒー',
-    recentWrapId: 'meal-recent-drink-wrap',
-    recentChipsId: 'meal-recent-drink-chips',
-    recentBtnClass: 'bg-sky-950/60 hover:bg-sky-900/70 border-sky-700/50 text-sky-100',
-    applyFnName: 'applyRecentDrinkItem',
-    removeFnName: 'removeMealDrinkSlot',
-    focusFnName: 'setMealDrinkActiveSlot',
-    compStartFnName: 'onMealDrinkSlotCompositionStart',
-    compEndFnName: 'onMealDrinkSlotCompositionEnd',
-    keydownFnName: 'onMealDrinkSlotKeydown'
+function normalizeMealItemKind(kind) {
+  return kind === 'drink' ? 'drink' : 'food';
+}
+
+function normalizeMealItemSlot(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return {
+      text: String(raw.text != null ? raw.text : (raw.value != null ? raw.value : '')),
+      kind: normalizeMealItemKind(raw.kind)
+    };
   }
-};
-
-function readMealSlotGroupValues(kind) {
-  const cfg = MEAL_SLOT_CONFIGS[kind] || MEAL_SLOT_CONFIGS.food;
-  return Array.from(document.querySelectorAll('#' + cfg.hostId + ' .' + cfg.inputClass))
-    .map((el) => el.value);
+  return { text: String(raw == null ? '' : raw), kind: 'food' };
 }
 
-function setMealSlotGroupActive(kind, index) {
+function readMealItemSlots() {
+  const host = document.getElementById('meal-item-slots');
+  if (!host) return [{ text: '', kind: 'food' }];
+  const rows = Array.from(host.querySelectorAll('[data-meal-item-row]'));
+  if (!rows.length) return [{ text: '', kind: 'food' }];
+  return rows.map((row) => {
+    const input = row.querySelector('.meal-item-slot-input');
+    const kind = normalizeMealItemKind(row.getAttribute('data-item-kind'));
+    return {
+      text: input ? input.value : '',
+      kind
+    };
+  });
+}
+
+function setMealItemActiveSlot(index) {
   const n = Number(index);
-  const val = Number.isFinite(n) && n >= 0 ? n : 0;
-  if (kind === 'drink') mealDrinkActiveSlotIndex = val;
-  else mealContentActiveSlotIndex = val;
+  mealItemActiveSlotIndex = Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function renderMealSlotGroup(kind, values, focusIndex = -1) {
-  const cfg = MEAL_SLOT_CONFIGS[kind] || MEAL_SLOT_CONFIGS.food;
-  const host = document.getElementById(cfg.hostId);
-  if (!host) return;
-  const list = (Array.isArray(values) && values.length)
-    ? values.slice(0, MEAL_CONTENT_SLOT_MAX)
-    : [''];
-  const canRemove = list.length > 1;
-  host.innerHTML = list.map((val, i) => (
-    '<div class="flex items-center gap-1.5">'
-    + '<span class="w-5 text-center text-[10px] font-black ' + cfg.numClass + ' shrink-0">' + (i + 1) + '</span>'
-    + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(val) + '"'
-    + ' placeholder="' + (i === 0 ? cfg.placeholder0 : cfg.placeholderN) + '"'
-    + ' enterkeyhint="next" autocomplete="off"'
-    + ' class="' + cfg.inputClass + ' flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-black/40 border ' + cfg.borderClass + ' text-sm text-white placeholder-slate-500 focus:outline-hidden transition-all"'
-    + ' onfocus="' + cfg.focusFnName + '(' + i + ')"'
-    + ' oncompositionstart="' + cfg.compStartFnName + '()"'
-    + ' oncompositionend="' + cfg.compEndFnName + '()"'
-    + ' onkeydown="' + cfg.keydownFnName + '(event, ' + i + ')" />'
-    + '<button type="button" onclick="' + cfg.removeFnName + '(' + i + ')" title="この枠を削除"'
-    + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
+function mealItemKindToggleHtml(index, kind) {
+  const isFood = kind !== 'drink';
+  const foodCls = isFood
+    ? 'bg-amber-600/90 text-white border-amber-400'
+    : 'bg-black/30 text-slate-400 border-amber-900/40 hover:bg-amber-950/40 hover:text-amber-100';
+  const drinkCls = !isFood
+    ? 'bg-sky-600/90 text-white border-sky-400'
+    : 'bg-black/30 text-slate-400 border-sky-900/40 hover:bg-sky-950/40 hover:text-sky-100';
+  return (
+    '<div class="flex items-center shrink-0 rounded-xl overflow-hidden border border-slate-700/60" role="group" aria-label="項目の種類">'
+    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'food\')" title="食事"'
+    + ' aria-pressed="' + (isFood ? 'true' : 'false') + '"'
+    + ' class="px-2 py-1.5 text-[10px] font-extrabold border-r border-slate-700/60 transition ' + foodCls + '">食事</button>'
+    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'drink\')" title="飲料"'
+    + ' aria-pressed="' + (!isFood ? 'true' : 'false') + '"'
+    + ' class="px-2 py-1.5 text-[10px] font-extrabold transition ' + drinkCls + '">飲料</button>'
     + '</div>'
-  )).join('');
-  const addBtn = document.getElementById(cfg.addBtnId);
+  );
+}
+
+function renderMealItemSlots(slots, focusIndex = -1) {
+  const host = document.getElementById('meal-item-slots');
+  if (!host) return;
+  const list = (Array.isArray(slots) && slots.length)
+    ? slots.slice(0, MEAL_CONTENT_SLOT_MAX).map(normalizeMealItemSlot)
+    : [{ text: '', kind: 'food' }];
+  const canRemove = list.length > 1;
+  host.innerHTML = list.map((slot, i) => {
+    const isDrink = slot.kind === 'drink';
+    const borderClass = isDrink
+      ? 'border-sky-700/60 focus:border-sky-400'
+      : 'border-amber-800/60 focus:border-amber-400';
+    const numClass = isDrink ? 'text-sky-400/80' : 'text-amber-400/80';
+    const placeholder = isDrink
+      ? (i === 0 ? '例: 水' : '例: ブラックコーヒー')
+      : (i === 0 ? '例: 鶏むね肉' : '例: 味噌汁');
+    return (
+      '<div class="flex items-center gap-1.5" data-meal-item-row data-item-kind="' + slot.kind + '">'
+      + '<span class="w-5 text-center text-[10px] font-black ' + numClass + ' shrink-0">' + (i + 1) + '</span>'
+      + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(slot.text) + '"'
+      + ' placeholder="' + placeholder + '"'
+      + ' enterkeyhint="next" autocomplete="off"'
+      + ' class="meal-item-slot-input flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-black/40 border ' + borderClass + ' text-sm text-white placeholder-slate-500 focus:outline-hidden transition-all"'
+      + ' onfocus="setMealItemActiveSlot(' + i + ')"'
+      + ' oncompositionstart="onMealItemSlotCompositionStart()"'
+      + ' oncompositionend="onMealItemSlotCompositionEnd()"'
+      + ' onkeydown="onMealItemSlotKeydown(event, ' + i + ')" />'
+      + mealItemKindToggleHtml(i, slot.kind)
+      + '<button type="button" onclick="removeMealItemSlot(' + i + ')" title="この枠を削除"'
+      + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
+      + '</div>'
+    );
+  }).join('');
+  const addBtn = document.getElementById('meal-btn-add-slot');
   if (addBtn) addBtn.classList.toggle('hidden', list.length >= MEAL_CONTENT_SLOT_MAX);
   if (focusIndex >= 0) {
-    setMealSlotGroupActive(kind, focusIndex);
+    setMealItemActiveSlot(focusIndex);
     const input = host.querySelector('[data-slot-index="' + focusIndex + '"]');
     if (input) {
       try { input.focus({ preventScroll: false }); } catch (_) { try { input.focus(); } catch (__) { } }
@@ -4254,105 +4262,115 @@ function renderMealSlotGroup(kind, values, focusIndex = -1) {
   }
 }
 
-function addMealSlotGroup(kind, focusNew = true) {
-  const values = readMealSlotGroupValues(kind);
-  if (values.length >= MEAL_CONTENT_SLOT_MAX) return -1;
-  values.push('');
-  const nextIndex = values.length - 1;
-  renderMealSlotGroup(kind, values, focusNew ? nextIndex : -1);
+function setMealItemSlotKind(index, kind) {
+  const slots = readMealItemSlots();
+  if (!slots[index]) return;
+  slots[index].kind = normalizeMealItemKind(kind);
+  const current = document.querySelector('#meal-item-slots [data-slot-index="' + index + '"]');
+  if (current) slots[index].text = current.value;
+  renderMealItemSlots(slots, index);
+}
+
+function addMealItemSlot(focusNew = true) {
+  const slots = readMealItemSlots();
+  if (slots.length >= MEAL_CONTENT_SLOT_MAX) return -1;
+  const lastKind = slots.length ? slots[slots.length - 1].kind : 'food';
+  slots.push({ text: '', kind: lastKind });
+  const nextIndex = slots.length - 1;
+  renderMealItemSlots(slots, focusNew ? nextIndex : -1);
   return nextIndex;
 }
 
-function removeMealSlotGroup(kind, index) {
-  const values = readMealSlotGroupValues(kind);
-  if (values.length <= 1) {
-    renderMealSlotGroup(kind, [''], 0);
+function removeMealItemSlot(index) {
+  const slots = readMealItemSlots();
+  if (slots.length <= 1) {
+    renderMealItemSlots([{ text: '', kind: slots[0] ? slots[0].kind : 'food' }], 0);
     return;
   }
-  values.splice(index, 1);
-  renderMealSlotGroup(kind, values, Math.min(index, values.length - 1));
+  slots.splice(index, 1);
+  renderMealItemSlots(slots, Math.min(index, slots.length - 1));
 }
 
-function handleMealSlotGroupKeydown(kind, ev, index) {
+function onMealItemSlotCompositionStart() { mealItemSlotComposing = true; }
+function onMealItemSlotCompositionEnd() { mealItemSlotComposing = false; mealItemSlotCompositionEndedAt = Date.now(); }
+
+function onMealItemSlotKeydown(ev, index) {
   if (!ev) return;
-  const isDrink = kind === 'drink';
-  const composing = isDrink ? mealDrinkSlotComposing : mealContentSlotComposing;
-  const endedAt = isDrink ? mealDrinkSlotCompositionEndedAt : mealContentSlotCompositionEndedAt;
   // 変換中の確定Enterは無視。Android日本語IMEは非compositionでも keyCode=229 の Enter が来るため、
   // keyCode=229 だけでは弾かず、composition 状態と compositionend 直後だけを除外する。
-  if (ev.isComposing || composing) return;
+  if (ev.isComposing || mealItemSlotComposing) return;
   const isEnter = ev.key === 'Enter' || ev.keyCode === 13;
   if (!isEnter) return;
-  if (Date.now() - endedAt < 80) return;
+  if (Date.now() - mealItemSlotCompositionEndedAt < 80) return;
   ev.preventDefault();
   ev.stopPropagation();
 
-  const cfg = MEAL_SLOT_CONFIGS[kind] || MEAL_SLOT_CONFIGS.food;
-  const values = readMealSlotGroupValues(kind);
-  const current = document.querySelector('#' + cfg.hostId + ' [data-slot-index="' + index + '"]');
-  if (current) values[index] = current.value;
-  const currentText = String(values[index] || '').trim();
-  const moveAfterSection = () => {
-    if (isDrink) focusMealNoteInput();
-    else focusMealDrinkSlot(0);
-  };
+  const slots = readMealItemSlots();
+  const current = document.querySelector('#meal-item-slots [data-slot-index="' + index + '"]');
+  if (current && slots[index]) slots[index].text = current.value;
+  const currentText = String((slots[index] && slots[index].text) || '').trim();
 
   if (!currentText) {
-    moveAfterSection();
+    focusMealNoteInput();
     return;
   }
-  if (index >= values.length - 1) {
-    if (values.length >= MEAL_CONTENT_SLOT_MAX) {
-      moveAfterSection();
+  if (index >= slots.length - 1) {
+    if (slots.length >= MEAL_CONTENT_SLOT_MAX) {
+      focusMealNoteInput();
       return;
     }
-    values.push('');
-    renderMealSlotGroup(kind, values, index + 1);
+    const inheritKind = slots[index] ? slots[index].kind : 'food';
+    slots.push({ text: '', kind: inheritKind });
+    renderMealItemSlots(slots, index + 1);
     return;
   }
-  setMealSlotGroupActive(kind, index + 1);
-  const next = document.querySelector('#' + cfg.hostId + ' [data-slot-index="' + (index + 1) + '"]');
+  setMealItemActiveSlot(index + 1);
+  const next = document.querySelector('#meal-item-slots [data-slot-index="' + (index + 1) + '"]');
   if (next) {
     try { next.focus(); } catch (_) { }
   } else {
-    moveAfterSection();
-  }
-}
-
-function readMealContentSlotValues() { return readMealSlotGroupValues('food'); }
-function setMealContentActiveSlot(index) { setMealSlotGroupActive('food', index); }
-function onMealContentSlotCompositionStart() { mealContentSlotComposing = true; }
-function onMealContentSlotCompositionEnd() { mealContentSlotComposing = false; mealContentSlotCompositionEndedAt = Date.now(); }
-function renderMealContentSlots(values, focusIndex = -1) { renderMealSlotGroup('food', values, focusIndex); }
-function addMealContentSlot(focusNew = true) { return addMealSlotGroup('food', focusNew); }
-function removeMealContentSlot(index) { removeMealSlotGroup('food', index); }
-function onMealContentSlotKeydown(ev, index) { handleMealSlotGroupKeydown('food', ev, index); }
-function collectMealContentItems() { return readMealContentSlotValues().map((s) => String(s || '').trim()).filter(Boolean); }
-
-function readMealDrinkSlotValues() { return readMealSlotGroupValues('drink'); }
-function setMealDrinkActiveSlot(index) { setMealSlotGroupActive('drink', index); }
-function onMealDrinkSlotCompositionStart() { mealDrinkSlotComposing = true; }
-function onMealDrinkSlotCompositionEnd() { mealDrinkSlotComposing = false; mealDrinkSlotCompositionEndedAt = Date.now(); }
-function renderMealDrinkSlots(values, focusIndex = -1) { renderMealSlotGroup('drink', values, focusIndex); }
-function addMealDrinkSlot(focusNew = true) { return addMealSlotGroup('drink', focusNew); }
-function removeMealDrinkSlot(index) { removeMealSlotGroup('drink', index); }
-function onMealDrinkSlotKeydown(ev, index) { handleMealSlotGroupKeydown('drink', ev, index); }
-function collectMealDrinkItems() { return readMealDrinkSlotValues().map((s) => String(s || '').trim()).filter(Boolean); }
-
-function focusMealDrinkSlot(index = 0) {
-  const host = document.getElementById('meal-drink-slots');
-  if (!host) {
-    focusMealNoteInput();
-    return;
-  }
-  const input = host.querySelector('[data-slot-index="' + index + '"]') || host.querySelector('.meal-drink-slot-input');
-  if (input) {
-    setMealDrinkActiveSlot(index);
-    try { input.focus({ preventScroll: false }); } catch (_) { try { input.focus(); } catch (__) { } }
-  } else {
     focusMealNoteInput();
   }
 }
+
+function collectMealItemsByKind() {
+  const foodItems = [];
+  const drinkItems = [];
+  readMealItemSlots().forEach((slot) => {
+    const text = String(slot.text || '').trim();
+    if (!text) return;
+    if (slot.kind === 'drink') drinkItems.push(text);
+    else foodItems.push(text);
+  });
+  return { foodItems, drinkItems };
+}
+
+function collectMealContentItems() { return collectMealItemsByKind().foodItems; }
+function collectMealDrinkItems() { return collectMealItemsByKind().drinkItems; }
+
+function buildMealItemSlotsFromParts(foodItems, drinkItems) {
+  const slots = [];
+  (Array.isArray(foodItems) ? foodItems : []).forEach((text) => {
+    const t = String(text || '').trim();
+    if (t) slots.push({ text: t, kind: 'food' });
+  });
+  (Array.isArray(drinkItems) ? drinkItems : []).forEach((text) => {
+    const t = String(text || '').trim();
+    if (t) slots.push({ text: t, kind: 'drink' });
+  });
+  return slots.length ? slots : [{ text: '', kind: 'food' }];
+}
+
+// 互換ラッパー（旧呼び出しがあっても統一枠へ）
+function renderMealContentSlots(values, focusIndex = -1) {
+  const slots = (Array.isArray(values) ? values : ['']).map((v) => normalizeMealItemSlot(
+    (v && typeof v === 'object') ? v : { text: v, kind: 'food' }
+  ));
+  renderMealItemSlots(slots, focusIndex);
+}
+function renderMealDrinkSlots() { /* 統一枠へ移行済み */ }
+function addMealContentSlot(focusNew = true) { return addMealItemSlot(focusNew); }
+function addMealDrinkSlot(focusNew = true) { return addMealItemSlot(focusNew); }
 
 function focusMealNoteInput() {
   const note = document.getElementById('meal-input-note');
@@ -4364,24 +4382,23 @@ function focusMealNoteInput() {
   } catch (_) { }
 }
 
-function resolveMealHistoryTargetIndex(values, activeIndex) {
-  const list = Array.isArray(values) ? values : [];
+function resolveMealHistoryTargetIndex(slots, activeIndex) {
+  const list = Array.isArray(slots) ? slots : [];
   let target = activeIndex;
   if (!Number.isFinite(target) || target < 0 || target >= Math.max(list.length, 1)) target = 0;
-  if (list.length && String(list[target] || '').trim()) {
-    const emptyFromActive = list.findIndex((v, i) => i >= target && !String(v || '').trim());
+  if (list.length && String((list[target] && list[target].text) || '').trim()) {
+    const emptyFromActive = list.findIndex((v, i) => i >= target && !String((v && v.text) || '').trim());
     if (emptyFromActive >= 0) return emptyFromActive;
-    const emptyAny = list.findIndex((v) => !String(v || '').trim());
+    const emptyAny = list.findIndex((v) => !String((v && v.text) || '').trim());
     if (emptyAny >= 0) return emptyAny;
     return list.length; // append new slot
   }
   return target;
 }
 
-function renderMealRecentChipGroup(kind) {
-  const cfg = MEAL_SLOT_CONFIGS[kind] || MEAL_SLOT_CONFIGS.food;
-  const wrap = document.getElementById(cfg.recentWrapId);
-  const chips = document.getElementById(cfg.recentChipsId);
+function renderMealRecentChips() {
+  const wrap = document.getElementById('meal-recent-wrap');
+  const chips = document.getElementById('meal-recent-chips');
   if (!wrap || !chips) return;
   const sorted = [...suppleMeals].sort((a, b) => {
     const ka = suppleIntakeSortKey(a);
@@ -4390,20 +4407,22 @@ function renderMealRecentChipGroup(kind) {
   });
   const seen = new Set();
   const presets = [];
-  const itemsGetter = kind === 'drink' ? mealDrinkItemsOf : mealFoodItemsOf;
   for (const m of sorted) {
-    const parts = itemsGetter(m);
-    for (const part of parts) {
-      const text = String(part || '').trim();
-      if (!text || seen.has(text)) continue;
-      seen.add(text);
-      presets.push(text);
-      if (presets.length >= 12) break;
-    }
-    if (presets.length >= 12) break;
+    const pushParts = (parts, kind) => {
+      for (const part of parts) {
+        const text = String(part || '').trim();
+        const key = kind + '|' + text;
+        if (!text || seen.has(key)) continue;
+        seen.add(key);
+        presets.push({ text, kind });
+        if (presets.length >= 12) return true;
+      }
+      return false;
+    };
+    if (pushParts(mealFoodItemsOf(m), 'food')) break;
+    if (pushParts(mealDrinkItemsOf(m), 'drink')) break;
   }
-  if (kind === 'drink') mealRecentDrinkPresets = presets;
-  else mealRecentItemPresets = presets;
+  mealRecentItemPresets = presets;
 
   if (!presets.length) {
     wrap.classList.add('hidden');
@@ -4411,37 +4430,41 @@ function renderMealRecentChipGroup(kind) {
     return;
   }
   wrap.classList.remove('hidden');
-  chips.innerHTML = presets.map((text, idx) => (
-    '<button type="button" onclick="' + cfg.applyFnName + '(' + idx + ')"'
-    + ' class="px-2.5 py-1 rounded-lg border text-[10px] font-bold max-w-[12rem] truncate active:scale-95 transition ' + cfg.recentBtnClass + '">'
-    + escapeHtml(text)
-    + '</button>'
-  )).join('');
+  chips.innerHTML = presets.map((preset, idx) => {
+    const isDrink = preset.kind === 'drink';
+    const cls = isDrink
+      ? 'bg-sky-950/60 hover:bg-sky-900/70 border-sky-700/50 text-sky-100'
+      : 'bg-amber-950/50 hover:bg-amber-900/60 border-amber-800/50 text-amber-100';
+    const mark = isDrink ? '🥤 ' : '🍽️ ';
+    return (
+      '<button type="button" onclick="applyRecentMealItem(' + idx + ')"'
+      + ' class="px-2.5 py-1 rounded-lg border text-[10px] font-bold max-w-[12rem] truncate active:scale-95 transition ' + cls + '">'
+      + mark + escapeHtml(preset.text)
+      + '</button>'
+    );
+  }).join('');
 }
 
-function applyRecentSlotItem(kind, idx) {
-  const presets = kind === 'drink' ? mealRecentDrinkPresets : mealRecentItemPresets;
-  const text = presets[idx];
-  if (!text) return;
-  const values = readMealSlotGroupValues(kind);
-  const activeIdx = kind === 'drink' ? mealDrinkActiveSlotIndex : mealContentActiveSlotIndex;
-  let target = resolveMealHistoryTargetIndex(values, activeIdx);
-  if (target >= values.length) {
-    if (values.length >= MEAL_CONTENT_SLOT_MAX) {
-      target = values.length - 1;
+function renderMealRecentDrinkChips() { renderMealRecentChips(); }
+
+function applyRecentMealItem(idx) {
+  const preset = mealRecentItemPresets[idx];
+  if (!preset || !preset.text) return;
+  const slots = readMealItemSlots();
+  let target = resolveMealHistoryTargetIndex(slots, mealItemActiveSlotIndex);
+  if (target >= slots.length) {
+    if (slots.length >= MEAL_CONTENT_SLOT_MAX) {
+      target = slots.length - 1;
     } else {
-      values.push('');
-      target = values.length - 1;
+      slots.push({ text: '', kind: preset.kind });
+      target = slots.length - 1;
     }
   }
-  values[target] = text;
-  renderMealSlotGroup(kind, values, target);
+  slots[target] = { text: preset.text, kind: normalizeMealItemKind(preset.kind) };
+  renderMealItemSlots(slots, target);
 }
 
-function renderMealRecentChips() { renderMealRecentChipGroup('food'); }
-function renderMealRecentDrinkChips() { renderMealRecentChipGroup('drink'); }
-function applyRecentMealItem(idx) { applyRecentSlotItem('food', idx); }
-function applyRecentDrinkItem(idx) { applyRecentSlotItem('drink', idx); }
+function applyRecentDrinkItem(idx) { applyRecentMealItem(idx); }
 
 function applyRecentMealPreset(idx) {
   // 互換: 旧呼び出しがあっても品目チップとして扱う
@@ -4607,19 +4630,17 @@ function openMealModal() {
 
   if (editEl) editEl.value = '';
   if (titleEl) titleEl.textContent = '食事・飲料の記録';
-  if (subEl) subEl.textContent = '食事と飲料を分けて記録（Enterで次枠／空欄Enterで次へ）';
+  if (subEl) subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（Enterで次枠）';
   if (submitBtn) submitBtn.textContent = '✓ 記録する';
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
-  renderMealContentSlots(['']);
-  renderMealDrinkSlots(['']);
+  renderMealItemSlots([{ text: '', kind: 'food' }]);
   if (noteEl) noteEl.value = '';
 
   selectMealType(guessMealTypeByHour(new Date().getHours()), false);
   clearMealPhoto();
   renderMealRecentChips();
-  renderMealRecentDrinkChips();
   showSuppleSheetModal('modal-supple-meal');
 }
 
@@ -4640,15 +4661,12 @@ function openMealEditModal(mealId, ev) {
 
   if (editEl) editEl.value = meal.id;
   if (titleEl) titleEl.textContent = '食事・飲料の編集';
-  if (subEl) subEl.textContent = '日時・区分・食事・飲料・メモを変更できます';
+  if (subEl) subEl.textContent = '日時・区分・項目・メモを変更できます';
   if (submitBtn) submitBtn.textContent = '✓ 更新する';
   if (delBtn) delBtn.classList.remove('hidden');
   if (dateEl) dateEl.value = meal.date || getSuppleTodayStr(0);
   if (timeEl) timeEl.value = intakeTimeOf(meal) || getSuppleNowTimeStr();
-  const editFoodItems = mealFoodItemsOf(meal);
-  const editDrinkItems = mealDrinkItemsOf(meal);
-  renderMealContentSlots(editFoodItems.length ? editFoodItems : ['']);
-  renderMealDrinkSlots(editDrinkItems.length ? editDrinkItems : ['']);
+  renderMealItemSlots(buildMealItemSlotsFromParts(mealFoodItemsOf(meal), mealDrinkItemsOf(meal)));
   if (noteEl) noteEl.value = meal.note || '';
 
   if (meal.mealType === '飲料') {
@@ -4661,7 +4679,6 @@ function openMealEditModal(mealId, ev) {
   clearMealPhoto();
   if (meal.photo) applyMealPhotoDataUrl(meal.photo, '');
   renderMealRecentChips();
-  renderMealRecentDrinkChips();
   showSuppleSheetModal('modal-supple-meal');
 }
 

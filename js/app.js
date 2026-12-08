@@ -25014,7 +25014,7 @@
         const extra = penalty && penalty.decayPct > 0
           ? `いま表示減衰 −${penalty.decayPct}%（キュー負荷が残っている目安）。${penalty.recoverHint || ''}`
           : '直近の減衰がないときは、睡眠と次のキュー回避が本体です。';
-        slipNow.textContent = `閲覧は射精なしでも期待ドーパミンと条件づけを更新しやすい。${extra} 詳細は下の「科学データ」。`;
+        slipNow.textContent = `閲覧は射精なしでも期待ドーパミンと条件づけを更新しやすい。${extra}`;
       }
 
       const resetNow = document.getElementById('abstinence-reset-science-text');
@@ -25027,7 +25027,7 @@
         } else if (days < 7) {
           leftover = `日数がまだ短いので、リセット後のパラメータ残存は少なめ（相当${preview.carryDays}日）です。`;
         }
-        resetNow.textContent = `いま ${days} 日目。日数カウントと閲覧記録は消えます。「破ったからもういい」と数日追い打ちしやすい（AVE）。ホルモンが長期破壊される証拠は弱く、危ないのは自己否定からの連続行動です。${leftover} 可能なら日数は残し、閲覧スリップだけ記録してください。`;
+        resetNow.textContent = `いま ${days} 日目。日数カウントと閲覧記録は消えます。「破ったからもういい」と数日追い打ちしやすい（AVE）。ホルモンが長期破壊される証拠は弱く、危ないのは自己否定からの連続行動です。${leftover} 可能なら日数は残し、スリップだけ記録してください。`;
       }
 
       const timeline = document.getElementById('abstinence-science-timeline');
@@ -25692,7 +25692,7 @@
       }
 
       if (viewSlipCount >= 2) {
-        body += `\n\n今回の期間ではリセット前に閲覧スリップが ${viewSlipCount}回ありました。閲覧の段階で止められると継続が大きく伸びやすくなります。`;
+        body += `\n\n今回の期間ではリセット前にスリップが ${viewSlipCount}回ありました。閲覧の段階で止められると継続が大きく伸びやすくなります。`;
       }
 
       const carryNote = residualCarryDays > 0.5
@@ -25799,8 +25799,8 @@
       if (daysEl) daysEl.textContent = data.currentLabel;
       if (daysSubEl) {
         daysSubEl.textContent = data.viewSlipCount > 0
-          ? `閲覧スリップ ${data.viewSlipCount}回`
-          : '閲覧スリップ 0回';
+          ? `スリップ ${data.viewSlipCount}回`
+          : 'スリップ 0回';
       }
       if (freqEl) freqEl.textContent = `7日 ${data.resetsLast7d}回 / 30日 ${data.resetsLast30d}回`;
       if (freqSubEl) {
@@ -25966,12 +25966,21 @@
     }
 
     function getAbstinenceDnsSlipPenaltyDays() {
-      const views = typeof getAbstinenceViewSlipsForChart === 'function'
-        ? getAbstinenceViewSlipsForChart().length
-        : 0;
-      const wets = typeof getAbstinenceWetSlipsForChart === 'function'
-        ? getAbstinenceWetSlipsForChart().length
-        : 0;
+      // 最新チャレンジ（現在の開始日時以降）のみを加点。過去履歴の合算はしない
+      const start = typeof getAbstinenceStartDate === 'function' ? getAbstinenceStartDate() : null;
+      const startMs = start && !isNaN(start.getTime()) ? start.getTime() : null;
+      const sinceChallenge = (list) => (list || []).filter((s) => {
+        if (!s || !s.at) return false;
+        if (startMs == null) return true;
+        const t = new Date(s.at).getTime();
+        return Number.isFinite(t) && t >= startMs;
+      });
+      const views = sinceChallenge(
+        typeof getAbstinenceViewSlips === 'function' ? getAbstinenceViewSlips() : []
+      ).length;
+      const wets = sinceChallenge(
+        typeof getAbstinenceWetSlips === 'function' ? getAbstinenceWetSlips() : []
+      ).length;
       return {
         viewCount: Math.max(0, views | 0),
         wetCount: Math.max(0, wets | 0),
@@ -25988,7 +25997,7 @@
       const hasGoal = avgDays != null;
       const baseDays = hasGoal ? avgDays : null;
       const slipPen = getAbstinenceDnsSlipPenaltyDays();
-      // 平均日数＋1日、さらに閲覧スリップ・夢精1回ごとに＋1日
+      // 平均日数＋1日、さらに今回チャレンジのスリップ・無意識イベント1回ごとに＋1日
       const thresholdDays = hasGoal ? (baseDays + 1 + slipPen.total) : null;
       const canUnlock = hasGoal && days > thresholdDays;
       const basis = hasGoal ? '平均' : null;
@@ -26052,10 +26061,10 @@
       }
       if (descEl) {
         descEl.innerHTML = kind === 'windows'
-          ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
+          ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
           : kind === 'ios'
-            ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
-            : '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
+            ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
+            : '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
       }
 
       const unlock = getAbstinenceDnsUnlockInfo(currentDays);
@@ -26093,7 +26102,7 @@
       if (statusEl) {
         const basisLabel = formatAbstinenceDnsBasisLabel(unlock);
         const slipNote = (Number(unlock.slipPenaltyDays) || 0) > 0
-          ? ` · 閲覧${unlock.viewSlipCount}・夢精${unlock.wetSlipCount}`
+          ? ` · スリップ${unlock.viewSlipCount}・無意識${unlock.wetSlipCount}`
           : '';
         if (!unlock.hasGoal) {
           statusEl.textContent = kind === 'windows'
@@ -26629,7 +26638,7 @@
         text += `（カウント ${formatAbstinenceEquivLabel(calT)}）`;
       }
       if (penalty && penalty.decayPct > 0) {
-        text += ` · 閲覧 −${penalty.decayPct}%`;
+        text += ` · スリップ −${penalty.decayPct}%`;
       }
       el.textContent = text;
     }
@@ -26699,51 +26708,46 @@
 
       const dayVals = shown.map((p) => p.days);
       const maxY = Math.max(7, ...dayVals, 1);
-      const minY = 0;
-      const padL = 30;
-      const padR = 14;
-      const padT = 24;
-      const padB = 28;
+      const padL = 34;
+      const padR = 12;
+      const padT = 22;
+      const padB = 30;
       const n = shown.length;
-      const stepX = 56;
-      const plotW = Math.max(stepX, (n > 1 ? (n - 1) * stepX : stepX));
+      const stepX = 48;
+      const plotW = Math.max(stepX * n, stepX);
       const W = Math.max(280, padL + padR + plotW);
-      const H = 140;
+      const H = 150;
       const plotH = H - padT - padB;
-      const yOf = (d) => padT + ((maxY - d) / (maxY - minY)) * plotH;
+      const barW = Math.max(14, Math.min(28, stepX * 0.58));
+      const xOf = (i) => padL + stepX * i + stepX / 2;
+      const yOf = (d) => padT + ((maxY - d) / maxY) * plotH;
 
       const gridMarks = [0, Math.round(maxY / 2), maxY].filter((v, i, arr) => arr.indexOf(v) === i);
       const grid = gridMarks.map((d) => {
         const y = yOf(d);
-        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1"/>
-          <text x="${padL - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="8" font-weight="700">${d}日</text>`;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+          <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="8" font-weight="700">${d}日</text>`;
       }).join('');
 
-      const coords = shown.map((p, i) => {
-        const x = n > 1 ? padL + stepX * i : padL + plotW / 2;
+      const bars = shown.map((p, i) => {
+        const x = xOf(i);
         const y = yOf(p.days);
-        return { ...p, x, y };
-      });
-
-      const line = coords.length >= 2
-        ? `<polyline points="${coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}" fill="none" stroke="rgba(34,211,238,0.65)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
-        : '';
-
-      const dots = coords.map((c) => {
-        const fill = c.isCurrent ? '#fbbf24' : (c.isBest ? '#34d399' : '#22d3ee');
-        const stroke = c.isCurrent ? '#b45309' : (c.isBest ? '#047857' : '#0e7490');
-        const labelY = Math.max(padT + 6, c.y - 8);
+        const h = Math.max(p.days > 0 ? 4 : 1, padT + plotH - y);
+        const fill = p.isCurrent ? 'rgba(251,191,36,0.88)' : (p.isBest ? 'rgba(52,211,153,0.88)' : 'rgba(34,211,238,0.78)');
+        const stroke = p.isCurrent ? '#b45309' : (p.isBest ? '#047857' : '#0e7490');
+        const labelFill = p.isCurrent ? '#fcd34d' : (p.isBest ? '#a7f3d0' : '#a5f3fc');
+        const labelY = Math.max(padT + 9, y - 4);
         return `
-          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
-          <text x="${c.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${c.isCurrent ? '#fcd34d' : '#a5f3fc'}" font-size="9" font-weight="800">${c.days}日</text>
-          <text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="8" font-weight="700">${c.xLabel}回${c.isCurrent ? '·中' : ''}</text>
+          <rect x="${(x - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
+          <text x="${x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${labelFill}" font-size="10" font-weight="800">${p.days}日</text>
+          <text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="8" font-weight="700">${p.xLabel}回目${p.isCurrent ? '·今' : ''}</text>
         `;
       }).join('');
 
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.style.width = W + 'px';
       svg.style.minWidth = Math.min(280, W) + 'px';
-      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${line}${dots}`;
+      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${bars}`;
       if (scrollEl) {
         requestAnimationFrame(() => {
           try { scrollEl.scrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth); } catch (_) { }
@@ -26775,7 +26779,7 @@
           <span class="text-amber-100 font-black">${info.challengeNo}回目 · 進行中</span>
           ${currentIsBest ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border border-emerald-700/50 text-emerald-300 bg-emerald-950/40">最長タイ</span>' : ''}
         </div>
-        <div class="text-slate-300">いま ${Math.max(0, Number(currentDays) || 0)}日 · 閲覧 ${Number(currentSlips) || 0}回</div>
+        <div class="text-slate-300">いま ${Math.max(0, Number(currentDays) || 0)}日 · スリップ ${Number(currentSlips) || 0}回</div>
       </div>`;
       if (!info.history.length) {
         listEl.innerHTML = `${currentRow}<p class="text-slate-500 text-[11px] font-bold px-0.5">まだリセットはありません。カウントリセットすると、何回目・何日続いたかがここに残ります。</p>`;
@@ -26788,7 +26792,7 @@
             <span class="text-cyan-100 font-black">${s.challengeNo}回目</span>
             <span class="text-slate-500">${formatAbstinenceResetWhen(s.resetAt)} リセット</span>
           </div>
-          <div class="text-slate-300">${days}日継続 · 閲覧 ${s.slipCount}回${s.isBest ? ' · 最長' : ''}</div>
+          <div class="text-slate-300">${days}日継続 · スリップ ${s.slipCount}回${s.isBest ? ' · 最長' : ''}</div>
           ${formatTimerResetCommentHtml(s.comment)}
         </div>`;
       }).join('');
@@ -27092,12 +27096,12 @@
       if (el) el.textContent = text || '';
     }
 
-    // 閲覧スリップ減衰: 各件が直後に強く、約 RECOVER_DAYS で指数的に薄れる（総回数ペナルティなし）
+    // スリップ減衰: 各件が直後に強く、約 RECOVER_DAYS で指数的に薄れる（総回数ペナルティなし）
     const ABSTINENCE_SLIP_HIT = 0.18;
     const ABSTINENCE_SLIP_RECOVER_DAYS = 5;
     const ABSTINENCE_SLIP_FLOOR_MULT = 0.35;
     const ABSTINENCE_SLIP_ACTIVE_EPS = 0.02;
-    // 夢精: 射精を伴うが意図的閲覧ではない → 身体側の短め減衰（約2.5日）
+    // 無意識イベント: 射精を伴うが意図的閲覧ではない → 身体側の短め減衰（約2.5日）
     const ABSTINENCE_WET_HIT = 0.11;
     const ABSTINENCE_WET_RECOVER_DAYS = 2.5;
     const ABSTINENCE_WET_FLOOR_MULT = 0.55;
@@ -27198,7 +27202,7 @@
         hit: ABSTINENCE_WET_HIT,
         recoverDays: ABSTINENCE_WET_RECOVER_DAYS,
         floorMult: ABSTINENCE_WET_FLOOR_MULT,
-        recoveredHint: '過去の夢精の身体減衰は回復済み',
+        recoveredHint: '過去の無意識イベントの身体減衰は回復済み',
         now
       });
     }
@@ -27385,7 +27389,7 @@
           label: pen.total > 0 ? '減衰は回復済み' : '減衰なし',
           hint: pen.total > 0
             ? '過去の閲覧のパラメータ減衰は回復済みです。'
-            : '閲覧しても禁欲日数は消えません。パラメータ減衰は約5日で薄れます。'
+            : 'スリップしても禁欲日数は消えません。パラメータ減衰は約5日で薄れます。'
         };
       }
 
@@ -27402,7 +27406,7 @@
         remainHours,
         label: `減衰 −${decay}% · ${remainLabel}`,
         hint: pen.recoverHint
-          ? `${pen.recoverHint}。閲覧しても禁欲日数は消えません。`
+          ? `${pen.recoverHint}。スリップしても禁欲日数は消えません。`
           : `パラメータ減衰は約${recoverDays}日で薄れます。${remainLabel}が目安です。`
       };
     }
@@ -27500,7 +27504,7 @@
       if (event) event.preventDefault();
       const atDate = getAbstinenceSlipAtFromInput();
       if (!atDate) {
-        alert('閲覧日時を正しく入力してください');
+        alert('スリップ日時を正しく入力してください');
         return;
       }
       const now = new Date();
@@ -27530,10 +27534,10 @@
       let slips = getAbstinenceSlips();
       const views = getAbstinenceViewSlips(slips);
       if (views.length === 0) {
-        alert('取り消す閲覧履歴がありません');
+        alert('取り消すスリップ履歴がありません');
         return;
       }
-      if (!confirm('直前の閲覧登録を取り消しますか？')) return;
+      if (!confirm('直前のスリップ登録を取り消しますか？')) return;
       const removed = views[0];
       slips = slips.filter((s) => s.id !== removed.id);
       saveAbstinenceSlips(slips);
@@ -27565,10 +27569,10 @@
       const all = getAbstinenceSlips();
       const views = getAbstinenceViewSlips(all);
       if (views.length === 0) {
-        alert('閲覧履歴は空です');
+        alert('スリップ履歴は空です');
         return;
       }
-      if (!confirm('閲覧スリップ履歴をすべて消しますか？\nパラメータ表示が回復します（日数・夢精履歴はそのまま）。')) return;
+      if (!confirm('スリップ履歴をすべて消しますか？\nパラメータ表示が回復します（日数・無意識イベント履歴はそのまま）。')) return;
       saveAbstinenceSlips(getAbstinenceWetSlips(all));
       renderAbstinenceTimer();
       setAbstinenceSlipSyncHint('同期中…');
@@ -27672,10 +27676,10 @@
       let slips = getAbstinenceSlips();
       const wets = getAbstinenceWetSlips(slips);
       if (wets.length === 0) {
-        alert('取り消す夢精履歴がありません');
+        alert('取り消す無意識イベント履歴がありません');
         return;
       }
-      if (!confirm('直前の夢精登録を取り消しますか？')) return;
+      if (!confirm('直前の無意識イベント登録を取り消しますか？')) return;
       const removed = wets[0];
       slips = slips.filter((s) => s.id !== removed.id);
       saveAbstinenceSlips(slips);
@@ -27707,10 +27711,10 @@
       const all = getAbstinenceSlips();
       const wets = getAbstinenceWetSlips(all);
       if (wets.length === 0) {
-        alert('夢精履歴は空です');
+        alert('無意識イベント履歴は空です');
         return;
       }
-      if (!confirm('夢精履歴をすべて消しますか？\n身体パラメータ表示が回復します（日数・閲覧履歴はそのまま）。')) return;
+      if (!confirm('無意識イベント履歴をすべて消しますか？\n身体パラメータ表示が回復します（日数・スリップ履歴はそのまま）。')) return;
       saveAbstinenceSlips(getAbstinenceViewSlips(all));
       renderAbstinenceTimer();
       setAbstinenceSlipSyncHint('同期中…');
@@ -27786,71 +27790,66 @@
       const scrollEl = opts.scrollId ? document.getElementById(opts.scrollId) : null;
       if (!svg) return;
       const palette = opts.palette || {
-        bar: 'rgba(244,63,94,0.75)',
-        barStroke: 'rgba(251,113,133,0.85)',
-        line: 'rgba(251,191,36,0.85)',
+        bar: 'rgba(244,63,94,0.78)',
+        barStroke: 'rgba(251,113,133,0.9)',
         label: '#fda4af',
-        empty: '#64748b'
+        empty: '#64748b',
+        axis: '#64748b'
       };
       const series = buildAbstinenceDailyEventSeries(opts.events || [], opts.daySpan || 21);
       const days = series.days;
+      const gapVals = (series.gapPoints || []).map((g) => Number(g.gap)).filter((g) => Number.isFinite(g) && g >= 0);
+      const avgGap = gapVals.length
+        ? Math.round((gapVals.reduce((sum, g) => sum + g, 0) / gapVals.length) * 10) / 10
+        : null;
       if (hintEl) {
-        const countLabel = opts.lifetime ? `通算 ${series.total}回` : `計 ${series.total}回`;
-        hintEl.textContent = series.total
-          ? `${countLabel} · ${days.length}日${days.length > 21 ? ' · 横にスライド' : ''}`
-          : 'まだデータなし';
+        if (!series.total) {
+          hintEl.textContent = 'まだデータなし';
+        } else {
+          const countLabel = opts.lifetime ? `通算 ${series.total}回` : `計 ${series.total}回`;
+          const gapLabel = avgGap != null ? ` · 平均間隔 ${avgGap}日` : '';
+          const slide = days.length > 21 ? ' · 横にスライド' : '';
+          hintEl.textContent = `${countLabel}${gapLabel}${slide}`;
+        }
       }
 
       const maxCount = Math.max(1, ...days.map((d) => d.count));
-      const gapVals = series.gapPoints.map((g) => g.gap);
-      const maxGap = Math.max(1, ...(gapVals.length ? gapVals : [1]));
-      const padL = 28;
-      const padR = 28;
-      const padT = 18;
-      const padB = 26;
+      const padL = 30;
+      const padR = 12;
+      const padT = 22;
+      const padB = 28;
       const n = days.length;
-      const stepX = 22;
+      const stepX = 26;
       const plotW = Math.max(stepX * n, 220);
       const W = Math.max(280, padL + padR + plotW);
-      const H = 140;
+      const H = 150;
       const plotH = H - padT - padB;
-      const barW = Math.max(6, Math.min(14, stepX * 0.55));
+      const barW = Math.max(8, Math.min(16, stepX * 0.58));
       const xOf = (i) => padL + stepX * i + stepX / 2;
       const yCount = (c) => padT + ((maxCount - c) / maxCount) * plotH;
-      const yGap = (g) => padT + ((maxGap - g) / maxGap) * plotH;
 
       const grid = [0, Math.ceil(maxCount / 2), maxCount].filter((v, i, arr) => arr.indexOf(v) === i).map((v) => {
         const y = yCount(v);
-        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1"/>
-          <text x="${padL - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="8" font-weight="700">${v}</text>`;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+          <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${palette.axis}" font-size="8" font-weight="700">${v}回</text>`;
       }).join('');
 
       const bars = days.map((d, i) => {
         const x = xOf(i);
         if (!d.count) {
-          return `<line x1="${x.toFixed(1)}" y1="${(padT + plotH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(padT + plotH - 2).toFixed(1)}" stroke="rgba(100,116,139,0.35)" stroke-width="2"/>`;
+          return `<rect x="${(x - 1).toFixed(1)}" y="${(padT + plotH - 2).toFixed(1)}" width="2" height="2" rx="1" fill="rgba(100,116,139,0.35)"/>`;
         }
         const y = yCount(d.count);
-        const h = Math.max(2, padT + plotH - y);
-        return `<rect x="${(x - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${palette.bar}" stroke="${palette.barStroke}" stroke-width="0.8"/>
-          <text x="${x.toFixed(1)}" y="${Math.max(padT + 8, y - 3).toFixed(1)}" text-anchor="middle" fill="${palette.label}" font-size="8" font-weight="800">${d.count}</text>`;
+        const h = Math.max(4, padT + plotH - y);
+        return `<rect x="${(x - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${palette.bar}" stroke="${palette.barStroke}" stroke-width="0.9"/>
+          <text x="${x.toFixed(1)}" y="${Math.max(padT + 10, y - 4).toFixed(1)}" text-anchor="middle" fill="${palette.label}" font-size="9" font-weight="800">${d.count}</text>`;
       }).join('');
-
-      const gapByKey = new Map(series.gapPoints.map((g) => [g.key, g.gap]));
-      const gapCoords = days
-        .map((d, i) => (gapByKey.has(d.key) ? { x: xOf(i), y: yGap(gapByKey.get(d.key)), gap: gapByKey.get(d.key) } : null))
-        .filter(Boolean);
-      const gapLine = gapCoords.length >= 2
-        ? `<polyline points="${gapCoords.map((c) => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')}" fill="none" stroke="${palette.line}" stroke-width="1.6" stroke-dasharray="3 3" stroke-linejoin="round" stroke-linecap="round"/>`
-        : '';
-      const gapDots = gapCoords.map((c) =>
-        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.4" fill="${palette.line}"/>`
-      ).join('');
 
       const xLabels = days.map((d, i) => {
         const labelEvery = n > 40 ? 7 : n > 18 ? 2 : 1;
         if (labelEvery > 1 && i % labelEvery !== 0 && i !== n - 1 && i !== 0) return '';
-        return `<text x="${xOf(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="7" font-weight="700">${d.label}</text>`;
+        const isToday = i === n - 1;
+        return `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isToday ? '#e2e8f0' : '#94a3b8'}" font-size="7" font-weight="700">${isToday ? '今日' : d.label}</text>`;
       }).join('');
 
       const emptyNote = !series.total
@@ -27860,7 +27859,7 @@
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.style.width = W + 'px';
       svg.style.minWidth = Math.min(280, W) + 'px';
-      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${bars}${gapLine}${gapDots}${xLabels}${emptyNote}`;
+      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${bars}${xLabels}${emptyNote}`;
       if (scrollEl) {
         requestAnimationFrame(() => {
           try { scrollEl.scrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth); } catch (_) { }
@@ -27879,7 +27878,7 @@
       let active = false;
       let pct = 100;
       let label = pen && pen.total > 0 ? '身体減衰は回復済み' : '減衰なし';
-      let hint = '夢精しても禁欲日数は消えません。身体の減衰は約2〜3日で薄れます。';
+      let hint = '無意識イベントがあっても禁欲日数は消えません。身体の減衰は約2〜3日で薄れます。';
       if (pen && pen.activeCount && lastAt != null) {
         active = true;
         const elapsed = Math.max(0, now.getTime() - lastAt);
@@ -27891,7 +27890,7 @@
         const decay = Math.max(0, Number(pen.decayPct) || 0);
         label = `身体 −${decay}% · ${remainLabel}`;
         hint = pen.recoverHint
-          ? `${pen.recoverHint}。夢精しても禁欲日数は消えません。`
+          ? `${pen.recoverHint}。無意識イベントがあっても禁欲日数は消えません。`
           : `身体の減衰は約${recoverDays}日で薄れます。${remainLabel}が目安です。`;
       }
       if (labelEl) labelEl.textContent = active ? '身体回復（進行中）' : '身体回復';
@@ -27925,8 +27924,8 @@
       const timerSince = document.getElementById('abstinence-wet-timer-since');
       if (timerSince) {
         timerSince.textContent = clean.fromWet
-          ? `前回の夢精 ${formatAbstinenceSlipTime(new Date(clean.lastAt).toISOString())}`
-          : '前回の夢精なし（禁欲開始から計測）';
+          ? `前回の無意識イベント ${formatAbstinenceSlipTime(new Date(clean.lastAt).toISOString())}`
+          : '前回の無意識イベントなし（禁欲開始から計測）';
       }
       paintAbstinenceWetRecover(pen, clean, now);
       if (totalEl) totalEl.textContent = String(pen.total);
@@ -27936,15 +27935,15 @@
       if (sinceEl) sinceEl.textContent = since == null ? '—' : formatAbstinenceSlipAgeLabel(since);
       if (noteEl) {
         if (pen.total === 0) {
-          noteEl.textContent = '夢精は日数を消しません。射精を伴うため、温存精子と身体エネルギーは短期間下がります。';
+          noteEl.textContent = '無意識イベントは日数を消しません。身体エネルギーは短期間下がります。';
         } else if (pen.decayPct > 0) {
-          noteEl.textContent = `身体側 −${pen.decayPct}%。${pen.recoverHint || ''} 温存精子は約${ABSTINENCE_WET_SPERM_REBUILD_DAYS}日かけて戻る目安です。`;
+          noteEl.textContent = `身体側 −${pen.decayPct}%。${pen.recoverHint || ''} 約${ABSTINENCE_WET_SPERM_REBUILD_DAYS}日かけて戻る目安です。`;
         } else {
-          noteEl.textContent = pen.recoverHint || '夢精の身体減衰は回復済みです。';
+          noteEl.textContent = pen.recoverHint || '無意識イベントの身体減衰は回復済みです。';
         }
       }
       if (scienceEl) {
-        scienceEl.textContent = '意図的な閲覧ではないので継続日数は維持。射精後は精巣の再充満・一時的なだるさが数日かかることがある、という一般的な目安です（個人差大・医学診断ではありません）。';
+        scienceEl.textContent = '意図的な閲覧ではないので継続日数は維持。一時的なだるさが数日かかることがある、という一般的な目安です（個人差大・医学診断ではありません）。';
       }
       rememberAbstinenceWetSlips(wets);
       renderAbstinenceEventDayChart({
@@ -28017,8 +28016,8 @@
       const cleanLine = document.getElementById('abstinence-view-clean-line');
       if (sinceEl) {
         sinceEl.textContent = clean.fromSlip
-          ? `前回閲覧 ${formatAbstinenceSlipTime(new Date(clean.lastAt).toISOString())}`
-          : '前回閲覧なし（禁欲開始から計測）';
+          ? `前回スリップ ${formatAbstinenceSlipTime(new Date(clean.lastAt).toISOString())}`
+          : '前回スリップなし（禁欲開始から計測）';
       }
       const recover = getAbstinenceViewRecoverProgress(penalty, now);
       if (recoverLabel) recoverLabel.textContent = recover.active ? '減衰回復（進行中）' : '減衰回復';
@@ -28041,9 +28040,9 @@
       if (avgEl) avgEl.textContent = resetCount ? formatAbstinenceResetAverage(avg) : '—';
       if (noteEl) {
         if (resetCount === 0) {
-          noteEl.textContent = `今回の継続は閲覧${penalty.total}回。リセット履歴が貯まると、何回の閲覧でタイマーを戻しているかの平均が出ます。`;
+          noteEl.textContent = `今回の継続はスリップ${penalty.total}回。リセット履歴が貯まると、何回のスリップでタイマーを戻しているかの平均が出ます。`;
         } else {
-          noteEl.textContent = `過去${resetCount}回のリセットで、平均${formatAbstinenceResetAverage(avg)}回の閲覧スリップのあとにカウントを戻しています。今回の継続は閲覧${penalty.total}回です。`;
+          noteEl.textContent = `過去${resetCount}回のリセットで、平均${formatAbstinenceResetAverage(avg)}回のスリップのあとにカウントを戻しています。今回の継続はスリップ${penalty.total}回です。`;
         }
       }
 
@@ -28370,7 +28369,7 @@
       hydrateAbstinenceCapacityInputs();
       const cap = getAbstinenceCapacityProfile(days, hours);
       const wm = Number.isFinite(wetMult) ? wetMult : 1;
-      // 夢精は運動・健康にやや強く、思考には弱めに効かせる
+      // 無意識イベントは運動・健康にやや強く、思考には弱めに効かせる
       const axisMult = {
         stage: mult,
         confidence: mult * Math.pow(wm, 0.85),
@@ -28412,7 +28411,7 @@
       const blurbEl = document.getElementById('abstinence-capacity-blurb');
       if (blurbEl) {
         blurbEl.textContent = (mult < 1 && cap.configured)
-          ? `${cap.blurb} 閲覧スリップで表示は減衰中。`
+          ? `${cap.blurb} スリップで表示は減衰中。`
           : cap.blurb;
       }
       const metaEl = document.getElementById('abstinence-capacity-meta');
@@ -29102,7 +29101,7 @@
       const productivityNote = deepWorkH > 0
         ? `深い作業 約${deepWorkH}時間${deepWorkM > 0 ? deepWorkM + '分' : ''}`
         : `深い作業 約${deepWorkM}分`;
-      // 放出回避の精子数 — 夢精後は再充満で戻る目安
+      // 放出回避の精子数 — 無意識イベント後は再充満で戻る目安
       const spermRetained = getAbstinenceSpermRetained(urgesAvoided, slips);
 
       const gainTimeEl = document.getElementById('abstinence-gain-time');
@@ -29139,8 +29138,8 @@
       if (penalty.total > 0 || wetPen.total > 0) {
         charm.rank = charm.score >= 40 ? charmBase.rank : '減衰中';
         const bits = [];
-        if (penalty.decayPct > 0) bits.push(`閲覧 −${penalty.decayPct}%`);
-        if (wetPen.decayPct > 0) bits.push(`夢精 −${wetPen.decayPct}%`);
+        if (penalty.decayPct > 0) bits.push(`スリップ −${penalty.decayPct}%`);
+        if (wetPen.decayPct > 0) bits.push(`無意識 −${wetPen.decayPct}%`);
         charm.blurb = bits.length
           ? `${bits.join('・')}（合成表示）。継続日数は残っている。`
           : charmBase.blurb;
@@ -29306,7 +29305,7 @@
       const whenLabel = resetDate.toLocaleString('ja-JP');
       const comment = commentEl ? sanitizeTimerResetComment(commentEl.value) : '';
       const commentLine = comment ? `\nメモ: ${comment}` : '';
-      if (!confirm(`禁欲タイマーをリセットしますか？\n再スタート: ${whenLabel}${commentLine}\n日数・閲覧スリップ・夢精履歴と、減衰中・回復中の表示は0に戻します。\nパラメータは前回が長いと約半分残し、短いリセットが続くとほぼ初期です。\n基本性能は射精で一時的に下がり、数日で基準100付近へ戻ります。`)) return;
+      if (!confirm(`禁欲タイマーをリセットしますか？\n再スタート: ${whenLabel}${commentLine}\n日数・スリップ・無意識イベント履歴と、減衰中・回復中の表示は0に戻します。\nパラメータは前回が長いと約半分残し、短いリセットが続くとほぼ初期です。\n基本性能は射精で一時的に下がり、数日で基準100付近へ戻ります。`)) return;
       closeAbstinenceResetModal(false);
       resetAbstinenceTimer(resetDate, comment);
     }

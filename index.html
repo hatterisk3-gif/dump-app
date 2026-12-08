@@ -486,7 +486,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v567';
+    window.__DUMP_BUILD__ = 'v571';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -10179,14 +10179,17 @@
       top: calc(6.15rem + env(safe-area-inset-top, 0px));
       z-index: 24;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      align-items: center;
       gap: 0.35rem;
-      overflow-x: auto;
       padding: 0.35rem 0.85rem 0.55rem;
       background: rgba(8, 10, 18, 0.94);
     }
 
     .abstinence-jump button {
       flex: 0 0 auto;
+      margin: 0;
       padding: 0.38rem 0.72rem;
       border-radius: 999px;
       border: 1px solid rgba(34, 211, 238, 0.35);
@@ -10194,6 +10197,8 @@
       color: #a5f3fc;
       font-size: 0.68rem;
       font-weight: 800;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
     .abstinence-jump button:active {
@@ -10203,8 +10208,6 @@
     #abstinence-sec-counter,
     #abstinence-sec-slip,
     #abstinence-sec-wet,
-    #abstinence-sec-gains,
-    #abstinence-body-wrap,
     #abstinence-dns-lock-panel {
       scroll-margin-top: calc(8.6rem + env(safe-area-inset-top, 0px));
     }
@@ -13474,13 +13477,13 @@
                 <button type="button" class="abstinence-hub-btn abstinence-hub-abstinence"
                   data-abstinence-key="abstinence" aria-pressed="false" onclick="openAbstinenceFeature('abstinence')">
                   <span class="abstinence-hub-title">記録と詳細</span>
-                  <span class="abstinence-hub-desc">履歴・効果・身体マップ</span>
+                  <span class="abstinence-hub-desc">履歴・スリップ・DNS</span>
                 </button>
                 <div class="abstinence-home-actions">
                   <button type="button" class="abstinence-home-action abstinence-home-action-slip"
-                    onclick="openAbstinenceSlipModal()">閲覧スリップ</button>
+                    onclick="openAbstinenceSlipModal()">スリップ</button>
                   <button type="button" class="abstinence-home-action abstinence-home-action-wet"
-                    onclick="openAbstinenceWetModal()">夢精を記録</button>
+                    onclick="openAbstinenceWetModal()">無意識イベント</button>
                 </div>
                 <button type="button" class="abstinence-home-dns"
                   onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">
@@ -13496,11 +13499,9 @@
         onclick="closeAbstinenceFeature()">← ホームに戻る</button>
       <nav class="abstinence-jump hidden" aria-label="禁欲タイマーの項目">
         <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-counter')">継続</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-slip')">閲覧</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-wet')">夢精</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-gains')">効果</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-body-wrap')">身体</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">DNSロック</button>
+        <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-slip')">スリップ</button>
+        <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-wet')">無意識</button>
+        <button type="button" onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">DNS</button>
       </nav>
       <div id="abstinence-panel-root" class="abstinence-panel-root settings-acc-list space-y-3 hidden"></div>
     </div>
@@ -14987,13 +14988,20 @@
                 </div>
                 <div class="mt-2 rounded-xl border border-cyan-900/40 bg-black/30 px-2 py-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="text-[10px] font-extrabold text-cyan-300">継続日数の推移（リセット間隔）</span>
+                    <span class="text-[10px] font-extrabold text-cyan-300">チャレンジごとの継続日数</span>
                     <span id="abstinence-streak-chart-hint" class="text-[9px] font-bold text-slate-500"></span>
                   </div>
-                  <div id="abstinence-streak-chart-scroll">
-                    <svg id="abstinence-streak-chart" viewBox="0 0 340 140" class="h-36 block"
-                      style="width:340px;min-width:280px" role="img" aria-label="リセット間隔の折れ線グラフ"></svg>
+                  <div class="flex flex-wrap gap-2 mb-1 text-[9px] font-extrabold text-slate-400">
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-cyan-400"></span>過去</span>
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>最長</span>
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400"></span>今回</span>
                   </div>
+                  <div id="abstinence-streak-chart-scroll" class="overflow-x-auto overflow-y-hidden"
+                    style="-webkit-overflow-scrolling:touch;touch-action:pan-x">
+                    <svg id="abstinence-streak-chart" viewBox="0 0 340 150" class="h-40 block"
+                      style="width:340px;min-width:280px" role="img" aria-label="チャレンジごとの継続日数棒グラフ"></svg>
+                  </div>
+                  <p class="mt-1 text-[10px] text-slate-500 font-bold leading-relaxed">棒の高さ＝その回に続いた日数。左が古い回、右が新しい回です。</p>
                 </div>
                 <div id="abstinence-reset-summary-card"
                   class="hidden rounded-xl border border-cyan-800/40 bg-black/35 px-3 py-2.5 space-y-1.5">
@@ -15023,7 +15031,7 @@
                     class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200">未設定</span>
                 </div>
                 <p id="abstinence-dns-lock-desc" class="text-[11px] font-bold text-slate-400 leading-relaxed">
-                  過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong
+                  過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong
                     class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Cloudflare Family DNS で成人向けサイトを遮断します。</p>
                 <div class="flex flex-wrap gap-2 text-[11px] font-bold">
                   <span class="px-2.5 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50 text-slate-300">最長
@@ -15109,16 +15117,16 @@
                 </div>
               </div>
 
-              <!-- 閲覧スリップ登録（日数は維持、パラメータ減衰） -->
+              <!-- スリップ登録（日数は維持、パラメータ減衰） -->
               <div id="abstinence-sec-slip" class="mt-4 pt-3 border-t border-rose-900/40 space-y-3">
-                <h4 class="text-xs font-extrabold text-rose-300 tracking-wider">閲覧スリップ</h4>
+                <h4 class="text-xs font-extrabold text-rose-300 tracking-wider">スリップ</h4>
 
-                <!-- 閲覧スリップタイマー（最終閲覧からのクリーン継続） -->
+                <!-- スリップタイマー（最終閲覧からのクリーン継続） -->
                 <div
                   class="rounded-xl border border-rose-600/40 bg-gradient-to-br from-rose-950/50 via-black/40 to-slate-950/80 p-4 shadow-[0_0_16px_rgba(244,63,94,0.12)]">
-                  <div class="text-[10px] font-black tracking-wider text-rose-300/90 uppercase mb-1">閲覧スリップタイマー</div>
+                  <div class="text-[10px] font-black tracking-wider text-rose-300/90 uppercase mb-1">スリップタイマー</div>
                   <div class="text-center my-2">
-                    <div class="text-xs text-rose-300 font-bold tracking-widest uppercase mb-1">最終閲覧からのクリーン継続</div>
+                    <div class="text-xs text-rose-300 font-bold tracking-widest uppercase mb-1">最終スリップからのクリーン継続</div>
                     <div class="flex justify-center items-baseline gap-1 font-mono">
                       <span id="abstinence-slip-timer-days"
                         class="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-white to-amber-200 drop-shadow-[0_0_15px_rgba(244,63,94,0.45)]">0</span>
@@ -15129,7 +15137,7 @@
                       <span class="text-xs text-rose-400/80">分</span>
                     </div>
                     <div id="abstinence-slip-timer-since" class="mt-2 text-[11px] font-extrabold text-rose-200/85">
-                      前回閲覧なし（禁欲開始から計測）</div>
+                      前回スリップなし（禁欲開始から計測）</div>
                     <div id="abstinence-slip-timer-best" class="mt-2 text-[11px] font-extrabold text-emerald-300/90">
                       自己ベスト —</div>
                     <div id="abstinence-slip-timer-habit" class="mt-0.5 text-[11px] font-extrabold text-sky-300/90">
@@ -15160,16 +15168,16 @@
                     </div>
                     <p id="abstinence-slip-timer-hint"
                       class="mt-1.5 text-[10px] text-slate-500 font-bold leading-relaxed">
-                      閲覧しても禁欲日数は消えません。パラメータ減衰は約5日で薄れます。</p>
+                      スリップしても禁欲日数は消えません。パラメータ減衰は約5日で薄れます。</p>
                   </div>
                 </div>
 
                 <button type="button" onclick="openAbstinenceSlipModal()"
                   class="w-full bg-rose-900/70 hover:bg-rose-800/90 text-rose-50 font-bold px-3 py-3 rounded-xl border border-rose-600/50 shadow-[0_0_12px_rgba(244,63,94,0.2)] transition active:scale-[0.98] text-xs">
-                  閲覧スリップを日時指定で登録
+                  スリップを日時指定で登録
                 </button>
                 <div class="flex flex-wrap gap-2 text-[11px] font-bold">
-                  <span class="px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-800/50 text-rose-200">総閲覧 <span
+                  <span class="px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-800/50 text-rose-200">総スリップ <span
                       id="abstinence-slip-total" class="font-mono text-rose-100">0</span>回</span>
                   <span class="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-200">減衰中
                     <span id="abstinence-slip-recent" class="font-mono text-amber-100">0</span>件</span>
@@ -15180,17 +15188,21 @@
                 </div>
                 <div class="rounded-xl border border-rose-900/40 bg-black/30 px-2 py-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="text-[10px] font-extrabold text-rose-300">閲覧回数の推移（通算）</span>
+                    <span class="text-[10px] font-extrabold text-rose-300">スリップ回数（日ごと）</span>
                     <span id="abstinence-slip-chart-hint" class="text-[9px] font-bold text-slate-500"></span>
+                  </div>
+                  <div class="flex flex-wrap gap-2 mb-1 text-[9px] font-extrabold text-slate-400">
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-sm bg-rose-400"></span>回数</span>
+                    <span class="inline-flex items-center gap-1"><span class="text-amber-300/90">数字</span>＝その日の回数</span>
                   </div>
                   <div id="abstinence-slip-chart-scroll" class="overflow-x-auto overflow-y-hidden"
                     style="-webkit-overflow-scrolling:touch;touch-action:pan-x">
-                    <svg id="abstinence-slip-chart" viewBox="0 0 340 140" class="h-36 block"
-                      style="width:340px;min-width:280px" role="img" aria-label="閲覧スリップの日別回数グラフ"></svg>
+                    <svg id="abstinence-slip-chart" viewBox="0 0 340 150" class="h-40 block"
+                      style="width:340px;min-width:280px" role="img" aria-label="スリップの日別回数グラフ"></svg>
                   </div>
                   <p id="abstinence-slip-chart-caption"
                     class="mt-1 text-[10px] text-slate-500 font-bold leading-relaxed">
-                    棒＝その日の閲覧回数。点線＝スリップ間隔（日）。禁欲タイマーをリセットしても通算で残ります。</p>
+                    高い棒ほどその日のスリップが多いです。禁欲リセット後も通算で残ります。</p>
                 </div>
                 <p id="abstinence-slip-reset-note" class="text-[10px] text-slate-500 font-bold leading-relaxed"></p>
                 <div id="abstinence-slip-disappoint"
@@ -15200,7 +15212,7 @@
                 </div>
                 <div id="abstinence-slip-science"
                   class="rounded-xl px-3 py-2.5 bg-black/30 border border-rose-900/40 space-y-1">
-                  <div class="text-[10px] font-black tracking-wider text-rose-300">閲覧の悪影響（研究メモ）</div>
+                  <div class="text-[10px] font-black tracking-wider text-rose-300">スリップの悪影響（研究メモ）</div>
                   <p id="abstinence-slip-science-text" class="text-[11px] text-rose-100/85 font-bold leading-relaxed">
                   </p>
                 </div>
@@ -15214,14 +15226,14 @@
                 <p id="abstinence-slip-sync-hint" class="text-[10px] text-cyan-600/80 font-bold leading-relaxed"></p>
               </div>
 
-              <!-- 夢精記録（日数は維持、身体パラメータは短期間減衰） -->
+              <!-- 無意識イベント記録（日数は維持、身体パラメータは短期間減衰） -->
               <div id="abstinence-sec-wet" class="mt-4 pt-3 border-t border-violet-900/40 space-y-3">
-                <h4 class="text-xs font-extrabold text-violet-300 tracking-wider">夢精記録</h4>
+                <h4 class="text-xs font-extrabold text-violet-300 tracking-wider">無意識イベント記録</h4>
                 <div
                   class="rounded-xl border border-violet-600/40 bg-gradient-to-br from-violet-950/50 via-black/40 to-slate-950/80 p-4 shadow-[0_0_16px_rgba(139,92,246,0.12)]">
-                  <div class="text-[10px] font-black tracking-wider text-violet-300/90 uppercase mb-1">夢精タイマー</div>
+                  <div class="text-[10px] font-black tracking-wider text-violet-300/90 uppercase mb-1">無意識イベントタイマー</div>
                   <div class="text-center my-2">
-                    <div class="text-xs text-violet-300 font-bold tracking-widest uppercase mb-1">最終夢精からのクリーン継続</div>
+                    <div class="text-xs text-violet-300 font-bold tracking-widest uppercase mb-1">最終無意識イベントからのクリーン継続</div>
                     <div class="flex justify-center items-baseline gap-1 font-mono">
                       <span id="abstinence-wet-timer-days"
                         class="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-300 via-white to-fuchsia-200 drop-shadow-[0_0_15px_rgba(139,92,246,0.45)]">0</span>
@@ -15232,7 +15244,7 @@
                       <span class="text-xs text-violet-400/80">分</span>
                     </div>
                     <div id="abstinence-wet-timer-since" class="mt-2 text-[11px] font-extrabold text-violet-200/85">
-                      前回の夢精なし（禁欲開始から計測）</div>
+                      前回の無意識イベントなし（禁欲開始から計測）</div>
                     <div id="abstinence-wet-timer-best" class="mt-2 text-[11px] font-extrabold text-emerald-300/90">
                       自己ベスト —</div>
                     <div id="abstinence-wet-timer-habit" class="mt-0.5 text-[11px] font-extrabold text-sky-300/90">
@@ -15263,15 +15275,15 @@
                     </div>
                     <p id="abstinence-wet-timer-hint"
                       class="mt-1.5 text-[10px] text-slate-500 font-bold leading-relaxed">
-                      夢精しても禁欲日数は消えません。身体の減衰は約2〜3日で薄れます。</p>
+                      無意識イベントがあっても禁欲日数は消えません。身体の減衰は約2〜3日で薄れます。</p>
                   </div>
                 </div>
                 <button type="button" onclick="openAbstinenceWetModal()"
                   class="w-full bg-violet-900/70 hover:bg-violet-800/90 text-violet-50 font-bold px-3 py-3 rounded-xl border border-violet-600/50 shadow-[0_0_12px_rgba(139,92,246,0.2)] transition active:scale-[0.98] text-xs">
-                  夢精を日時指定で登録
+                  無意識イベントを日時指定で登録
                 </button>
                 <div class="flex flex-wrap gap-2 text-[11px] font-bold">
-                  <span class="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-800/50 text-violet-200">総夢精
+                  <span class="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-800/50 text-violet-200">合計
                     <span id="abstinence-wet-total" class="font-mono text-violet-100">0</span>回</span>
                   <span class="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-200">回復中
                     <span id="abstinence-wet-recent" class="font-mono text-amber-100">0</span>件</span>
@@ -15282,22 +15294,26 @@
                 </div>
                 <div class="rounded-xl border border-violet-900/40 bg-black/30 px-2 py-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="text-[10px] font-extrabold text-violet-300">夢精回数の推移（通算）</span>
+                    <span class="text-[10px] font-extrabold text-violet-300">無意識イベント回数（日ごと）</span>
                     <span id="abstinence-wet-chart-hint" class="text-[9px] font-bold text-slate-500"></span>
+                  </div>
+                  <div class="flex flex-wrap gap-2 mb-1 text-[9px] font-extrabold text-slate-400">
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-sm bg-violet-400"></span>回数</span>
+                    <span class="inline-flex items-center gap-1"><span class="text-fuchsia-300/90">数字</span>＝その日の回数</span>
                   </div>
                   <div id="abstinence-wet-chart-scroll" class="overflow-x-auto overflow-y-hidden"
                     style="-webkit-overflow-scrolling:touch;touch-action:pan-x">
-                    <svg id="abstinence-wet-chart" viewBox="0 0 340 140" class="h-36 block"
-                      style="width:340px;min-width:280px" role="img" aria-label="夢精の日別回数グラフ"></svg>
+                    <svg id="abstinence-wet-chart" viewBox="0 0 340 150" class="h-40 block"
+                      style="width:340px;min-width:280px" role="img" aria-label="無意識イベントの日別回数グラフ"></svg>
                   </div>
                   <p id="abstinence-wet-chart-caption"
                     class="mt-1 text-[10px] text-slate-500 font-bold leading-relaxed">
-                    棒＝その日の夢精回数。点線＝前回からの間隔（日）。禁欲タイマーをリセットしても通算で残ります。</p>
+                    高い棒ほどその日の無意識イベントが多いです。禁欲リセット後も通算で残ります。</p>
                 </div>
                 <p id="abstinence-wet-note" class="text-[10px] text-slate-500 font-bold leading-relaxed"></p>
                 <div id="abstinence-wet-science"
                   class="rounded-xl px-3 py-2.5 bg-black/30 border border-violet-900/40 space-y-1">
-                  <div class="text-[10px] font-black tracking-wider text-violet-300">夢精の影響（目安）</div>
+                  <div class="text-[10px] font-black tracking-wider text-violet-300">無意識イベントの影響（目安）</div>
                   <p id="abstinence-wet-science-text" class="text-[11px] text-violet-100/85 font-bold leading-relaxed">
                   </p>
                 </div>
@@ -15306,780 +15322,7 @@
                   <button type="button" onclick="undoLastAbstinenceWet()"
                     class="px-2.5 py-1.5 rounded-lg bg-black/40 border border-slate-700/60 text-slate-300 hover:border-slate-500 transition text-[11px] font-bold">直前を取消</button>
                   <button type="button" onclick="clearAbstinenceWets()"
-                    class="px-2.5 py-1.5 rounded-lg bg-black/40 border border-violet-900/50 text-violet-300/90 hover:border-violet-600/60 transition text-[11px] font-bold">夢精履歴をクリア</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 我慢で得ているもの（目安） -->
-            <div id="abstinence-sec-gains" class="space-y-2">
-              <h4 class="text-xs font-extrabold text-cyan-400 tracking-wider">我慢で得ているもの（目安）</h4>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <div class="bg-black/40 border border-emerald-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-emerald-400/80 mb-1">創出自由時間</div>
-                  <div id="abstinence-gain-time" class="text-sm font-black text-emerald-300 font-mono leading-tight">0時間
-                    0分</div>
-                </div>
-                <div class="bg-black/40 border border-sky-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-sky-400/80 mb-1">守った睡眠時間</div>
-                  <div id="abstinence-gain-sleep-time" class="text-sm font-black text-sky-300 font-mono leading-tight">
-                    0時間 0分</div>
-                  <div class="text-[9px] text-sky-500/70 font-bold mt-0.5">夜更かし回避の目安</div>
-                </div>
-                <div class="bg-black/40 border border-fuchsia-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-fuchsia-300/80 mb-1">生産性アップ</div>
-                  <div class="flex items-baseline justify-center gap-0.5">
-                    <span class="text-lg font-black text-fuchsia-200">+</span>
-                    <span id="abstinence-gain-productivity"
-                      class="text-xl font-black text-fuchsia-100 font-mono">0</span>
-                    <span class="text-[10px] font-bold text-fuchsia-400/80">%</span>
-                  </div>
-                  <div id="abstinence-gain-productivity-note" class="text-[9px] text-fuchsia-400/70 font-bold mt-0.5">
-                    集中の底上げ目安</div>
-                </div>
-                <div class="bg-black/40 border border-cyan-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-cyan-400/80 mb-1">回避した衝動</div>
-                  <div class="flex items-baseline justify-center gap-1">
-                    <span id="abstinence-gain-urges" class="text-xl font-black text-cyan-100 font-mono">0</span>
-                    <span class="text-[10px] font-bold text-cyan-500/80">回</span>
-                  </div>
-                </div>
-                <div class="bg-black/40 border border-indigo-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-indigo-300/80 mb-1">集中ブロック</div>
-                  <div class="flex items-baseline justify-center gap-1">
-                    <span id="abstinence-gain-focus" class="text-xl font-black text-indigo-100 font-mono">0</span>
-                    <span class="text-[10px] font-bold text-indigo-400/80">枠</span>
-                  </div>
-                </div>
-                <div class="bg-black/40 border border-amber-800/40 rounded-xl p-3 text-center">
-                  <div class="text-[10px] font-extrabold text-amber-400/80 mb-1">意志力ポイント</div>
-                  <div class="flex items-baseline justify-center gap-1">
-                    <span id="abstinence-gain-willpower" class="text-xl font-black text-amber-100 font-mono">0</span>
-                    <span class="text-[10px] font-bold text-amber-500/80">pt</span>
-                  </div>
-                </div>
-                <div class="bg-black/40 border border-rose-800/40 rounded-xl p-3 text-center col-span-2 sm:col-span-1">
-                  <div class="text-[10px] font-extrabold text-rose-300/80 mb-1">温存した精子</div>
-                  <div class="flex items-baseline justify-center gap-1">
-                    <span id="abstinence-gain-sperm" class="text-xl font-black text-rose-100 font-mono">0</span>
-                    <span class="text-[10px] font-bold text-rose-400/80">個</span>
-                  </div>
-                  <div class="text-[9px] text-rose-400/70 font-bold mt-0.5">放出回避の推定</div>
-                </div>
-                <div class="bg-black/40 border border-sky-800/40 rounded-xl p-3 text-center sm:col-span-2">
-                  <div class="text-[10px] font-extrabold text-sky-400/80 mb-1">睡眠の質スコア</div>
-                  <div class="flex items-center gap-2">
-                    <div class="flex items-baseline gap-1 shrink-0">
-                      <span id="abstinence-gain-sleep" class="text-xl font-black text-sky-100 font-mono">0</span>
-                      <span class="text-[10px] font-bold text-sky-500/80">/100</span>
-                    </div>
-                    <div class="flex-1 bg-slate-900/80 rounded-full h-2 overflow-hidden border border-sky-900/50">
-                      <div id="abstinence-gain-sleep-bar"
-                        class="bg-gradient-to-r from-sky-500 to-cyan-400 h-full rounded-full transition-all duration-500 w-0">
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※ すべてモチベーション用の目安換算です（医学的根拠のある実測ではありません）
-              </p>
-            </div>
-
-            <!-- パラメーター・バフ一覧 -->
-            <details id="abstinence-buff-catalog-wrap"
-              class="group rounded-xl border border-cyan-800/50 bg-black/30 overflow-hidden">
-              <summary
-                class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-cyan-950/20 transition">
-                <div>
-                  <h4 class="text-xs font-extrabold text-cyan-300 tracking-wider">パラメーター・バフ一覧</h4>
-                  <p id="abstinence-buff-catalog-summary" class="text-[10px] text-slate-400 font-bold mt-0.5">
-                    どの数値でどんな効果が付くか</p>
-                </div>
-                <span
-                  class="text-[10px] font-extrabold text-cyan-400/80 group-open:rotate-180 transition-transform">▼</span>
-              </summary>
-              <div class="px-4 pb-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                <p class="text-[10px] text-slate-500 font-bold leading-relaxed">
-                  継続日数・相当日数ごとの目安効果です。閲覧スリップ・夢精で相当日数側は減衰表示になります（医学診断ではありません）。</p>
-                <div id="abstinence-buff-catalog" class="space-y-3"></div>
-              </div>
-            </details>
-
-            <!-- 魅力可視化 -->
-            <div class="space-y-2">
-              <h4 class="text-xs font-extrabold text-cyan-400 tracking-wider">魅力の可視化（目安）</h4>
-              <div
-                class="bg-gradient-to-br from-rose-950/40 via-fuchsia-950/30 to-amber-950/20 border border-rose-500/30 rounded-xl p-4 shadow-[0_0_18px_rgba(244,63,94,0.12)]">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div class="flex items-center gap-3">
-                    <div class="relative w-16 h-16 shrink-0">
-                      <svg viewBox="0 0 36 36" class="w-16 h-16 -rotate-90">
-                        <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(15,23,42,0.9)" stroke-width="3">
-                        </circle>
-                        <circle id="abstinence-charm-ring" cx="18" cy="18" r="15.5" fill="none"
-                          stroke="url(#abstinenceCharmGrad)" stroke-width="3" stroke-linecap="round"
-                          stroke-dasharray="0 100" pathLength="100"></circle>
-                        <defs>
-                          <linearGradient id="abstinenceCharmGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#fb7185" />
-                            <stop offset="50%" stop-color="#e879f9" />
-                            <stop offset="100%" stop-color="#fbbf24" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <span id="abstinence-charm-score"
-                          class="text-lg font-black text-rose-100 font-mono leading-none">0</span>
-                        <span class="text-[8px] font-bold text-rose-300/70">/100</span>
-                      </div>
-                    </div>
-                    <div>
-                      <div id="abstinence-charm-rank" class="text-sm font-extrabold text-rose-100">萌芽</div>
-                      <div id="abstinence-charm-equiv" class="text-[11px] font-extrabold text-amber-200 mt-0.5">相当0日
-                      </div>
-                      <div id="abstinence-charm-delta" class="text-[11px] font-bold text-amber-300/90 mt-0.5">基準比 +0%
-                      </div>
-                      <div id="abstinence-charm-blurb"
-                        class="text-[10px] font-bold text-rose-200/70 mt-1 leading-snug max-w-[14rem]">
-                        継続で目力・自信・存在感が積み上がる目安です</div>
-                    </div>
-                  </div>
-                  <div
-                    class="text-[10px] font-extrabold text-rose-300/80 bg-black/40 border border-rose-800/40 rounded-lg px-2.5 py-1.5">
-                    魅力ゲージ
-                  </div>
-                </div>
-                <div class="space-y-2" id="abstinence-charm-bars">
-                  <div>
-                    <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                      <span class="text-rose-200/90">目力・気</span>
-                      <span id="abstinence-charm-gaze-val" class="text-rose-300 font-mono">0</span>
-                    </div>
-                    <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-rose-900/40">
-                      <div id="abstinence-charm-gaze-bar"
-                        class="h-full rounded-full bg-gradient-to-r from-rose-500 to-pink-400 transition-all duration-500 w-0">
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                      <span class="text-fuchsia-200/90">肌・外見の艶</span>
-                      <span id="abstinence-charm-skin-val" class="text-fuchsia-300 font-mono">0</span>
-                    </div>
-                    <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-fuchsia-900/40">
-                      <div id="abstinence-charm-skin-bar"
-                        class="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-400 transition-all duration-500 w-0">
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                      <span class="text-amber-200/90">自信・オーラ</span>
-                      <span id="abstinence-charm-aura-val" class="text-amber-300 font-mono">0</span>
-                    </div>
-                    <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-amber-900/40">
-                      <div id="abstinence-charm-aura-bar"
-                        class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500 w-0">
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                      <span class="text-cyan-200/90">存在感・磁場</span>
-                      <span id="abstinence-charm-presence-val" class="text-cyan-300 font-mono">0</span>
-                    </div>
-                    <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-cyan-900/40">
-                      <div id="abstinence-charm-presence-bar"
-                        class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-400 transition-all duration-500 w-0">
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 能力の目安（初回射精・頻度） -->
-            <div class="space-y-2">
-              <h4 class="text-xs font-extrabold text-emerald-400 tracking-wider">いまの能力の目安</h4>
-              <div
-                class="bg-gradient-to-br from-emerald-950/40 via-indigo-950/30 to-slate-950/80 border border-emerald-500/30 rounded-xl p-4 shadow-[0_0_18px_rgba(16,185,129,0.12)] space-y-3">
-                <p class="text-[10px] text-slate-400 font-bold leading-relaxed">
-                  最初の射精年齢と禁欲前の頻度を一度入れると、いまの禁欲日数に連動して5軸が自動で上がります。医学・心理の診断ではなく、禁欲タイマー用の目安です。</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label for="abstinence-first-ejac-age"
-                      class="block text-[10px] font-extrabold text-emerald-300 mb-1">最初の射精（年齢）</label>
-                    <input type="number" inputmode="numeric" min="8" max="25" step="1" id="abstinence-first-ejac-age"
-                      placeholder="例: 13（空欄=不明）" onchange="saveAbstinenceCapacitySettings()"
-                      class="w-full bg-black/60 text-emerald-100 border border-emerald-800/50 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-emerald-400 font-mono">
-                  </div>
-                  <div>
-                    <label for="abstinence-ejac-freq"
-                      class="block text-[10px] font-extrabold text-indigo-300 mb-1">禁欲前のいつもの頻度</label>
-                    <select id="abstinence-ejac-freq" onchange="saveAbstinenceCapacitySettings()"
-                      class="w-full bg-black/60 text-indigo-100 border border-indigo-800/50 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-indigo-400 h-9">
-                      <option value="">未設定</option>
-                      <option value="daily">ほぼ毎日</option>
-                      <option value="few_week">週に2〜3回</option>
-                      <option value="weekly">週1回程度</option>
-                      <option value="few_month">月に2〜3回</option>
-                      <option value="monthly">月1回以下</option>
-                      <option value="abstaining">もともと少なめ／禁欲気味</option>
-                    </select>
-                  </div>
-                </div>
-                <div id="abstinence-capacity-meta" class="text-[10px] font-bold text-emerald-200/70 leading-relaxed">
-                  年齢と頻度を一度入れると、日数に連動して推定します。</div>
-                <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,11.5rem)_1fr] gap-3 items-center">
-                  <div class="relative mx-auto w-[11.5rem] h-[11.5rem]">
-                    <svg id="abstinence-capacity-radar" viewBox="0 0 220 220" class="w-full h-full">
-                      <polygon points="110,30 186.1,85.3 157,174.7 63,174.7 33.9,85.3" fill="none"
-                        stroke="rgba(16,185,129,0.22)" stroke-width="1"></polygon>
-                      <polygon points="110,50 167.1,91.5 145.3,158.5 74.7,158.5 52.9,91.5" fill="none"
-                        stroke="rgba(16,185,129,0.18)" stroke-width="1"></polygon>
-                      <polygon points="110,70 148,97.6 133.5,142.4 86.5,142.4 72,97.6" fill="none"
-                        stroke="rgba(16,185,129,0.15)" stroke-width="1"></polygon>
-                      <line x1="110" y1="110" x2="110" y2="30" stroke="rgba(148,163,184,0.25)" stroke-width="1"></line>
-                      <line x1="110" y1="110" x2="186.1" y2="85.3" stroke="rgba(148,163,184,0.25)" stroke-width="1">
-                      </line>
-                      <line x1="110" y1="110" x2="157" y2="174.7" stroke="rgba(148,163,184,0.25)" stroke-width="1">
-                      </line>
-                      <line x1="110" y1="110" x2="63" y2="174.7" stroke="rgba(148,163,184,0.25)" stroke-width="1">
-                      </line>
-                      <line x1="110" y1="110" x2="33.9" y2="85.3" stroke="rgba(148,163,184,0.25)" stroke-width="1">
-                      </line>
-                      <polygon id="abstinence-capacity-shape" points="110,110 110,110 110,110 110,110 110,110"
-                        fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="2" stroke-linejoin="round">
-                      </polygon>
-                      <text x="110" y="18" text-anchor="middle" fill="#6ee7b7" font-size="11"
-                        font-weight="800">人前</text>
-                      <text x="204" y="86" text-anchor="middle" fill="#a5b4fc" font-size="11"
-                        font-weight="800">自信</text>
-                      <text x="168" y="196" text-anchor="middle" fill="#67e8f9" font-size="11"
-                        font-weight="800">健康</text>
-                      <text x="52" y="196" text-anchor="middle" fill="#fcd34d" font-size="11"
-                        font-weight="800">運動</text>
-                      <text x="16" y="86" text-anchor="middle" fill="#f9a8d4" font-size="11" font-weight="800">思考</text>
-                    </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pt-1">
-                      <span id="abstinence-capacity-score"
-                        class="text-lg font-black text-emerald-100 font-mono leading-none">—</span>
-                      <span class="text-[8px] font-bold text-emerald-300/70">総合/100</span>
-                      <span id="abstinence-capacity-equiv"
-                        class="text-[9px] font-extrabold text-amber-200/90 mt-0.5">相当0日</span>
-                      <span id="abstinence-capacity-delta"
-                        class="text-[9px] font-extrabold text-emerald-300/90 mt-0.5">継続 +0</span>
-                    </div>
-                  </div>
-                  <div class="space-y-2" id="abstinence-capacity-bars">
-                    <div>
-                      <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                        <span class="text-emerald-200/90">人前に立つ能力</span>
-                        <span id="abstinence-capacity-stage-val" class="text-emerald-300 font-mono">—</span>
-                      </div>
-                      <div
-                        class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-emerald-900/40">
-                        <div id="abstinence-capacity-stage-bar"
-                          class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500 w-0">
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                        <span class="text-indigo-200/90">自信</span>
-                        <span id="abstinence-capacity-confidence-val" class="text-indigo-300 font-mono">—</span>
-                      </div>
-                      <div
-                        class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-indigo-900/40">
-                        <div id="abstinence-capacity-confidence-bar"
-                          class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-500 w-0">
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                        <span class="text-cyan-200/90">健康</span>
-                        <span id="abstinence-capacity-health-val" class="text-cyan-300 font-mono">—</span>
-                      </div>
-                      <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-cyan-900/40">
-                        <div id="abstinence-capacity-health-bar"
-                          class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-400 transition-all duration-500 w-0">
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                        <span class="text-amber-200/90">運動能力</span>
-                        <span id="abstinence-capacity-athletic-val" class="text-amber-300 font-mono">—</span>
-                      </div>
-                      <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-amber-900/40">
-                        <div id="abstinence-capacity-athletic-bar"
-                          class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500 w-0">
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex justify-between text-[10px] font-extrabold mb-0.5">
-                        <span class="text-pink-200/90">思考能力</span>
-                        <span id="abstinence-capacity-thinking-val" class="text-pink-300 font-mono">—</span>
-                      </div>
-                      <div class="w-full bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-pink-900/40">
-                        <div id="abstinence-capacity-thinking-bar"
-                          class="h-full rounded-full bg-gradient-to-r from-pink-500 to-rose-400 transition-all duration-500 w-0">
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div id="abstinence-capacity-rank" class="text-sm font-extrabold text-emerald-100">未設定</div>
-                  <div
-                    class="text-[10px] font-extrabold text-emerald-300/80 bg-black/40 border border-emerald-800/40 rounded-lg px-2.5 py-1.5">
-                    能力レーダー</div>
-                </div>
-                <p id="abstinence-capacity-blurb" class="text-[10px] font-bold text-emerald-200/75 leading-relaxed">
-                  年齢と頻度を一度入れると、禁欲日数に連動して5軸が上がります。</p>
-              </div>
-            </div>
-
-            <!-- 現在フェーズの効果カード（精神面・肉体面） -->
-            <div class="space-y-3">
-              <h4 class="text-xs font-extrabold text-cyan-400 tracking-wider flex items-center gap-1.5">
-                <span id="abstinence-phase-title">【0〜2日目】序盤・欲望の試練</span>
-              </h4>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <!-- 精神面 -->
-                <div class="bg-indigo-950/30 border border-indigo-500/30 rounded-xl p-3.5 shadow-sm">
-                  <div class="text-xs font-extrabold text-indigo-300 mb-1 flex items-center gap-1.5">
-                    🧠 精神面（メンタル）の変化
-                  </div>
-                  <p id="abstinence-mental-effect" class="text-xs text-indigo-100/90 leading-relaxed font-bold">
-                    イライラや強い欲求・そわそわ感。意志力を試される最初のハードル。
-                  </p>
-                </div>
-                <!-- 肉体面 -->
-                <div class="bg-cyan-950/30 border border-cyan-500/30 rounded-xl p-3.5 shadow-sm">
-                  <div class="text-xs font-extrabold text-cyan-300 mb-1 flex items-center gap-1.5">
-                    ⚡ 肉体面（フィジカル）の変化
-                  </div>
-                  <p id="abstinence-physical-effect" class="text-xs text-cyan-100/90 leading-relaxed font-bold">
-                    テストステロン値が徐々に上昇を開始。体が回復モードへ移行。
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-2" id="abstinence-body-wrap">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-xs font-extrabold text-cyan-400 tracking-wider">身体の変化マップ（目安）</h4>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="abstinence-body-mode-2d" onclick="setAbstinenceBodyMode('2d')"
-                    class="px-2.5 py-1 rounded-lg border border-cyan-800/50 text-[10px] font-extrabold text-cyan-300 bg-black/40">2D</button>
-                  <button type="button" id="abstinence-body-mode-3d" onclick="setAbstinenceBodyMode('3d')"
-                    class="px-2.5 py-1 rounded-lg border border-cyan-800/50 text-[10px] font-extrabold text-cyan-300 bg-black/40">3D</button>
-                  <button type="button" id="abstinence-body-rot-left" onclick="nudgeAbstinenceBody(-22)"
-                    class="hidden px-2 py-1 rounded-lg border border-cyan-800/50 text-[10px] font-extrabold text-cyan-200 bg-black/40">◀</button>
-                  <button type="button" id="abstinence-body-rot-right" onclick="nudgeAbstinenceBody(22)"
-                    class="hidden px-2 py-1 rounded-lg border border-cyan-800/50 text-[10px] font-extrabold text-cyan-200 bg-black/40">▶</button>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 text-[10px] font-bold">
-                <span class="px-2 py-1 rounded-lg bg-cyan-950/40 border border-cyan-800/40 text-cyan-200">継続 <span
-                    id="abstinence-body-days" class="font-mono text-cyan-100">0</span>日</span>
-                <span class="px-2 py-1 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-200">相当 <span
-                    id="abstinence-body-param-days" class="font-mono text-amber-100">0</span>日</span>
-                <span class="px-2 py-1 rounded-lg bg-rose-950/40 border border-rose-800/40 text-rose-200">最終閲覧 <span
-                    id="abstinence-body-slip-age" class="font-mono text-rose-100">なし</span></span>
-                <span class="px-2 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50 text-slate-300">負荷 <span
-                    id="abstinence-body-load" class="font-mono text-rose-300">−0%</span></span>
-              </div>
-              <div
-                class="bg-gradient-to-br from-cyan-950/30 via-black/40 to-rose-950/20 border border-cyan-800/40 rounded-xl p-3 sm:p-4">
-                <div class="grid grid-cols-1 md:grid-cols-[minmax(0,250px)_1fr] gap-3 items-start">
-                  <div id="abstinence-body-scene"
-                    class="abstinence-body-scene relative rounded-xl border border-cyan-900/30 select-none">
-                    <div id="abstinence-body-rig" class="abstinence-body-rig">
-                      <div class="abstinence-body-floor" aria-hidden="true"></div>
-                      <svg class="abstinence-body-back" viewBox="0 0 260 560" aria-hidden="true">
-                        <defs>
-                          <linearGradient id="absHoloFillBack" x1="20%" y1="8%" x2="86%" y2="96%">
-                            <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.38" />
-                            <stop offset="28%" stop-color="#0e7490" stop-opacity="0.5" />
-                            <stop offset="62%" stop-color="#083344" stop-opacity="0.72" />
-                            <stop offset="100%" stop-color="#020617" stop-opacity="0.88" />
-                          </linearGradient>
-                          <filter id="absHoloGlowBack" x="-35%" y="-18%" width="170%" height="136%">
-                            <feGaussianBlur stdDeviation="2.4" result="b" />
-                            <feMerge>
-                              <feMergeNode in="b" />
-                              <feMergeNode in="SourceGraphic" />
-                            </feMerge>
-                          </filter>
-                          <clipPath id="absBodyClipBack">
-                            <path
-                              d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                            <path
-                              d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                          </clipPath>
-                        </defs>
-                        <g opacity="0.5" transform="translate(6 8)">
-                          <path fill="#020617"
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path fill="#020617"
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g fill="url(#absHoloFillBack)" stroke="#67e8f9" stroke-opacity="0.35" stroke-width="1.4"
-                          stroke-linejoin="round">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g clip-path="url(#absBodyClipBack)" fill="none" stroke="#7dd3fc" stroke-linecap="round">
-                          <path d="M130 86 C128 150 132 210 130 268 C128 330 132 400 130 470" stroke-width="3.2"
-                            stroke-opacity="0.42" />
-                          <circle cx="130" cy="118" r="3.2" fill="#e0f2fe" stroke="none" opacity="0.55" />
-                          <circle cx="130" cy="168" r="3.6" fill="#e0f2fe" stroke="none" opacity="0.5" />
-                          <circle cx="130" cy="218" r="3.2" fill="#e0f2fe" stroke="none" opacity="0.45" />
-                          <circle cx="130" cy="268" r="3.8" fill="#67e8f9" stroke="none" opacity="0.5" />
-                          <path d="M104 128 C96 150 94 176 100 198" stroke-width="2" stroke-opacity="0.28" />
-                          <path d="M156 128 C164 150 166 176 160 198" stroke-width="2" stroke-opacity="0.28" />
-                          <ellipse cx="108" cy="318" rx="18" ry="22" stroke-width="1.6" stroke-opacity="0.22"
-                            fill="#022c4a" fill-opacity="0.28" />
-                          <ellipse cx="152" cy="318" rx="18" ry="22" stroke-width="1.6" stroke-opacity="0.22"
-                            fill="#022c4a" fill-opacity="0.28" />
-                        </g>
-                        <g class="abs-holo-rim" fill="none" stroke="#7dd3fc" stroke-width="4.2" stroke-linejoin="round"
-                          opacity="0.42" filter="url(#absHoloGlowBack)">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                      </svg>
-                      <svg class="abstinence-body-mid" viewBox="0 0 260 560" aria-hidden="true">
-                        <g fill="#083344" stroke="#22d3ee" stroke-opacity="0.25" stroke-width="2.4"
-                          stroke-linejoin="round">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                      </svg>
-                      <svg id="abstinence-body-svg" class="abstinence-body-front" viewBox="0 0 260 560" role="img"
-                        aria-label="身体の変化マップ">
-                        <defs>
-                          <linearGradient id="absBodyCore" x1="32%" y1="0%" x2="78%" y2="100%">
-                            <stop offset="0%" stop-color="#164e63" stop-opacity="0.95" />
-                            <stop offset="38%" stop-color="#0e3a4d" stop-opacity="0.92" />
-                            <stop offset="72%" stop-color="#082f3d" stop-opacity="0.94" />
-                            <stop offset="100%" stop-color="#020617" stop-opacity="0.96" />
-                          </linearGradient>
-                          <linearGradient id="absHoloFill" x1="16%" y1="4%" x2="92%" y2="96%">
-                            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.42" />
-                            <stop offset="18%" stop-color="#67e8f9" stop-opacity="0.38" />
-                            <stop offset="46%" stop-color="#0891b2" stop-opacity="0.28" />
-                            <stop offset="78%" stop-color="#155e75" stop-opacity="0.2" />
-                            <stop offset="100%" stop-color="#082f49" stop-opacity="0.12" />
-                          </linearGradient>
-                          <linearGradient id="absHoloEdge" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#f0f9ff" />
-                            <stop offset="45%" stop-color="#38bdf8" />
-                            <stop offset="100%" stop-color="#0369a1" />
-                          </linearGradient>
-                          <radialGradient id="absCoreGlow" cx="50%" cy="50%" r="50%">
-                            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.85" />
-                            <stop offset="42%" stop-color="#22d3ee" stop-opacity="0.45" />
-                            <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
-                          </radialGradient>
-                          <linearGradient id="absScanGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0" />
-                            <stop offset="46%" stop-color="#7dd3fc" stop-opacity="0" />
-                            <stop offset="50%" stop-color="#f0f9ff" stop-opacity="0.7" />
-                            <stop offset="56%" stop-color="#22d3ee" stop-opacity="0.18" />
-                            <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0" />
-                          </linearGradient>
-                          <filter id="absHoloGlow" x="-40%" y="-20%" width="180%" height="140%">
-                            <feGaussianBlur stdDeviation="2.8" result="b" />
-                            <feMerge>
-                              <feMergeNode in="b" />
-                              <feMergeNode in="SourceGraphic" />
-                            </feMerge>
-                          </filter>
-                          <filter id="absInnerShade" x="-8%" y="-6%" width="120%" height="116%">
-                            <feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="blur" />
-                            <feOffset dx="3" dy="5" result="off" />
-                            <feFlood flood-color="#020617" flood-opacity="0.55" />
-                            <feComposite in2="off" operator="in" result="shadow" />
-                            <feMerge>
-                              <feMergeNode in="shadow" />
-                              <feMergeNode in="SourceGraphic" />
-                            </feMerge>
-                          </filter>
-                          <clipPath id="absBodyClip">
-                            <path
-                              d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                            <path
-                              d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                          </clipPath>
-                        </defs>
-                        <g opacity="0.55" transform="translate(5 7)">
-                          <path fill="#010409"
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path fill="#010409"
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g fill="url(#absBodyCore)" filter="url(#absInnerShade)" stroke="none">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g fill="url(#absHoloFill)" stroke="url(#absHoloEdge)" stroke-opacity="0.42" stroke-width="1.15"
-                          stroke-linejoin="round">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g clip-path="url(#absBodyClip)" fill="none" stroke="#a5f3fc" stroke-linecap="round"
-                          stroke-linejoin="round">
-                          <path d="M112 128 C102 146 104 168 116 180" stroke-width="2.1" stroke-opacity="0.38" />
-                          <path d="M148 128 C158 146 156 168 144 180" stroke-width="2.1" stroke-opacity="0.38" />
-                          <path d="M118 184 C122 214 126 232 130 240 C134 232 138 214 142 184" stroke-width="1.7"
-                            stroke-opacity="0.32" />
-                          <path d="M122 196 H138 M123 208 H137 M124 220 H136" stroke-width="1.35"
-                            stroke-opacity="0.28" />
-                          <path d="M96 118 C84 132 70 158 62 188" stroke-width="1.8" stroke-opacity="0.3" />
-                          <path d="M164 118 C176 132 190 158 198 188" stroke-width="1.8" stroke-opacity="0.3" />
-                          <ellipse cx="108" cy="348" rx="16" ry="40" stroke-width="1.8" stroke-opacity="0.26"
-                            fill="#164e63" fill-opacity="0.22" />
-                          <ellipse cx="152" cy="348" rx="16" ry="40" stroke-width="1.8" stroke-opacity="0.26"
-                            fill="#164e63" fill-opacity="0.22" />
-                          <ellipse cx="108" cy="470" rx="12" ry="26" stroke-width="1.5" stroke-opacity="0.24"
-                            fill="#0e3a4d" fill-opacity="0.2" />
-                          <ellipse cx="152" cy="470" rx="12" ry="26" stroke-width="1.5" stroke-opacity="0.24"
-                            fill="#0e3a4d" fill-opacity="0.2" />
-                          <ellipse cx="64" cy="208" rx="10" ry="32" stroke-width="1.4" stroke-opacity="0.22"
-                            fill="#155e75" fill-opacity="0.18" />
-                          <ellipse cx="196" cy="208" rx="10" ry="32" stroke-width="1.4" stroke-opacity="0.22"
-                            fill="#155e75" fill-opacity="0.18" />
-                          <ellipse cx="120" cy="44" rx="10" ry="12" fill="#e0f2fe" fill-opacity="0.12" stroke="none" />
-                          <path d="M130 88 L130 262" stroke-width="1.6" stroke-opacity="0.34" />
-                          <path d="M130 128 L72 198" stroke-width="1.15" stroke-opacity="0.22" />
-                          <path d="M130 128 L188 198" stroke-width="1.15" stroke-opacity="0.22" />
-                          <path d="M130 262 L110 500" stroke-width="1.15" stroke-opacity="0.2" />
-                          <path d="M130 262 L150 500" stroke-width="1.15" stroke-opacity="0.2" />
-                          <rect class="abs-holo-scan" x="40" y="-70" width="180" height="110" fill="url(#absScanGrad)"
-                            stroke="none" />
-                        </g>
-                        <g class="abs-body-anatomy" clip-path="url(#absBodyClip)">
-                          <!-- facial planes, chest, abdomen, pelvis, and limbs -->
-                          <path class="abs-body-shadow"
-                            d="M130 22 C146 22 152 35 150 48 C148 65 140 77 130 79 C140 67 141 42 130 22Z" />
-                          <ellipse class="abs-body-highlight" cx="116" cy="40" rx="6" ry="13" />
-                          <path class="abs-body-face"
-                            d="M116 44 Q120 42 124 44 M136 44 Q140 42 144 44 M126 59 Q130 62 134 59 M121 67 Q130 72 139 67" />
-                          <path class="abs-body-muscle" d="M119 80 L115 104 M141 80 L145 104 M119 93 Q130 101 141 93" />
-                          <path class="abs-body-highlight" d="M99 114 Q113 102 128 113 L128 151 Q110 155 99 139Z" />
-                          <path class="abs-body-shadow" d="M132 113 Q149 102 162 114 L160 140 Q149 155 132 151Z" />
-                          <path class="abs-body-muscle"
-                            d="M95 116 Q109 103 129 113 Q151 103 165 116 M100 126 Q112 139 128 136 M160 126 Q148 139 132 136 M102 145 Q114 158 128 151 M158 145 Q146 158 132 151" />
-                          <path class="abs-body-muscle"
-                            d="M84 136 Q70 162 66 192 Q65 222 57 252 M176 136 Q190 162 194 192 Q195 222 203 252" />
-                          <path class="abs-body-highlight" d="M74 160 Q68 184 70 206 Q74 190 82 175Z" />
-                          <path class="abs-body-shadow" d="M186 160 Q192 184 190 206 Q186 190 178 175Z" />
-                          <path class="abs-body-shadow" d="M130 154 Q145 171 147 214 Q142 247 130 258Z" />
-                          <path class="abs-body-muscle"
-                            d="M130 151 L130 254 M112 160 Q119 174 126 177 M148 160 Q141 174 134 177 M114 181 Q121 190 126 191 M146 181 Q139 190 134 191 M115 202 Q121 211 126 212 M145 202 Q139 211 134 212 M117 223 Q122 231 126 232 M143 223 Q138 231 134 232" />
-                          <path class="abs-body-muscle"
-                            d="M108 158 Q101 190 107 224 Q112 244 122 253 M152 158 Q159 190 153 224 Q148 244 138 253" />
-                          <path class="abs-body-highlight" d="M104 255 Q116 247 129 258 L123 288 Q107 289 96 274Z" />
-                          <path class="abs-body-shadow" d="M131 258 Q145 247 156 255 L164 274 Q153 289 137 288Z" />
-                          <path class="abs-body-muscle"
-                            d="M98 269 Q113 281 130 278 Q147 281 162 269 M104 289 Q112 323 108 360 Q105 391 111 418 M156 289 Q148 323 152 360 Q155 391 149 418" />
-                          <path class="abs-body-highlight" d="M94 305 Q104 326 102 357 Q96 343 94 321Z" />
-                          <path class="abs-body-shadow" d="M166 305 Q156 326 158 357 Q164 343 166 321Z" />
-                          <path class="abs-body-muscle"
-                            d="M106 374 Q115 385 122 384 M154 374 Q145 385 138 384 M106 420 Q112 449 108 478 M154 420 Q148 449 152 478 M96 510 Q105 518 118 516 M164 510 Q155 518 142 516" />
-                          <text class="abs-body-label" x="130" y="105">NEURAL</text>
-                          <text class="abs-body-label" x="130" y="174">VITAL</text>
-                          <text class="abs-body-label" x="130" y="246">CORE</text>
-                        </g>
-                        <g class="abs-energy-core">
-                          <ellipse cx="130" cy="198" rx="22" ry="28" fill="url(#absCoreGlow)" />
-                          <ellipse cx="130" cy="198" rx="7" ry="9" fill="#f0f9ff" fill-opacity="0.55" />
-                        </g>
-                        <g class="abs-holo-rim" fill="none" stroke="#7dd3fc" stroke-width="3.4" stroke-linejoin="round"
-                          filter="url(#absHoloGlow)">
-                          <path
-                            d="M130 16 C146 16 156 28 157 44 C158 54 155 64 149 72 C154 68 164 60 166 50 C167 42 162 40 158 44 C156 58 150 70 142 78 C138 82 134 84 130 84 C126 84 122 82 118 78 C110 70 104 58 102 44 C98 40 93 42 94 50 C96 60 106 68 111 72 C105 64 102 54 103 44 C104 28 114 16 130 16Z" />
-                          <path
-                            d="M120 80 C122 94 114 104 92 112 C74 120 60 134 54 154 C48 176 46 202 48 226 C50 248 48 268 52 284 C44 288 38 298 40 310 C43 324 54 332 66 326 C74 322 78 312 76 302 C80 284 82 264 84 244 C86 222 92 202 102 188 C98 206 96 226 98 244 C100 262 98 276 104 288 C94 298 88 314 86 336 C82 368 80 404 84 438 C86 464 84 490 82 512 C80 526 74 538 68 544 C64 548 70 554 86 554 C104 554 116 548 118 536 C120 518 118 498 116 476 C114 444 116 412 120 384 C124 348 128 318 130 298 C131 286 129 286 130 298 C132 318 136 348 140 384 C144 412 146 444 144 476 C142 498 140 518 142 536 C144 548 156 554 174 554 C190 554 196 548 192 544 C186 538 180 526 178 512 C176 490 174 464 176 438 C180 404 178 368 174 336 C172 314 166 298 156 288 C162 276 160 262 162 244 C164 226 162 206 158 188 C168 202 174 222 176 244 C178 264 180 284 184 302 C182 312 186 322 194 326 C206 332 217 324 220 310 C222 298 216 288 208 284 C212 268 210 248 212 226 C214 202 212 176 206 154 C200 134 186 120 168 112 C146 104 138 94 140 80 C136 86 124 86 120 80Z" />
-                        </g>
-                        <g class="abs-holo-stars" fill="#f0f9ff">
-                          <circle cx="118" cy="146" r="1.5" />
-                          <circle cx="148" cy="168" r="1.1" />
-                          <circle cx="130" cy="228" r="1.4" />
-                          <circle cx="72" cy="188" r="1.0" />
-                          <circle cx="190" cy="196" r="1.1" />
-                          <circle cx="114" cy="348" r="1.3" />
-                          <circle cx="148" cy="402" r="1.0" />
-                          <circle cx="108" cy="488" r="0.9" />
-                          <circle cx="154" cy="512" r="0.8" />
-                          <circle cx="130" cy="64" r="1.0" />
-                        </g>
-                        <g fill="#e0f2fe">
-                          <ellipse cx="119" cy="53" rx="2.6" ry="1.7" opacity="0.92" />
-                          <ellipse cx="141" cy="53" rx="2.6" ry="1.7" opacity="0.92" />
-                        </g>
-                        <g id="abstinence-body-hotspots">
-                          <g class="abstinence-body-hotspot" data-abs-region="brain" transform="translate(130 26)">
-                            <circle class="abs-hot-recover" r="17" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="17" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="17" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="eyes" transform="translate(130 52)">
-                            <circle class="abs-hot-recover" r="12" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="12" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="12" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="skin" transform="translate(130 80)">
-                            <circle class="abs-hot-recover" r="14" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="14" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="14" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="heart" transform="translate(118 150)">
-                            <circle class="abs-hot-recover" r="16" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="16" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="16" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="core" transform="translate(130 208)">
-                            <circle class="abs-hot-recover" r="18" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="18" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="18" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="pelvis" transform="translate(130 262)">
-                            <circle class="abs-hot-recover" r="18" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="18" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="18" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                          <g class="abstinence-body-hotspot" data-abs-region="legs" transform="translate(130 385)">
-                            <circle class="abs-hot-recover" r="22" fill="#22d3ee" fill-opacity="0.16"></circle>
-                            <circle class="abs-hot-load" r="22" fill="#fb7185" fill-opacity="0"></circle>
-                            <circle class="abs-hot-ring" r="22" fill="none" stroke="#67e8f9" stroke-opacity="0.55"
-                              stroke-width="1.6"></circle>
-                          </g>
-                        </g>
-                      </svg>
-                    </div>
-                    <p id="abstinence-body-orbit-hint"
-                      class="absolute bottom-2 left-0 right-0 text-center text-[9px] text-cyan-500/80 font-bold pointer-events-none hidden">
-                      3D: 自動回転 / ドラッグまたは ◀ ▶</p>
-                  </div>
-                  <div class="space-y-2 min-w-0">
-                    <div class="flex flex-wrap gap-2 text-[10px] font-bold">
-                      <span class="inline-flex items-center gap-1.5"><span
-                          class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>回復（継続）</span>
-                      <span class="inline-flex items-center gap-1.5"><span
-                          class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>負荷（閲覧）</span>
-                    </div>
-                    <div id="abstinence-body-region-chips" class="flex flex-wrap gap-1.5"></div>
-                    <div id="abstinence-body-detail"
-                      class="rounded-xl border border-cyan-800/40 bg-black/35 p-3 space-y-1.5">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div id="abstinence-body-detail-title" class="text-sm font-black text-cyan-100">部位をタップ</div>
-                        <span id="abstinence-body-detail-level"
-                          class="text-[10px] font-extrabold px-2 py-0.5 rounded border border-sky-800/50 text-sky-300">根拠
-                          —</span>
-                      </div>
-                      <p id="abstinence-body-detail-note" class="text-[11px] text-slate-100 font-bold leading-relaxed">
-                        継続日数と閲覧スリップで、部位の色が変わります。</p>
-                      <div>
-                        <div class="flex justify-between text-[10px] font-extrabold text-cyan-300 mb-0.5">
-                          <span>回復</span><span id="abstinence-body-detail-recover-val" class="font-mono">0</span>
-                        </div>
-                        <div class="h-1.5 rounded-full bg-slate-950 border border-cyan-900/40 overflow-hidden">
-                          <div id="abstinence-body-detail-recover-bar"
-                            class="h-full bg-cyan-400 rounded-full w-0 transition-all duration-500"></div>
-                        </div>
-                      </div>
-                      <div>
-                        <div class="flex justify-between text-[10px] font-extrabold text-rose-300 mb-0.5">
-                          <span>閲覧負荷</span><span id="abstinence-body-detail-load-val" class="font-mono">0</span>
-                        </div>
-                        <div class="h-1.5 rounded-full bg-slate-950 border border-rose-900/40 overflow-hidden">
-                          <div id="abstinence-body-detail-load-bar"
-                            class="h-full bg-rose-400 rounded-full w-0 transition-all duration-500"></div>
-                        </div>
-                      </div>
-                      <p id="abstinence-body-detail-source"
-                        class="text-[10px] text-sky-400/80 font-bold leading-relaxed"></p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※
-                色と数値はモチベーション用の目安です。医学的な体内変化の実測ではありません。睡眠・運動・ストレスの影響の方が大きいことが多いです。</p>
-            </div>
-
-            <div class="rounded-xl border border-sky-800/40 bg-sky-950/20 p-3.5 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-xs font-extrabold text-sky-300">🔬 いまの日数の研究メモ</div>
-                <span id="abstinence-science-level"
-                  class="text-[10px] font-extrabold px-2 py-0.5 rounded border border-sky-800/50 text-sky-300 bg-black/30">根拠
-                  —</span>
-              </div>
-              <p id="abstinence-science-data" class="text-xs text-sky-50/90 font-bold leading-relaxed">
-                継続日数に応じた研究メモがここに出ます。</p>
-              <p id="abstinence-science-caveat" class="text-[11px] text-slate-400 font-bold leading-relaxed"></p>
-              <p id="abstinence-science-source" class="text-[10px] text-sky-400/80 font-bold leading-relaxed"></p>
-            </div>
-
-            <div class="bg-black/40 border border-sky-800/50 rounded-xl overflow-hidden transition-all duration-200"
-              id="abstinence-science-acc">
-              <button type="button" onclick="toggleAbstinenceSciencePanel()"
-                class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-sky-950/30 transition active:bg-sky-950/40">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="text-base">📊</span>
-                  <div class="min-w-0">
-                    <span class="text-xs font-black text-sky-300 block">科学データ（スリップ・リセット・日数別）</span>
-                    <span class="text-[10px] text-slate-500 font-bold">根拠の強さつき・俗説との切り分け</span>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 flex-shrink-0">
-                  <span
-                    class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-sky-950/80 border border-sky-800/50 text-sky-300">研究メモ</span>
-                  <svg id="abstinence-science-acc-icon"
-                    class="w-4 h-4 text-sky-400 transform transition-transform duration-200" fill="none"
-                    viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </button>
-              <div id="abstinence-science-panel" class="hidden p-4 pt-1 border-t border-sky-900/40 space-y-3">
-                <p class="text-[10px] text-slate-500 font-bold leading-relaxed">
-                  医学的診断ではありません。個人差が大きく、睡眠・運動・ストレスの影響の方がホルモンには大きいことが多いです。</p>
-                <div class="rounded-xl border border-rose-800/40 bg-rose-950/20 p-3.5 space-y-2">
-                  <div class="text-[11px] font-black tracking-wider text-rose-300">閲覧スリップの悪影響</div>
-                  <div id="abstinence-science-slip-body"
-                    class="space-y-2 text-[11px] text-slate-100 font-bold leading-relaxed"></div>
-                </div>
-                <div class="rounded-xl border border-amber-800/40 bg-amber-950/20 p-3.5 space-y-2">
-                  <div class="text-[11px] font-black tracking-wider text-amber-300">リセットの悪影響</div>
-                  <div id="abstinence-science-reset-body"
-                    class="space-y-2 text-[11px] text-slate-100 font-bold leading-relaxed"></div>
-                </div>
-                <div>
-                  <div class="text-[11px] font-extrabold text-sky-300 mb-1.5">日数別の研究メモ</div>
-                  <div id="abstinence-science-timeline" class="space-y-2"></div>
+                    class="px-2.5 py-1.5 rounded-lg bg-black/40 border border-violet-900/50 text-violet-300/90 hover:border-violet-600/60 transition text-[11px] font-bold">無意識イベント履歴をクリア</button>
                 </div>
               </div>
             </div>
@@ -19858,7 +19101,7 @@
       class="bg-[#0b1021] border border-rose-700/40 w-11/12 max-w-sm rounded-3xl p-6 shadow-[0_0_40px_rgba(244,63,94,0.15)]">
       <h3 id="abstinence-reset-title" class="text-rose-100 font-black text-lg mb-2">カウントリセット</h3>
       <p class="text-xs text-slate-400 font-bold leading-relaxed mb-3">
-        再スタートする日時を指定してください。日数・閲覧スリップ・夢精履歴と、減衰中・回復中の表示は0に戻ります。パラメータ（魅力・能力・体マップ）は、前回が長ければ約半分残り、短いリセットが続くとほぼ初期まで落ちます。</p>
+        再スタートする日時を指定してください。日数・スリップ・無意識イベント履歴と、減衰中・回復中の表示は0に戻ります。パラメータ（魅力・能力・体マップ）は、前回が長ければ約半分残り、短いリセットが続くとほぼ初期まで落ちます。</p>
       <div id="abstinence-reset-science"
         class="mb-4 rounded-xl border border-amber-800/40 bg-amber-950/25 px-3 py-2.5 space-y-1">
         <div class="text-[10px] font-black tracking-wider text-amber-300">リセットの悪影響（研究メモ）</div>
@@ -19959,17 +19202,17 @@
     <form onsubmit="recordAbstinenceSlip(event)"
       class="bg-[#0b1021] border border-rose-700/40 w-11/12 max-w-sm rounded-3xl p-6 shadow-[0_0_40px_rgba(244,63,94,0.15)]">
       <div class="flex items-start justify-between gap-3 mb-2">
-        <h3 id="abstinence-slip-title" class="text-rose-100 font-black text-lg">閲覧スリップを登録</h3>
-        <button type="button" onclick="closeAbstinenceSlipModal()" aria-label="閲覧スリップ登録を閉じる"
+        <h3 id="abstinence-slip-title" class="text-rose-100 font-black text-lg">スリップを登録</h3>
+        <button type="button" onclick="closeAbstinenceSlipModal()" aria-label="スリップ登録を閉じる"
           class="w-9 h-9 shrink-0 rounded-full border border-rose-800/60 bg-black/30 text-rose-300 hover:text-white hover:border-rose-500 transition text-lg font-black">×</button>
       </div>
       <p class="text-xs text-slate-400 font-bold leading-relaxed mb-3">閲覧してしまった日時を指定してください。禁欲の継続日数は維持されます。</p>
       <div class="mb-4 rounded-xl border border-rose-900/40 bg-rose-950/25 px-3 py-2.5 space-y-1">
-        <div class="text-[10px] font-black tracking-wider text-rose-300">閲覧でも起きうること</div>
+        <div class="text-[10px] font-black tracking-wider text-rose-300">スリップでも起きうること</div>
         <p class="text-[11px] text-rose-50/90 font-bold leading-relaxed">
           射精がなくても、映像の新奇さで報酬系の「期待」が発火しやすい（キュー反応）。その後数時間〜数日、欲求が追いかけて来ることがあります。日数は残るので、ここで止める方がリセットより負担は小さい、という見方です。</p>
       </div>
-      <label for="abstinence-slip-at-input" class="block text-xs font-extrabold text-rose-300 mb-1.5">閲覧した日時</label>
+      <label for="abstinence-slip-at-input" class="block text-xs font-extrabold text-rose-300 mb-1.5">スリップした日時</label>
       <input type="datetime-local" id="abstinence-slip-at-input" required
         class="w-full bg-black/60 text-rose-100 border-2 border-rose-900/60 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-rose-400 font-mono h-12">
       <div class="grid grid-cols-2 gap-3 mt-5">
@@ -19986,17 +19229,17 @@
     <form onsubmit="recordAbstinenceWet(event)"
       class="bg-[#0b1021] border border-violet-700/40 w-11/12 max-w-sm rounded-3xl p-6 shadow-[0_0_40px_rgba(139,92,246,0.15)]">
       <div class="flex items-start justify-between gap-3 mb-2">
-        <h3 id="abstinence-wet-title" class="text-violet-100 font-black text-lg">夢精を登録</h3>
-        <button type="button" onclick="closeAbstinenceWetModal()" aria-label="夢精登録を閉じる"
+        <h3 id="abstinence-wet-title" class="text-violet-100 font-black text-lg">無意識イベントを登録</h3>
+        <button type="button" onclick="closeAbstinenceWetModal()" aria-label="無意識イベント登録を閉じる"
           class="w-9 h-9 shrink-0 rounded-full border border-violet-800/60 bg-black/30 text-violet-300 hover:text-white hover:border-violet-500 transition text-lg font-black">×</button>
       </div>
-      <p class="text-xs text-slate-400 font-bold leading-relaxed mb-3">夢精した日時を指定してください。禁欲の継続日数は維持されます。</p>
+      <p class="text-xs text-slate-400 font-bold leading-relaxed mb-3">起きた日時を指定してください。禁欲の継続日数は維持されます。</p>
       <div class="mb-4 rounded-xl border border-violet-900/40 bg-violet-950/25 px-3 py-2.5 space-y-1">
-        <div class="text-[10px] font-black tracking-wider text-violet-300">閲覧スリップとのちがい</div>
+        <div class="text-[10px] font-black tracking-wider text-violet-300">スリップとのちがい</div>
         <p class="text-[11px] text-violet-50/90 font-bold leading-relaxed">
-          意図的な閲覧ではないので日数は残します。一方で射精を伴うため、温存精子・下半身の回復・一時的な身体エネルギーは短期間下がります（数日で戻りやすい目安）。</p>
+          意図的な閲覧ではないので日数は残します。一方で身体側の回復・一時的なエネルギーは短期間下がります（数日で戻りやすい目安）。</p>
       </div>
-      <label for="abstinence-wet-at-input" class="block text-xs font-extrabold text-violet-300 mb-1.5">夢精した日時</label>
+      <label for="abstinence-wet-at-input" class="block text-xs font-extrabold text-violet-300 mb-1.5">起きた日時</label>
       <input type="datetime-local" id="abstinence-wet-at-input" required
         class="w-full bg-black/60 text-violet-100 border-2 border-violet-900/60 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-violet-400 font-mono h-12">
       <div class="grid grid-cols-2 gap-3 mt-5">

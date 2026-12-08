@@ -389,12 +389,135 @@ function normalizeSuppleMeal(raw) {
   };
 }
 
+// 同一名称の食事/飲料マスタキー（空白差は同一扱い: 「コーヒー ミルク」=「コーヒーミルク」）
+function mealItemNameKey(name) {
+  return String(name || '').trim().replace(/\s+/g, '');
+}
+
+function mealItemsArraysEqual(a, b) {
+  const left = Array.isArray(a) ? a : [];
+  const right = Array.isArray(b) ? b : [];
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    if (String(left[i] || '') !== String(right[i] || '')) return false;
+  }
+  return true;
+}
+
+// 最新記録を優先して名称→食事/飲料のマスタを構築
+function buildMealItemKindMasterFromMeals(meals) {
+  const map = new Map();
+  const list = Array.isArray(meals) ? meals.slice() : [];
+  list.sort((a, b) => {
+    const ka = suppleIntakeSortKey(a);
+    const kb = suppleIntakeSortKey(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  list.forEach((meal) => {
+    mealFoodItemsOf(meal).forEach((text) => {
+      const key = mealItemNameKey(text);
+      if (key) map.set(key, 'food');
+    });
+    mealDrinkItemsOf(meal).forEach((text) => {
+      const key = mealItemNameKey(text);
+      if (key) map.set(key, 'drink');
+    });
+  });
+  return map;
+}
+
+function resolveMealTypeAfterItemSync(meal, foodItems, drinkItems) {
+  if (!foodItems.length && drinkItems.length) return '飲料';
+  const raw = String((meal && meal.mealType) || '').trim();
+  if (raw && raw !== '飲料' && MEAL_TYPES.some((t) => t.name === raw)) return raw;
+  const time = normalizeSuppleTime(meal && meal.time) || intakeTimeOf(meal) || '';
+  const hh = time ? parseInt(time.slice(0, 2), 10) : NaN;
+  return Number.isFinite(hh) ? guessMealTypeByHour(hh) : '昼食';
+}
+
+function applyMealItemKindMasterToMeal(meal, kindByKey) {
+  if (!meal || !kindByKey || !kindByKey.size) return meal;
+  const foods = mealFoodItemsOf(meal);
+  const drinks = mealDrinkItemsOf(meal);
+  const nextFood = [];
+  const nextDrink = [];
+  const seen = new Set();
+  const place = (text, fallbackKind) => {
+    const trimmed = String(text || '').trim();
+    const key = mealItemNameKey(trimmed);
+    if (!trimmed || !key || seen.has(key)) return;
+    seen.add(key);
+    const kind = kindByKey.has(key) ? kindByKey.get(key) : fallbackKind;
+    if (kind === 'drink') nextDrink.push(trimmed);
+    else nextFood.push(trimmed);
+  };
+  foods.forEach((text) => place(text, 'food'));
+  drinks.forEach((text) => place(text, 'drink'));
+
+  if (mealItemsArraysEqual(foods, nextFood) && mealItemsArraysEqual(drinks, nextDrink)) {
+    return meal;
+  }
+
+  const nextType = resolveMealTypeAfterItemSync(meal, nextFood, nextDrink);
+  const next = normalizeSuppleMeal({
+    ...meal,
+    mealType: nextType,
+    content: nextFood.join('\n'),
+    items: nextFood,
+    foodItems: nextFood,
+    drinkContent: nextDrink.join('\n'),
+    drinkItems: nextDrink,
+    updatedAt: new Date().toISOString()
+  });
+  return next || meal;
+}
+
+function applyMealItemKindOverridesToMeals(meals, kindByKey) {
+  if (!Array.isArray(meals) || !meals.length || !kindByKey || !kindByKey.size) return false;
+  let changed = false;
+  for (let i = 0; i < meals.length; i++) {
+    const before = meals[i];
+    const after = applyMealItemKindMasterToMeal(before, kindByKey);
+    if (after !== before) {
+      meals[i] = after;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// 最新記録を優先して全記録の食事/飲料区分を揃える（起動時・クラウド取込時の整合用）
+function syncAllMealItemKindsFromLatest(meals) {
+  return applyMealItemKindOverridesToMeals(meals, buildMealItemKindMasterFromMeals(meals));
+}
+
+// 今回保存した記録の分類をマスタとして全記録へ反映（日時が古くても今回の指定を優先）
+function syncMealItemKindsFromMeal(meals, sourceMeal) {
+  if (!sourceMeal) return false;
+  const overrides = new Map();
+  mealFoodItemsOf(sourceMeal).forEach((text) => {
+    const key = mealItemNameKey(text);
+    if (key) overrides.set(key, 'food');
+  });
+  mealDrinkItemsOf(sourceMeal).forEach((text) => {
+    const key = mealItemNameKey(text);
+    if (key) overrides.set(key, 'drink');
+  });
+  return applyMealItemKindOverridesToMeals(meals, overrides);
+}
+
 function loadSuppleMeals() {
   try {
     const d = localStorage.getItem(SUPPLE_MEALS_KEY);
     if (d) {
       const list = JSON.parse(d);
-      if (Array.isArray(list)) return list.map(normalizeSuppleMeal).filter(Boolean);
+      if (Array.isArray(list)) {
+        const meals = list.map(normalizeSuppleMeal).filter(Boolean);
+        if (syncAllMealItemKindsFromLatest(meals)) {
+          try { localStorage.setItem(SUPPLE_MEALS_KEY, JSON.stringify(meals)); } catch (_) { }
+        }
+        return meals;
+      }
     }
   } catch (e) { }
   return [];
@@ -481,6 +604,7 @@ function applySuppleDataFromCloud(snap) {
   suppleMasters = snap.masters;
   suppleIntakes = snap.intakes;
   suppleMeals = Array.isArray(snap.meals) ? snap.meals : [];
+  syncAllMealItemKindsFromLatest(suppleMeals);
   suppleRoutines = snap.routines || [];
   suppleDismissedAutoRoutines = Array.isArray(snap.dismissedAutoRoutines) ? snap.dismissedAutoRoutines : [];
   saveSuppleMasters(suppleMasters, { touch: false, queueCloud: false });
@@ -4428,6 +4552,7 @@ function renderMealRecentChips() {
   const wrap = document.getElementById('meal-recent-wrap');
   const chips = document.getElementById('meal-recent-chips');
   if (!wrap || !chips) return;
+  const kindMaster = buildMealItemKindMasterFromMeals(suppleMeals);
   const sorted = [...suppleMeals].sort((a, b) => {
     const ka = suppleIntakeSortKey(a);
     const kb = suppleIntakeSortKey(b);
@@ -4436,17 +4561,19 @@ function renderMealRecentChips() {
   const seen = new Set();
   const presets = [];
   for (const m of sorted) {
-    const pushParts = (parts, kind) => {
+    const pushParts = (parts, fallbackKind) => {
       for (const part of parts) {
         const text = String(part || '').trim();
-        const key = kind + '|' + text;
-        if (!text || seen.has(key)) continue;
+        const key = mealItemNameKey(text);
+        if (!text || !key || seen.has(key)) continue;
         seen.add(key);
-        presets.push({ text, kind });
+        const kind = kindMaster.has(key) ? kindMaster.get(key) : fallbackKind;
+        presets.push({ text, kind: normalizeMealItemKind(kind) });
         if (presets.length >= 12) return true;
       }
       return false;
     };
+    // マスタ化後は food/drink どちらから拾っても同一名称は1回だけ
     if (pushParts(mealFoodItemsOf(m), 'food')) break;
     if (pushParts(mealDrinkItemsOf(m), 'drink')) break;
   }
@@ -4658,7 +4785,7 @@ function openMealModal() {
 
   if (editEl) editEl.value = '';
   if (titleEl) titleEl.textContent = '食事・飲料の記録';
-  if (subEl) subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（Enterで次枠）';
+  if (subEl) subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（同一名称は全記録で同期・Enterで次枠）';
   if (submitBtn) submitBtn.textContent = '✓ 記録する';
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
@@ -4689,7 +4816,7 @@ function openMealEditModal(mealId, ev) {
 
   if (editEl) editEl.value = meal.id;
   if (titleEl) titleEl.textContent = '食事・飲料の編集';
-  if (subEl) subEl.textContent = '日時・区分・項目・メモを変更できます';
+  if (subEl) subEl.textContent = '日時・区分・項目・メモを変更できます（同一名称の食事／飲料は全記録へ同期）';
   if (submitBtn) submitBtn.textContent = '✓ 更新する';
   if (delBtn) delBtn.classList.remove('hidden');
   if (dateEl) dateEl.value = meal.date || getSuppleTodayStr(0);
@@ -4779,6 +4906,13 @@ function submitMealRecord() {
     suppleMeals.push(saved);
   }
 
+  // 今回の分類をマスタとして、同一名称の過去記録も食事/飲料を同期
+  const kindSynced = syncMealItemKindsFromMeal(suppleMeals, saved);
+  if (kindSynced && saved && saved.id) {
+    const refreshed = suppleMeals.find((m) => String(m.id) === String(saved.id));
+    if (refreshed) saved = refreshed;
+  }
+
   saveSuppleMeals(suppleMeals);
   if (photo && photo.startsWith('data:image/')) {
     uploadMealPhotoToDrive(saved.id, photo);
@@ -4791,7 +4925,8 @@ function submitMealRecord() {
   const statusKind = savedFood.length && savedDrink.length
     ? (saved.mealType + '・飲料')
     : (savedFood.length ? saved.mealType : (saved.mealType === '飲料' ? '飲料' : (saved.mealType + '・飲料')));
-  setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + time + '）を記録しました', 'ok');
+  const syncNote = kindSynced ? '・同一名称の区分を同期' : '';
+  setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + time + '）を記録しました' + syncNote, 'ok');
 }
 
 function deleteMealRecord(id, ev) {

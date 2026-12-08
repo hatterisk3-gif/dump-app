@@ -22209,6 +22209,7 @@
       const rankEl = document.getElementById('abstinence-home-rank');
       const habitEl = document.getElementById('abstinence-home-habit');
       const bestEl = document.getElementById('abstinence-home-best');
+      const avgEl = document.getElementById('abstinence-home-avg');
       const cleanDaysEl = document.getElementById('abstinence-home-clean-days');
       const viewCleanEl = document.getElementById('abstinence-home-view-clean');
       if (!daysEl || !clockEl || !rankEl) return;
@@ -22233,10 +22234,17 @@
         const left = Math.max(0, ABSTINENCE_HABIT_DAYS - abstSnap.days);
         habitEl.textContent = left > 0 ? `あと${left}日` : '到達';
       }
-      if (bestEl && typeof getAbstinenceChallengeInfo === 'function') {
+      if (typeof getAbstinenceChallengeInfo === 'function') {
         const info = getAbstinenceChallengeInfo(abstSnap.days);
-        const best = Math.max(Number(info.bestDays) || 0, Number(info.pastBestDays) || 0);
-        bestEl.textContent = best > 0 ? `${best}日` : '—';
+        if (bestEl) {
+          const best = Math.max(Number(info.bestDays) || 0, Number(info.pastBestDays) || 0);
+          bestEl.textContent = best > 0 ? `${best}日` : '—';
+        }
+        if (avgEl) {
+          avgEl.textContent = info.resetCount
+            ? `${formatAbstinenceResetAverage(info.avgDays)}日`
+            : '—';
+        }
       }
       if (typeof paintAbstinenceMilestone === 'function') {
         paintAbstinenceMilestone(abstSnap.days, 'abstinence-home-mile-text', 'abstinence-home-mile-pct', 'abstinence-home-mile-bar');
@@ -25945,18 +25953,16 @@
     function getAbstinenceDnsUnlockInfo(currentDays) {
       const days = Math.max(0, Number(currentDays) || 0);
       const info = getAbstinenceChallengeInfo(days);
-      // 過去の完了チャレンジの最長（現在進行中は含めない＝目標が追いかけて動かない）
+      // 過去の完了チャレンジの最長（表示用。現在進行中は含めない）
       const bestDays = info.resetCount ? Math.max(0, Number(info.pastBestDays) || 0) : null;
       const avgDays = info.resetCount ? Number(info.avgDays) || 0 : null;
-      const hasGoal = bestDays != null && avgDays != null;
-      const baseDays = hasGoal ? Math.max(bestDays, avgDays) : null;
+      const hasGoal = avgDays != null;
+      const baseDays = hasGoal ? avgDays : null;
       const slipPen = getAbstinenceDnsSlipPenaltyDays();
-      // 最長と平均の大きい方＋1日、さらに閲覧スリップ・夢精1回ごとに＋1日
+      // 平均日数＋1日、さらに閲覧スリップ・夢精1回ごとに＋1日
       const thresholdDays = hasGoal ? (baseDays + 1 + slipPen.total) : null;
       const canUnlock = hasGoal && days > thresholdDays;
-      const basis = hasGoal
-        ? (bestDays >= avgDays ? '最長' : '平均')
-        : null;
+      const basis = hasGoal ? '平均' : null;
       return {
         currentDays: days,
         bestDays,
@@ -26017,10 +26023,10 @@
       }
       if (descEl) {
         descEl.innerHTML = kind === 'windows'
-          ? '最長と平均の<strong class="text-violet-200">大きい方＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
+          ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
           : kind === 'ios'
-            ? '最長と平均の<strong class="text-violet-200">大きい方＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
-            : '最長と平均の<strong class="text-violet-200">大きい方＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
+            ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
+            : '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
       }
 
       const unlock = getAbstinenceDnsUnlockInfo(currentDays);
@@ -26062,8 +26068,8 @@
           : '';
         if (!unlock.hasGoal) {
           statusEl.textContent = kind === 'windows'
-            ? 'リセット履歴が1回以上あると、最長と平均から解除目標が決まります。いまは手動でロックのみ可能です。'
-            : 'リセット履歴が1回以上あると、最長と平均から解除目標が決まります。いまは手動設定＋「ロックした（記録）」のみ可能です。';
+            ? 'リセット履歴が1回以上あると、平均日数から解除目標が決まります。いまは手動でロックのみ可能です。'
+            : 'リセット履歴が1回以上あると、平均日数から解除目標が決まります。いまは手動設定＋「ロックした（記録）」のみ可能です。';
         } else if (state.osLocked && !state.unlockedConfirmed) {
           const left = Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
           if (unlock.canUnlock) {
@@ -26077,8 +26083,8 @@
           statusEl.textContent = 'DNSロックは解除済みです。リセット後に再ロックできます。';
         } else {
           statusEl.textContent = kind === 'windows'
-            ? `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（最長 ${unlock.bestDays}日 と平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日の大きい方＋1${slipNote}）。ロックボタンで有効化。`
-            : `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（最長 ${unlock.bestDays}日 と平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日の大きい方＋1${slipNote}）。設定後に「ロックした（記録）」を押してください。`;
+            ? `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日＋1${slipNote}）。ロックボタンで有効化。`
+            : `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日＋1${slipNote}）。設定後に「ロックした（記録）」を押してください。`;
         }
       }
       const canClickUnlock = !!(state.osLocked && !state.unlockedConfirmed && unlock.canUnlock);
@@ -26118,7 +26124,7 @@
         } else if (platform === 'android') {
           how = '設定 → ネットワーク → プライベート DNS を「自動」に戻してください。戻したら下の「解除する」を押します。';
         }
-        body.textContent = `いま ${unlock.currentDays}日です。解除目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（${formatAbstinenceDnsBasisLabel(unlock)} · 最長 ${unlock.bestDays}日 / 平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日）を超えました。${how}`;
+        body.textContent = `いま ${unlock.currentDays}日です。解除目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（${formatAbstinenceDnsBasisLabel(unlock)} · 平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日）を超えました。${how}`;
       }
       saveAbstinenceDnsLockState({ lastPromptThreshold: unlock.thresholdDays });
       modal.removeAttribute('inert');

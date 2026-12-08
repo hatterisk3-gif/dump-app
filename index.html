@@ -321,7 +321,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v559';
+    window.__DUMP_BUILD__ = 'v561';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -8422,7 +8422,7 @@
 
     .abstinence-home-stats {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
       max-width: 22rem;
     }
@@ -11420,6 +11420,10 @@
 
               <!-- 鑑定メニュー（対象プロファイルはヘッダーから切替） -->
               <div class="fortune-home-cta" role="navigation" aria-label="鑑定メニュー">
+                <button type="button" class="fortune-hub-btn fortune-quick-open" onclick="openFortuneQuickSearch()">
+                  <span class="fortune-hub-title">クイック検索</span>
+                  <span class="fortune-hub-desc">陰占・陽占を並べて確認・節入り切替対応</span>
+                </button>
                 <button type="button" class="fortune-hub-btn fortune-hub-unified" data-fortune-key="unified"
                   aria-pressed="false" onclick="openFortuneFeature('unified')">
                   <span class="fortune-hub-title">総合鑑定</span>
@@ -11439,10 +11443,6 @@
                   aria-pressed="false" onclick="openFortuneFeature('bazi')">
                   <span class="fortune-hub-title">四柱推命</span>
                   <span class="fortune-hub-desc">役割の星・今の流れ・相性</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-quick-open" onclick="openFortuneQuickSearch()">
-                  <span class="fortune-hub-title">クイック検索</span>
-                  <span class="fortune-hub-desc">陰占・陽占を並べて確認・節入り切替対応</span>
                 </button>
                 <button type="button" class="fortune-hub-btn fortune-hr-open" onclick="openFortuneHrScreen()">
                   <span class="fortune-hub-title">採用・組織相性</span>
@@ -11811,6 +11811,10 @@
                 <div class="abstinence-home-stat">
                   <span class="abstinence-home-stat-label">自己ベスト</span>
                   <span id="abstinence-home-best" class="abstinence-home-stat-value">—</span>
+                </div>
+                <div class="abstinence-home-stat">
+                  <span class="abstinence-home-stat-label">平均</span>
+                  <span id="abstinence-home-avg" class="abstinence-home-stat-value">—</span>
                 </div>
                 <div class="abstinence-home-stat">
                   <span class="abstinence-home-stat-label">閲覧クリーン</span>
@@ -13088,7 +13092,7 @@
                     class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200">未設定</span>
                 </div>
                 <p id="abstinence-dns-lock-desc" class="text-[11px] font-bold text-slate-400 leading-relaxed">
-                  最長と平均の<strong class="text-violet-200">大きい方＋1日</strong>に、閲覧スリップ・夢精<strong
+                  過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、閲覧スリップ・夢精<strong
                     class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Cloudflare Family DNS で成人向けサイトを遮断します。</p>
                 <div class="flex flex-wrap gap-2 text-[11px] font-bold">
                   <span class="px-2.5 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50 text-slate-300">最長

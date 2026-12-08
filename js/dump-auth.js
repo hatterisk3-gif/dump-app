@@ -8,6 +8,8 @@
   const ACTIVE_USER_KEY = 'dump_active_user_id';
   const PRESERVED_DEVICE_KEYS = new Set([
     'setting_color_theme',
+    'setting_ui_style',
+    'setting_frame_style',
     'setting_lightweight_mode',
     'dump_boot_splash_style'
   ]);

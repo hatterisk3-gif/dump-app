@@ -1416,7 +1416,22 @@ function renderSuppleSummary() {
 
 function getSuppleChartPalette(mode = 'meal') {
   const isMeal = mode !== 'supple';
-  const theme = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme) || 'dark';
+  const root = document.documentElement;
+  const theme = (root && root.dataset && root.dataset.theme) || 'dark';
+  const isLight = !!(root && root.dataset && root.dataset.themeTone === 'light');
+  let cssAccent = '';
+  let cssAccentStrong = '';
+  let cssMuted = '';
+  let cssBg = '';
+  let cssText = '';
+  try {
+    const cs = getComputedStyle(root);
+    cssAccent = (cs.getPropertyValue('--t-accent') || '').trim();
+    cssAccentStrong = (cs.getPropertyValue('--t-accent-strong') || '').trim();
+    cssMuted = (cs.getPropertyValue('--t-text-muted') || '').trim();
+    cssBg = (cs.getPropertyValue('--t-bg') || '').trim();
+    cssText = (cs.getPropertyValue('--t-text') || '').trim();
+  } catch (_) { }
   const palettes = {
     light: isMeal ? {
       pointBg: '#ea580c',
@@ -1428,8 +1443,8 @@ function getSuppleChartPalette(mode = 'meal') {
       intervalText: '#9a3412',
       barBg: 'rgba(234, 88, 12, 0.72)',
       barBorder: '#c2410c',
-      tick: '#475569',
-      grid: 'rgba(15, 23, 42, 0.10)',
+      tick: '#334155',
+      grid: 'rgba(15, 23, 42, 0.12)',
       tooltipBg: '#0f172a',
       tooltipText: '#f8fafc'
     } : {
@@ -1441,8 +1456,8 @@ function getSuppleChartPalette(mode = 'meal') {
       intervalText: '#1e3a8a',
       barBg: 'rgba(29, 78, 216, 0.72)',
       barBorder: '#1d4ed8',
-      tick: '#475569',
-      grid: 'rgba(15, 23, 42, 0.10)',
+      tick: '#334155',
+      grid: 'rgba(15, 23, 42, 0.12)',
       tooltipBg: '#0f172a',
       tooltipText: '#f8fafc'
     },
@@ -1476,31 +1491,31 @@ function getSuppleChartPalette(mode = 'meal') {
     },
     'soft-light': isMeal ? {
       pointBg: '#ea580c',
-      drinkPointBg: '#0ea5e9',
-      pointBorder: '#f7f3ec',
-      lineColor: 'rgba(234, 88, 12, 0.72)',
-      dashedLine: 'rgba(234, 88, 12, 0.38)',
-      nowLine: 'rgba(97, 85, 71, 0.35)',
+      drinkPointBg: '#0284c7',
+      pointBorder: '#fffdf8',
+      lineColor: 'rgba(234, 88, 12, 0.76)',
+      dashedLine: 'rgba(234, 88, 12, 0.42)',
+      nowLine: 'rgba(75, 61, 46, 0.38)',
       intervalText: '#9a3412',
-      barBg: 'rgba(234, 88, 12, 0.72)',
+      barBg: 'rgba(234, 88, 12, 0.74)',
       barBorder: '#c2410c',
-      tick: '#615547',
-      grid: 'rgba(120, 96, 68, 0.16)',
-      tooltipBg: '#2c251d',
-      tooltipText: '#f4efe6'
+      tick: '#4b3d2e',
+      grid: 'rgba(87, 65, 42, 0.16)',
+      tooltipBg: '#231b12',
+      tooltipText: '#fffdf8'
     } : {
       pointBg: '#0f766e',
-      pointBorder: '#f7f3ec',
-      lineColor: 'rgba(15, 118, 110, 0.72)',
-      dashedLine: 'rgba(15, 118, 110, 0.38)',
-      nowLine: 'rgba(97, 85, 71, 0.35)',
+      pointBorder: '#fffdf8',
+      lineColor: 'rgba(15, 118, 110, 0.76)',
+      dashedLine: 'rgba(15, 118, 110, 0.42)',
+      nowLine: 'rgba(75, 61, 46, 0.38)',
       intervalText: '#115e59',
-      barBg: 'rgba(15, 118, 110, 0.72)',
+      barBg: 'rgba(15, 118, 110, 0.74)',
       barBorder: '#115e59',
-      tick: '#615547',
-      grid: 'rgba(120, 96, 68, 0.16)',
-      tooltipBg: '#2c251d',
-      tooltipText: '#f4efe6'
+      tick: '#4b3d2e',
+      grid: 'rgba(87, 65, 42, 0.16)',
+      tooltipBg: '#231b12',
+      tooltipText: '#fffdf8'
     },
     emerald: isMeal ? {
       pointBg: '#fb923c',
@@ -1532,31 +1547,31 @@ function getSuppleChartPalette(mode = 'meal') {
     },
     sage: isMeal ? {
       pointBg: '#ea580c',
-      drinkPointBg: '#0ea5e9',
-      pointBorder: '#edf3f0',
-      lineColor: 'rgba(234, 88, 12, 0.72)',
-      dashedLine: 'rgba(234, 88, 12, 0.38)',
-      nowLine: 'rgba(66, 93, 86, 0.35)',
+      drinkPointBg: '#0284c7',
+      pointBorder: '#fcfefd',
+      lineColor: 'rgba(234, 88, 12, 0.76)',
+      dashedLine: 'rgba(234, 88, 12, 0.42)',
+      nowLine: 'rgba(45, 76, 69, 0.38)',
       intervalText: '#9a3412',
-      barBg: 'rgba(234, 88, 12, 0.72)',
+      barBg: 'rgba(234, 88, 12, 0.74)',
       barBorder: '#c2410c',
-      tick: '#425d56',
-      grid: 'rgba(15, 118, 110, 0.14)',
-      tooltipBg: '#132420',
-      tooltipText: '#edf3f0'
+      tick: '#2d4c45',
+      grid: 'rgba(15, 76, 68, 0.16)',
+      tooltipBg: '#0f241f',
+      tooltipText: '#fcfefd'
     } : {
       pointBg: '#0f766e',
-      pointBorder: '#edf3f0',
-      lineColor: 'rgba(15, 118, 110, 0.76)',
-      dashedLine: 'rgba(15, 118, 110, 0.38)',
-      nowLine: 'rgba(66, 93, 86, 0.35)',
+      pointBorder: '#fcfefd',
+      lineColor: 'rgba(15, 118, 110, 0.78)',
+      dashedLine: 'rgba(15, 118, 110, 0.42)',
+      nowLine: 'rgba(45, 76, 69, 0.38)',
       intervalText: '#115e59',
-      barBg: 'rgba(15, 118, 110, 0.76)',
+      barBg: 'rgba(15, 118, 110, 0.78)',
       barBorder: '#115e59',
-      tick: '#425d56',
-      grid: 'rgba(15, 118, 110, 0.14)',
-      tooltipBg: '#132420',
-      tooltipText: '#edf3f0'
+      tick: '#2d4c45',
+      grid: 'rgba(15, 76, 68, 0.16)',
+      tooltipBg: '#0f241f',
+      tooltipText: '#fcfefd'
     },
     dark: isMeal ? {
       pointBg: '#fb923c',
@@ -1587,7 +1602,68 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#eef2f7'
     }
   };
-  return palettes[theme] || palettes.dark;
+  if (palettes[theme]) return palettes[theme];
+  if (isLight) {
+    return isMeal ? {
+      pointBg: '#ea580c',
+      drinkPointBg: '#0284c7',
+      pointBorder: '#ffffff',
+      lineColor: 'rgba(234, 88, 12, 0.76)',
+      dashedLine: 'rgba(234, 88, 12, 0.42)',
+      nowLine: 'rgba(15, 23, 42, 0.35)',
+      intervalText: '#9a3412',
+      barBg: 'rgba(234, 88, 12, 0.74)',
+      barBorder: '#c2410c',
+      tick: cssMuted || '#334155',
+      grid: 'rgba(15, 23, 42, 0.12)',
+      tooltipBg: cssText || '#0f172a',
+      tooltipText: '#ffffff'
+    } : {
+      pointBg: cssAccent || '#1d4ed8',
+      pointBorder: '#ffffff',
+      lineColor: cssAccent || 'rgba(29, 78, 216, 0.76)',
+      dashedLine: cssAccentBorderFallback(cssAccentStrong || '#1e40af'),
+      nowLine: 'rgba(15, 23, 42, 0.35)',
+      intervalText: cssAccentStrong || '#1e3a8a',
+      barBg: cssAccent || '#1d4ed8',
+      barBorder: cssAccentStrong || '#1e3a8a',
+      tick: cssMuted || '#334155',
+      grid: 'rgba(15, 23, 42, 0.12)',
+      tooltipBg: cssText || '#0f172a',
+      tooltipText: '#ffffff'
+    };
+  }
+  return isMeal ? {
+    pointBg: '#fb923c',
+    drinkPointBg: '#38bdf8',
+    pointBorder: cssBg || '#0b0e14',
+    lineColor: 'rgba(251, 146, 60, 0.78)',
+    dashedLine: 'rgba(251, 146, 60, 0.42)',
+    nowLine: 'rgba(148, 163, 184, 0.38)',
+    intervalText: '#fed7aa',
+    barBg: 'rgba(251, 146, 60, 0.74)',
+    barBorder: '#fb923c',
+    tick: cssMuted || '#9aa7bc',
+    grid: 'rgba(148, 163, 184, 0.18)',
+    tooltipBg: cssBg || '#0b0e14',
+    tooltipText: cssText || '#eef2f7'
+  } : {
+    pointBg: cssAccent || '#34d399',
+    pointBorder: cssBg || '#0b0e14',
+    lineColor: cssAccent || 'rgba(52, 211, 153, 0.78)',
+    dashedLine: cssAccentStrong || 'rgba(52, 211, 153, 0.42)',
+    nowLine: 'rgba(148, 163, 184, 0.38)',
+    intervalText: cssAccentStrong || '#a7f3d0',
+    barBg: cssAccent || 'rgba(110, 168, 254, 0.74)',
+    barBorder: cssAccentStrong || '#93c5fd',
+    tick: cssMuted || '#9aa7bc',
+    grid: 'rgba(148, 163, 184, 0.18)',
+    tooltipBg: cssBg || '#0b0e14',
+    tooltipText: cssText || '#eef2f7'
+  };
+}
+function cssAccentBorderFallback(color) {
+  return color || 'rgba(29, 78, 216, 0.42)';
 }
 
 function renderSuppleChart() {

@@ -22207,11 +22207,13 @@
       const daysEl = document.getElementById('abstinence-home-days');
       const clockEl = document.getElementById('abstinence-home-clock');
       const rankEl = document.getElementById('abstinence-home-rank');
-      const habitEl = document.getElementById('abstinence-home-habit');
       const bestEl = document.getElementById('abstinence-home-best');
       const avgEl = document.getElementById('abstinence-home-avg');
       const cleanDaysEl = document.getElementById('abstinence-home-clean-days');
-      const viewCleanEl = document.getElementById('abstinence-home-view-clean');
+      const dnsLeftEl = document.getElementById('abstinence-home-dns-left');
+      const winsEl = document.getElementById('abstinence-home-wins');
+      const lossesEl = document.getElementById('abstinence-home-losses');
+      const winrateEl = document.getElementById('abstinence-home-winrate');
       if (!daysEl || !clockEl || !rankEl) return;
 
       const abstSnap = typeof getAbstinenceStartDate === 'function'
@@ -22221,19 +22223,27 @@
       clockEl.textContent = abstSnap.clock;
       rankEl.textContent = abstSnap.rank;
 
-      if (viewCleanEl && typeof getAbstinenceViewCleanSnapshot === 'function') {
+      if (cleanDaysEl && typeof getAbstinenceViewCleanSnapshot === 'function') {
         const slips = typeof getAbstinenceSlips === 'function' ? getAbstinenceSlips() : [];
         const clean = getAbstinenceViewCleanSnapshot(slips);
-        viewCleanEl.textContent = clean.fromSlip
+        cleanDaysEl.textContent = `${clean.days}日`;
+        cleanDaysEl.title = clean.fromSlip
           ? `閲覧クリーン ${clean.label}`
           : `閲覧クリーン ${clean.label}（未スリップ）`;
-        if (cleanDaysEl) cleanDaysEl.textContent = `${clean.days}日`;
       }
 
-      if (habitEl) {
-        const left = Math.max(0, ABSTINENCE_HABIT_DAYS - abstSnap.days);
-        habitEl.textContent = left > 0 ? `あと${left}日` : '到達';
+      if (typeof getAbstinenceDnsUnlockInfo === 'function' && dnsLeftEl) {
+        const unlock = getAbstinenceDnsUnlockInfo(abstSnap.days);
+        if (!unlock.hasGoal || unlock.thresholdDays == null) {
+          dnsLeftEl.textContent = '条件未設定';
+        } else if (unlock.canUnlock) {
+          dnsLeftEl.textContent = '解除可';
+        } else {
+          const left = Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
+          dnsLeftEl.textContent = `あと${left}日`;
+        }
       }
+
       if (typeof getAbstinenceChallengeInfo === 'function') {
         const info = getAbstinenceChallengeInfo(abstSnap.days);
         if (bestEl) {
@@ -22243,6 +22253,17 @@
         if (avgEl) {
           avgEl.textContent = info.resetCount
             ? `${formatAbstinenceResetAverage(info.avgDays)}日`
+            : '—';
+        }
+        const pastWinDays = (info.history || []).reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0);
+        const winDays = pastWinDays + Math.max(0, Number(abstSnap.days) || 0);
+        const lossDays = Math.max(0, Number(info.resetCount) || 0);
+        if (winsEl) winsEl.textContent = `${winDays}日`;
+        if (lossesEl) lossesEl.textContent = `${lossDays}日`;
+        if (winrateEl) {
+          const denom = winDays + lossDays;
+          winrateEl.textContent = denom > 0
+            ? `${Math.round((winDays / denom) * 100)}%`
             : '—';
         }
       }
@@ -23971,7 +23992,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #color-theme-status, #screen-style-status, #app-font-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -24081,6 +24102,8 @@
     const APP_PREFS_TS_PREFIX = 'app_prefs_ts:';
     const APP_PREFS_DEFAULTS = {
       setting_color_theme: 'dark',
+      setting_ui_style: 'standard',
+      setting_frame_style: 'standard',
       setting_lightweight_mode: 'false',
       setting_prevent_duplicates: 'true',
       setting_blank_line_split: 'true',
@@ -24099,6 +24122,8 @@
     function normalizeAppPrefValue(key, raw) {
       const value = raw == null ? '' : String(raw);
       if (key === 'setting_color_theme') return normalizeColorTheme(value);
+      if (key === 'setting_ui_style') return normalizeUiStyle(value);
+      if (key === 'setting_frame_style') return normalizeFrameStyle(value);
       if (key === 'setting_lightweight_mode') return value === 'true' ? 'true' : 'false';
       if (key === 'setting_prevent_duplicates' || key === 'setting_blank_line_split') {
         return value === 'false' ? 'false' : 'true';
@@ -24195,6 +24220,8 @@
       if (lightEl) lightEl.checked = light;
       applyLightweightMode(light);
       applyColorTheme(readLocalAppPref('setting_color_theme'));
+      applyUiStyle(readLocalAppPref('setting_ui_style'));
+      applyFrameStyle(readLocalAppPref('setting_frame_style'));
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
@@ -24395,6 +24422,8 @@
       document.getElementById('setting-lightweight-mode').checked = lightweightMode;
       updateLightweightModeStatus(lightweightMode);
       applyColorTheme(getColorTheme());
+      applyUiStyle(getUiStyle());
+      applyFrameStyle(getFrameStyle());
       applyAppFont(getAppFont(), { immediateCss: true });
       if (typeof ensureAllAppFontPreviewStylesheets === 'function') {
         ensureAllAppFontPreviewStylesheets();
@@ -29355,23 +29384,11 @@
         metaColor: '#0b0e14',
         statusClass: 'text-[11px] text-sky-300 font-bold'
       },
-      light: {
-        label: 'ポーセリン（ライト）',
-        tone: 'light',
-        metaColor: '#f2f5f9',
-        statusClass: 'text-[11px] text-blue-700 font-bold'
-      },
       soft: {
-        label: 'ウォームダーク（目にやさしい）',
+        label: 'ウォームダーク（暖黒）',
         tone: 'dark',
         metaColor: '#151210',
         statusClass: 'text-[11px] text-amber-300 font-bold'
-      },
-      'soft-light': {
-        label: 'ウォームペーパー（目にやさしい白）',
-        tone: 'light',
-        metaColor: '#f4efe6',
-        statusClass: 'text-[11px] text-amber-800 font-bold'
       },
       emerald: {
         label: 'エメラルドナイト（翡翠ダーク）',
@@ -29379,11 +29396,83 @@
         metaColor: '#091110',
         statusClass: 'text-[11px] text-emerald-300 font-bold'
       },
+      graphite: {
+        label: 'グラファイト（シルバーダーク）',
+        tone: 'dark',
+        metaColor: '#121316',
+        statusClass: 'text-[11px] text-slate-300 font-bold'
+      },
+      'rose-noir': {
+        label: 'ローズノワール（ピンクダーク）',
+        tone: 'dark',
+        metaColor: '#140d12',
+        statusClass: 'text-[11px] text-pink-300 font-bold'
+      },
+      sunset: {
+        label: 'サンセットアンバー（オレンジダーク）',
+        tone: 'dark',
+        metaColor: '#160f0b',
+        statusClass: 'text-[11px] text-orange-300 font-bold'
+      },
+      citrine: {
+        label: 'シトリンナイト（イエローダーク）',
+        tone: 'dark',
+        metaColor: '#14120a',
+        statusClass: 'text-[11px] text-yellow-300 font-bold'
+      },
+      amethyst: {
+        label: 'アメジスト（パープルダーク）',
+        tone: 'dark',
+        metaColor: '#100d18',
+        statusClass: 'text-[11px] text-violet-300 font-bold'
+      },
+      light: {
+        label: 'ポーセリン（白磁ライト）',
+        tone: 'light',
+        metaColor: '#e5ebf3',
+        statusClass: 'text-[11px] text-blue-700 font-bold'
+      },
+      'soft-light': {
+        label: 'ウォームベージュ（暖紙ライト）',
+        tone: 'light',
+        metaColor: '#e9dfd0',
+        statusClass: 'text-[11px] text-amber-800 font-bold'
+      },
       sage: {
         label: 'ミストセージ（白磁セージ）',
         tone: 'light',
-        metaColor: '#edf3f0',
+        metaColor: '#dce8e2',
         statusClass: 'text-[11px] text-teal-800 font-bold'
+      },
+      silver: {
+        label: 'シルバースレート（ライトグレー）',
+        tone: 'light',
+        metaColor: '#dde3ec',
+        statusClass: 'text-[11px] text-slate-700 font-bold'
+      },
+      sakura: {
+        label: 'サクラブロッサム（ピンクライト）',
+        tone: 'light',
+        metaColor: '#f3e6ec',
+        statusClass: 'text-[11px] text-pink-700 font-bold'
+      },
+      apricot: {
+        label: 'アプリコット（オレンジライト）',
+        tone: 'light',
+        metaColor: '#f4e8dc',
+        statusClass: 'text-[11px] text-orange-700 font-bold'
+      },
+      honey: {
+        label: 'ハニーバター（イエローライト）',
+        tone: 'light',
+        metaColor: '#f3edd8',
+        statusClass: 'text-[11px] text-amber-800 font-bold'
+      },
+      lavender: {
+        label: 'ラベンダーミスト（パープルライト）',
+        tone: 'light',
+        metaColor: '#ebe7f5',
+        statusClass: 'text-[11px] text-violet-700 font-bold'
       }
     };
     const COLOR_THEME_IDS = Object.keys(COLOR_THEME_META);
@@ -29458,6 +29547,98 @@
       try { localStorage.setItem('setting_color_theme', t); } catch (_) { }
       applyColorTheme(t);
       touchAppPrefKey('setting_color_theme');
+    }
+
+    // ========== 画面スタイル（スタイルテーマ＆画面の枠の表示・全端末同期） ==========
+    const UI_STYLE_META = {
+      standard: { label: 'スタンダード' },
+      glass: { label: 'グラス' },
+      flat: { label: 'フラット' },
+      sharp: { label: 'シャープ' },
+      soft: { label: 'ピルソフト' },
+      cyber: { label: 'サイバー' },
+      paper: { label: 'ペーパー' }
+    };
+    const UI_STYLE_IDS = Object.keys(UI_STYLE_META);
+
+    const FRAME_STYLE_META = {
+      standard: { label: '標準枠' },
+      borderless: { label: '枠なし' },
+      accent: { label: 'アクセント枠' },
+      bold: { label: '太枠' },
+      double: { label: '二重枠' },
+      fullbleed: { label: '全画面ワイド' }
+    };
+    const FRAME_STYLE_IDS = Object.keys(FRAME_STYLE_META);
+
+    function normalizeUiStyle(styleId) {
+      return Object.prototype.hasOwnProperty.call(UI_STYLE_META, styleId) ? styleId : 'standard';
+    }
+    function getUiStyle() {
+      try {
+        return normalizeUiStyle(localStorage.getItem('setting_ui_style'));
+      } catch (_) {
+        return 'standard';
+      }
+    }
+    function normalizeFrameStyle(frameId) {
+      return Object.prototype.hasOwnProperty.call(FRAME_STYLE_META, frameId) ? frameId : 'standard';
+    }
+    function getFrameStyle() {
+      try {
+        return normalizeFrameStyle(localStorage.getItem('setting_frame_style'));
+      } catch (_) {
+        return 'standard';
+      }
+    }
+    function updateScreenStyleUI() {
+      const styleId = normalizeUiStyle(document.documentElement.dataset.uiStyle || getUiStyle());
+      const frameId = normalizeFrameStyle(document.documentElement.dataset.frameStyle || getFrameStyle());
+      const summary = `${UI_STYLE_META[styleId].label} · ${FRAME_STYLE_META[frameId].label}`;
+      const status = document.getElementById('screen-style-status');
+      if (status) {
+        status.textContent = summary;
+      }
+      const badge = document.getElementById('screen-style-preview-badge');
+      if (badge) {
+        badge.textContent = summary;
+      }
+      for (const id of UI_STYLE_IDS) {
+        const btn = document.getElementById('ui-style-btn-' + id);
+        if (!btn) continue;
+        const active = styleId === id;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      for (const id of FRAME_STYLE_IDS) {
+        const btn = document.getElementById('frame-style-btn-' + id);
+        if (!btn) continue;
+        const active = frameId === id;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+    function applyUiStyle(styleId) {
+      const s = normalizeUiStyle(styleId);
+      document.documentElement.dataset.uiStyle = s;
+      updateScreenStyleUI();
+    }
+    function setUiStyle(styleId) {
+      const s = normalizeUiStyle(styleId);
+      try { localStorage.setItem('setting_ui_style', s); } catch (_) { }
+      applyUiStyle(s);
+      touchAppPrefKey('setting_ui_style');
+    }
+    function applyFrameStyle(frameId) {
+      const f = normalizeFrameStyle(frameId);
+      document.documentElement.dataset.frameStyle = f;
+      updateScreenStyleUI();
+    }
+    function setFrameStyle(frameId) {
+      const f = normalizeFrameStyle(frameId);
+      try { localStorage.setItem('setting_frame_style', f); } catch (_) { }
+      applyFrameStyle(f);
+      touchAppPrefKey('setting_frame_style');
     }
 
     // ========== アプリ内フォント設定・全端末同期 ==========
@@ -31471,7 +31652,7 @@
     }
 
     function treeResetInteractionHint() {
-      setTreeHint('交点で追加 · Ctrlで複数選択してドラッグでまとめて移動 · 番号でジャンル · 矢印を選んでメモを封入 · ホイール/ピンチで拡大縮小 · 右ドラッグで移動');
+      setTreeHint('交点で追加 · Ctrlで複数選択してドラッグでまとめて移動 · 番号でカテゴリ · 矢印を選んでメモを封入 · ホイール/ピンチで拡大縮小 · 右ドラッグで移動');
       treeUpdateLinkStyleButton();
     }
 
@@ -31792,7 +31973,7 @@
       const axisLabel = axis === 'col' ? '列' : '行';
       const labelNum = axis === 'col' ? treeWorldLabelCol(index) : treeWorldLabelRow(index);
       const current = treeLaneName(axis, index);
-      const next = window.prompt(axisLabel + ' ' + labelNum + ' のジャンル名（空欄で解除）', current);
+      const next = window.prompt(axisLabel + ' ' + labelNum + ' のカテゴリ名（空欄で解除）', current);
       if (next == null) return;
       const name = String(next).trim().slice(0, 24);
       if (name === current) return;
@@ -48161,7 +48342,7 @@
       } else {
         orderedKeys = [...genres, ''];
       }
-      // 念のため buckets にある未知ジャンルも末尾へ
+      // 念のため buckets にある未知カテゴリも末尾へ
       buckets.forEach((_, key) => {
         if (!orderedKeys.includes(key)) orderedKeys.push(key);
       });
@@ -48326,12 +48507,12 @@
       const input = document.getElementById(resolvedInputId);
       const name = normalizeGanttGenreName(input ? input.value : '');
       if (!name) {
-        setGanttGenreError('ジャンル名を入力してください（「未分類」は使えません）', resolvedErrorId);
+        setGanttGenreError('カテゴリ名を入力してください（「未分類」は使えません）', resolvedErrorId);
         return false;
       }
       const genres = getEffectiveGanttGenres();
       if (genres.includes(name)) {
-        setGanttGenreError('同じ名前のジャンルがすでにあります', resolvedErrorId);
+        setGanttGenreError('同じ名前のカテゴリがすでにあります', resolvedErrorId);
         return false;
       }
       saveGanttGenresCache(genres.concat([name]));
@@ -48342,7 +48523,7 @@
         const targetSel = document.getElementById(ganttGenreModalTargetSelectId);
         if (targetSel) targetSel.value = name;
       }
-      setGanttSyncStatus('ジャンル「' + name + '」を追加しました', 'text-emerald-500/80');
+      setGanttSyncStatus('カテゴリ「' + name + '」を追加しました', 'text-emerald-500/80');
       return true;
     }
 
@@ -48352,7 +48533,7 @@
       const nextName = normalizeGanttGenreName(rawNewName);
       if (!oldKey) return false;
       if (!nextName) {
-        setGanttGenreError('ジャンル名を入力してください（「未分類」は使えません）', resolvedErrorId);
+        setGanttGenreError('カテゴリ名を入力してください（「未分類」は使えません）', resolvedErrorId);
         renderGanttAll();
         return false;
       }
@@ -48362,7 +48543,7 @@
       }
       const genres = getEffectiveGanttGenres();
       if (genres.includes(nextName)) {
-        setGanttGenreError('同じ名前のジャンルがすでにあります', resolvedErrorId);
+        setGanttGenreError('同じ名前のカテゴリがすでにあります', resolvedErrorId);
         renderGanttAll();
         return false;
       }
@@ -48387,7 +48568,7 @@
       saveGanttGenresCache(nextGenres);
       setGanttGenreError('');
       renderGanttAll();
-      setGanttSyncStatus('ジャンル名を「' + nextName + '」に変更しました', 'text-emerald-500/80');
+      setGanttSyncStatus('カテゴリ名を「' + nextName + '」に変更しました', 'text-emerald-500/80');
       return true;
     }
 
@@ -48413,7 +48594,7 @@
       saveGanttGenresCache(genres);
       setGanttGenreError('', errorElId);
       renderGanttAll();
-      setGanttSyncStatus('ジャンルを削除しました', 'text-emerald-500/80');
+      setGanttSyncStatus('カテゴリを削除しました', 'text-emerald-500/80');
       return true;
     }
 
@@ -48422,7 +48603,7 @@
       const effectiveGenres = getEffectiveGanttGenres();
       containerEl.innerHTML = '';
       if (!effectiveGenres.length) {
-        containerEl.innerHTML = '<div class="text-[11px] font-bold text-cyan-700/80 py-3 text-center">ジャンルがありません。上の入力欄から追加してください。</div>';
+        containerEl.innerHTML = '<div class="text-[11px] font-bold text-cyan-700/80 py-3 text-center">カテゴリがありません。上の入力欄から追加してください。</div>';
         return;
       }
       effectiveGenres.forEach((g, idx) => {
@@ -48448,7 +48629,7 @@
         nameInput.maxLength = 24;
         nameInput.className = 'gantt-genre-name-input';
         nameInput.value = g;
-        nameInput.setAttribute('aria-label', g + 'のジャンル名');
+        nameInput.setAttribute('aria-label', g + 'のカテゴリ名');
         nameInput.onchange = () => renameGanttGenre(g, nameInput.value, errorElId);
         nameInput.onkeydown = (ev) => {
           if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
@@ -48770,7 +48951,7 @@
       row.setAttribute('data-id', task.id);
 
       const top = document.createElement('div');
-      top.className = 'flex items-center gap-1.5 min-w-0';
+      top.className = 'flex items-center gap-1.5 min-w-0 flex-1 flex-wrap';
 
       if (!task.done) {
         const handle = document.createElement('span');
@@ -48813,16 +48994,13 @@
       };
       top.appendChild(titleInput);
 
-      const bottom = document.createElement('div');
-      bottom.className = 'flex items-center justify-between gap-2 flex-wrap pl-1';
-
       const leftMeta = document.createElement('div');
-      leftMeta.className = 'flex items-center gap-1.5 min-w-0 flex-1 flex-wrap';
+      leftMeta.className = 'gantt-prio-inline-meta';
 
       const genreSel = createGanttGenreSelectEl(task.genre);
       genreSel.setAttribute('data-id', task.id);
       genreSel.setAttribute('data-field', 'genre');
-      genreSel.setAttribute('aria-label', 'ジャンル');
+      genreSel.setAttribute('aria-label', 'カテゴリ');
       genreSel.onchange = () => updateGanttPriorityTaskField(task.id, 'genre', genreSel.value);
       leftMeta.appendChild(genreSel);
 
@@ -48865,11 +49043,10 @@
       rightActions.appendChild(doneBtn);
       rightActions.appendChild(delBtn);
 
-      bottom.appendChild(leftMeta);
-      bottom.appendChild(rightActions);
+      top.appendChild(leftMeta);
+      top.appendChild(rightActions);
 
       row.appendChild(top);
-      row.appendChild(bottom);
       return row;
     }
 
@@ -48941,11 +49118,11 @@
       if (rankSummaryEl) {
         rankSummaryEl.textContent = effectiveGenres.length
           ? effectiveGenres.map((g, idx) => (idx + 1) + '. ' + g).join(' ＞ ')
-          : 'ジャンル未設定（下の編集から追加できます）';
+          : 'カテゴリ未設定（下の編集から追加できます）';
       }
       if (rankToggleBtn) {
         rankToggleBtn.setAttribute('aria-expanded', ganttGenrePanelOpen ? 'true' : 'false');
-        rankToggleBtn.textContent = ganttGenrePanelOpen ? '順位・ジャンル編集 ▴' : '順位・ジャンル編集 ▾';
+        rankToggleBtn.textContent = ganttGenrePanelOpen ? '順位・カテゴリ編集 ▴' : '順位・カテゴリ編集 ▾';
       }
       if (rankPanel) {
         rankPanel.classList.toggle('hidden', !ganttGenrePanelOpen);
@@ -57815,6 +57992,8 @@
         const lightweightMode = localStorage.getItem('setting_lightweight_mode') === 'true';
         applyLightweightMode(lightweightMode);
         applyColorTheme(getColorTheme());
+        applyUiStyle(getUiStyle());
+        applyFrameStyle(getFrameStyle());
         applyAppFont(getAppFont(), { immediateCss: true });
         if (typeof restoreLiveInputDraftFromCacheStorage === 'function') {
           void restoreLiveInputDraftFromCacheStorage();

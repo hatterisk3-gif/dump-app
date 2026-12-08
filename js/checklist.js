@@ -541,7 +541,7 @@
       clearBtn.classList.toggle('hidden', !checklistSearchQuery.trim());
     }
 
-    // ジャンルフィルターチップ
+    // カテゴリフィルターチップ
     const genreWrap = document.getElementById('checklist-genre-filters');
     if (!genreWrap) return;
 
@@ -552,7 +552,7 @@
     const totalVisible = Object.values(genreCounts).reduce((a, b) => a + b, 0);
 
     const allGenres = getAllChecklistGenres();
-    // 選択中ジャンルが消えていたらリセット
+    // 選択中カテゴリが消えていたらリセット
     if (checklistGenreFilter !== 'すべて' && !allGenres.includes(checklistGenreFilter)) {
       checklistGenreFilter = 'すべて';
       try { localStorage.setItem(CHECKLIST_GENRE_FILTER_KEY, checklistGenreFilter); } catch (_) { }
@@ -696,7 +696,7 @@
       return;
     }
 
-    // ジャンルが「すべて」で検索が空のときはジャンル別の見出しでグルーピング表示
+    // カテゴリが「すべて」で検索が空のときはカテゴリ別の見出しでグルーピング表示
     const shouldGroup = checklistGenreFilter === 'すべて' && !checklistSearchQuery.trim();
     if (shouldGroup) {
       const allGenres = getAllChecklistGenres();
@@ -1092,10 +1092,10 @@
         + '</button>'
         + (isCustom
           ? '<button type="button" onclick="event.stopPropagation(); renameChecklistCustomGenre(\'' + safeName + '\')" '
-          + 'aria-label="ジャンル名を変更" title="名称変更" '
+          + 'aria-label="カテゴリ名を変更" title="名称変更" '
           + 'class="checklist-subcard w-7 h-7 rounded-lg text-[11px] flex items-center justify-center active:scale-95 transition">✎</button>'
           + '<button type="button" onclick="event.stopPropagation(); deleteChecklistCustomGenre(\'' + safeName + '\')" '
-          + 'aria-label="ジャンルを削除" title="削除" '
+          + 'aria-label="カテゴリを削除" title="削除" '
           + 'class="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] flex items-center justify-center active:scale-95 transition">🗑</button>'
           : '')
         + '</div>';
@@ -1114,7 +1114,7 @@
     const raw = String(inp.value || '').trim().slice(0, 24);
     if (!raw || raw === 'すべて') {
       if (errEl) {
-        errEl.textContent = 'ジャンル名を入力してください';
+        errEl.textContent = 'カテゴリ名を入力してください';
         errEl.classList.remove('hidden');
       }
       return;
@@ -1133,7 +1133,7 @@
     saveChecklistToLocal();
     renderChecklistModalGenreChips();
     renderChecklistAll();
-    notifyChecklistToast('ジャンル「' + raw + '」を追加しました');
+    notifyChecklistToast('カテゴリ「' + raw + '」を追加しました');
   }
 
   function syncModalChecklistItemsFromDom() {
@@ -1502,16 +1502,16 @@
   }
 
   // ==========================================
-  // ジャンル管理（作成モーダル内）
+  // カテゴリ管理（作成モーダル内）
   // ==========================================
   function renameChecklistCustomGenre(oldName) {
     if (!oldName || isPresetGenre(oldName)) return;
-    const next = prompt('新しいジャンル名を入力してください', oldName);
+    const next = prompt('新しいカテゴリ名を入力してください', oldName);
     if (next == null) return;
     const trimmed = String(next).trim().slice(0, 24);
     if (!trimmed || trimmed === 'すべて' || trimmed === oldName) return;
     if (isPresetGenre(trimmed) || checklistCustomGenres.includes(trimmed)) {
-      alert('同じ名前のジャンルがすでにあります');
+      alert('同じ名前のカテゴリがすでにあります');
       return;
     }
     checklistCustomGenres = checklistCustomGenres.map((g) => (g === oldName ? trimmed : g));
@@ -1529,15 +1529,15 @@
     saveChecklistToLocal();
     renderChecklistModalGenreChips();
     renderChecklistAll();
-    notifyChecklistToast('ジャンル名を変更しました');
+    notifyChecklistToast('カテゴリ名を変更しました');
   }
 
   function deleteChecklistCustomGenre(name) {
     if (!name || isPresetGenre(name)) return;
     const count = checklistLists.filter((l) => l.genre === name).length;
     const msg = count > 0
-      ? ('ジャンル「' + name + '」を削除しますか？（該当する' + count + '件のリストは「その他」に移動します）')
-      : ('ジャンル「' + name + '」を削除しますか？');
+      ? ('カテゴリ「' + name + '」を削除しますか？（該当する' + count + '件のリストは「その他」に移動します）')
+      : ('カテゴリ「' + name + '」を削除しますか？');
     if (!confirm(msg)) return;
     checklistCustomGenres = checklistCustomGenres.filter((g) => g !== name);
     checklistLists.forEach((l) => {
@@ -1554,7 +1554,7 @@
     saveChecklistToLocal();
     renderChecklistModalGenreChips();
     renderChecklistAll();
-    notifyChecklistToast('ジャンルを削除しました');
+    notifyChecklistToast('カテゴリを削除しました');
   }
 
   function closeChecklistAllModals() {

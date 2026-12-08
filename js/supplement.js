@@ -287,8 +287,17 @@ function splitMealContentItems(content, items) {
     .filter(Boolean);
 }
 
+function isLegacyDrinkTypedMeal(meal) {
+  if (!meal) return false;
+  if (String(meal.mealType || '').trim() !== '飲料') return false;
+  const drinks = splitMealContentItems(meal.drinkContent, meal.drinkItems);
+  return drinks.length === 0;
+}
+
 function mealFoodItemsOf(meal) {
   if (!meal) return [];
+  // 旧データ: mealType=飲料 なのに content/items 側へ入っているものは食事扱いしない
+  if (isLegacyDrinkTypedMeal(meal)) return [];
   if (Array.isArray(meal.foodItems)) {
     return meal.foodItems.map((s) => String(s || '').trim()).filter(Boolean);
   }
@@ -297,7 +306,17 @@ function mealFoodItemsOf(meal) {
 
 function mealDrinkItemsOf(meal) {
   if (!meal) return [];
-  return splitMealContentItems(meal.drinkContent, meal.drinkItems);
+  const drinks = splitMealContentItems(meal.drinkContent, meal.drinkItems);
+  if (drinks.length) return drinks;
+  // 旧データ互換: 飲料区分なのに food 側へ保存されていた記録を飲料として読む
+  if (isLegacyDrinkTypedMeal(meal)) {
+    if (Array.isArray(meal.foodItems)) {
+      const fromFood = meal.foodItems.map((s) => String(s || '').trim()).filter(Boolean);
+      if (fromFood.length) return fromFood;
+    }
+    return splitMealContentItems(meal.content, meal.items);
+  }
+  return [];
 }
 
 function mealHasFood(meal) {
@@ -328,20 +347,27 @@ function mealContentLabel(meal, sep) {
 function normalizeSuppleMeal(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const date = String(raw.date || '').trim();
-  const foodItems = Array.isArray(raw.foodItems)
+  let foodItems = Array.isArray(raw.foodItems)
     ? raw.foodItems.map((s) => String(s || '').trim()).filter(Boolean)
     : splitMealContentItems(raw.content, raw.items);
-  const drinkItems = splitMealContentItems(raw.drinkContent, raw.drinkItems);
+  let drinkItems = splitMealContentItems(raw.drinkContent, raw.drinkItems);
+  const mealTypeRaw = String(raw.mealType || '').trim();
+  // 旧データ: mealType=飲料 なのに food 側だけ埋まっている場合は飲料へ寄せる
+  if (mealTypeRaw === '飲料' && !drinkItems.length && foodItems.length) {
+    drinkItems = foodItems.slice();
+    foodItems = [];
+  }
   const content = foodItems.join('\n');
   const drinkContent = drinkItems.join('\n');
   if (!date || (!foodItems.length && !drinkItems.length)) return null;
   const time = normalizeSuppleTime(raw.time) || intakeTimeOf(raw) || '';
-  const mealTypeRaw = String(raw.mealType || '').trim();
   const hitType = MEAL_TYPES.find((t) => t.name === mealTypeRaw);
   let mealType = '';
-  if (hitType) {
+  if (!foodItems.length && drinkItems.length) {
+    mealType = '飲料';
+  } else if (hitType) {
     mealType = hitType.name;
-  } else if (mealTypeRaw === '飲料' || (!foodItems.length && drinkItems.length)) {
+  } else if (mealTypeRaw === '飲料') {
     mealType = '飲料';
   } else {
     mealType = time ? guessMealTypeByHour(parseInt(time.slice(0, 2), 10)) : '昼食';
@@ -1095,8 +1121,9 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
 
   const allEvents = collectSuppleTimelineEvents(mode);
   const isMealMode = mode !== 'supple';
+  // 食事点: 食事項目がある記録 / 飲料点: 飲料項目がある記録（同居時は両方出す）
   const intervalEvents = isMealMode ? allEvents.filter((ev) => ev.hasFood) : allEvents;
-  const drinkOnlyEvents = isMealMode ? allEvents.filter((ev) => !ev.hasFood && ev.hasDrink) : [];
+  const drinkEvents = isMealMode ? allEvents.filter((ev) => ev.hasDrink) : [];
 
   const points = [];
   intervalEvents.forEach((ev) => {
@@ -1109,7 +1136,7 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
   });
 
   const drinkPoints = [];
-  drinkOnlyEvents.forEach((ev) => {
+  drinkEvents.forEach((ev) => {
     if (!dateIndexMap.has(ev.date)) return;
     drinkPoints.push({
       x: ev.hourFloat,
@@ -1768,7 +1795,8 @@ function renderSuppleChart() {
               if (!ev) return [];
               const lines = [];
               if (mode === 'meal') {
-                if (ev.hasFood) {
+                const showAsDrink = (c.datasetIndex === 1) || (!ev.hasFood && ev.hasDrink);
+                if (!showAsDrink) {
                   if (ev.foodDetail) {
                     lines.push('🍽️ ' + (ev.foodDetail.length > 34 ? ev.foodDetail.slice(0, 34) + '…' : ev.foodDetail));
                   }
@@ -4666,15 +4694,17 @@ function openMealEditModal(mealId, ev) {
   if (delBtn) delBtn.classList.remove('hidden');
   if (dateEl) dateEl.value = meal.date || getSuppleTodayStr(0);
   if (timeEl) timeEl.value = intakeTimeOf(meal) || getSuppleNowTimeStr();
-  renderMealItemSlots(buildMealItemSlotsFromParts(mealFoodItemsOf(meal), mealDrinkItemsOf(meal)));
-  if (noteEl) noteEl.value = meal.note || '';
+  // normalize 経由で旧飲料データを drinkItems 側へ寄せてから枠を作る
+  const editMeal = normalizeSuppleMeal(meal) || meal;
+  renderMealItemSlots(buildMealItemSlotsFromParts(mealFoodItemsOf(editMeal), mealDrinkItemsOf(editMeal)));
+  if (noteEl) noteEl.value = editMeal.note || meal.note || '';
 
-  if (meal.mealType === '飲料') {
+  if (editMeal.mealType === '飲料' || (!mealHasFood(editMeal) && mealHasDrink(editMeal))) {
     mealTypeManuallyPicked = false;
     selectMealType('飲料', false);
   } else {
     mealTypeManuallyPicked = true;
-    selectMealType(meal.mealType || '昼食', true);
+    selectMealType(editMeal.mealType || meal.mealType || '昼食', true);
   }
   clearMealPhoto();
   if (meal.photo) applyMealPhotoDataUrl(meal.photo, '');
@@ -4691,10 +4721,9 @@ function submitMealRecord() {
   const date = (document.getElementById('meal-input-date')?.value || '').trim();
   const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
   const rawMealType = (document.getElementById('meal-input-type')?.value || '').trim();
-  const foodItems = collectMealContentItems();
-  const drinkItems = collectMealDrinkItems();
-  const content = foodItems.join('\n');
-  const drinkContent = drinkItems.join('\n');
+  const split = collectMealItemsByKind();
+  const foodItems = split.foodItems;
+  const drinkItems = split.drinkItems;
   const note = (document.getElementById('meal-input-note')?.value || '').trim();
   const photo = (document.getElementById('meal-photo-data')?.value || '').trim();
 
@@ -4706,60 +4735,62 @@ function submitMealRecord() {
   const hh = parseInt(time.slice(0, 2), 10);
   const validMealType = MEAL_TYPES.some((t) => t.name === rawMealType);
   let mealType = validMealType ? rawMealType : (Number.isFinite(hh) ? guessMealTypeByHour(hh) : '昼食');
-  if (!foodItems.length && drinkItems.length && (!mealTypeManuallyPicked || rawMealType === '飲料')) {
+  // 飲料のみなら区分も飲料へ固定（編集で手動区分が残っていてもグラフ色が食い違わないようにする）
+  if (!foodItems.length && drinkItems.length) {
     mealType = '飲料';
+  } else if (mealType === '飲料') {
+    mealType = validMealType ? rawMealType : (Number.isFinite(hh) ? guessMealTypeByHour(hh) : '昼食');
   }
 
-  let savedId = editId;
+  const base = {
+    date,
+    time,
+    mealType,
+    content: foodItems.join('\n'),
+    items: foodItems,
+    foodItems,
+    drinkContent: drinkItems.join('\n'),
+    drinkItems,
+    note,
+    photo
+  };
+
+  let saved = null;
   if (editId) {
-    const idx = suppleMeals.findIndex((m) => m.id === editId);
+    const idx = suppleMeals.findIndex((m) => String(m.id) === String(editId));
     if (idx !== -1) {
-      suppleMeals[idx] = {
+      saved = normalizeSuppleMeal({
         ...suppleMeals[idx],
-        date,
-        time,
-        mealType,
-        content,
-        items: foodItems,
-        foodItems,
-        drinkContent,
-        drinkItems,
-        note,
-        photo,
+        ...base,
+        id: String(suppleMeals[idx].id || editId),
+        createdAt: suppleMeals[idx].createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      };
-    } else {
-      savedId = '';
+      });
+      if (saved) suppleMeals[idx] = saved;
     }
   }
-  if (!savedId) {
-    savedId = 'meal_' + Date.now();
-    suppleMeals.push({
-      id: savedId,
-      date,
-      time,
-      mealType,
-      content,
-      items: foodItems,
-      foodItems,
-      drinkContent,
-      drinkItems,
-      note,
-      photo,
+  if (!saved) {
+    saved = normalizeSuppleMeal({
+      ...base,
+      id: 'meal_' + Date.now(),
       createdAt: new Date().toISOString()
     });
+    if (!saved) return;
+    suppleMeals.push(saved);
   }
 
   saveSuppleMeals(suppleMeals);
   if (photo && photo.startsWith('data:image/')) {
-    uploadMealPhotoToDrive(savedId, photo);
+    uploadMealPhotoToDrive(saved.id, photo);
   }
   closeMealModal();
   renderSuppleAll();
-  const statusIcon = foodItems.length ? '🍽️' : '🥤';
-  const statusKind = foodItems.length && drinkItems.length
-    ? (mealType + '・飲料')
-    : (foodItems.length ? mealType : (mealType === '飲料' ? '飲料' : (mealType + '・飲料')));
+  const savedFood = mealFoodItemsOf(saved);
+  const savedDrink = mealDrinkItemsOf(saved);
+  const statusIcon = savedFood.length ? '🍽️' : '🥤';
+  const statusKind = savedFood.length && savedDrink.length
+    ? (saved.mealType + '・飲料')
+    : (savedFood.length ? saved.mealType : (saved.mealType === '飲料' ? '飲料' : (saved.mealType + '・飲料')));
   setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + time + '）を記録しました', 'ok');
 }
 

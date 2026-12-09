@@ -946,11 +946,23 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
   return out;
 }
 
+const DEFAULT_GEMINI_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite"
+];
+
+function getGeminiModelChain(env) {
+  const raw = String(env?.GEMINI_MODEL || "").trim();
+  if (!raw) return DEFAULT_GEMINI_MODELS.slice();
+  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : DEFAULT_GEMINI_MODELS.slice();
+}
+
 async function parseWithGemini(text, context, jstNow, env) {
   const apiKey = String(env?.GEMINI_API_KEY || "").trim();
   if (!apiKey) return { ok: false, reason: "no_api_key" };
-  const model = String(env?.GEMINI_MODEL || "gemini-2.5-flash").trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const models = getGeminiModelChain(env);
 
   const systemPrompt = [
     "あなたは個人記録アプリ「DUMP」の自然言語パーサーです。",
@@ -975,38 +987,45 @@ async function parseWithGemini(text, context, jstNow, env) {
     "6. sleep: {\"type\":\"sleep\", \"mode\":\"start|end|record\", \"startAt\":\"ISO8601(+09:00)\", \"endAt\":\"ISO8601(+09:00)\", \"quality\":1..5またはnull, \"memo\":\"\"}"
   ].join("\n");
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      signal: controller.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json"
-        }
-      })
-    });
-    if (!res.ok) {
-      return { ok: false, reason: `gemini_http_${res.status}` };
+  let lastReason = "gemini_failed";
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+      if (!res.ok) {
+        lastReason = `${model}:http_${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawText);
+      const actions = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.actions) ? parsed.actions : []);
+      if (!actions.length) {
+        lastReason = `${model}:empty_actions`;
+        continue;
+      }
+      return { ok: true, actions, model };
+    } catch (err) {
+      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+    } finally {
+      clearTimeout(timer);
     }
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = JSON.parse(rawText);
-    const actions = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.actions) ? parsed.actions : []);
-    if (!actions.length) {
-      return { ok: false, reason: "gemini_empty_actions" };
-    }
-    return { ok: true, actions };
-  } catch (err) {
-    return { ok: false, reason: err?.name === "AbortError" ? "gemini_timeout" : "gemini_error" };
-  } finally {
-    clearTimeout(timer);
   }
+  return { ok: false, reason: lastReason };
 }
 
 function extractAssistantAuth(request, url, body) {
@@ -1071,10 +1090,12 @@ async function handleAssistantStatus(request, url, env) {
   if (!ctxRes.ok) {
     return jsonResponse(ctxRes.data, ctxRes.status);
   }
+  const chain = getGeminiModelChain(env);
   return jsonResponse({
     ok: true,
     geminiConfigured: Boolean(env?.GEMINI_API_KEY),
-    model: String(env?.GEMINI_MODEL || "gemini-2.5-flash")
+    model: chain[0],
+    models: chain
   });
 }
 
@@ -1102,6 +1123,7 @@ async function handleAssistantParse(request, url, env) {
   const context = ctxRes.data.context || {};
   const jstNow = getJstNowParts(body?.nowIso);
   let engine = "rules";
+  let usedModel = null;
   let fallbackReason = null;
   let rawActions = [];
 
@@ -1110,6 +1132,7 @@ async function handleAssistantParse(request, url, env) {
     if (gem.ok && Array.isArray(gem.actions) && gem.actions.length) {
       rawActions = gem.actions;
       engine = "gemini";
+      usedModel = gem.model || null;
     } else {
       fallbackReason = gem.reason || "gemini_failed";
     }
@@ -1124,6 +1147,7 @@ async function handleAssistantParse(request, url, env) {
     if (engine === "gemini") {
       fallbackReason = "gemini_unusable_output";
       engine = "rules";
+      usedModel = null;
       actions = normalizeParsedActions(parseWithRules(text, context, jstNow), context, jstNow);
     }
     if (!actions.length) {
@@ -1134,6 +1158,7 @@ async function handleAssistantParse(request, url, env) {
   return jsonResponse({
     ok: true,
     engine,
+    model: usedModel,
     fallbackReason,
     text,
     actions,

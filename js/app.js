@@ -40858,6 +40858,29 @@
         .trim();
     }
 
+    function dumpContentHasMedia(content) {
+      const raw = String(content || '');
+      if (!raw) return false;
+      if (typeof listDumpImageUrls === 'function' && listDumpImageUrls(raw).length > 0) return true;
+      if (/📷\s*https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\//.test(raw)) return true;
+      if (/📷\s*https:\/\/drive\.google\.com\//.test(raw)) return true;
+      if (/📷‹dimg-/.test(raw)) return true;
+      return false;
+    }
+
+    function fillDumpMediaPreview(host, rawContent) {
+      if (!host) return;
+      const imageUrls = typeof listDumpImageUrls === 'function' ? listDumpImageUrls(rawContent) : [];
+      const placeholders = (typeof listDumpImagePlaceholders === 'function' ? listDumpImagePlaceholders(rawContent) : [])
+        .map((id) => '📷‹' + id + '›');
+      const allTokens = [...imageUrls.map((u) => '📷 ' + u), ...placeholders];
+      const imageTokens = allTokens.length > 0
+        ? allTokens.join('\n')
+        : (String(rawContent || '').match(/📷\s*(?:https:\/\/(?:drive\.google\.com|dump-media\.hatterisk3\.workers\.dev)\/[^\s]+|‹dimg-[^›]+›)/g) || []).join('\n');
+      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(host, imageTokens);
+      else host.textContent = imageTokens;
+    }
+
     function scrubDumpImageArtifactsFromTextarea(ta) {
       if (!ta) return;
       const prev = ta.value;
@@ -57746,6 +57769,54 @@
       if (isSearchSelectMode) toggleSearchSelectMode(false);
       renderOperationHistoryView();
     }
+
+    async function showMediaItems() {
+      currentSearchTabMode = 'search';
+      updateSimilarSearchPanelVisibility();
+      if (isSearchSelectMode) toggleSearchSelectMode(false);
+      const resultsContainer = document.getElementById('search-results');
+      if (!resultsContainer) return;
+      const keyword = String((document.getElementById('search-keyword') || {}).value || '').trim();
+      const lowerKeyword = keyword.toLowerCase();
+      resultsContainer.innerHTML = '<div class="text-center text-cyan-300 py-4 font-bold text-sm animate-pulse">📷 写真付きメモを集めています...</div>';
+      try {
+        const allItems = await collectAllStoredItems(false);
+        if (!allItems || allItems.error) {
+          resultsContainer.innerHTML = '<div class="text-center text-rose-400 py-4 font-bold text-sm">データの取得に失敗しました</div>';
+          return;
+        }
+        let results = (allItems || []).filter((item) => {
+          if (!item || !dumpContentHasMedia(item.content)) return false;
+          if (typeof isNonUserDumpItem === 'function' && isNonUserDumpItem(item)) return false;
+          if (!lowerKeyword) return true;
+          const hay = [
+            item.content,
+            item.folder,
+            item.file
+          ].map((s) => String(s || '').toLowerCase()).join('\n');
+          return hay.indexOf(lowerKeyword) >= 0;
+        });
+        results = sortSearchResultsByNewest(results);
+        searchResults = results;
+        searchResultsLimit = SEARCH_LIST_CHUNK;
+        if (isSearchSelectMode) {
+          searchSelectedIndices = new Set();
+          updateSearchSelectUI();
+        }
+        renderSearchResultsView();
+        const banner = document.createElement('div');
+        banner.id = 'search-media-banner';
+        banner.className = 'mb-3 text-xs font-bold text-cyan-200 bg-cyan-950/35 border border-cyan-800/45 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2';
+        banner.innerHTML = keyword
+          ? `<span>📷 写真付き · 「${escapeHtmlText(keyword)}」に一致 ${results.length}件</span>`
+          : `<span>📷 写真付きメモ ${results.length}件</span><span class="text-cyan-500/80 font-medium">キーワードがあれば絞り込みます</span>`;
+        resultsContainer.prepend(banner);
+      } catch (err) {
+        console.error('Media browse failed', err);
+        resultsContainer.innerHTML = '<div class="text-center text-rose-400 py-4 font-bold text-sm">写真付きメモの取得に失敗しました</div>';
+      }
+    }
+
     async function executeSearch() {
       const keyword = document.getElementById('search-keyword').value;
       const resultsContainer = document.getElementById('search-results');
@@ -57871,18 +57942,33 @@
 
     function createSearchResultCard(item, index, favLookup) {
       const isSelected = searchSelectedIndices.has(index);
+      const rawContent = String((item && item.content) || '');
+      const hasImages = typeof dumpContentHasMedia === 'function'
+        ? dumpContentHasMedia(rawContent)
+        : ((typeof listDumpImageUrls === 'function' ? listDumpImageUrls(rawContent).length > 0 : false)
+          || /📷\s*https:\/\/drive\.google\.com\//.test(rawContent)
+          || /📷‹dimg-/.test(rawContent));
+      const plainText = typeof stripDumpImageTokens === 'function'
+        ? stripDumpImageTokens(rawContent)
+        : rawContent;
+      const hasText = !!String(plainText || '').trim();
       const card = document.createElement('div');
-      card.className = `p-4 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-cyan-900/50 bg-black/40'} rounded-2xl text-sm mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-cyan-600/60 hover:bg-cyan-950/20 transition active:scale-[0.99]`;
+      card.className = `p-4 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-cyan-900/50 bg-black/40'} rounded-2xl text-sm mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-cyan-600/60 hover:bg-cyan-950/20 transition active:scale-[0.99]${hasImages ? ' has-image' : ''}`;
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
-      card.onclick = () => {
+      const openCard = (e) => {
+        if (e && e.target && e.target.closest
+          && e.target.closest('.dump-content-image-wrap, .dump-content-image-link, .dump-content-image-copy-btn, .dump-content-text-copy-btn, button, a')) {
+          return;
+        }
         if (isSearchSelectMode) toggleSearchItemSelection(index);
         else openSearchResultLocation(index);
       };
+      card.onclick = openCard;
       card.onkeydown = (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          card.onclick();
+          openCard(e);
         }
       };
       if (isSearchSelectMode) {
@@ -57903,6 +57989,12 @@
       fileBadge.textContent = item.file || '';
       badges.appendChild(folderBadge);
       badges.appendChild(fileBadge);
+      if (hasImages) {
+        const mediaBadge = document.createElement('span');
+        mediaBadge.className = 'px-2.5 py-1 bg-fuchsia-950 text-fuchsia-200 font-extrabold rounded-lg text-xs border border-fuchsia-800/50';
+        mediaBadge.textContent = '📷';
+        badges.appendChild(mediaBadge);
+      }
       const time = document.createElement('span');
       time.className = 'text-xs text-cyan-500/70 font-mono flex-shrink-0';
       time.textContent = item.timestamp || '';
@@ -57910,8 +58002,40 @@
       header.appendChild(time);
       const content = document.createElement('div');
       content.className = 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed';
-      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
-      else content.textContent = item.content || '';
+      if (hasImages && hasText) {
+        const textWrap = document.createElement('div');
+        textWrap.className = 'dump-content-text-wrap';
+        const textBody = document.createElement('div');
+        textBody.className = 'dump-content-text-body';
+        textBody.textContent = plainText;
+        textWrap.appendChild(textBody);
+        const textCopyBtn = document.createElement('button');
+        textCopyBtn.type = 'button';
+        textCopyBtn.className = 'dump-content-text-copy-btn';
+        textCopyBtn.textContent = '📋';
+        textCopyBtn.title = '文字をコピー';
+        textCopyBtn.setAttribute('aria-label', '文字をコピー');
+        bindInputHistoryActionButton(textCopyBtn, async () => {
+          try {
+            const ok = typeof copyPlainTextRobust === 'function'
+              ? await copyPlainTextRobust(plainText)
+              : false;
+            flashCopyButton(textCopyBtn, !!ok);
+          } catch (_) {
+            flashCopyButton(textCopyBtn, false);
+          }
+        });
+        textWrap.appendChild(textCopyBtn);
+        content.appendChild(textWrap);
+        const imgArea = document.createElement('div');
+        if (typeof fillDumpMediaPreview === 'function') fillDumpMediaPreview(imgArea, rawContent);
+        else if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(imgArea, rawContent);
+        while (imgArea.firstChild) content.appendChild(imgArea.firstChild);
+      } else if (typeof setDumpContentDisplay === 'function') {
+        setDumpContentDisplay(content, rawContent);
+      } else {
+        content.textContent = rawContent;
+      }
       const hint = document.createElement('div');
       hint.className = 'mt-2 text-[11px] text-cyan-600/80 font-bold';
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : 'タップで確認 · 下のボタンで振り分け';

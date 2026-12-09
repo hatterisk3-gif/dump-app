@@ -32,6 +32,56 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// 摂取選択リスト用: メーカー名を分離して製品名を優先表示（行高は増やさない）
+const SUPPLE_BRAND_PREFIX_RES = [
+  /^life\s*extension\b/i,
+  /^california\s*gold(?:\s*nutrition)?\b/i,
+  /^nature\s*made\b/i,
+  /^ネイチャーメイド\b/i,
+  /^doctor'?s?\s*best\b/i,
+  /^jarrow(?:\s*formulas?)?\b/i,
+  /^garden\s*of\s*life\b/i,
+  /^pure\s*encapsulations?\b/i,
+  /^source\s*naturals?\b/i,
+  /^optimum\s*nutrition\b/i,
+  /^sports\s*research\b/i,
+  /^bulk\s*supplements?\b/i,
+  /^double\s*wood(?:\s*supplements?)?\b/i,
+  /^natural\s*factors\b/i,
+  /^puritan'?s?\s*pride\b/i,
+  /^country\s*life\b/i,
+  /^now\s*foods?\b/i,
+  /^now\b/i,
+  /^solgar\b/i,
+  /^thorne\b/i,
+  /^nutricost\b/i,
+  /^swanson\b/i,
+  /^kirkland\b/i,
+  /^myprotein\b/i,
+  /^gnc\b/i,
+  /^dhc\b/i,
+  /^ファンケル\b/i,
+  /^小林製薬\b/i,
+  /^サントリー\b/i,
+  /^アサヒ\b/i,
+  /^大塚製薬\b/i
+];
+
+function splitSuppleNameForDisplay(rawName) {
+  const name = String(rawName || '').replace(/\s+/g, ' ').trim();
+  if (!name) return { brand: '', product: '' };
+  for (let i = 0; i < SUPPLE_BRAND_PREFIX_RES.length; i++) {
+    const m = name.match(SUPPLE_BRAND_PREFIX_RES[i]);
+    if (!m) continue;
+    let end = m[0].length;
+    while (end < name.length && /[\s\-–—:：・]/.test(name.charAt(end))) end += 1;
+    const product = name.slice(end).trim();
+    if (!product) continue;
+    return { brand: m[0].replace(/\s+/g, ' ').trim(), product };
+  }
+  return { brand: '', product: name };
+}
+
 const SUPPLE_PRESET_ICONS = [
   { id: 'preset_vitamin', label: 'ビタミン', emoji: '🍋', bg: '#451a03', color: '#fde047' },
   { id: 'preset_capsule', label: 'カプセル', emoji: '💊', bg: '#082f49', color: '#38bdf8' },
@@ -3382,16 +3432,19 @@ function renderSuppleMultiPicker({ menuId, summaryId, picks, toggleFn, qtyFn }) 
     const thumb = getSupplePhotoThumbHtml(s.photo, 28);
     const cat = SUPPLE_CATEGORIES.find(c => c.name === s.category) || SUPPLE_CATEGORIES[5];
     const hasStock = typeof s.stock === 'number' && Number.isFinite(s.stock);
+    const nameParts = splitSuppleNameForDisplay(s.name);
+    const titleName = escapeHtml(s.name);
     return `
       <div class="flex items-center gap-1.5 px-2 py-2 rounded-xl ${on ? 'bg-emerald-950/40 border border-emerald-600/40' : 'hover:bg-slate-800/70 border border-transparent'}">
-        <button type="button" onclick="${toggleFn}('${escapeHtml(s.id)}')" class="flex-1 min-w-0 flex items-center gap-2 text-left">
+        <button type="button" onclick="${toggleFn}('${escapeHtml(s.id)}')" class="flex-1 min-w-0 flex items-center gap-2 text-left" title="${titleName}">
           <span class="w-4 h-4 rounded border ${on ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-500 text-transparent'} flex items-center justify-center text-[10px] font-black shrink-0">${on ? '✓' : ''}</span>
           ${thumb}
           <span class="min-w-0">
-            <span class="block text-xs font-bold text-slate-100 truncate">${escapeHtml(s.name)}</span>
-            <span class="inline-flex items-center gap-1">
-              <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color}">${escapeHtml(s.category)}</span>
-              ${hasStock ? `<span class="text-[9px] font-bold text-cyan-300/80">残${s.stock}</span>` : ''}
+            <span class="block text-xs font-bold text-slate-100 truncate">${escapeHtml(nameParts.product)}</span>
+            <span class="inline-flex items-center gap-1 min-w-0">
+              <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md ${cat.color} shrink-0">${escapeHtml(s.category)}</span>
+              ${nameParts.brand ? `<span class="text-[9px] text-slate-500 truncate">${escapeHtml(nameParts.brand)}</span>` : ''}
+              ${hasStock ? `<span class="text-[9px] font-bold text-cyan-300/80 shrink-0">残${s.stock}</span>` : ''}
             </span>
           </span>
         </button>

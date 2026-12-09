@@ -2757,15 +2757,54 @@ revoke all on function public.bump_tree_library_updated_at(text, text) from publ
 revoke all on function public.sleep_settings_to_jsonb(public.sleep_settings) from public, anon;
 revoke all on function public.sleep_record_to_jsonb(public.sleep_records) from public, anon;
 
+create schema if not exists app_internal;
+
+create table if not exists app_internal.mcp_oauth_clients (
+  client_id text primary key,
+  client_name text not null default '',
+  redirect_uris jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists app_internal.mcp_oauth_codes (
+  code_hash text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null,
+  redirect_uri text not null,
+  code_challenge text not null,
+  code_challenge_method text not null default 'S256',
+  scope text not null default 'dump:read dump:write',
+  resource text not null default '',
+  expires_at timestamptz not null,
+  used boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists app_internal.mcp_oauth_tokens (
+  id text primary key default (gen_random_uuid())::text,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null,
+  access_token_hash text not null unique,
+  refresh_token_hash text not null unique,
+  scope text not null default 'dump:read dump:write',
+  resource text not null default '',
+  access_expires_at timestamptz not null,
+  refresh_expires_at timestamptz not null,
+  revoked boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create or replace function public.assistant_resolve_user_id(p_token text default null)
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, app_internal, extensions
 as $$
 declare
   v_uid uuid;
   v_token text;
+  v_hash text;
 begin
   v_uid := auth.uid();
   if v_uid is not null then
@@ -2776,7 +2815,22 @@ begin
   end if;
 
   v_token := public.js_trim(coalesce(p_token, ''));
-  if v_token = '' or length(v_token) < 32 then
+  if v_token = '' then
+    return null;
+  end if;
+
+  if v_token like 'dmcp_at_%' then
+    v_hash := encode(extensions.digest(v_token, 'sha256'), 'hex');
+    select user_id into v_uid
+    from app_internal.mcp_oauth_tokens
+    where access_token_hash = v_hash
+      and not revoked
+      and access_expires_at > now()
+    limit 1;
+    return v_uid;
+  end if;
+
+  if length(v_token) < 32 then
     return null;
   end if;
 
@@ -3749,9 +3803,286 @@ begin
 end;
 $$;
 
+create or replace function public.mcp_oauth_register_client(
+  p_client_name text,
+  p_redirect_uris jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, app_internal, extensions
+as $$
+declare
+  v_count int;
+  v_uri text;
+  v_clean_uris jsonb := '[]'::jsonb;
+  v_client_id text;
+  v_name text;
+begin
+  if p_redirect_uris is null or jsonb_typeof(p_redirect_uris) <> 'array' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_redirect_uris', 'status', 400);
+  end if;
+
+  v_count := jsonb_array_length(p_redirect_uris);
+  if v_count < 1 or v_count > 10 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_redirect_uris_count', 'status', 400);
+  end if;
+
+  for v_uri in select value from jsonb_array_elements_text(p_redirect_uris)
+  loop
+    v_uri := public.js_trim(coalesce(v_uri, ''));
+    if v_uri = '' or not (
+      v_uri ~ '^https://[a-zA-Z0-9._-]+(:\d+)?(/.*)?$'
+      or v_uri ~ '^http://(localhost|127\.0\.0\.1)(:\d+)?(/.*)?$'
+    ) then
+      return jsonb_build_object('ok', false, 'error', 'invalid_redirect_uri', 'status', 400);
+    end if;
+    v_clean_uris := v_clean_uris || jsonb_build_array(v_uri);
+  end loop;
+
+  v_name := left(public.js_trim(coalesce(p_client_name, '')), 120);
+  v_client_id := 'mcpc_' || encode(extensions.gen_random_bytes(16), 'hex');
+
+  insert into app_internal.mcp_oauth_clients (client_id, client_name, redirect_uris)
+  values (v_client_id, v_name, v_clean_uris);
+
+  return jsonb_build_object(
+    'ok', true,
+    'client_id', v_client_id,
+    'client_name', v_name,
+    'redirect_uris', v_clean_uris
+  );
+end;
+$$;
+
+create or replace function public.mcp_oauth_create_code(
+  p_client_id text,
+  p_redirect_uri text,
+  p_code_challenge text,
+  p_code_challenge_method text,
+  p_scope text default 'dump:read dump:write',
+  p_resource text default '',
+  p_webhook_token text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, app_internal, extensions
+as $$
+declare
+  v_uid uuid;
+  v_client_id text;
+  v_redirect_uri text;
+  v_challenge text;
+  v_method text;
+  v_scope text;
+  v_resource text;
+  v_reg_uris jsonb;
+  v_code text;
+  v_code_hash text;
+begin
+  v_uid := public.assistant_resolve_user_id(p_webhook_token);
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid_credentials', 'status', 401);
+  end if;
+
+  v_client_id := public.js_trim(coalesce(p_client_id, ''));
+  v_redirect_uri := public.js_trim(coalesce(p_redirect_uri, ''));
+  v_challenge := public.js_trim(coalesce(p_code_challenge, ''));
+  v_method := upper(public.js_trim(coalesce(p_code_challenge_method, '')));
+  v_scope := coalesce(nullif(public.js_trim(coalesce(p_scope, '')), ''), 'dump:read dump:write');
+  v_resource := public.js_trim(coalesce(p_resource, ''));
+
+  if v_client_id = '' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_client', 'status', 400);
+  end if;
+  if v_method <> 'S256' or length(v_challenge) < 32 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_pkce', 'status', 400);
+  end if;
+  if not (
+    v_redirect_uri ~ '^https://[a-zA-Z0-9._-]+(:\d+)?(/.*)?$'
+    or v_redirect_uri ~ '^http://(localhost|127\.0\.0\.1)(:\d+)?(/.*)?$'
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'invalid_redirect_uri', 'status', 400);
+  end if;
+
+  select redirect_uris into v_reg_uris
+  from app_internal.mcp_oauth_clients
+  where client_id = v_client_id;
+
+  if found then
+    if not (v_reg_uris ? v_redirect_uri) then
+      return jsonb_build_object('ok', false, 'error', 'unregistered_redirect_uri', 'status', 400);
+    end if;
+  end if;
+
+  delete from app_internal.mcp_oauth_codes
+  where expires_at < now() - interval '1 hour';
+
+  v_code := 'dmcp_code_' || encode(extensions.gen_random_bytes(24), 'hex');
+  v_code_hash := encode(extensions.digest(v_code, 'sha256'), 'hex');
+
+  insert into app_internal.mcp_oauth_codes (
+    code_hash, user_id, client_id, redirect_uri, code_challenge, code_challenge_method,
+    scope, resource, expires_at, used
+  )
+  values (
+    v_code_hash, v_uid, v_client_id, v_redirect_uri, v_challenge, 'S256',
+    v_scope, v_resource, now() + interval '5 minutes', false
+  );
+
+  return jsonb_build_object('ok', true, 'code', v_code);
+end;
+$$;
+
+create or replace function public.mcp_oauth_exchange_code(
+  p_code_hash text,
+  p_client_id text,
+  p_redirect_uri text,
+  p_computed_challenge text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, app_internal, extensions
+as $$
+declare
+  v_rec app_internal.mcp_oauth_codes%rowtype;
+  v_access text;
+  v_refresh text;
+  v_access_hash text;
+  v_refresh_hash text;
+begin
+  select * into v_rec
+  from app_internal.mcp_oauth_codes
+  where code_hash = public.js_trim(coalesce(p_code_hash, ''))
+  for update;
+
+  if v_rec.code_hash is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid_grant', 'status', 400);
+  end if;
+  if v_rec.used or v_rec.expires_at <= now() then
+    return jsonb_build_object('ok', false, 'error', 'invalid_grant', 'status', 400);
+  end if;
+  if v_rec.client_id <> public.js_trim(coalesce(p_client_id, ''))
+     or v_rec.redirect_uri <> public.js_trim(coalesce(p_redirect_uri, ''))
+     or v_rec.code_challenge <> public.js_trim(coalesce(p_computed_challenge, '')) then
+    return jsonb_build_object('ok', false, 'error', 'invalid_grant', 'status', 400);
+  end if;
+
+  update app_internal.mcp_oauth_codes
+  set used = true
+  where code_hash = v_rec.code_hash;
+
+  v_access := 'dmcp_at_' || encode(extensions.gen_random_bytes(32), 'hex');
+  v_refresh := 'dmcp_rt_' || encode(extensions.gen_random_bytes(32), 'hex');
+  v_access_hash := encode(extensions.digest(v_access, 'sha256'), 'hex');
+  v_refresh_hash := encode(extensions.digest(v_refresh, 'sha256'), 'hex');
+
+  insert into app_internal.mcp_oauth_tokens (
+    user_id, client_id, access_token_hash, refresh_token_hash, scope, resource,
+    access_expires_at, refresh_expires_at, revoked
+  )
+  values (
+    v_rec.user_id, v_rec.client_id, v_access_hash, v_refresh_hash, v_rec.scope, v_rec.resource,
+    now() + interval '24 hours', now() + interval '180 days', false
+  );
+
+  return jsonb_build_object(
+    'ok', true,
+    'access_token', v_access,
+    'refresh_token', v_refresh,
+    'token_type', 'Bearer',
+    'expires_in', 86400,
+    'scope', v_rec.scope
+  );
+end;
+$$;
+
+create or replace function public.mcp_oauth_refresh_token(
+  p_refresh_token_hash text,
+  p_client_id text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, app_internal, extensions
+as $$
+declare
+  v_tok app_internal.mcp_oauth_tokens%rowtype;
+  v_cid text;
+  v_access text;
+  v_refresh text;
+  v_access_hash text;
+  v_refresh_hash text;
+begin
+  select * into v_tok
+  from app_internal.mcp_oauth_tokens
+  where refresh_token_hash = public.js_trim(coalesce(p_refresh_token_hash, ''))
+  for update;
+
+  if v_tok.id is null or v_tok.revoked or v_tok.refresh_expires_at <= now() then
+    return jsonb_build_object('ok', false, 'error', 'invalid_grant', 'status', 400);
+  end if;
+
+  v_cid := nullif(public.js_trim(coalesce(p_client_id, '')), '');
+  if v_cid is not null and v_tok.client_id <> v_cid then
+    return jsonb_build_object('ok', false, 'error', 'invalid_client', 'status', 401);
+  end if;
+
+  v_access := 'dmcp_at_' || encode(extensions.gen_random_bytes(32), 'hex');
+  v_refresh := 'dmcp_rt_' || encode(extensions.gen_random_bytes(32), 'hex');
+  v_access_hash := encode(extensions.digest(v_access, 'sha256'), 'hex');
+  v_refresh_hash := encode(extensions.digest(v_refresh, 'sha256'), 'hex');
+
+  update app_internal.mcp_oauth_tokens
+  set access_token_hash = v_access_hash,
+      refresh_token_hash = v_refresh_hash,
+      access_expires_at = now() + interval '24 hours',
+      refresh_expires_at = now() + interval '180 days',
+      updated_at = now()
+  where id = v_tok.id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'access_token', v_access,
+    'refresh_token', v_refresh,
+    'token_type', 'Bearer',
+    'expires_in', 86400,
+    'scope', v_tok.scope
+  );
+end;
+$$;
+
+create or replace function public.mcp_oauth_revoke_token(p_token_hash text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, app_internal, extensions
+as $$
+declare
+  v_hash text;
+begin
+  v_hash := public.js_trim(coalesce(p_token_hash, ''));
+  if v_hash <> '' then
+    update app_internal.mcp_oauth_tokens
+    set revoked = true,
+        updated_at = now()
+    where access_token_hash = v_hash
+       or refresh_token_hash = v_hash;
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 revoke all on function public.assistant_resolve_user_id(text) from public, anon, authenticated;
 revoke all on function public.assistant_get_context(text) from public;
 revoke all on function public.assistant_commit_actions(jsonb, text) from public;
+revoke all on function public.mcp_oauth_register_client(text, jsonb) from public;
+revoke all on function public.mcp_oauth_create_code(text, text, text, text, text, text, text) from public;
+revoke all on function public.mcp_oauth_exchange_code(text, text, text, text) from public;
+revoke all on function public.mcp_oauth_refresh_token(text, text) from public;
+revoke all on function public.mcp_oauth_revoke_token(text) from public;
 
 grant execute on function public.js_trim(text) to authenticated;
 grant execute on function public.format_jst_date(timestamptz) to authenticated;
@@ -3771,3 +4102,8 @@ grant execute on function public.dump_api(jsonb) to authenticated;
 grant execute on function public.sleep_webhook_ingest(text, text, jsonb) to anon, authenticated;
 grant execute on function public.assistant_get_context(text) to anon, authenticated;
 grant execute on function public.assistant_commit_actions(jsonb, text) to anon, authenticated;
+grant execute on function public.mcp_oauth_register_client(text, jsonb) to anon, authenticated;
+grant execute on function public.mcp_oauth_create_code(text, text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.mcp_oauth_exchange_code(text, text, text, text) to anon, authenticated;
+grant execute on function public.mcp_oauth_refresh_token(text, text) to anon, authenticated;
+grant execute on function public.mcp_oauth_revoke_token(text) to anon, authenticated;

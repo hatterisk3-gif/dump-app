@@ -850,6 +850,24 @@
     }
   }
 
+  async function copyDumpMcpUrl() {
+    const mcpUrl = `${getWorkerBaseUrl()}/mcp`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(mcpUrl);
+      } else {
+        const el = document.getElementById('assistant-mcp-url-input');
+        if (el) {
+          el.select();
+          document.execCommand('copy');
+        }
+      }
+      if (typeof showToast === 'function') showToast('MCPサーバーURLをコピーしました');
+    } catch (_) {
+      if (typeof showToast === 'function') showToast('URLをコピーできませんでした');
+    }
+  }
+
   window.openDumpAssistantModal = openDumpAssistantModal;
   window.closeDumpAssistantModal = closeDumpAssistantModal;
   window.toggleDumpAssistantMic = toggleDumpAssistantMic;
@@ -860,4 +878,5 @@
   window.configureDumpTasksBridge = configureDumpTasksBridge;
   window.runDumpTasksBridgeNow = runDumpTasksBridgeNow;
   window.copyDumpAssistantRoutineUrl = copyDumpAssistantRoutineUrl;
+  window.copyDumpMcpUrl = copyDumpMcpUrl;
 })();

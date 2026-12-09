@@ -1,10 +1,13 @@
+import { handleMcpRoutes } from "./mcp-server.js";
+
 const SUPABASE_URL = "https://nxtrrqkxcmkfjblbwleo.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dHJycWt4Y21rZmpibGJ3bGVvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NjEwMjAsImV4cCI6MjExMTAzNzAyMH0.Az8EYMaf1_3-AYqe7kf-lXU4UFswpcokD_J8kzL489o";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dump-Token"
+  "Access-Control-Allow-Methods": "GET, HEAD, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dump-Token, MCP-Protocol-Version, Mcp-Session-Id",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate"
 };
 
 async function verifySupabaseUser(request) {
@@ -1206,7 +1209,23 @@ export default {
         : await env.MEDIA_BUCKET.get(key);
 
       if (!obj) {
-        return jsonResponse({ error: "not_found" }, 404);
+        if (url.pathname === "/mcp" || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/")) {
+      const mcpRes = await handleMcpRoutes(request, url, env, {
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY,
+        CORS_HEADERS,
+        jsonResponse,
+        extractAssistantAuth,
+        callSupabaseAssistantRpc,
+        parseWithGemini,
+        parseWithRules,
+        normalizeParsedActions,
+        getJstNowParts
+      });
+      if (mcpRes) return mcpRes;
+    }
+
+    return jsonResponse({ error: "not_found" }, 404);
       }
 
       const headers = {
@@ -1316,6 +1335,22 @@ export default {
         thumb: publicUrl,
         storage: "r2"
       });
+    }
+
+    if (url.pathname === "/mcp" || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/")) {
+      const mcpRes = await handleMcpRoutes(request, url, env, {
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY,
+        CORS_HEADERS,
+        jsonResponse,
+        extractAssistantAuth,
+        callSupabaseAssistantRpc,
+        parseWithGemini,
+        parseWithRules,
+        normalizeParsedActions,
+        getJstNowParts
+      });
+      if (mcpRes) return mcpRes;
     }
 
     return jsonResponse({ error: "not_found" }, 404);

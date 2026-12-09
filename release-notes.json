@@ -1,6 +1,22 @@
 {
-  "updatedAt": "2026-12-10T05:58:57+09:00",
+  "updatedAt": "2026-12-10T07:27:20+09:00",
   "notes": [
+    {
+      "build": "v582",
+      "date": "2026-12-10",
+      "time": "07:27",
+      "title": "リモート MCP サーバー（OAuth 2.1）を実装",
+      "items": [
+        "Cloudflare Worker に Streamable HTTP MCP (/mcp) と OAuth 2.1 (PKCE・自動検出・動的クライアント登録) を実装",
+        "サプリ・食事・メモ・チェックリスト・筋トレ・睡眠の8ツールをMCP経由で直接操作可能に",
+        "設定タブにリモートMCPエンドポイントURLコピー欄を追加"
+      ],
+      "targets": [
+        "Pages",
+        "Supabase",
+        "R2 Worker"
+      ]
+    },
     {
       "build": "v581",
       "date": "2026-12-10",

@@ -3,6 +3,7 @@
  * - メインDB (INBOX / DATA / CONFIG): Supabase (nxtrrqkxcmkfjblbwleo / supabase/schema.sql -> public.dump_api) へ移行済み。
  * - 画像アップロード (uploadDumpImage): Cloudflare R2 Worker (dump-media / cloudflare/dump-media-worker.js) へ移行済み。
  * - 本ファイル (GAS) は現在、Googleカレンダー連携 (syncGanttCalendarEvent / deleteGanttCalendarEvent / syncAllGanttToCalendar)、
+ *   Google ToDoリスト経由アシスタント自動取り込み (getAssistantTasksBridgeStatus / configureAssistantTasksBridge / runAssistantTasksBridgeNow / pollDumpGoogleTasks)、
  *   JANコード検索 (lookupJanProduct)、および旧画像取得・分割アップロードフォールバック (getDumpImageById / uploadDumpImageBegin/Chunk/Finish) のみに使用されています。
  *   ※ DB仕様や通常の画像保存を変更する場合は、このファイルではなく supabase/schema.sql・cloudflare/dump-media-worker.js・js/dump-boot.js を編集してください。
  */
@@ -149,6 +150,12 @@ function dispatchAction(params) {
     });
   } else if (action === 'fetchJanImage') {
     return fetchJanImage(params.url || '');
+  } else if (action === 'getAssistantTasksBridgeStatus') {
+    return getAssistantTasksBridgeStatus();
+  } else if (action === 'configureAssistantTasksBridge') {
+    return configureAssistantTasksBridge(params);
+  } else if (action === 'runAssistantTasksBridgeNow') {
+    return runAssistantTasksBridgeNow();
   } else if (action === 'keepWarm') {
     return keepWarm();
   }
@@ -1736,4 +1743,398 @@ function lookupJanProduct(barcode, options) {
   const result = { success: true, name: foundName, source: foundSource, images: images };
   if (wantDebug) result.shop = shopDebug;
   return result;
+}
+
+// ============================================================
+// Gemini / Google ToDoリスト (Google Tasks) 自動取り込みブリッジ
+// ============================================================
+const DUMP_TASKS_PROP_TOKEN = 'DUMP_TASKS_WEBHOOK_TOKEN';
+const DUMP_TASKS_PROP_LIST_NAME = 'DUMP_TASKS_LIST_NAME';
+const DUMP_TASKS_PROP_WATCH_DEFAULT = 'DUMP_TASKS_WATCH_DEFAULT_PREFIX';
+const DUMP_TASKS_PROP_WORKER_URL = 'DUMP_TASKS_WORKER_URL';
+const DUMP_TASKS_PROP_LAST_SYNC = 'DUMP_TASKS_LAST_SYNC_AT';
+const DUMP_TASKS_PROP_LAST_STATUS = 'DUMP_TASKS_LAST_STATUS';
+const DUMP_TASKS_PROP_LOGS = 'DUMP_TASKS_RECENT_LOGS';
+const DUMP_TASKS_PROP_FAILS = 'DUMP_TASKS_FAIL_COUNTS';
+const DUMP_TASKS_DEFAULT_LIST_NAME = 'DUMP';
+const DUMP_TASKS_DEFAULT_WORKER_URL = 'https://dump-media.hatterisk3.workers.dev';
+const DUMP_TASKS_SCRIPT_EDITOR_URL = 'https://script.google.com/home/projects/18LfPuKqF7xKt_ab8uP6dEpdg9hKK9tLimh_jYrgVvfTnDOrau5xcvfRV/edit';
+
+function getDumpTasksConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const listName = String(props.getProperty(DUMP_TASKS_PROP_LIST_NAME) || DUMP_TASKS_DEFAULT_LIST_NAME).trim() || DUMP_TASKS_DEFAULT_LIST_NAME;
+  const watchRaw = props.getProperty(DUMP_TASKS_PROP_WATCH_DEFAULT);
+  const watchDefaultPrefix = watchRaw === null ? true : String(watchRaw) !== '0';
+  const workerUrl = String(props.getProperty(DUMP_TASKS_PROP_WORKER_URL) || DUMP_TASKS_DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
+  const token = String(props.getProperty(DUMP_TASKS_PROP_TOKEN) || '').trim();
+  const lastSyncAt = String(props.getProperty(DUMP_TASKS_PROP_LAST_SYNC) || '');
+  const lastStatus = String(props.getProperty(DUMP_TASKS_PROP_LAST_STATUS) || '');
+  let recentLogs = [];
+  try {
+    const rawLogs = props.getProperty(DUMP_TASKS_PROP_LOGS);
+    const parsed = rawLogs ? JSON.parse(rawLogs) : [];
+    if (Array.isArray(parsed)) recentLogs = parsed;
+  } catch (_) { }
+  return {
+    token,
+    listName,
+    watchDefaultPrefix,
+    workerUrl,
+    lastSyncAt,
+    lastStatus,
+    recentLogs
+  };
+}
+
+function listGoogleTaskListsSafe_() {
+  try {
+    if (typeof Tasks === 'undefined' || !Tasks || !Tasks.Tasklists) {
+      return { ok: false, authRequired: true, items: [], error: 'Google Tasks Advanced Service is not enabled' };
+    }
+    const res = Tasks.Tasklists.list({ maxResults: 50 });
+    const items = (res && Array.isArray(res.items)) ? res.items : [];
+    return { ok: true, authRequired: false, items: items, error: '' };
+  } catch (e) {
+    return { ok: false, authRequired: true, items: [], error: String(e) };
+  }
+}
+
+function findOrCreateDumpTaskList_(listName, allowCreate) {
+  const listed = listGoogleTaskListsSafe_();
+  if (!listed.ok) return { ok: false, authRequired: true, list: null, lists: [], error: listed.error };
+  const targetKey = String(listName || DUMP_TASKS_DEFAULT_LIST_NAME).trim().toLowerCase();
+  let found = null;
+  for (let i = 0; i < listed.items.length; i++) {
+    const it = listed.items[i];
+    if (it && String(it.title || '').trim().toLowerCase() === targetKey) {
+      found = it;
+      break;
+    }
+  }
+  if (!found && allowCreate) {
+    try {
+      found = Tasks.Tasklists.insert({ title: String(listName || DUMP_TASKS_DEFAULT_LIST_NAME).trim() });
+      if (found) listed.items.push(found);
+    } catch (e) {
+      return { ok: false, authRequired: true, list: null, lists: listed.items, error: String(e) };
+    }
+  }
+  return { ok: true, authRequired: false, list: found, lists: listed.items, error: '' };
+}
+
+function hasDumpTasksTrigger_() {
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === 'pollDumpGoogleTasks') {
+        return true;
+      }
+    }
+  } catch (_) { }
+  return false;
+}
+
+function ensureDumpTasksTrigger_(enabled) {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'pollDumpGoogleTasks') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  if (enabled) {
+    ScriptApp.newTrigger('pollDumpGoogleTasks').timeBased().everyMinutes(1).create();
+  }
+}
+
+function verifyWorkerTokenForTasks_(workerUrl, token) {
+  if (!token || token.length < 32) return false;
+  try {
+    const res = UrlFetchApp.fetch(workerUrl + '/assistant/status', {
+      method: 'get',
+      headers: { 'X-Dump-Token': token },
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return false;
+    const data = JSON.parse(res.getContentText() || '{}');
+    return Boolean(data && data.ok === true);
+  } catch (_) {
+    return false;
+  }
+}
+
+function setupDumpTasksBridge() {
+  const cfg = getDumpTasksConfig_();
+  const listRes = findOrCreateDumpTaskList_(cfg.listName, true);
+  ensureDumpTasksTrigger_(true);
+  return {
+    ok: listRes.ok,
+    listTitle: listRes.list ? listRes.list.title : cfg.listName,
+    triggerActive: hasDumpTasksTrigger_(),
+    error: listRes.error || ''
+  };
+}
+
+function getAssistantTasksBridgeStatus() {
+  const cfg = getDumpTasksConfig_();
+  const triggerActive = hasDumpTasksTrigger_();
+  const listed = listGoogleTaskListsSafe_();
+  const targetKey = cfg.listName.toLowerCase();
+  const availableLists = listed.items.map(function (it) {
+    return { id: String(it.id || ''), title: String(it.title || '') };
+  });
+  const targetListExists = availableLists.some(function (it) {
+    return it.title.trim().toLowerCase() === targetKey;
+  });
+  return {
+    ok: true,
+    tokenConfigured: Boolean(cfg.token),
+    triggerActive: triggerActive,
+    listName: cfg.listName,
+    watchDefaultPrefix: cfg.watchDefaultPrefix,
+    availableLists: availableLists,
+    targetListExists: targetListExists,
+    authRequired: listed.authRequired,
+    authError: listed.error,
+    lastSyncAt: cfg.lastSyncAt,
+    lastStatus: cfg.lastStatus,
+    recentLogs: cfg.recentLogs,
+    scriptEditorUrl: DUMP_TASKS_SCRIPT_EDITOR_URL
+  };
+}
+
+function configureAssistantTasksBridge(params) {
+  const p = params || {};
+  const props = PropertiesService.getScriptProperties();
+  const cfg = getDumpTasksConfig_();
+  const enabled = p.enabled !== false && p.enabled !== 'false';
+  const incomingToken = String(p.token || '').trim();
+  const nextListName = String(p.listName || cfg.listName || DUMP_TASKS_DEFAULT_LIST_NAME).trim().slice(0, 40) || DUMP_TASKS_DEFAULT_LIST_NAME;
+  const watchDefaultPrefix = p.watchDefaultPrefix === false || p.watchDefaultPrefix === 'false' || p.watchDefaultPrefix === '0' ? false : true;
+
+  let activeToken = cfg.token;
+  if (incomingToken) {
+    if (!verifyWorkerTokenForTasks_(cfg.workerUrl, incomingToken)) {
+      return { ok: false, error: 'invalid_token' };
+    }
+    props.setProperty(DUMP_TASKS_PROP_TOKEN, incomingToken);
+    activeToken = incomingToken;
+  }
+
+  if (enabled && !activeToken) {
+    return { ok: false, error: 'missing_token' };
+  }
+
+  props.setProperty(DUMP_TASKS_PROP_LIST_NAME, nextListName);
+  props.setProperty(DUMP_TASKS_PROP_WATCH_DEFAULT, watchDefaultPrefix ? '1' : '0');
+
+  ensureDumpTasksTrigger_(enabled);
+  if (enabled) {
+    findOrCreateDumpTaskList_(nextListName, true);
+  }
+  props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, enabled ? '有効化しました（1分おきに自動確認）' : '自動取り込みを停止しました');
+  return getAssistantTasksBridgeStatus();
+}
+
+function appendDumpTasksRecentLog_(entry) {
+  const props = PropertiesService.getScriptProperties();
+  let logs = [];
+  try {
+    const raw = props.getProperty(DUMP_TASKS_PROP_LOGS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) logs = parsed;
+  } catch (_) { }
+  logs.unshift(entry);
+  if (logs.length > 10) logs = logs.slice(0, 10);
+  props.setProperty(DUMP_TASKS_PROP_LOGS, JSON.stringify(logs));
+}
+
+function completeGoogleTaskWithNote_(taskListId, task, noteText) {
+  const patchBody = {
+    status: 'completed',
+    notes: noteText
+  };
+  try {
+    Tasks.Tasks.patch(patchBody, taskListId, task.id);
+    return true;
+  } catch (_) {
+    try {
+      const updated = Object.assign({}, task, patchBody);
+      Tasks.Tasks.update(updated, taskListId, task.id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+function pollDumpGoogleTasks() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, error: 'busy', processedCount: 0, failedCount: 0 };
+  }
+  const props = PropertiesService.getScriptProperties();
+  try {
+    const cfg = getDumpTasksConfig_();
+    const nowLabel = formatJstDate_(new Date());
+    if (!cfg.token) {
+      props.setProperty(DUMP_TASKS_PROP_LAST_SYNC, nowLabel);
+      props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, 'トークン未設定のためスキップ');
+      return { ok: false, error: 'missing_token', processedCount: 0, failedCount: 0 };
+    }
+
+    const listRes = findOrCreateDumpTaskList_(cfg.listName, true);
+    if (!listRes.ok) {
+      props.setProperty(DUMP_TASKS_PROP_LAST_SYNC, nowLabel);
+      props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, 'Google Tasks の初回権限許可が必要です');
+      return { ok: false, authRequired: true, error: listRes.error, processedCount: 0, failedCount: 0 };
+    }
+
+    const candidates = [];
+    const seenIds = {};
+
+    // 1. Dedicated list (e.g. "DUMP")
+    if (listRes.list && listRes.list.id) {
+      const tRes = Tasks.Tasks.list(listRes.list.id, {
+        showCompleted: false,
+        showHidden: false,
+        maxResults: 50
+      });
+      const items = (tRes && Array.isArray(tRes.items)) ? tRes.items : [];
+      for (let i = 0; i < items.length; i++) {
+        const t = items[i];
+        if (!t || !t.id || t.status === 'completed') continue;
+        const notes = String(t.notes || '');
+        if (notes.indexOf('[DUMP済]') >= 0 || notes.indexOf('[DUMPエラー]') >= 0) continue;
+        const title = String(t.title || '').trim();
+        if (!title) continue;
+        const fullText = notes.trim() ? (title + '\n' + notes.trim()) : title;
+        seenIds[t.id] = true;
+        candidates.push({ listId: listRes.list.id, task: t, text: fullText });
+      }
+    }
+
+    // 2. Default/first list prefix watch ("ダンプ〜" / "DUMP〜" / "記録〜")
+    if (cfg.watchDefaultPrefix && listRes.lists.length > 0) {
+      const defaultList = listRes.lists[0];
+      if (defaultList && defaultList.id && (!listRes.list || defaultList.id !== listRes.list.id)) {
+        const dRes = Tasks.Tasks.list(defaultList.id, {
+          showCompleted: false,
+          showHidden: false,
+          maxResults: 50
+        });
+        const dItems = (dRes && Array.isArray(dRes.items)) ? dRes.items : [];
+        for (let i = 0; i < dItems.length; i++) {
+          const t = dItems[i];
+          if (!t || !t.id || seenIds[t.id] || t.status === 'completed') continue;
+          const notes = String(t.notes || '');
+          if (notes.indexOf('[DUMP済]') >= 0 || notes.indexOf('[DUMPエラー]') >= 0) continue;
+          const title = String(t.title || '').trim();
+          const m = title.match(/^(?:dump|ダンプ|記録)[\s　:：、,]+(.+)$/i);
+          if (!m || !m[1].trim()) continue;
+          const body = m[1].trim();
+          const fullText = notes.trim() ? (body + '\n' + notes.trim()) : body;
+          candidates.push({ listId: defaultList.id, task: t, text: fullText });
+        }
+      }
+    }
+
+    let failCounts = {};
+    try {
+      const rawFails = props.getProperty(DUMP_TASKS_PROP_FAILS);
+      if (rawFails) failCounts = JSON.parse(rawFails) || {};
+    } catch (_) { failCounts = {}; }
+
+    let processedCount = 0;
+    let failedCount = 0;
+    const limit = Math.min(candidates.length, 15);
+
+    for (let i = 0; i < limit; i++) {
+      const item = candidates[i];
+      const nowIso = item.task.updated || new Date().toISOString();
+      try {
+        const parseResp = UrlFetchApp.fetch(cfg.workerUrl + '/assistant/parse', {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { 'X-Dump-Token': cfg.token },
+          payload: JSON.stringify({
+            token: cfg.token,
+            text: item.text,
+            nowIso: nowIso
+          }),
+          muteHttpExceptions: true
+        });
+        const parseData = JSON.parse(parseResp.getContentText() || '{}');
+        if (parseResp.getResponseCode() !== 200 || !parseData.ok || !Array.isArray(parseData.actions) || !parseData.actions.length) {
+          throw new Error((parseData && parseData.error) || ('parse_http_' + parseResp.getResponseCode()));
+        }
+
+        const commitResp = UrlFetchApp.fetch(cfg.workerUrl + '/assistant/commit', {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { 'X-Dump-Token': cfg.token },
+          payload: JSON.stringify({
+            token: cfg.token,
+            actions: parseData.actions
+          }),
+          muteHttpExceptions: true
+        });
+        const commitData = JSON.parse(commitResp.getContentText() || '{}');
+        if (commitResp.getResponseCode() !== 200 || !commitData.ok || !(Number(commitData.savedCount) > 0)) {
+          throw new Error((commitData && commitData.error) || ('commit_http_' + commitResp.getResponseCode()));
+        }
+
+        const summaries = parseData.actions.map(function (a) {
+          return String((a && a.summary) || '');
+        }).filter(Boolean);
+        const origNotes = String(item.task.notes || '').trim();
+        const doneNote = '[DUMP済] ' + nowLabel + '\n' + summaries.join('\n') + (origNotes ? ('\n---\n' + origNotes) : '');
+        completeGoogleTaskWithNote_(item.listId, item.task, doneNote);
+
+        delete failCounts[item.task.id];
+        processedCount += 1;
+        appendDumpTasksRecentLog_({
+          at: nowLabel,
+          text: item.text.slice(0, 120),
+          engine: String(parseData.engine || 'rules'),
+          savedCount: Number(commitData.savedCount) || parseData.actions.length,
+          summaries: summaries.slice(0, 5)
+        });
+      } catch (err) {
+        failedCount += 1;
+        const cnt = (Number(failCounts[item.task.id]) || 0) + 1;
+        failCounts[item.task.id] = cnt;
+        if (cnt >= 3) {
+          try {
+            const errNote = '[DUMPエラー] ' + nowLabel + ' (' + String(err) + ')';
+            Tasks.Tasks.patch({ notes: errNote }, item.listId, item.task.id);
+          } catch (_) { }
+          delete failCounts[item.task.id];
+        }
+      }
+    }
+
+    props.setProperty(DUMP_TASKS_PROP_FAILS, JSON.stringify(failCounts));
+    props.setProperty(DUMP_TASKS_PROP_LAST_SYNC, nowLabel);
+    if (processedCount > 0) {
+      props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, processedCount + '件を取り込みました');
+    } else if (failedCount > 0) {
+      props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, '取り込み失敗 ' + failedCount + '件');
+    } else {
+      props.setProperty(DUMP_TASKS_PROP_LAST_STATUS, '新着タスクなし（正常稼働中）');
+    }
+    return { ok: true, processedCount: processedCount, failedCount: failedCount };
+  } finally {
+    try { lock.releaseLock(); } catch (_) { }
+  }
+}
+
+function runAssistantTasksBridgeNow() {
+  const pollRes = pollDumpGoogleTasks();
+  const statusRes = getAssistantTasksBridgeStatus();
+  statusRes.processedCount = pollRes.processedCount || 0;
+  statusRes.failedCount = pollRes.failedCount || 0;
+  if (!pollRes.ok && pollRes.error) {
+    statusRes.runError = pollRes.error;
+  }
+  return statusRes;
 }

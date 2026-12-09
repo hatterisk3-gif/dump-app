@@ -77,7 +77,10 @@
       'deleteGanttCalendarEvent',
       'syncAllGanttToCalendar',
       'lookupJanProduct',
-      'fetchJanImage'
+      'fetchJanImage',
+      'getAssistantTasksBridgeStatus',
+      'configureAssistantTasksBridge',
+      'runAssistantTasksBridgeNow'
     ]);
     const SUPABASE_SWEEP_TABLES_BY_ACTION = {
       moveInboxItem: ['inbox'],

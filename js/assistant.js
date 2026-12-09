@@ -669,6 +669,7 @@
     const badge = document.getElementById('assistant-settings-engine-badge');
     const routineInput = document.getElementById('assistant-routine-url-input');
     if (routineInput) routineInput.value = ASSISTANT_ROUTINE_URL;
+    refreshDumpTasksBridgeStatus();
     if (!badge) return;
     const jwt = await getSupabaseJwt();
     if (!jwt) {
@@ -691,6 +692,145 @@
         }
       }
     } catch (_) { }
+  }
+
+  function renderDumpTasksBridgeUI(data) {
+    const badge = document.getElementById('assistant-tasks-status-badge');
+    const authBanner = document.getElementById('assistant-tasks-auth-banner');
+    const editorLink = document.getElementById('assistant-tasks-editor-link');
+    const listInput = document.getElementById('assistant-tasks-list-name');
+    const watchCb = document.getElementById('assistant-tasks-watch-default');
+    const disableBtn = document.getElementById('assistant-tasks-disable-btn');
+    const lastSyncEl = document.getElementById('assistant-tasks-last-sync');
+    const logsEl = document.getElementById('assistant-tasks-recent-logs');
+    if (!badge) return;
+
+    if (!data || !data.ok) {
+      badge.textContent = '取得エラー';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-rose-500/45 bg-rose-950/40 text-rose-200';
+      return;
+    }
+
+    if (editorLink && data.scriptEditorUrl) editorLink.href = data.scriptEditorUrl;
+    if (listInput && data.listName && document.activeElement !== listInput) listInput.value = data.listName;
+    if (watchCb) watchCb.checked = data.watchDefaultPrefix !== false;
+    if (authBanner) authBanner.classList.toggle('hidden', !data.authRequired);
+    if (disableBtn) disableBtn.classList.toggle('hidden', !data.triggerActive);
+
+    if (data.authRequired) {
+      badge.textContent = '初回権限許可が必要';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-amber-500/50 bg-amber-950/50 text-amber-200';
+    } else if (data.triggerActive && data.tokenConfigured) {
+      badge.textContent = '稼働中（1分おき）';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-950/50 text-emerald-200';
+    } else {
+      badge.textContent = '未有効化';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-slate-600/60 bg-slate-900/60 text-slate-300';
+    }
+
+    if (lastSyncEl) {
+      const parts = [];
+      if (data.lastSyncAt) parts.push(`最終確認: ${data.lastSyncAt}`);
+      if (data.lastStatus) parts.push(data.lastStatus);
+      if (data.targetListExists) parts.push(`対象リスト「${data.listName}」検出済`);
+      lastSyncEl.textContent = parts.join(' · ') || '「自動取り込みを有効化」を押すと1分おきに自動同期します';
+    }
+
+    if (logsEl) {
+      const logs = Array.isArray(data.recentLogs) ? data.recentLogs : [];
+      if (!logs.length) {
+        logsEl.innerHTML = '';
+      } else {
+        logsEl.innerHTML = logs.slice(0, 5).map((l) => {
+          const sums = Array.isArray(l.summaries) ? l.summaries.join(' / ') : '';
+          return `
+            <div class="rounded-lg border border-slate-700/60 bg-black/30 px-2.5 py-1.5 text-[10px]">
+              <div class="flex items-center justify-between gap-2 text-slate-400 font-bold">
+                <span>${esc(l.at || '')}</span>
+                <span>${l.engine === 'gemini' ? '✨ Gemini' : '⚡ ルール'} · ${esc(l.savedCount || 0)}件</span>
+              </div>
+              <div class="text-slate-200 font-bold truncate mt-0.5">「${esc(l.text || '')}」</div>
+              ${sums ? `<div class="text-emerald-300/90 font-bold truncate">→ ${esc(sums)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  async function refreshDumpTasksBridgeStatus() {
+    if (typeof callAPI !== 'function') return null;
+    try {
+      const res = await callAPI('getAssistantTasksBridgeStatus', {}, { silent: true });
+      renderDumpTasksBridgeUI(res);
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function configureDumpTasksBridge(enabled) {
+    if (typeof callAPI !== 'function') return;
+    const enableBtn = document.getElementById('assistant-tasks-enable-btn');
+    const disableBtn = document.getElementById('assistant-tasks-disable-btn');
+    const listInput = document.getElementById('assistant-tasks-list-name');
+    const watchCb = document.getElementById('assistant-tasks-watch-default');
+    const listName = (listInput && listInput.value.trim()) || 'DUMP';
+    const watchDefaultPrefix = watchCb ? watchCb.checked : true;
+
+    if (enableBtn) enableBtn.disabled = true;
+    if (disableBtn) disableBtn.disabled = true;
+    try {
+      let token = '';
+      if (enabled) {
+        const sleepStateRes = await callAPI('getSleepState', {}, { silent: true });
+        token = String(sleepStateRes && sleepStateRes.settings && sleepStateRes.settings.webhookToken || '').trim();
+        if (!token) {
+          if (typeof showToast === 'function') showToast('連携トークンの取得に失敗しました');
+          return;
+        }
+      }
+      const res = await callAPI('configureAssistantTasksBridge', {
+        enabled: !!enabled,
+        token,
+        listName,
+        watchDefaultPrefix
+      }, { silent: true });
+      if (!res || !res.ok) {
+        if (typeof showToast === 'function') showToast('設定に失敗しました: ' + ((res && res.error) || 'unknown'));
+        return;
+      }
+      renderDumpTasksBridgeUI(res);
+      if (typeof showToast === 'function') {
+        showToast(enabled ? 'Google ToDoリスト自動取り込みを有効化しました' : '自動取り込みを停止しました');
+      }
+    } finally {
+      if (enableBtn) enableBtn.disabled = false;
+      if (disableBtn) disableBtn.disabled = false;
+    }
+  }
+
+  async function runDumpTasksBridgeNow() {
+    if (typeof callAPI !== 'function') return;
+    const syncBtn = document.getElementById('assistant-tasks-sync-btn');
+    if (syncBtn) syncBtn.disabled = true;
+    try {
+      const res = await callAPI('runAssistantTasksBridgeNow', {}, { silent: true });
+      renderDumpTasksBridgeUI(res);
+      const count = Number(res && res.processedCount) || 0;
+      if (count > 0) {
+        await syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'checklist', 'sleep', 'inbox']));
+        if (typeof showToast === 'function') showToast(`✓ Google ToDoから ${count}件を取り込みました`);
+      } else if (res && res.authRequired) {
+        if (typeof showToast === 'function') showToast('初回のみ Apps Script 側で Google Tasks 権限を許可してください');
+      } else if (res && res.runError) {
+        if (typeof showToast === 'function') showToast('取り込みエラー: ' + res.runError);
+      } else {
+        if (typeof showToast === 'function') showToast('新しいDUMPタスクはありませんでした');
+      }
+    } finally {
+      if (syncBtn) syncBtn.disabled = false;
+    }
   }
 
   async function copyDumpAssistantRoutineUrl() {
@@ -716,5 +856,8 @@
   window.runDumpAssistantParse = runDumpAssistantParse;
   window.commitDumpAssistantActions = commitDumpAssistantActions;
   window.refreshDumpAssistantSettingsCard = refreshDumpAssistantSettingsCard;
+  window.refreshDumpTasksBridgeStatus = refreshDumpTasksBridgeStatus;
+  window.configureDumpTasksBridge = configureDumpTasksBridge;
+  window.runDumpTasksBridgeNow = runDumpTasksBridgeNow;
   window.copyDumpAssistantRoutineUrl = copyDumpAssistantRoutineUrl;
 })();

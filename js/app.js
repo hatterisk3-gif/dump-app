@@ -41221,6 +41221,55 @@
       if (input) input.value = '';
     }
 
+    function setDumpComposeAttachMenuOpen(open) {
+      const wrap = document.getElementById('dump-compose-attach-wrap');
+      const plus = document.getElementById('dump-compose-attach-plus');
+      if (!wrap) return;
+      wrap.classList.toggle('is-open', !!open);
+      if (plus) plus.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function toggleDumpComposeAttachMenu(event) {
+      if (event) {
+        try { event.preventDefault(); } catch (_) { }
+        try { event.stopPropagation(); } catch (_) { }
+      }
+      const wrap = document.getElementById('dump-compose-attach-wrap');
+      if (!wrap) return;
+      setDumpComposeAttachMenuOpen(!wrap.classList.contains('is-open'));
+    }
+
+    function closeDumpComposeAttachMenu() {
+      setDumpComposeAttachMenuOpen(false);
+    }
+
+    function pickDumpComposeImagesFromMenu() {
+      closeDumpComposeAttachMenu();
+      pickDumpComposeImages();
+    }
+
+    function pickDumpComposeJsonFromMenu() {
+      closeDumpComposeAttachMenu();
+      pickDumpComposeJsonFiles();
+    }
+
+    function bindDumpComposeAttachMenuUi() {
+      if (bindDumpComposeAttachMenuUi._bound) return;
+      bindDumpComposeAttachMenuUi._bound = true;
+      document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('dump-compose-attach-wrap');
+        if (!wrap || !wrap.classList.contains('is-open')) return;
+        if (wrap.contains(e.target)) return;
+        closeDumpComposeAttachMenu();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const wrap = document.getElementById('dump-compose-attach-wrap');
+        if (!wrap || !wrap.classList.contains('is-open')) return;
+        closeDumpComposeAttachMenu();
+      });
+    }
+
     async function readJsonFileAsMemoText(file) {
       const raw = await file.text();
       const name = String(file.name || 'data.json').trim() || 'data.json';
@@ -41754,6 +41803,7 @@
         ta
       ].filter(Boolean);
       bindImageDropTargets(dropTargets, addDumpComposeImageFiles, importJsonFilesIntoCompose);
+      bindDumpComposeAttachMenuUi();
       if (typeof bindCheckBlockImageUi === 'function') bindCheckBlockImageUi();
     }
 

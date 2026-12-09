@@ -50,6 +50,43 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 音声記録ランチャーカード -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🎙️ アシスタント・音声記録（DUMP記録）"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="「OK Google、DUMP記録を開いて」で即マイク起動します。サプリ・食事・メモなどを話して一括記録できます。"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenVoiceAssistant"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="@color/accent_indigo"
+                android:text="🎙️ DUMP記録（音声入力）を開く"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- 権限ステータスカード -->
         <LinearLayout
             android:id="@+id/cardPermission"

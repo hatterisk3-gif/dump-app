@@ -4,7 +4,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dump-Token"
 };
 
 async function verifySupabaseUser(request) {
@@ -209,6 +209,954 @@ async function handleSleepWebhook(request, url) {
   return jsonResponse(data || { ok: false, error: "empty" }, status);
 }
 
+// ============================================================
+// Voice / Natural-Language Assistant Parsing & Commit API
+// ============================================================
+
+const SUPPLE_UNIT_RE = /(\d+)\s*(粒|錠|カプセル|杯|スクープ|包|袋|本|枚|滴|回分|g|mg)?/i;
+
+const KNOWN_SUPPLE_KEYWORDS = [
+  "プロテイン", "ホエイプロテイン", "ソイプロテイン", "マルチビタミン", "ビタミン", "ビタミンc", "ビタミンd",
+  "ビタミンb", "ビタミンe", "マルチミネラル", "オメガ3", "オメガ", "dha", "epa", "フィッシュオイル",
+  "亜鉛", "マグネシウム", "鉄", "鉄分", "カルシウム", "クレアチン", "グルタミン", "bcaa", "eaa",
+  "アミノ酸", "乳酸菌", "ビオフェルミン", "整腸剤", "コラーゲン", "マカ", "アシュワガンダ",
+  "メラトニン", "テアニン", "グリシン", "gaba", "カフェイン", "イチョウ葉", "ルテイン", "ブルーベリー",
+  "コエンザイム", "coq10", "αリポ酸", "整腸", "サプリ", "サプリメント", "エビオス", "強力わかもと"
+];
+
+const KNOWN_DRINK_KEYWORDS = [
+  "コーヒー", "アイスコーヒー", "ホットコーヒー", "ブラックコーヒー", "カフェラテ", "カフェオレ",
+  "エスプレッソ", "お茶", "緑茶", "烏龍茶", "ウーロン茶", "麦茶", "ほうじ茶", "ジャスミン茶",
+  "紅茶", "ミルクティー", "レモンティー", "抹茶", "抹茶ラテ", "水", "お水", "ミネラルウォーター",
+  "炭酸水", "白湯", "牛乳", "ミルク", "豆乳", "アーモンドミルク", "オーツミルク", "ジュース",
+  "オレンジジュース", "リンゴジュース", "野菜ジュース", "トマトジュース", "コーラ", "サイダー",
+  "ジンジャーエール", "スポーツドリンク", "ポカリ", "アクエリアス", "os-1", "エナジードリンク",
+  "レッドブル", "モンスター", "ビール", "ハイボール", "チューハイ", "ワイン", "日本酒", "焼酎",
+  "お酒", "酒", "ウイスキー", "スムージー", "ココア", "甘酒", "青汁", "ドリンク", "飲み物"
+];
+
+const KNOWN_WORKOUT_LEXICON = [
+  { pattern: /腕立て伏せ|腕立て|プッシュアップ/i, name: "腕立て伏せ", category: "胸", unit: "回" },
+  { pattern: /ベンチプレス/i, name: "ベンチプレス", category: "胸", unit: "回" },
+  { pattern: /ダンベルフライ|チェストプレス/i, name: "ダンベルフライ", category: "胸", unit: "回" },
+  { pattern: /ディップス/i, name: "ディップス", category: "胸", unit: "回" },
+  { pattern: /懸垂|チンニング|プルアップ/i, name: "懸垂", category: "背中", unit: "回" },
+  { pattern: /ラットプルダウン|ローイング|デッドリフト/i, name: "デッドリフト", category: "背中", unit: "回" },
+  { pattern: /スクワット|ブルガリアンスクワット/i, name: "スクワット", category: "脚", unit: "回" },
+  { pattern: /ランジ|レッグプレス|カーフレイズ/i, name: "ランジ", category: "脚", unit: "回" },
+  { pattern: /腹筋|クランチ|シットアップ|レッグレイズ|アブローラー/i, name: "腹筋クランチ", category: "腹・体幹", unit: "回" },
+  { pattern: /プランク|サイドプランク/i, name: "プランク", category: "腹・体幹", unit: "秒" },
+  { pattern: /ダンベルカール|アームカール|ハンマーカール/i, name: "ダンベルカール", category: "肩・腕", unit: "回" },
+  { pattern: /ショルダープレス|サイドレイズ/i, name: "ショルダープレス", category: "肩・腕", unit: "回" },
+  { pattern: /バーピー/i, name: "バーピー", category: "全身・有酸素", unit: "回" },
+  { pattern: /ランニング|ジョギング|ラン(?=\s|\d|$)/i, name: "ランニング", category: "全身・有酸素", unit: "分" },
+  { pattern: /ウォーキング|散歩/i, name: "ウォーキング", category: "全身・有酸素", unit: "分" },
+  { pattern: /エアロバイク|サイクリング|バイク/i, name: "エアロバイク", category: "全身・有酸素", unit: "分" },
+  { pattern: /縄跳び|なわとび/i, name: "縄跳び", category: "全身・有酸素", unit: "分" }
+];
+
+function compactKey(str) {
+  return String(str || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s　・\-_'"「」『』()（）]+/g, "");
+}
+
+function getJstNowParts(nowIso) {
+  let baseMs = Date.now();
+  if (nowIso) {
+    const parsed = Date.parse(String(nowIso));
+    if (Number.isFinite(parsed)) baseMs = parsed;
+  }
+  const jst = new Date(baseMs + 9 * 60 * 60 * 1000);
+  const y = jst.getUTCFullYear();
+  const m = String(jst.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(jst.getUTCDate()).padStart(2, "0");
+  const hh = jst.getUTCHours();
+  const mm = jst.getUTCMinutes();
+  return {
+    ms: baseMs,
+    date: `${y}-${m}-${d}`,
+    time: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+    hour: hh,
+    minute: mm
+  };
+}
+
+function shiftJstDateStr(dateStr, offsetDays) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateStr;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + offsetDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function guessMealTypeFromHour(hour) {
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return "昼食";
+  if (h >= 5 && h < 10) return "朝食";
+  if (h >= 10 && h < 15) return "昼食";
+  if (h >= 15 && h < 17) return "間食";
+  if (h >= 17 && h < 22) return "夕食";
+  return "夜食";
+}
+
+function guessSuppleTimingFromHour(hour) {
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return "随時";
+  if (h >= 5 && h < 11) return "朝";
+  if (h >= 11 && h < 16) return "昼";
+  if (h >= 16 && h < 21) return "夕";
+  return "就寝前";
+}
+
+function extractTimeAndDateFromClause(clause, jstNow) {
+  let date = jstNow.date;
+  let time = jstNow.time;
+  let explicitTime = false;
+  let cleaned = String(clause || "");
+
+  if (/一昨日|おととい/.test(cleaned)) {
+    date = shiftJstDateStr(jstNow.date, -2);
+    cleaned = cleaned.replace(/一昨日|おととい/g, " ");
+  } else if (/昨日|きのう/.test(cleaned)) {
+    date = shiftJstDateStr(jstNow.date, -1);
+    cleaned = cleaned.replace(/昨日|きのう/g, " ");
+  } else if (/今日|きょう/.test(cleaned)) {
+    cleaned = cleaned.replace(/今日|きょう/g, " ");
+  }
+
+  const agoMin = cleaned.match(/(\d+)\s*分前/);
+  if (agoMin) {
+    const dt = new Date(jstNow.ms - Math.min(720, Number(agoMin[1])) * 60000 + 9 * 3600000);
+    date = dt.toISOString().slice(0, 10);
+    time = dt.toISOString().slice(11, 16);
+    explicitTime = true;
+    cleaned = cleaned.replace(agoMin[0], " ");
+  }
+
+  const agoHr = cleaned.match(/(\d+)\s*時間前/);
+  if (!explicitTime && agoHr) {
+    const dt = new Date(jstNow.ms - Math.min(24, Number(agoHr[1])) * 3600000 + 9 * 3600000);
+    date = dt.toISOString().slice(0, 10);
+    time = dt.toISOString().slice(11, 16);
+    explicitTime = true;
+    cleaned = cleaned.replace(agoHr[0], " ");
+  }
+
+  const colonTime = cleaned.match(/(?:^|\s|に|は)(\d{1,2}):(\d{2})(?!\d)/);
+  if (!explicitTime && colonTime) {
+    const hh = Math.max(0, Math.min(23, Number(colonTime[1])));
+    const mm = Math.max(0, Math.min(59, Number(colonTime[2])));
+    time = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    explicitTime = true;
+    cleaned = cleaned.replace(colonTime[0], " ");
+  }
+
+  const jpTime = cleaned.match(/(午前|午後|朝|昼|夕方|夜)?\s*(\d{1,2})\s*時\s*(?:(半)|(\d{1,2})\s*分?)?/);
+  if (!explicitTime && jpTime && !/時間/.test(cleaned.slice(jpTime.index || 0, (jpTime.index || 0) + jpTime[0].length + 2))) {
+    let hh = Number(jpTime[2]);
+    const mm = jpTime[3] ? 30 : (jpTime[4] ? Number(jpTime[4]) : 0);
+    const prefix = jpTime[1] || "";
+    if ((prefix === "午後" || prefix === "夕方" || prefix === "夜") && hh >= 1 && hh <= 11) {
+      hh += 12;
+    }
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      time = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      explicitTime = true;
+      cleaned = cleaned.replace(jpTime[0], " ");
+    }
+  }
+
+  if (!explicitTime) {
+    if (/今朝|朝ごはん|朝食/.test(clause)) time = "08:00";
+    else if (/昼ごはん|昼食|ランチ|お昼/.test(clause)) time = "12:30";
+    else if (/おやつ|間食/.test(clause)) time = "15:30";
+    else if (/晩ごはん|夕飯|夕食|夜ごはん/.test(clause)) time = "19:30";
+    else if (/夜食/.test(clause)) time = "22:30";
+  }
+
+  return { date, time, explicitTime, cleaned: cleaned.replace(/\s+/g, " ").trim() };
+}
+
+function isDrinkName(name, recentDrinkSet) {
+  const key = compactKey(name);
+  if (!key) return false;
+  if (recentDrinkSet.has(key)) return true;
+  return KNOWN_DRINK_KEYWORDS.some((kw) => {
+    const k = compactKey(kw);
+    return key === k || key.includes(k);
+  });
+}
+
+function findMatchingSuppleMaster(fragment, masters) {
+  const fKey = compactKey(fragment);
+  if (!fKey) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const m of masters || []) {
+    const mKey = compactKey(m?.name);
+    if (!mKey) continue;
+    if (mKey === fKey) return m;
+    if (fKey.includes(mKey) && mKey.length > bestScore) {
+      best = m;
+      bestScore = mKey.length;
+    } else if (mKey.includes(fKey) && fKey.length >= 2 && fKey.length > bestScore) {
+      best = m;
+      bestScore = fKey.length;
+    }
+  }
+  return best;
+}
+
+function isLikelySupplementName(fragment, masters) {
+  if (findMatchingSuppleMaster(fragment, masters)) return true;
+  const fKey = compactKey(fragment);
+  if (!fKey) return false;
+  return KNOWN_SUPPLE_KEYWORDS.some((kw) => {
+    const k = compactKey(kw);
+    return fKey === k || fKey.includes(k);
+  });
+}
+
+function splitItemTokens(text) {
+  return String(text || "")
+    .split(/[、,・\/／\n]+|\s+と\s+|(?<=[^\x00-\x7F])と(?=[^\x00-\x7F])|それから|あと/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function stripMealFiller(s) {
+  return String(s || "")
+    .replace(/^(?:朝ごはん|昼ごはん|晩ごはん|夜ごはん|夕飯|朝食|昼食|夕食|間食|おやつ|夜食|ランチ|ご飯|食事|飲料|飲み物|今朝|お昼|朝|昼|夜|夕方)(?:に|で|は|として)?\s*/g, "")
+    .replace(/(?:を|が)?(?:食べた|食った|食べました|飲んだ|飲みました|摂取した|摂取しました|摂った|摂りました|飲んだよ|食べたよ|追加した|追加して|追加|記録して|記録|した|しました)$/g, "")
+    .replace(/^(?:に|で|を|は|と)+|(?:に|で|を|は|と)+$/g, "")
+    .trim();
+}
+
+function parseSleepClause(clause, dateTimeInfo, jstNow) {
+  const c = String(clause || "");
+  if (/今から寝|これから寝|おやすみ|寝ます|就寝開始/.test(c)) {
+    return {
+      type: "sleep",
+      mode: "start",
+      startAt: new Date(jstNow.ms).toISOString(),
+      memo: ""
+    };
+  }
+  if (/今起きた|起きたばかり|おはよう|起きました|起床した/.test(c)) {
+    return {
+      type: "sleep",
+      mode: "end",
+      endAt: new Date(jstNow.ms).toISOString(),
+      memo: ""
+    };
+  }
+  const spanMatch = c.match(/(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分?|半)?)\s*(?:から|〜|~|-|−)\s*(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分?|半)?)\s*(?:まで)?(?:寝|睡眠)/);
+  if (spanMatch) {
+    const sh = Math.max(0, Math.min(23, Number(spanMatch[1])));
+    const sm = spanMatch[2] ? Number(spanMatch[2]) : (spanMatch[3] ? Number(spanMatch[3]) : (/半/.test(spanMatch[0].split(/から|〜|~|-|−/)[0]) ? 30 : 0));
+    const eh = Math.max(0, Math.min(23, Number(spanMatch[4])));
+    const em = spanMatch[5] ? Number(spanMatch[5]) : (spanMatch[6] ? Number(spanMatch[6]) : (/半/.test(spanMatch[0].split(/から|〜|~|-|−/)[1] || "") ? 30 : 0));
+    const endDate = dateTimeInfo.date;
+    let startDate = endDate;
+    if (sh > eh || (sh === eh && sm >= em)) {
+      startDate = shiftJstDateStr(endDate, -1);
+    }
+    const startAt = `${startDate}T${String(sh).padStart(2, "0")}:${String(sm).padStart(2, "0")}:00+09:00`;
+    const endAt = `${endDate}T${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}:00+09:00`;
+    return { type: "sleep", mode: "record", startAt, endAt, memo: "" };
+  }
+  const durMatch = c.match(/(\d+(?:\.\d+)?)\s*時間(?:\s*(\d+)\s*分)?\s*(?:寝た|睡眠|寝ました)/);
+  if (durMatch) {
+    const mins = Math.max(15, Math.min(1440, Math.round(Number(durMatch[1]) * 60 + Number(durMatch[2] || 0))));
+    const endMs = jstNow.ms;
+    const startMs = endMs - mins * 60000;
+    return {
+      type: "sleep",
+      mode: "record",
+      startAt: new Date(startMs).toISOString(),
+      endAt: new Date(endMs).toISOString(),
+      memo: ""
+    };
+  }
+  return null;
+}
+
+function parseChecklistClause(clause, context) {
+  const c = String(clause || "").trim();
+  const lists = Array.isArray(context?.checklists) ? context.checklists : [];
+
+  // Pattern A: <listName>に<items>を追加/チェック
+  let m = c.match(/^(.+?リスト|買い物|買物|持ち物|ルーティン|チェック)\s*に\s*(.+?)\s*(?:を)?\s*(追加|足して|足す|入れて|入れる|登録|チェック|完了|済|済みに)(?:して|する|した)?$/);
+  let targetHint = "";
+  let rawItems = "";
+  let op = "add";
+
+  if (m) {
+    targetHint = m[1].trim();
+    rawItems = m[2].trim();
+    op = /チェック|完了|済/.test(m[3]) ? "check" : "add";
+  } else {
+    // Pattern B: <items>を<listName>に追加/チェック
+    m = c.match(/^(.+?)\s*を\s*(.+?リスト|買い物|買物|持ち物|ルーティン|チェック)\s*に\s*(追加|足して|足す|入れて|入れる|登録|チェック|完了)(?:して|する|した)?$/);
+    if (m) {
+      rawItems = m[1].trim();
+      targetHint = m[2].trim();
+      op = /チェック|完了/.test(m[3]) ? "check" : "add";
+    }
+  }
+
+  if (!rawItems) {
+    // Pattern C: 買い物リスト: 牛乳、卵
+    m = c.match(/^(.+?リスト)\s*[:：]\s*(.+)$/);
+    if (m) {
+      targetHint = m[1].trim();
+      rawItems = m[2].trim();
+    }
+  }
+
+  if (!rawItems) return null;
+
+  const items = splitItemTokens(rawItems)
+    .map((x) => x.replace(/^(?:と|を|も)\s*/, "").trim())
+    .filter(Boolean);
+  if (!items.length) return null;
+
+  const hintKey = compactKey(targetHint);
+  let matchedList = lists.find((l) => {
+    const lk = compactKey(l?.title);
+    return lk && (lk === hintKey || lk.includes(hintKey) || hintKey.includes(lk));
+  });
+  if (!matchedList && /買|かいもの/.test(targetHint)) {
+    matchedList = lists.find((l) => l?.genre === "買い物") || lists[0];
+  }
+  if (!matchedList && lists.length) {
+    matchedList = lists[0];
+  }
+
+  return {
+    type: "checklist",
+    op,
+    listId: matchedList ? String(matchedList.id || "") : "",
+    listTitle: matchedList ? String(matchedList.title || targetHint) : (targetHint || "買い物リスト"),
+    items
+  };
+}
+
+function parseWorkoutClause(clause, dateTimeInfo, context) {
+  const c = String(clause || "").trim();
+  const userEx = Array.isArray(context?.workoutExercises) ? context.workoutExercises : [];
+
+  let matchedUser = null;
+  for (const ex of userEx) {
+    const k = compactKey(ex?.name);
+    if (k && compactKey(c).includes(k)) {
+      matchedUser = ex;
+      break;
+    }
+  }
+
+  let matchedLex = null;
+  if (!matchedUser) {
+    for (const item of KNOWN_WORKOUT_LEXICON) {
+      if (item.pattern.test(c)) {
+        matchedLex = item;
+        break;
+      }
+    }
+  }
+
+  if (!matchedUser && !matchedLex) return null;
+
+  const repsMatch = c.match(/(\d+)\s*(回|秒|分|m|メートル)/i);
+  const setsMatch = c.match(/(\d+)\s*(?:セット|set)/i);
+  const weightMatch = c.match(/(\d+(?:\.\d+)?)\s*(?:kg|キロ)/i);
+
+  let unit = matchedUser?.unit || matchedLex?.unit || "回";
+  let reps = matchedUser?.targetReps ? Number(matchedUser.targetReps) : 10;
+  if (repsMatch) {
+    reps = Math.max(1, Math.min(9999, Number(repsMatch[1])));
+    const u = repsMatch[2].toLowerCase();
+    unit = u === "メートル" ? "m" : u;
+  }
+
+  const sets = setsMatch ? Math.max(1, Math.min(99, Number(setsMatch[1]))) : (matchedUser?.targetSets ? Number(matchedUser.targetSets) : 1);
+  const weight = weightMatch ? Math.round(Number(weightMatch[1]) * 10) / 10 : (matchedUser?.weight ?? null);
+
+  return {
+    type: "workout",
+    exerciseId: matchedUser ? String(matchedUser.id || "") : "",
+    exerciseName: matchedUser ? String(matchedUser.name) : matchedLex.name,
+    category: matchedUser?.category || matchedLex?.category || "その他",
+    date: dateTimeInfo.date,
+    time: dateTimeInfo.time,
+    reps,
+    unit,
+    sets,
+    weight,
+    memo: ""
+  };
+}
+
+export function parseWithRules(text, context, jstNow) {
+  const refNow = jstNow || getJstNowParts();
+  const masters = Array.isArray(context?.suppleMasters) ? context.suppleMasters : [];
+  const recentMeals = Array.isArray(context?.recentMealItems) ? context.recentMealItems : [];
+  const recentDrinkSet = new Set(recentMeals.filter((x) => x && x.kind === "drink").map((x) => compactKey(x.name)));
+  const recentFoodSet = new Set(recentMeals.filter((x) => x && x.kind === "food").map((x) => compactKey(x.name)));
+
+  const clauses = String(text || "")
+    .replace(/\r\n/g, "\n")
+    .split(/[。\n]+|(?:\s*(?:、あと|あとで|それと|それから|あとは)\s*)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const actions = [];
+
+  for (const rawClause of clauses) {
+    const dtInfo = extractTimeAndDateFromClause(rawClause, refNow);
+    const clause = dtInfo.cleaned || rawClause;
+
+    // 1. Sleep
+    const sleepAct = parseSleepClause(rawClause, dtInfo, refNow);
+    if (sleepAct) {
+      actions.push(sleepAct);
+      continue;
+    }
+
+    // 2. Checklist
+    const checklistAct = parseChecklistClause(clause, context);
+    if (checklistAct) {
+      actions.push(checklistAct);
+      continue;
+    }
+
+    // 3. Explicit DUMP lanes (TODO / Log)
+    const todoMatch = clause.match(/^(?:TODO|todo|やること|タスク)[:：\s]*(.+)$/)
+      || clause.match(/^(.+?)(?:を)?(?:TODO|やることリスト|タスク)に(?:追加|入れ|書|登録)(?:して|した|る)?$/);
+    if (todoMatch && todoMatch[1].trim()) {
+      actions.push({ type: "inbox", lane: "todo", content: todoMatch[1].trim() });
+      continue;
+    }
+    const logMatch = clause.match(/^(?:ログ|日記|メモ)[:：\s]*(.+)$/)
+      || clause.match(/^(.+?)(?:を)?(?:ログ|INBOX|インボックス)に(?:追加|保存|書|メモ|入れ)(?:して|した|る)?$/);
+    if (logMatch && logMatch[1].trim()) {
+      const isLog = /ログ|日記/.test(clause);
+      actions.push({ type: "inbox", lane: isLog ? "log" : "inbox", content: logMatch[1].trim() });
+      continue;
+    }
+
+    // 4. Workout
+    const workoutAct = parseWorkoutClause(clause, dtInfo, context);
+    if (workoutAct) {
+      actions.push(workoutAct);
+      continue;
+    }
+
+    // 5. Supplements & Meals/Drinks
+    const hasIntakeVerb = /飲んだ|飲みました|食べた|食った|食べました|摂取|摂った|ランチ|朝ごはん|昼ごはん|晩ごはん|夜ごはん|夕飯|朝食|昼食|夕食|間食|おやつ|夜食|今朝|お昼|(?:^|[\s、。])(?:朝|昼|夜|晩)に/.test(rawClause);
+    const tokens = splitItemTokens(clause);
+    const suppleHits = [];
+    const foodItems = [];
+    const drinkItems = [];
+
+    for (const tok of tokens) {
+      const cleanedTok = stripMealFiller(tok);
+      if (!cleanedTok) continue;
+
+      // Extract leading/trailing quantity for supplement detection
+      const qtyMatch = cleanedTok.match(/(\d+)\s*(?:粒|錠|カプセル|杯|スクープ|包|袋|本)$/);
+      const nameCandidate = qtyMatch ? cleanedTok.slice(0, qtyMatch.index).trim() : cleanedTok;
+      const qty = qtyMatch ? Math.max(1, Math.min(99, Number(qtyMatch[1]))) : 1;
+
+      const matchedMaster = findMatchingSuppleMaster(nameCandidate || cleanedTok, masters);
+      const isSupple = Boolean(matchedMaster) || isLikelySupplementName(nameCandidate || cleanedTok, masters);
+
+      if (isSupple && !isDrinkName(nameCandidate || cleanedTok, recentDrinkSet)) {
+        suppleHits.push({
+          suppleId: matchedMaster ? String(matchedMaster.id || "") : "",
+          name: matchedMaster ? String(matchedMaster.name) : (nameCandidate || cleanedTok),
+          qty
+        });
+        continue;
+      }
+
+      const isKnownFood = recentFoodSet.has(compactKey(cleanedTok));
+      const isKnownDrink = isDrinkName(cleanedTok, recentDrinkSet);
+      if (isKnownDrink && !isKnownFood) {
+        drinkItems.push(cleanedTok);
+      } else if (hasIntakeVerb || isKnownFood || isKnownDrink) {
+        if (isKnownDrink) drinkItems.push(cleanedTok);
+        else foodItems.push(cleanedTok);
+      }
+    }
+
+    if (suppleHits.length || foodItems.length || drinkItems.length) {
+      const hourNum = Number(dtInfo.time.slice(0, 2));
+      for (const s of suppleHits) {
+        actions.push({
+          type: "supple",
+          suppleId: s.suppleId,
+          name: s.name,
+          qty: s.qty,
+          date: dtInfo.date,
+          time: dtInfo.time,
+          timing: guessSuppleTimingFromHour(hourNum),
+          note: ""
+        });
+      }
+      if (foodItems.length || drinkItems.length) {
+        let mealType = "飲料";
+        if (foodItems.length) {
+          if (/朝食|朝ごはん|今朝|朝に/.test(rawClause)) mealType = "朝食";
+          else if (/昼食|昼ごはん|ランチ|お昼|昼に/.test(rawClause)) mealType = "昼食";
+          else if (/間食|おやつ/.test(rawClause)) mealType = "間食";
+          else if (/夕食|晩ごはん|夕飯|夜ごはん|夜に|晩に/.test(rawClause)) mealType = "夕食";
+          else if (/夜食/.test(rawClause)) mealType = "夜食";
+          else mealType = guessMealTypeFromHour(hourNum);
+        }
+        actions.push({
+          type: "meal",
+          date: dtInfo.date,
+          time: dtInfo.time,
+          mealType,
+          foodItems,
+          drinkItems,
+          note: ""
+        });
+      }
+      continue;
+    }
+
+    // 6. Fallback -> DUMP Inbox
+    actions.push({
+      type: "inbox",
+      lane: "inbox",
+      content: rawClause
+    });
+  }
+
+  return actions;
+}
+
+export function normalizeParsedActions(rawActions, context, jstNow) {
+  const refNow = jstNow || getJstNowParts();
+  const masters = Array.isArray(context?.suppleMasters) ? context.suppleMasters : [];
+  const checklists = Array.isArray(context?.checklists) ? context.checklists : [];
+  const exercises = Array.isArray(context?.workoutExercises) ? context.workoutExercises : [];
+  const recentMeals = Array.isArray(context?.recentMealItems) ? context.recentMealItems : [];
+  const recentDrinkSet = new Set(recentMeals.filter((x) => x && x.kind === "drink").map((x) => compactKey(x.name)));
+  const list = Array.isArray(rawActions) ? rawActions : [];
+  const out = [];
+
+  for (const raw of list.slice(0, 20)) {
+    if (!raw || typeof raw !== "object") continue;
+    const type = String(raw.type || "").trim().toLowerCase();
+
+    if (type === "supple") {
+      let suppleId = String(raw.suppleId || "").trim();
+      let name = String(raw.name || raw.suppleName || "").trim();
+      const matched = (suppleId && masters.find((m) => String(m.id) === suppleId))
+        || findMatchingSuppleMaster(name, masters);
+      if (matched) {
+        suppleId = String(matched.id || "");
+        name = String(matched.name || name);
+      }
+      if (!name) continue;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? String(raw.date) : refNow.date;
+      const time = /^\d{2}:\d{2}$/.test(String(raw.time || "")) ? String(raw.time) : refNow.time;
+      const qty = Math.max(1, Math.min(99, parseInt(raw.qty, 10) || 1));
+      const validTimings = ["朝", "昼", "夕", "就寝前", "随時"];
+      const timing = validTimings.includes(raw.timing) ? raw.timing : guessSuppleTimingFromHour(Number(time.slice(0, 2)));
+      const note = String(raw.note || "").trim();
+      out.push({
+        type: "supple",
+        selected: true,
+        suppleId,
+        name,
+        qty,
+        date,
+        time,
+        timing,
+        note,
+        summary: `${name} ×${qty}`,
+        detail: `${date} ${time} · ${timing}${matched ? "" : "（新規サプリ追加）"}`
+      });
+    } else if (type === "meal") {
+      let foodItems = Array.isArray(raw.foodItems) ? raw.foodItems.map((s) => String(s || "").trim()).filter(Boolean) : [];
+      let drinkItems = Array.isArray(raw.drinkItems) ? raw.drinkItems.map((s) => String(s || "").trim()).filter(Boolean) : [];
+      // Ensure known drinks inside foodItems move to drinkItems when clearly drink
+      const nextFood = [];
+      for (const f of foodItems) {
+        if (isDrinkName(f, recentDrinkSet) && !drinkItems.includes(f)) drinkItems.push(f);
+        else nextFood.push(f);
+      }
+      foodItems = nextFood;
+      if (!foodItems.length && !drinkItems.length) continue;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? String(raw.date) : refNow.date;
+      const time = /^\d{2}:\d{2}$/.test(String(raw.time || "")) ? String(raw.time) : refNow.time;
+      const validTypes = ["朝食", "昼食", "夕食", "間食", "夜食"];
+      let mealType = !foodItems.length ? "飲料" : (validTypes.includes(raw.mealType) ? raw.mealType : guessMealTypeFromHour(Number(time.slice(0, 2))));
+      const note = String(raw.note || "").trim();
+      const parts = [];
+      if (foodItems.length) parts.push(foodItems.join("・"));
+      if (drinkItems.length) parts.push(`🥤${drinkItems.join("・")}`);
+      out.push({
+        type: "meal",
+        selected: true,
+        date,
+        time,
+        mealType,
+        foodItems,
+        drinkItems,
+        note,
+        summary: parts.join(" / "),
+        detail: `${date} ${time} · ${mealType}`
+      });
+    } else if (type === "inbox") {
+      const content = String(raw.content || raw.text || "").trim();
+      if (!content) continue;
+      const laneRaw = String(raw.lane || "inbox").trim().toLowerCase();
+      const lane = (laneRaw === "todo" || laneRaw === "log") ? laneRaw : "inbox";
+      const laneLabel = lane === "todo" ? "やることリスト" : (lane === "log" ? "ログ" : "INBOX");
+      out.push({
+        type: "inbox",
+        selected: true,
+        lane,
+        content,
+        summary: content,
+        detail: `DUMP保存先: ${laneLabel}`
+      });
+    } else if (type === "checklist") {
+      const op = String(raw.op || "add").trim().toLowerCase() === "check" ? "check" : "add";
+      const items = Array.isArray(raw.items)
+        ? raw.items.map((s) => String(s || "").trim()).filter(Boolean)
+        : (raw.item ? [String(raw.item).trim()] : []);
+      if (!items.length) continue;
+      let listId = String(raw.listId || "").trim();
+      let listTitle = String(raw.listTitle || "").trim();
+      const matched = (listId && checklists.find((l) => String(l.id) === listId))
+        || checklists.find((l) => listTitle && (compactKey(l.title).includes(compactKey(listTitle)) || compactKey(listTitle).includes(compactKey(l.title))))
+        || checklists[0];
+      if (matched) {
+        listId = String(matched.id || "");
+        listTitle = String(matched.title || listTitle);
+      } else if (!listTitle) {
+        listTitle = "メモリスト";
+      }
+      out.push({
+        type: "checklist",
+        selected: true,
+        op,
+        listId,
+        listTitle,
+        items,
+        summary: `${listTitle}: ${items.join("、")}`,
+        detail: op === "check" ? "項目をチェック済みにする" : "チェックリストへ追加"
+      });
+    } else if (type === "workout") {
+      let exerciseId = String(raw.exerciseId || "").trim();
+      let exerciseName = String(raw.exerciseName || raw.name || "").trim();
+      const matched = (exerciseId && exercises.find((e) => String(e.id) === exerciseId))
+        || exercises.find((e) => exerciseName && (compactKey(e.name).includes(compactKey(exerciseName)) || compactKey(exerciseName).includes(compactKey(e.name))));
+      if (matched) {
+        exerciseId = String(matched.id || "");
+        exerciseName = String(matched.name || exerciseName);
+      }
+      if (!exerciseName) continue;
+      const validCats = ["胸", "背中", "脚", "腹・体幹", "肩・腕", "全身・有酸素", "その他"];
+      const category = validCats.includes(raw.category) ? raw.category : (matched?.category || "その他");
+      const validUnits = ["回", "秒", "分", "m"];
+      const unit = validUnits.includes(raw.unit) ? raw.unit : (matched?.unit || "回");
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? String(raw.date) : refNow.date;
+      const time = /^\d{2}:\d{2}$/.test(String(raw.time || "")) ? String(raw.time) : refNow.time;
+      const reps = Math.max(1, Math.min(9999, parseInt(raw.reps, 10) || 10));
+      const sets = Math.max(1, Math.min(99, parseInt(raw.sets, 10) || 1));
+      const weightNum = raw.weight != null && raw.weight !== "" ? Number(raw.weight) : null;
+      const weight = (weightNum != null && Number.isFinite(weightNum) && weightNum > 0) ? Math.round(weightNum * 10) / 10 : null;
+      const memo = String(raw.memo || raw.note || "").trim();
+      out.push({
+        type: "workout",
+        selected: true,
+        exerciseId,
+        exerciseName,
+        category,
+        date,
+        time,
+        reps,
+        unit,
+        sets,
+        weight,
+        memo,
+        summary: `${exerciseName} ${reps}${unit} × ${sets}セット${weight ? ` (${weight}kg)` : ""}`,
+        detail: `${date} ${time} · ${category}`
+      });
+    } else if (type === "sleep") {
+      const modeRaw = String(raw.mode || "record").trim().toLowerCase();
+      const mode = (modeRaw === "start" || modeRaw === "end") ? modeRaw : "record";
+      const memo = String(raw.memo || raw.note || "").trim();
+      if (mode === "start") {
+        const startAt = raw.startAt || new Date(refNow.ms).toISOString();
+        out.push({
+          type: "sleep",
+          selected: true,
+          mode,
+          startAt,
+          memo,
+          summary: "就寝開始を記録",
+          detail: `${refNow.date} ${refNow.time}〜`
+        });
+      } else if (mode === "end") {
+        const endAt = raw.endAt || new Date(refNow.ms).toISOString();
+        out.push({
+          type: "sleep",
+          selected: true,
+          mode,
+          endAt,
+          memo,
+          summary: "起床（就寝終了）を記録",
+          detail: `${refNow.date} ${refNow.time} 起床`
+        });
+      } else {
+        const startAt = String(raw.startAt || "").trim();
+        const endAt = String(raw.endAt || "").trim();
+        if (!startAt || !endAt) continue;
+        const qualityNum = raw.quality != null && raw.quality !== "" ? parseInt(raw.quality, 10) : null;
+        const quality = (qualityNum != null && qualityNum >= 1 && qualityNum <= 5) ? qualityNum : null;
+        const startD = new Date(startAt);
+        const endD = new Date(endAt);
+        const mins = (!Number.isNaN(startD.getTime()) && !Number.isNaN(endD.getTime()))
+          ? Math.max(1, Math.round((endD.getTime() - startD.getTime()) / 60000))
+          : 0;
+        const durLabel = mins ? `${Math.floor(mins / 60)}時間${String(mins % 60).padStart(2, "0")}分` : "睡眠記録";
+        out.push({
+          type: "sleep",
+          selected: true,
+          mode: "record",
+          startAt,
+          endAt,
+          quality,
+          memo,
+          summary: `睡眠 ${durLabel}`,
+          detail: `${startAt.slice(11, 16)} 〜 ${endAt.slice(11, 16)}`
+        });
+      }
+    }
+  }
+  return out;
+}
+
+async function parseWithGemini(text, context, jstNow, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key" };
+  const model = String(env?.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const systemPrompt = [
+    "あなたは個人記録アプリ「DUMP」の自然言語パーサーです。",
+    "ユーザーの日本語テキスト（音声入力を含む）を解析し、複数意図が含まれる場合は分割して JSON オブジェクト {\"actions\": [...]} のみを返してください。",
+    `現在の日時 (JST): ${jstNow.date} ${jstNow.time} (+09:00)`,
+    "",
+    "登録済みユーザーコンテキスト:",
+    `- サプリマスタ: ${JSON.stringify((context?.suppleMasters || []).slice(0, 80))}`,
+    `- 最近の食事/飲料項目: ${JSON.stringify((context?.recentMealItems || []).slice(0, 60))}`,
+    `- チェックリスト一覧: ${JSON.stringify((context?.checklists || []).slice(0, 30))}`,
+    `- 筋トレ種目: ${JSON.stringify((context?.workoutExercises || []).slice(0, 40))}`,
+    "",
+    "利用可能な action type:",
+    "1. supple: {\"type\":\"supple\", \"suppleId\":\"一致IDまたは空\", \"name\":\"サプリ名\", \"qty\":整数(1..99), \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"timing\":\"朝|昼|夕|就寝前|随時\", \"note\":\"\"}",
+    "   ※ プロテイン・ビタミン・ミネラル・アミノ酸・整腸剤などは meal ではなく supple にしてください。",
+    "2. meal: {\"type\":\"meal\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"mealType\":\"朝食|昼食|夕食|間食|夜食|飲料\", \"foodItems\":[\"食べ物\"], \"drinkItems\":[\"飲み物\"], \"note\":\"\"}",
+    "   ※ 食べ物と飲み物を分け、飲み物だけのときは mealType=\"飲料\" にしてください。",
+    "3. inbox: {\"type\":\"inbox\", \"lane\":\"inbox|todo|log\", \"content\":\"本文\"}",
+    "   ※ 「やること」「TODO」「タスク」は lane=\"todo\"、「ログ」「日記」は lane=\"log\"、その他メモは lane=\"inbox\"。",
+    "4. checklist: {\"type\":\"checklist\", \"op\":\"add|check\", \"listId\":\"一致IDまたは空\", \"listTitle\":\"リスト名\", \"items\":[\"項目1\"]}",
+    "5. workout: {\"type\":\"workout\", \"exerciseId\":\"一致IDまたは空\", \"exerciseName\":\"種目名\", \"category\":\"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"reps\":整数, \"unit\":\"回|秒|分|m\", \"sets\":整数, \"weight\":数値またはnull, \"memo\":\"\"}",
+    "6. sleep: {\"type\":\"sleep\", \"mode\":\"start|end|record\", \"startAt\":\"ISO8601(+09:00)\", \"endAt\":\"ISO8601(+09:00)\", \"quality\":1..5またはnull, \"memo\":\"\"}"
+  ].join("\n");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json"
+        }
+      })
+    });
+    if (!res.ok) {
+      return { ok: false, reason: `gemini_http_${res.status}` };
+    }
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(rawText);
+    const actions = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.actions) ? parsed.actions : []);
+    if (!actions.length) {
+      return { ok: false, reason: "gemini_empty_actions" };
+    }
+    return { ok: true, actions };
+  } catch (err) {
+    return { ok: false, reason: err?.name === "AbortError" ? "gemini_timeout" : "gemini_error" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractAssistantAuth(request, url, body) {
+  const authHeader = String(request.headers.get("Authorization") || "");
+  const m = authHeader.match(/^Bearer\s+(.+)$/i);
+  const bearer = m ? m[1].trim() : "";
+  let jwt = "";
+  let webhookToken = "";
+
+  if (bearer) {
+    if (/^[^.]+\.[^.]+\.[^.]+$/.test(bearer)) {
+      jwt = bearer;
+    } else if (bearer.length >= 16) {
+      webhookToken = bearer;
+    }
+  }
+  if (!webhookToken && body && typeof body.token === "string" && body.token.trim()) {
+    webhookToken = body.token.trim();
+  }
+  if (!webhookToken) {
+    const hdrTok = String(request.headers.get("X-Dump-Token") || "").trim();
+    if (hdrTok) webhookToken = hdrTok;
+  }
+  if (!webhookToken) {
+    const qTok = String(url.searchParams.get("token") || "").trim();
+    if (qTok) webhookToken = qTok;
+  }
+  return { jwt, webhookToken };
+}
+
+async function callSupabaseAssistantRpc(rpcName, rpcBody, auth) {
+  if (!auth.jwt && !auth.webhookToken) {
+    return { ok: false, status: 401, data: { ok: false, error: "unauthorized" } };
+  }
+  const payload = { ...rpcBody };
+  payload.p_token = auth.jwt ? null : auth.webhookToken;
+  const upstream = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${rpcName}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": `Bearer ${auth.jwt || SUPABASE_ANON_KEY}`
+    },
+    body: JSON.stringify(payload)
+  });
+  let data = null;
+  try {
+    data = await upstream.json();
+  } catch (_) {
+    return { ok: false, status: 502, data: { ok: false, error: "upstream_bad_json" } };
+  }
+  if (!upstream.ok && (!data || typeof data.ok !== "boolean")) {
+    return { ok: false, status: upstream.status || 502, data: { ok: false, error: data?.message || "upstream_failed" } };
+  }
+  const status = data && data.ok === true ? 200 : (Number(data?.status) || 400);
+  return { ok: Boolean(data && data.ok === true), status, data };
+}
+
+async function handleAssistantStatus(request, url, env) {
+  const auth = extractAssistantAuth(request, url, null);
+  const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
+  if (!ctxRes.ok) {
+    return jsonResponse(ctxRes.data, ctxRes.status);
+  }
+  return jsonResponse({
+    ok: true,
+    geminiConfigured: Boolean(env?.GEMINI_API_KEY),
+    model: String(env?.GEMINI_MODEL || "gemini-2.5-flash")
+  });
+}
+
+async function handleAssistantParse(request, url, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+  const auth = extractAssistantAuth(request, url, body);
+  const text = String(body?.text || "").trim();
+  if (!text) {
+    return jsonResponse({ ok: false, error: "empty_text" }, 400);
+  }
+  if (text.length > 2000) {
+    return jsonResponse({ ok: false, error: "text_too_long" }, 400);
+  }
+
+  const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
+  if (!ctxRes.ok) {
+    return jsonResponse(ctxRes.data, ctxRes.status);
+  }
+
+  const context = ctxRes.data.context || {};
+  const jstNow = getJstNowParts(body?.nowIso);
+  let engine = "rules";
+  let fallbackReason = null;
+  let rawActions = [];
+
+  if (env?.GEMINI_API_KEY) {
+    const gem = await parseWithGemini(text, context, jstNow, env);
+    if (gem.ok && Array.isArray(gem.actions) && gem.actions.length) {
+      rawActions = gem.actions;
+      engine = "gemini";
+    } else {
+      fallbackReason = gem.reason || "gemini_failed";
+    }
+  }
+
+  if (engine !== "gemini") {
+    rawActions = parseWithRules(text, context, jstNow);
+  }
+
+  let actions = normalizeParsedActions(rawActions, context, jstNow);
+  if (!actions.length) {
+    if (engine === "gemini") {
+      fallbackReason = "gemini_unusable_output";
+      engine = "rules";
+      actions = normalizeParsedActions(parseWithRules(text, context, jstNow), context, jstNow);
+    }
+    if (!actions.length) {
+      actions = normalizeParsedActions([{ type: "inbox", lane: "inbox", content: text }], context, jstNow);
+    }
+  }
+
+  return jsonResponse({
+    ok: true,
+    engine,
+    fallbackReason,
+    text,
+    actions,
+    context
+  });
+}
+
+async function handleAssistantCommit(request, url) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+  const auth = extractAssistantAuth(request, url, body);
+  const actions = Array.isArray(body?.actions) ? body.actions : [];
+  if (!actions.length || actions.length > 20) {
+    return jsonResponse({ ok: false, error: "invalid_actions" }, 400);
+  }
+  const rpcRes = await callSupabaseAssistantRpc("assistant_commit_actions", { p_actions: actions }, auth);
+  return jsonResponse(rpcRes.data, rpcRes.status);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -260,6 +1208,18 @@ export default {
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/sleep") {
       return handleSleepWebhook(request, url);
+    }
+
+    if (request.method === "GET" && url.pathname === "/assistant/status") {
+      return handleAssistantStatus(request, url, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/assistant/parse") {
+      return handleAssistantParse(request, url, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/assistant/commit") {
+      return handleAssistantCommit(request, url);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

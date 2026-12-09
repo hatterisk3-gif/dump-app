@@ -73,6 +73,10 @@ class MainActivity : AppCompatActivity() {
         loadSettingsIntoViews()
         handleDeepLink(intent)
 
+        findViewById<Button>(R.id.btnOpenVoiceAssistant).setOnClickListener {
+            startActivity(Intent(this, DumpVoiceActivity::class.java))
+        }
+
         btnGrantPermission.setOnClickListener {
             try {
                 val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {

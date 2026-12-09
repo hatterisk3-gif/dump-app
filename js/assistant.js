@@ -1,0 +1,720 @@
+// ============================================================
+// DUMP Voice & Natural-Language Assistant Modal + Settings
+// ============================================================
+(function () {
+  const ASSISTANT_ROUTINE_URL = 'https://dump-app.pages.dev/?assistant=1&autoMic=1';
+
+  const TYPE_META = {
+    supple: { label: 'サプリ', emoji: '💊', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
+    meal: { label: '食事・飲料', emoji: '🍽️', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
+    inbox: { label: 'DUMPメモ', emoji: '📥', badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' },
+    checklist: { label: 'チェックリスト', emoji: '✅', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40' },
+    workout: { label: '筋トレ', emoji: '💪', badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/40' },
+    sleep: { label: '睡眠', emoji: '🌙', badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' }
+  };
+
+  let state = {
+    actions: [],
+    context: {
+      suppleMasters: [],
+      recentMealItems: [],
+      checklists: [],
+      workoutExercises: []
+    },
+    engine: '',
+    fallbackReason: null,
+    busy: false,
+    listening: false,
+    recognition: null
+  };
+
+  function getWorkerBaseUrl() {
+    const base = (typeof R2_MEDIA_WORKER_URL === 'string' && R2_MEDIA_WORKER_URL)
+      ? R2_MEDIA_WORKER_URL.replace(/\/+$/, '')
+      : 'https://dump-media.hatterisk3.workers.dev';
+    return base;
+  }
+
+  async function getSupabaseJwt() {
+    if (window.dumpAuth) {
+      if (typeof window.dumpAuth.getAccessToken === 'function') {
+        try {
+          const tok = await window.dumpAuth.getAccessToken();
+          if (tok) return tok;
+        } catch (_) { }
+      }
+      if (typeof window.dumpAuth.getAccessTokenSync === 'function') {
+        const tok = window.dumpAuth.getAccessTokenSync();
+        if (tok) return tok;
+      }
+    }
+    return '';
+  }
+
+  function esc(str) {
+    if (str == null) return '';
+    if (typeof escapeHtmlText === 'function') return escapeHtmlText(str);
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function setStatus(text, tone = 'normal') {
+    const el = document.getElementById('dump-assistant-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'text-[11px] font-bold min-h-[16px] '
+      + (tone === 'error'
+        ? 'text-rose-400'
+        : tone === 'ok'
+          ? 'text-emerald-400'
+          : tone === 'active'
+            ? 'text-cyan-300'
+            : 'text-slate-400');
+  }
+
+  function setEngineBadge(engine, fallbackReason) {
+    const el = document.getElementById('dump-assistant-engine-badge');
+    if (!el) return;
+    if (engine === 'gemini') {
+      el.textContent = '✨ Gemini AI';
+      el.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/50 bg-indigo-500/20 text-indigo-200';
+      el.classList.remove('hidden');
+    } else if (engine === 'rules') {
+      el.textContent = fallbackReason ? '⚡ ルール解析 (自動切替)' : '⚡ ルール解析';
+      el.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-cyan-500/40 bg-cyan-500/15 text-cyan-200';
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  }
+
+  function updateMicButtonUI() {
+    const btn = document.getElementById('dump-assistant-mic-btn');
+    if (!btn) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      btn.disabled = true;
+      btn.textContent = '🎙️ 音声非対応';
+      btn.title = 'このブラウザはWeb音声認識に対応していません';
+      return;
+    }
+    btn.disabled = false;
+    if (state.listening) {
+      btn.textContent = '⏹ 聴き取り停止';
+      btn.className = 'h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(244,63,94,0.4)]';
+    } else {
+      btn.textContent = '🎙️ 音声入力';
+      btn.className = 'h-10 px-3.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5';
+    }
+  }
+
+  function updateCommitButtonUI() {
+    const btn = document.getElementById('dump-assistant-commit-btn');
+    if (!btn) return;
+    const selectedCount = state.actions.filter((a) => a && a.selected !== false).length;
+    btn.disabled = state.busy || selectedCount === 0;
+    btn.textContent = state.busy
+      ? '保存中…'
+      : selectedCount > 0
+        ? `💾 選択した ${selectedCount} 件を保存`
+        : '💾 保存する項目がありません';
+  }
+
+  function stopMic() {
+    if (state.recognition) {
+      try { state.recognition.abort(); } catch (_) { }
+      state.recognition = null;
+    }
+    state.listening = false;
+    updateMicButtonUI();
+  }
+
+  function startMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setStatus('このブラウザでは音声認識を利用できません。テキストを入力してください。', 'error');
+      return;
+    }
+    stopMic();
+    const rec = new SR();
+    rec.lang = 'ja-JP';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    const inputEl = document.getElementById('dump-assistant-input');
+    let finalTranscript = '';
+
+    rec.onstart = () => {
+      state.listening = true;
+      updateMicButtonUI();
+      setStatus('🎙️ 聴き取り中… そのまま話してください', 'active');
+    };
+
+    rec.onresult = (event) => {
+      let interim = '';
+      let finals = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const t = (res && res[0] && res[0].transcript) ? String(res[0].transcript) : '';
+        if (res.isFinal) finals += t;
+        else interim += t;
+      }
+      finalTranscript = finals.trim();
+      const combined = (finals + interim).trim();
+      if (inputEl && combined) {
+        inputEl.value = combined;
+      }
+    };
+
+    rec.onerror = (ev) => {
+      state.listening = false;
+      state.recognition = null;
+      updateMicButtonUI();
+      const err = ev && ev.error ? String(ev.error) : 'error';
+      if (err === 'aborted') return;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        setStatus('マイク権限が拒否されました。ブラウザの設定で許可してください。', 'error');
+      } else if (err === 'no-speech') {
+        setStatus('音声が検出されませんでした。もう一度試すか文字で入力してください。', 'error');
+      } else {
+        setStatus(`音声認識エラー (${err})。テキスト入力も利用できます。`, 'error');
+      }
+    };
+
+    rec.onend = () => {
+      const wasListening = state.listening;
+      state.listening = false;
+      state.recognition = null;
+      updateMicButtonUI();
+      const currentText = inputEl ? String(inputEl.value || '').trim() : finalTranscript;
+      if (wasListening && currentText) {
+        runDumpAssistantParse();
+      } else if (wasListening && !currentText) {
+        setStatus('話した内容を入力欄に文字起こしできます。', 'normal');
+      }
+    };
+
+    state.recognition = rec;
+    try {
+      rec.start();
+    } catch (err) {
+      state.listening = false;
+      state.recognition = null;
+      updateMicButtonUI();
+      setStatus('音声認識を開始できませんでした。', 'error');
+    }
+  }
+
+  function renderPreviewList() {
+    const listEl = document.getElementById('dump-assistant-preview-list');
+    const emptyEl = document.getElementById('dump-assistant-preview-empty');
+    if (!listEl || !emptyEl) return;
+
+    if (!state.actions.length) {
+      listEl.innerHTML = '';
+      emptyEl.classList.remove('hidden');
+      updateCommitButtonUI();
+      return;
+    }
+
+    emptyEl.classList.add('hidden');
+    const masters = Array.isArray(state.context.suppleMasters) ? state.context.suppleMasters : [];
+    const checklists = Array.isArray(state.context.checklists) ? state.context.checklists : [];
+
+    listEl.innerHTML = state.actions.map((act, idx) => {
+      const meta = TYPE_META[act.type] || TYPE_META.inbox;
+      const checked = act.selected !== false ? 'checked' : '';
+      const dimCls = act.selected !== false ? '' : 'opacity-50';
+
+      let editorHtml = '';
+      if (act.type === 'supple') {
+        const masterOpts = masters.map((m) => {
+          const sel = (act.suppleId && m.id === act.suppleId) || (!act.suppleId && m.name === act.name) ? 'selected' : '';
+          return `<option value="${esc(m.id)}" ${sel}>${esc(m.name)}</option>`;
+        }).join('');
+        const isCustom = !act.suppleId || !masters.some((m) => m.id === act.suppleId);
+        const timingOpts = ['朝', '昼', '夕', '就寝前', '随時'].map((t) =>
+          `<option value="${t}" ${act.timing === t ? 'selected' : ''}>${t}</option>`
+        ).join('');
+        editorHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'suppleMaster', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${masterOpts}
+              <option value="__custom__" ${isCustom ? 'selected' : ''}>＋ カスタム名 (${esc(act.name)})</option>
+            </select>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input type="number" min="1" max="99" value="${esc(act.qty || 1)}"
+                onchange="updateDumpAssistantField(${idx}, 'qty', this.value)"
+                class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="数量">
+              <input type="time" value="${esc(act.time || '')}"
+                onchange="updateDumpAssistantField(${idx}, 'time', this.value)"
+                class="h-8 px-1.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              <select onchange="updateDumpAssistantField(${idx}, 'timing', this.value)"
+                class="h-8 px-1.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+                ${timingOpts}
+              </select>
+            </div>
+          </div>
+          ${isCustom ? `
+            <input type="text" value="${esc(act.name || '')}" placeholder="サプリ名"
+              onchange="updateDumpAssistantField(${idx}, 'name', this.value)"
+              class="mt-1.5 w-full h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+          ` : ''}
+        `;
+      } else if (act.type === 'meal') {
+        const mealOpts = ['朝食', '昼食', '夕食', '間食', '夜食', '飲料'].map((t) =>
+          `<option value="${t}" ${act.mealType === t ? 'selected' : ''}>${t}</option>`
+        ).join('');
+        editorHtml = `
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'mealType', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${mealOpts}
+            </select>
+            <input type="time" value="${esc(act.time || '')}"
+              onchange="updateDumpAssistantField(${idx}, 'time', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+          </div>
+          <div class="space-y-1.5 mt-1.5">
+            <input type="text" value="${esc((act.foodItems || []).join('、'))}" placeholder="食事内容（読点・カンマ区切り）"
+              onchange="updateDumpAssistantField(${idx}, 'foodItems', this.value)"
+              class="w-full h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+            <input type="text" value="${esc((act.drinkItems || []).join('、'))}" placeholder="飲料内容（読点・カンマ区切り）"
+              onchange="updateDumpAssistantField(${idx}, 'drinkItems', this.value)"
+              class="w-full h-8 px-2.5 rounded-lg bg-black/30 border border-sky-500/40 text-xs font-bold text-sky-100">
+          </div>
+        `;
+      } else if (act.type === 'inbox') {
+        const laneOpts = [
+          { v: 'inbox', l: 'INBOX' },
+          { v: 'todo', l: 'やることリスト' },
+          { v: 'log', l: 'ログ' }
+        ].map((o) => `<option value="${o.v}" ${act.lane === o.v ? 'selected' : ''}>${o.l}</option>`).join('');
+        editorHtml = `
+          <div class="flex gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'lane', this.value)"
+              class="w-36 shrink-0 h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${laneOpts}
+            </select>
+            <input type="text" value="${esc(act.content || '')}" placeholder="メモ内容"
+              onchange="updateDumpAssistantField(${idx}, 'content', this.value)"
+              class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+          </div>
+        `;
+      } else if (act.type === 'checklist') {
+        const listOpts = checklists.map((l) => {
+          const sel = (act.listId && l.id === act.listId) || (!act.listId && l.title === act.listTitle) ? 'selected' : '';
+          return `<option value="${esc(l.id)}" ${sel}>${esc(l.title)}</option>`;
+        }).join('');
+        const opOpts = [
+          { v: 'add', l: '追加' },
+          { v: 'check', l: 'チェック済' }
+        ].map((o) => `<option value="${o.v}" ${act.op === o.v ? 'selected' : ''}>${o.l}</option>`).join('');
+        editorHtml = `
+          <div class="grid grid-cols-3 gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'checklistTarget', this.value)"
+              class="col-span-2 h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${listOpts || `<option value="">${esc(act.listTitle || 'メモリスト')}</option>`}
+            </select>
+            <select onchange="updateDumpAssistantField(${idx}, 'op', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${opOpts}
+            </select>
+          </div>
+          <input type="text" value="${esc((act.items || []).join('、'))}" placeholder="項目（読点・カンマ区切り）"
+            onchange="updateDumpAssistantField(${idx}, 'items', this.value)"
+            class="mt-1.5 w-full h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+        `;
+      } else if (act.type === 'workout') {
+        const unitOpts = ['回', '秒', '分', 'm'].map((u) =>
+          `<option value="${u}" ${act.unit === u ? 'selected' : ''}>${u}</option>`
+        ).join('');
+        editorHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mt-2">
+            <input type="text" value="${esc(act.exerciseName || '')}" placeholder="種目名"
+              onchange="updateDumpAssistantField(${idx}, 'exerciseName', this.value)"
+              class="col-span-2 h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+            <div class="flex gap-1">
+              <input type="number" min="1" max="9999" value="${esc(act.reps || 10)}"
+                onchange="updateDumpAssistantField(${idx}, 'reps', this.value)"
+                class="w-full h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="回数/時間">
+              <select onchange="updateDumpAssistantField(${idx}, 'unit', this.value)"
+                class="h-8 px-1 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+                ${unitOpts}
+              </select>
+            </div>
+            <input type="number" min="1" max="99" value="${esc(act.sets || 1)}"
+              onchange="updateDumpAssistantField(${idx}, 'sets', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="セット数" placeholder="セット">
+            <input type="number" step="0.5" min="0" value="${act.weight != null ? esc(act.weight) : ''}"
+              onchange="updateDumpAssistantField(${idx}, 'weight', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="重量(kg)" placeholder="kg">
+          </div>
+        `;
+      } else if (act.type === 'sleep') {
+        const modeOpts = [
+          { v: 'start', l: '就寝開始' },
+          { v: 'end', l: '起床終了' },
+          { v: 'record', l: '睡眠範囲記録' }
+        ].map((o) => `<option value="${o.v}" ${act.mode === o.v ? 'selected' : ''}>${o.l}</option>`).join('');
+        editorHtml = `
+          <div class="flex gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'sleepMode', this.value)"
+              class="w-36 shrink-0 h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              ${modeOpts}
+            </select>
+            <input type="text" value="${esc(act.memo || '')}" placeholder="睡眠メモ（任意）"
+              onchange="updateDumpAssistantField(${idx}, 'memo', this.value)"
+              class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+          </div>
+        `;
+      }
+
+      return `
+        <div class="rounded-2xl border border-slate-600/40 bg-black/30 p-3 ${dimCls} transition">
+          <div class="flex items-start justify-between gap-2">
+            <label class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+              <input type="checkbox" ${checked} onchange="toggleDumpAssistantAction(${idx}, this.checked)"
+                class="w-4 h-4 rounded accent-emerald-500 shrink-0">
+              <span class="px-2 py-0.5 rounded-md border text-[10px] font-extrabold shrink-0 ${meta.badgeClass}">${meta.emoji} ${meta.label}</span>
+              <span class="text-xs font-extrabold text-slate-100 truncate">${esc(act.summary || '')}</span>
+            </label>
+            <button type="button" onclick="removeDumpAssistantAction(${idx})" aria-label="削除"
+              class="w-7 h-7 rounded-lg border border-slate-600/40 text-slate-400 hover:text-rose-300 text-xs font-black shrink-0">✕</button>
+          </div>
+          <div class="text-[10px] font-bold text-slate-400 mt-1 pl-6">${esc(act.detail || '')}</div>
+          <div class="pl-6">${editorHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    updateCommitButtonUI();
+  }
+
+  window.toggleDumpAssistantAction = function (idx, checked) {
+    if (!state.actions[idx]) return;
+    state.actions[idx].selected = !!checked;
+    renderPreviewList();
+  };
+
+  window.removeDumpAssistantAction = function (idx) {
+    state.actions.splice(idx, 1);
+    renderPreviewList();
+  };
+
+  window.updateDumpAssistantField = function (idx, field, value) {
+    const act = state.actions[idx];
+    if (!act) return;
+    const val = String(value || '').trim();
+    if (act.type === 'supple') {
+      if (field === 'suppleMaster') {
+        if (val === '__custom__') {
+          act.suppleId = '';
+        } else {
+          const m = (state.context.suppleMasters || []).find((x) => x.id === val);
+          if (m) {
+            act.suppleId = m.id;
+            act.name = m.name;
+          }
+        }
+      } else if (field === 'name') {
+        act.name = val;
+      } else if (field === 'qty') {
+        act.qty = Math.max(1, Math.min(99, parseInt(val, 10) || 1));
+      } else if (field === 'time') {
+        if (/^\d{2}:\d{2}$/.test(val)) act.time = val;
+      } else if (field === 'timing') {
+        act.timing = val;
+      }
+      act.summary = `${act.name} ×${act.qty}`;
+      act.detail = `${act.date} ${act.time} · ${act.timing}`;
+    } else if (act.type === 'meal') {
+      if (field === 'mealType') act.mealType = val;
+      else if (field === 'time' && /^\d{2}:\d{2}$/.test(val)) act.time = val;
+      else if (field === 'foodItems') act.foodItems = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
+      else if (field === 'drinkItems') act.drinkItems = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
+      const parts = [];
+      if (act.foodItems && act.foodItems.length) parts.push(act.foodItems.join('・'));
+      if (act.drinkItems && act.drinkItems.length) parts.push(`🥤${act.drinkItems.join('・')}`);
+      act.summary = parts.join(' / ') || '食事記録';
+      act.detail = `${act.date} ${act.time} · ${act.mealType}`;
+    } else if (act.type === 'inbox') {
+      if (field === 'lane') act.lane = val;
+      else if (field === 'content') act.content = val;
+      const laneLabel = act.lane === 'todo' ? 'やることリスト' : (act.lane === 'log' ? 'ログ' : 'INBOX');
+      act.summary = act.content;
+      act.detail = `DUMP保存先: ${laneLabel}`;
+    } else if (act.type === 'checklist') {
+      if (field === 'checklistTarget') {
+        const l = (state.context.checklists || []).find((x) => x.id === val);
+        if (l) {
+          act.listId = l.id;
+          act.listTitle = l.title;
+        }
+      } else if (field === 'op') {
+        act.op = val === 'check' ? 'check' : 'add';
+      } else if (field === 'items') {
+        act.items = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
+      }
+      act.summary = `${act.listTitle}: ${(act.items || []).join('、')}`;
+      act.detail = act.op === 'check' ? '項目をチェック済みにする' : 'チェックリストへ追加';
+    } else if (act.type === 'workout') {
+      if (field === 'exerciseName') {
+        act.exerciseName = val;
+        act.exerciseId = '';
+      } else if (field === 'reps') {
+        act.reps = Math.max(1, Math.min(9999, parseInt(val, 10) || 10));
+      } else if (field === 'unit') {
+        act.unit = val;
+      } else if (field === 'sets') {
+        act.sets = Math.max(1, Math.min(99, parseInt(val, 10) || 1));
+      } else if (field === 'weight') {
+        const num = parseFloat(val);
+        act.weight = Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : null;
+      }
+      act.summary = `${act.exerciseName} ${act.reps}${act.unit} × ${act.sets}セット${act.weight ? ` (${act.weight}kg)` : ''}`;
+    } else if (act.type === 'sleep') {
+      if (field === 'sleepMode') act.mode = val;
+      else if (field === 'memo') act.memo = val;
+      act.summary = act.mode === 'start' ? '就寝開始を記録' : (act.mode === 'end' ? '起床（就寝終了）を記録' : act.summary);
+    }
+    renderPreviewList();
+  };
+
+  async function runDumpAssistantParse() {
+    const inputEl = document.getElementById('dump-assistant-input');
+    const parseBtn = document.getElementById('dump-assistant-parse-btn');
+    const text = inputEl ? String(inputEl.value || '').trim() : '';
+    if (!text) {
+      setStatus('話しかけるか、記録したい内容を入力してください。', 'error');
+      return;
+    }
+    const jwt = await getSupabaseJwt();
+    if (!jwt) {
+      setStatus('ログインが必要です。ログイン後に再度お試しください。', 'error');
+      return;
+    }
+    state.busy = true;
+    if (parseBtn) parseBtn.disabled = true;
+    updateCommitButtonUI();
+    setStatus('✨ 記録内容を解析しています…', 'active');
+
+    try {
+      const res = await fetch(`${getWorkerBaseUrl()}/assistant/parse`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${jwt}`
+        },
+        body: JSON.stringify({
+          text,
+          nowIso: new Date().toISOString()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.ok) {
+        setStatus(`✕ 解析に失敗しました (${(data && data.error) || res.status})`, 'error');
+        return;
+      }
+      state.engine = String(data.engine || 'rules');
+      state.fallbackReason = data.fallbackReason || null;
+      state.context = data.context || state.context;
+      state.actions = Array.isArray(data.actions) ? data.actions : [];
+      setEngineBadge(state.engine, state.fallbackReason);
+      renderPreviewList();
+      if (state.actions.length) {
+        setStatus(`✓ ${state.actions.length}件の記録候補を作成しました。内容を確認して保存してください。`, 'ok');
+      } else {
+        setStatus('記録候補を作成できませんでした。表現を変えてお試しください。', 'error');
+      }
+    } catch (err) {
+      setStatus('✕ 通信に失敗しました。接続を確認してください。', 'error');
+    } finally {
+      state.busy = false;
+      if (parseBtn) parseBtn.disabled = false;
+      updateCommitButtonUI();
+    }
+  }
+
+  async function syncAffectedModulesAfterCommit(committedTypes) {
+    const tasks = [];
+    if (committedTypes.has('supple') || committedTypes.has('meal')) {
+      try { localStorage.removeItem('dump_supple_dirty'); } catch (_) { }
+      if (typeof syncSuppleData === 'function') {
+        tasks.push(syncSuppleData({ render: true }).catch(() => { }));
+      }
+    }
+    if (committedTypes.has('workout')) {
+      try { localStorage.removeItem('dump_workout_dirty'); } catch (_) { }
+      if (typeof window.syncWorkoutData === 'function') {
+        tasks.push(window.syncWorkoutData({ render: true }).catch(() => { }));
+      }
+    }
+    if (committedTypes.has('checklist')) {
+      try { localStorage.removeItem('dump_checklist_dirty'); } catch (_) { }
+      if (typeof window.syncChecklistData === 'function') {
+        tasks.push(window.syncChecklistData({ render: true }).catch(() => { }));
+      }
+    }
+    if (committedTypes.has('sleep')) {
+      if (typeof window.syncSleepData === 'function') {
+        tasks.push(window.syncSleepData({ force: true, render: true }).catch(() => { }));
+      }
+    }
+    if (committedTypes.has('inbox')) {
+      if (typeof syncInputTabHistoryFromCloud === 'function') {
+        tasks.push(syncInputTabHistoryFromCloud({ force: true }).catch(() => { }));
+      }
+      if (typeof requestCrossDeviceSync === 'function') {
+        requestCrossDeviceSync({ force: true, light: false, reason: 'assistant' });
+      }
+    }
+    if (tasks.length) {
+      await Promise.allSettled(tasks);
+    }
+  }
+
+  async function commitDumpAssistantActions() {
+    const selected = state.actions.filter((a) => a && a.selected !== false);
+    if (!selected.length) return;
+    const jwt = await getSupabaseJwt();
+    if (!jwt) {
+      setStatus('ログインが必要です。', 'error');
+      return;
+    }
+
+    state.busy = true;
+    updateCommitButtonUI();
+    setStatus('💾 DUMPへ保存しています…', 'active');
+
+    try {
+      const res = await fetch(`${getWorkerBaseUrl()}/assistant/commit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${jwt}`
+        },
+        body: JSON.stringify({ actions: selected })
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.ok) {
+        setStatus(`✕ 保存に失敗しました (${(data && data.error) || res.status})`, 'error');
+        return;
+      }
+
+      const types = new Set(selected.map((a) => a.type));
+      await syncAffectedModulesAfterCommit(types);
+      const count = Number(data.savedCount) || selected.length;
+      if (typeof showToast === 'function') {
+        showToast(`✓ ${count}件をDUMPに記録しました`);
+      }
+      closeDumpAssistantModal();
+    } catch (_) {
+      setStatus('✕ 保存通信に失敗しました。', 'error');
+    } finally {
+      state.busy = false;
+      updateCommitButtonUI();
+    }
+  }
+
+  function openDumpAssistantModal(opts = {}) {
+    const modal = document.getElementById('dump-assistant-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+
+    const inputEl = document.getElementById('dump-assistant-input');
+    if (typeof opts.initialText === 'string' && inputEl) {
+      inputEl.value = opts.initialText;
+    }
+    if (!opts.keepPreview) {
+      state.actions = [];
+      state.engine = '';
+      state.fallbackReason = null;
+      setEngineBadge('', null);
+      renderPreviewList();
+    }
+    updateMicButtonUI();
+    updateCommitButtonUI();
+    setStatus('例: 「プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加」', 'normal');
+
+    if (opts.autoParse && inputEl && inputEl.value.trim()) {
+      runDumpAssistantParse();
+    } else if (opts.autoMic) {
+      setTimeout(() => startMic(), 180);
+    } else if (inputEl) {
+      setTimeout(() => {
+        try { inputEl.focus(); } catch (_) { }
+      }, 80);
+    }
+  }
+
+  function closeDumpAssistantModal() {
+    stopMic();
+    const modal = document.getElementById('dump-assistant-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function toggleDumpAssistantMic() {
+    if (state.listening) stopMic();
+    else startMic();
+  }
+
+  async function refreshDumpAssistantSettingsCard() {
+    const badge = document.getElementById('assistant-settings-engine-badge');
+    const routineInput = document.getElementById('assistant-routine-url-input');
+    if (routineInput) routineInput.value = ASSISTANT_ROUTINE_URL;
+    if (!badge) return;
+    const jwt = await getSupabaseJwt();
+    if (!jwt) {
+      badge.textContent = '未ログイン';
+      return;
+    }
+    try {
+      const res = await fetch(`${getWorkerBaseUrl()}/assistant/status`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${jwt}` }
+      });
+      const data = await res.json();
+      if (res.ok && data && data.ok) {
+        if (data.geminiConfigured) {
+          badge.textContent = `Gemini AI (${data.model || 'gemini-2.5-flash'})`;
+          badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-indigo-500/45 bg-indigo-950/40 text-indigo-200';
+        } else {
+          badge.textContent = 'ルール解析 (APIキー未設定)';
+          badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-cyan-600/45 bg-cyan-950/40 text-cyan-200';
+        }
+      }
+    } catch (_) { }
+  }
+
+  async function copyDumpAssistantRoutineUrl() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(ASSISTANT_ROUTINE_URL);
+      } else {
+        const el = document.getElementById('assistant-routine-url-input');
+        if (el) {
+          el.select();
+          document.execCommand('copy');
+        }
+      }
+      if (typeof showToast === 'function') showToast('音声起動URLをコピーしました');
+    } catch (_) {
+      if (typeof showToast === 'function') showToast('URLをコピーできませんでした');
+    }
+  }
+
+  window.openDumpAssistantModal = openDumpAssistantModal;
+  window.closeDumpAssistantModal = closeDumpAssistantModal;
+  window.toggleDumpAssistantMic = toggleDumpAssistantMic;
+  window.runDumpAssistantParse = runDumpAssistantParse;
+  window.commitDumpAssistantActions = commitDumpAssistantActions;
+  window.refreshDumpAssistantSettingsCard = refreshDumpAssistantSettingsCard;
+  window.copyDumpAssistantRoutineUrl = copyDumpAssistantRoutineUrl;
+})();

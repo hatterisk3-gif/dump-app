@@ -18,5 +18,21 @@
       "sizes": "512x512",
       "type": "image/png"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "音声で記録",
+      "short_name": "音声記録",
+      "description": "マイクを起動してサプリ・食事・メモなどを一括記録",
+      "url": "./?assistant=1&autoMic=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "自然言語で記録",
+      "short_name": "自然言語記録",
+      "description": "テキストで話しかけて自動振り分け保存",
+      "url": "./?assistant=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

@@ -5,9 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -32,6 +39,35 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="setup"
+                    android:scheme="dumpsleep" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".DumpVoiceActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="DUMP記録"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.dumpapp.sleepsensor.voice"
+            android:theme="@style/Theme.DumpVoiceSheet"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="voice"
                     android:scheme="dumpsleep" />
             </intent-filter>
         </activity>

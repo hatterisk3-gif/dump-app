@@ -750,13 +750,29 @@
     const INPUT_HISTORY_DELETE_PENDING_KEY = 'input_history_delete_pending';
     const INPUT_TAB_OVERLAP_KEY = 'input_tab_overlap_pairs';
     const INPUT_TAB_OVERLAP_MAX = 12;
-    /** 情熱MAP等からの起動用: ?view=tree|gantt または #tree|#gantt */
+    /** 情熱MAP等からの起動用: ?view=tree|gantt または #tree|#gantt / ?assistant=1&autoMic=1 */
     function applyDumpDeepLinkFromUrl_() {
       try {
         var params = new URLSearchParams(location.search || '');
         var view = String(params.get('view') || params.get('tab') || '').trim().toLowerCase();
         if (!view && location.hash) {
           view = String(location.hash.replace(/^#/, '')).trim().toLowerCase();
+        }
+        var assistantParam = String(params.get('assistant') || '').trim().toLowerCase();
+        if (assistantParam === '1' || assistantParam === 'true' || view === 'assistant') {
+          var autoMicRaw = String(params.get('autoMic') || params.get('mic') || '').trim().toLowerCase();
+          var qText = String(params.get('q') || params.get('text') || '').trim();
+          window.__pendingDumpAssistantLaunch = {
+            autoMic: autoMicRaw === '1' || autoMicRaw === 'true',
+            initialText: qText,
+            autoParse: Boolean(qText)
+          };
+          try {
+            var u = new URL(location.href);
+            ['assistant', 'autoMic', 'mic', 'q', 'text'].forEach(function (k) { u.searchParams.delete(k); });
+            if (u.hash && u.hash.toLowerCase() === '#assistant') u.hash = '';
+            history.replaceState(null, '', u.pathname + u.search + u.hash);
+          } catch (_) { }
         }
         if (view === 'tree' || view === 'tree-mode') {
           localStorage.setItem('memo_sub_tab', 'tree-mode');
@@ -841,6 +857,13 @@
 
       schedulePostSplash(function () {
         try { initMainTabLayout(); } catch (e) { console.error('post-splash layout init failed', e); }
+        try {
+          if (window.__pendingDumpAssistantLaunch && typeof window.openDumpAssistantModal === 'function') {
+            var launchOpts = window.__pendingDumpAssistantLaunch;
+            window.__pendingDumpAssistantLaunch = null;
+            window.openDumpAssistantModal(launchOpts);
+          }
+        } catch (e) { console.error('assistant deep-link launch failed', e); }
       });
 
       schedulePostSplash(function () {
@@ -22135,8 +22158,12 @@
       const fortunePanel = document.getElementById('settings-panel-fortune');
       const abstRoot = document.getElementById('abstinence-panel-root');
       const abstCard = document.getElementById('abstinence-settings-card');
+      const dnsCard = document.getElementById('abstinence-dns-card');
       if (abstRoot && abstCard && abstCard.parentElement !== abstRoot) {
         abstRoot.appendChild(abstCard);
+      }
+      if (abstRoot && dnsCard && dnsCard.parentElement !== abstRoot) {
+        abstRoot.appendChild(dnsCard);
       }
       if (fortuneRoot && fortunePanel) {
         while (fortunePanel.firstChild) fortuneRoot.appendChild(fortunePanel.firstChild);
@@ -22144,9 +22171,10 @@
       }
     }
 
-    const ABSTINENCE_FEATURE_KEYS = ['abstinence'];
+    const ABSTINENCE_FEATURE_KEYS = ['abstinence', 'dns'];
     const ABSTINENCE_CARD_IDS = {
-      abstinence: 'abstinence-settings-card'
+      abstinence: 'abstinence-settings-card',
+      dns: 'abstinence-dns-card'
     };
 
     function getTimerSnapshot(startDate, ranks) {
@@ -22270,6 +22298,12 @@
       if (typeof paintAbstinenceMilestone === 'function') {
         paintAbstinenceMilestone(abstSnap.days, 'abstinence-home-mile-text', 'abstinence-home-mile-pct', 'abstinence-home-mile-bar');
       }
+
+      const quoteEl = document.getElementById('abstinence-quote-text');
+      if (quoteEl && typeof ABSTINENCE_QUOTES !== 'undefined' && ABSTINENCE_QUOTES.length) {
+        const quoteIndex = (abstSnap.days + new Date().getDate()) % ABSTINENCE_QUOTES.length;
+        quoteEl.textContent = ABSTINENCE_QUOTES[quoteIndex];
+      }
     }
 
     function refreshAbstinenceHome() {
@@ -22344,13 +22378,20 @@
       if (hub) hub.classList.add('hidden');
       if (panelRoot) panelRoot.classList.remove('hidden');
       if (backBtn) backBtn.classList.remove('hidden');
-      if (jump) jump.classList.remove('hidden');
+      if (jump) jump.classList.toggle('hidden', key !== 'abstinence');
 
       const card = document.getElementById(ABSTINENCE_CARD_IDS[key]);
       if (card && typeof setSettingsAccExpanded === 'function') {
         setSettingsAccExpanded(card, true);
       }
       if (key === 'abstinence') initAbstinenceUI();
+      if (key === 'dns') {
+        const start = typeof getAbstinenceStartDate === 'function' ? getAbstinenceStartDate() : null;
+        const days = start && typeof getTimerSnapshot === 'function'
+          ? getTimerSnapshot(start, ABSTINENCE_RANKS).days
+          : 0;
+        if (typeof renderAbstinenceDnsLockPanel === 'function') renderAbstinenceDnsLockPanel(days);
+      }
       if (!opts.silent) {
         const scroller = document.getElementById('abstinence-mode');
         if (scroller) scroller.scrollTop = 0;
@@ -24440,6 +24481,7 @@
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
       if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
+      if (typeof window.refreshDumpAssistantSettingsCard === 'function') window.refreshDumpAssistantSettingsCard();
 
       initAbstinenceHub();
       initFortuneHub();
@@ -26069,8 +26111,6 @@
 
       const unlock = getAbstinenceDnsUnlockInfo(currentDays);
       const state = getAbstinenceDnsLockState();
-      const prevEl = document.getElementById('abstinence-dns-prev');
-      const avgEl = document.getElementById('abstinence-dns-avg');
       const thEl = document.getElementById('abstinence-dns-threshold');
       const statusEl = document.getElementById('abstinence-dns-lock-status');
       const badgeEl = document.getElementById('abstinence-dns-lock-badge');
@@ -26079,8 +26119,6 @@
         document.getElementById('abstinence-dns-unlock-btn-ios'),
         document.getElementById('abstinence-dns-unlock-btn-android')
       ];
-      if (prevEl) prevEl.textContent = unlock.bestDays == null ? '—' : String(unlock.bestDays);
-      if (avgEl) avgEl.textContent = unlock.avgDays == null ? '—' : formatAbstinenceDnsThreshold(unlock.avgDays);
       if (thEl) thEl.textContent = formatAbstinenceDnsThreshold(unlock.thresholdDays);
 
       let badge = '未ロック';

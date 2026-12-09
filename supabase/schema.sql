@@ -2757,6 +2757,1002 @@ revoke all on function public.bump_tree_library_updated_at(text, text) from publ
 revoke all on function public.sleep_settings_to_jsonb(public.sleep_settings) from public, anon;
 revoke all on function public.sleep_record_to_jsonb(public.sleep_records) from public, anon;
 
+create or replace function public.assistant_resolve_user_id(p_token text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_token text;
+begin
+  v_uid := auth.uid();
+  if v_uid is not null then
+    insert into public.sleep_settings (user_id)
+    values (v_uid)
+    on conflict (user_id) do nothing;
+    return v_uid;
+  end if;
+
+  v_token := public.js_trim(coalesce(p_token, ''));
+  if v_token = '' or length(v_token) < 32 then
+    return null;
+  end if;
+
+  select user_id into v_uid
+  from public.sleep_settings
+  where webhook_token = v_token
+  limit 1;
+
+  return v_uid;
+end;
+$$;
+
+create or replace function public.assistant_get_context(p_token text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_supple_raw text;
+  v_supple_json jsonb := '{}'::jsonb;
+  v_supple_masters jsonb := '[]'::jsonb;
+  v_recent_meals jsonb := '[]'::jsonb;
+  v_checklist_raw text;
+  v_checklist_json jsonb := '{}'::jsonb;
+  v_checklists jsonb := '[]'::jsonb;
+  v_workout_raw text;
+  v_workout_json jsonb := '{}'::jsonb;
+  v_workout_exercises jsonb := '[]'::jsonb;
+begin
+  v_uid := public.assistant_resolve_user_id(p_token);
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid_token', 'status', 401);
+  end if;
+
+  -- supple_data (pick snapshot with latest updatedAt, fallback seq desc)
+  select content into v_supple_raw
+  from public.data_records
+  where user_id = v_uid
+    and folder = '__SYSTEM__'
+    and file = 'supple_data'
+    and not is_deleted
+  order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+  limit 1;
+
+  if v_supple_raw is not null then
+    v_supple_json := public.parse_jsonb_object_safe(v_supple_raw);
+    if jsonb_typeof(v_supple_json->'masters') = 'array' then
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', coalesce(m->>'id', ''),
+            'name', public.js_trim(coalesce(m->>'name', '')),
+            'category', public.js_trim(coalesce(m->>'category', 'その他')),
+            'dose', public.js_trim(coalesce(m->>'dose', '')),
+            'dailyDose', m->'dailyDose'
+          )
+        ),
+        '[]'::jsonb
+      )
+      into v_supple_masters
+      from jsonb_array_elements(v_supple_json->'masters') as m
+      where public.js_trim(coalesce(m->>'name', '')) <> '';
+    end if;
+
+    if jsonb_typeof(v_supple_json->'meals') = 'array' then
+      with recent_meals as (
+        select
+          m,
+          ord,
+          coalesce(nullif(public.js_trim(m->>'date'), ''), '1970-01-01')
+            || 'T' || coalesce(nullif(public.js_trim(m->>'time'), ''), '00:00') as sort_key
+        from jsonb_array_elements(v_supple_json->'meals') with ordinality as t(m, ord)
+        order by sort_key desc, ord desc
+        limit 40
+      ),
+      expanded as (
+        select
+          public.js_trim(fi) as item_name,
+          'food'::text as kind,
+          sort_key,
+          ord
+        from recent_meals,
+          lateral jsonb_array_elements_text(
+            case when jsonb_typeof(recent_meals.m->'foodItems') = 'array' then recent_meals.m->'foodItems' else '[]'::jsonb end
+          ) as fi
+        where public.js_trim(fi) <> ''
+        union all
+        select
+          public.js_trim(di) as item_name,
+          'drink'::text as kind,
+          sort_key,
+          ord
+        from recent_meals,
+          lateral jsonb_array_elements_text(
+            case when jsonb_typeof(recent_meals.m->'drinkItems') = 'array' then recent_meals.m->'drinkItems' else '[]'::jsonb end
+          ) as di
+        where public.js_trim(di) <> ''
+      ),
+      dedup as (
+        select distinct on (lower(regexp_replace(item_name, '\s+', '', 'g')))
+          item_name,
+          kind,
+          sort_key,
+          ord
+        from expanded
+        order by lower(regexp_replace(item_name, '\s+', '', 'g')), sort_key desc, ord desc
+      )
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object('name', item_name, 'kind', kind)
+          order by sort_key desc, ord desc
+        ),
+        '[]'::jsonb
+      )
+      into v_recent_meals
+      from (select * from dedup order by sort_key desc, ord desc limit 60) sub;
+    end if;
+  end if;
+
+  -- checklist_data
+  select content into v_checklist_raw
+  from public.data_records
+  where user_id = v_uid
+    and folder = '__SYSTEM__'
+    and file = 'checklist_data'
+    and not is_deleted
+  order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+  limit 1;
+
+  if v_checklist_raw is not null then
+    v_checklist_json := public.parse_jsonb_object_safe(v_checklist_raw);
+    if jsonb_typeof(v_checklist_json->'lists') = 'array' then
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', coalesce(l->>'id', ''),
+            'title', public.js_trim(coalesce(l->>'title', '')),
+            'genre', public.js_trim(coalesce(l->>'genre', 'その他')),
+            'itemCount', case when jsonb_typeof(l->'items') = 'array' then jsonb_array_length(l->'items') else 0 end
+          )
+        ),
+        '[]'::jsonb
+      )
+      into v_checklists
+      from jsonb_array_elements(v_checklist_json->'lists') as l
+      where public.js_trim(coalesce(l->>'title', '')) <> '';
+    end if;
+  end if;
+
+  -- workout_data
+  select content into v_workout_raw
+  from public.data_records
+  where user_id = v_uid
+    and folder = '__SYSTEM__'
+    and file = 'workout_data'
+    and not is_deleted
+  order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+  limit 1;
+
+  if v_workout_raw is not null then
+    v_workout_json := public.parse_jsonb_object_safe(v_workout_raw);
+    if jsonb_typeof(v_workout_json->'exercises') = 'array' then
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', coalesce(ex->>'id', ''),
+            'name', public.js_trim(coalesce(ex->>'name', '')),
+            'category', public.js_trim(coalesce(ex->>'category', 'その他')),
+            'unit', public.js_trim(coalesce(ex->>'unit', '回')),
+            'targetReps', ex->'targetReps',
+            'targetSets', ex->'targetSets',
+            'weight', ex->'weight'
+          )
+        ),
+        '[]'::jsonb
+      )
+      into v_workout_exercises
+      from jsonb_array_elements(v_workout_json->'exercises') as ex
+      where public.js_trim(coalesce(ex->>'name', '')) <> '';
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'context', jsonb_build_object(
+      'suppleMasters', coalesce(v_supple_masters, '[]'::jsonb),
+      'recentMealItems', coalesce(v_recent_meals, '[]'::jsonb),
+      'checklists', coalesce(v_checklists, '[]'::jsonb),
+      'workoutExercises', coalesce(v_workout_exercises, '[]'::jsonb)
+    )
+  );
+end;
+$$;
+
+create or replace function public.assistant_commit_actions(
+  p_actions jsonb,
+  p_token text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_cfg public.sleep_settings%rowtype;
+  v_now timestamptz;
+  v_now_iso text;
+  v_now_ms bigint;
+  v_today_jst text;
+  v_time_jst text;
+  v_hour_jst int;
+  v_actions_count int;
+  v_idx int := 0;
+  v_act jsonb;
+  v_type text;
+  v_results jsonb := '[]'::jsonb;
+  v_saved_count int := 0;
+
+  -- __SYSTEM__/supple_data state
+  v_supple_loaded boolean := false;
+  v_supple_dirty boolean := false;
+  v_supple_row_id text;
+  v_supple_snap jsonb := '{}'::jsonb;
+  v_supple_masters jsonb := '[]'::jsonb;
+  v_supple_intakes jsonb := '[]'::jsonb;
+  v_supple_meals jsonb := '[]'::jsonb;
+  v_supple_routines jsonb := '[]'::jsonb;
+  v_supple_dismissed jsonb := '[]'::jsonb;
+
+  -- __SYSTEM__/checklist_data state
+  v_checklist_loaded boolean := false;
+  v_checklist_dirty boolean := false;
+  v_checklist_row_id text;
+  v_checklist_snap jsonb := '{}'::jsonb;
+  v_checklist_lists jsonb := '[]'::jsonb;
+  v_checklist_genres jsonb := '[]'::jsonb;
+
+  -- __SYSTEM__/workout_data state
+  v_workout_loaded boolean := false;
+  v_workout_dirty boolean := false;
+  v_workout_row_id text;
+  v_workout_snap jsonb := '{}'::jsonb;
+  v_workout_exercises jsonb := '[]'::jsonb;
+  v_workout_logs jsonb := '[]'::jsonb;
+
+  -- scratch variables
+  v_date text;
+  v_time text;
+  v_note text;
+  v_name text;
+  v_supple_id text;
+  v_qty int;
+  v_timing text;
+  v_matched_idx int;
+  v_master jsonb;
+  v_stock numeric;
+  v_new_master jsonb;
+  v_food_items jsonb;
+  v_drink_items jsonb;
+  v_food_text text;
+  v_drink_text text;
+  v_meal_type text;
+  v_meal_hour int;
+  v_lane text;
+  v_content text;
+  v_folder text;
+  v_rec_id text;
+  v_list_id text;
+  v_list_title text;
+  v_op text;
+  v_items_arr jsonb;
+  v_list_idx int;
+  v_list_obj jsonb;
+  v_list_items jsonb;
+  v_item_raw text;
+  v_item_text text;
+  v_item_qty int;
+  v_q_match text[];
+  v_ex_id text;
+  v_ex_name text;
+  v_ex_cat text;
+  v_ex_unit text;
+  v_reps int;
+  v_sets int;
+  v_weight numeric;
+  v_sleep_mode text;
+  v_start_at timestamptz;
+  v_end_at timestamptz;
+  v_gap_min int;
+  v_quality smallint;
+  v_sleep_rec public.sleep_records%rowtype;
+  v_prev_ts timestamptz;
+  v_next_ts timestamptz;
+  v_next_iso text;
+  v_payload_text text;
+begin
+  v_uid := public.assistant_resolve_user_id(p_token);
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'invalid_token', 'status', 401);
+  end if;
+
+  if p_actions is null or jsonb_typeof(p_actions) <> 'array' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_actions', 'status', 400);
+  end if;
+
+  v_actions_count := jsonb_array_length(p_actions);
+  if v_actions_count = 0 or v_actions_count > 20 then
+    return jsonb_build_object('ok', false, 'error', 'actions_out_of_range', 'status', 400);
+  end if;
+
+  -- Serialize per-user snapshot mutations
+  select * into v_cfg
+  from public.sleep_settings
+  where user_id = v_uid
+  for update;
+
+  v_now := clock_timestamp();
+  v_now_iso := to_char(v_now at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+  v_now_ms := (extract(epoch from v_now) * 1000)::bigint;
+  v_today_jst := to_char(v_now at time zone 'Asia/Tokyo', 'YYYY-MM-DD');
+  v_time_jst := to_char(v_now at time zone 'Asia/Tokyo', 'HH24:MI');
+  v_hour_jst := extract(hour from v_now at time zone 'Asia/Tokyo')::int;
+
+  for v_idx in 0..(v_actions_count - 1)
+  loop
+    v_act := coalesce(p_actions->v_idx, '{}'::jsonb);
+    v_type := lower(public.js_trim(coalesce(v_act->>'type', '')));
+
+    if v_type = 'supple' then
+      if not v_supple_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_supple_row_id, v_supple_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'supple_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_supple_masters := case when jsonb_typeof(v_supple_snap->'masters') = 'array' then v_supple_snap->'masters' else '[]'::jsonb end;
+        v_supple_intakes := case when jsonb_typeof(v_supple_snap->'intakes') = 'array' then v_supple_snap->'intakes' else '[]'::jsonb end;
+        v_supple_meals := case when jsonb_typeof(v_supple_snap->'meals') = 'array' then v_supple_snap->'meals' else '[]'::jsonb end;
+        v_supple_routines := case when jsonb_typeof(v_supple_snap->'routines') = 'array' then v_supple_snap->'routines' else '[]'::jsonb end;
+        v_supple_dismissed := case when jsonb_typeof(v_supple_snap->'dismissedAutoRoutines') = 'array' then v_supple_snap->'dismissedAutoRoutines' else '[]'::jsonb end;
+        v_supple_loaded := true;
+      end if;
+
+      v_supple_id := public.js_trim(coalesce(v_act->>'suppleId', ''));
+      v_name := public.js_trim(coalesce(v_act->>'name', v_act->>'suppleName', ''));
+      v_matched_idx := null;
+
+      if v_supple_id <> '' then
+        select (ord - 1)::int into v_matched_idx
+        from jsonb_array_elements(v_supple_masters) with ordinality as t(m, ord)
+        where coalesce(m->>'id', '') = v_supple_id
+        limit 1;
+      end if;
+
+      if v_matched_idx is null and v_name <> '' then
+        select (ord - 1)::int into v_matched_idx
+        from jsonb_array_elements(v_supple_masters) with ordinality as t(m, ord)
+        where lower(regexp_replace(coalesce(m->>'name', ''), '\s+', '', 'g'))
+            = lower(regexp_replace(v_name, '\s+', '', 'g'))
+        limit 1;
+      end if;
+
+      if v_matched_idx is null and v_name <> '' then
+        select (ord - 1)::int into v_matched_idx
+        from jsonb_array_elements(v_supple_masters) with ordinality as t(m, ord)
+        where position(lower(regexp_replace(v_name, '\s+', '', 'g')) in lower(regexp_replace(coalesce(m->>'name', ''), '\s+', '', 'g'))) > 0
+           or position(lower(regexp_replace(coalesce(m->>'name', ''), '\s+', '', 'g')) in lower(regexp_replace(v_name, '\s+', '', 'g'))) > 0
+        limit 1;
+      end if;
+
+      if v_matched_idx is null and v_name = '' then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'supple', 'ok', false, 'error', 'missing_supple_name'));
+        continue;
+      end if;
+
+      if v_matched_idx is null then
+        v_supple_id := 'supple_' || v_now_ms::text || '_' || v_idx::text;
+        v_new_master := jsonb_build_object(
+          'id', v_supple_id,
+          'name', v_name,
+          'barcode', '',
+          'category', 'その他',
+          'photo', 'preset_capsule',
+          'dose', '',
+          'stock', null,
+          'dailyDose', null,
+          'createdAt', v_now_iso,
+          'updatedAt', ''
+        );
+        v_supple_masters := v_supple_masters || jsonb_build_array(v_new_master);
+      else
+        v_master := v_supple_masters->v_matched_idx;
+        v_supple_id := coalesce(v_master->>'id', '');
+        v_name := public.js_trim(coalesce(v_master->>'name', v_name));
+      end if;
+
+      v_date := case when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date') else v_today_jst end;
+      v_time := case when public.js_trim(coalesce(v_act->>'time', '')) ~ '^\d{2}:\d{2}$' then public.js_trim(v_act->>'time') else v_time_jst end;
+      v_qty := case when public.js_trim(coalesce(v_act->>'qty', '')) ~ '^\d+$' then greatest(1, least(99, (public.js_trim(v_act->>'qty'))::int)) else 1 end;
+      v_timing := public.js_trim(coalesce(v_act->>'timing', ''));
+      if v_timing not in ('朝', '昼', '夕', '就寝前', '随時') then
+        v_timing := case
+          when v_hour_jst >= 5 and v_hour_jst < 11 then '朝'
+          when v_hour_jst >= 11 and v_hour_jst < 16 then '昼'
+          when v_hour_jst >= 16 and v_hour_jst < 21 then '夕'
+          else '就寝前'
+        end;
+      end if;
+      v_note := public.js_trim(coalesce(v_act->>'note', ''));
+
+      v_supple_intakes := v_supple_intakes || jsonb_build_array(
+        jsonb_build_object(
+          'id', 'intake_' || v_now_ms::text || '_' || v_idx::text,
+          'date', v_date,
+          'time', v_time,
+          'suppleId', v_supple_id,
+          'qty', v_qty,
+          'timing', v_timing,
+          'note', v_note,
+          'createdAt', v_now_iso
+        )
+      );
+
+      if v_matched_idx is not null and (v_master->'stock') is not null and jsonb_typeof(v_master->'stock') = 'number' then
+        v_stock := (v_master->>'stock')::numeric;
+        if v_stock >= 0 then
+          v_stock := greatest(0, round((v_stock - v_qty)::numeric, 2));
+          v_master := jsonb_set(v_master, '{stock}', to_jsonb(v_stock), true);
+          v_supple_masters := jsonb_set(v_supple_masters, array[v_matched_idx::text], v_master, false);
+        end if;
+      end if;
+
+      v_supple_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'supple', 'ok', true, 'name', v_name, 'qty', v_qty));
+
+    elsif v_type = 'meal' then
+      if not v_supple_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_supple_row_id, v_supple_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'supple_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_supple_masters := case when jsonb_typeof(v_supple_snap->'masters') = 'array' then v_supple_snap->'masters' else '[]'::jsonb end;
+        v_supple_intakes := case when jsonb_typeof(v_supple_snap->'intakes') = 'array' then v_supple_snap->'intakes' else '[]'::jsonb end;
+        v_supple_meals := case when jsonb_typeof(v_supple_snap->'meals') = 'array' then v_supple_snap->'meals' else '[]'::jsonb end;
+        v_supple_routines := case when jsonb_typeof(v_supple_snap->'routines') = 'array' then v_supple_snap->'routines' else '[]'::jsonb end;
+        v_supple_dismissed := case when jsonb_typeof(v_supple_snap->'dismissedAutoRoutines') = 'array' then v_supple_snap->'dismissedAutoRoutines' else '[]'::jsonb end;
+        v_supple_loaded := true;
+      end if;
+
+      select coalesce(jsonb_agg(to_jsonb(public.js_trim(x))), '[]'::jsonb)
+      into v_food_items
+      from jsonb_array_elements_text(
+        case when jsonb_typeof(v_act->'foodItems') = 'array' then v_act->'foodItems' else '[]'::jsonb end
+      ) as x
+      where public.js_trim(x) <> '';
+
+      select coalesce(jsonb_agg(to_jsonb(public.js_trim(x))), '[]'::jsonb)
+      into v_drink_items
+      from jsonb_array_elements_text(
+        case when jsonb_typeof(v_act->'drinkItems') = 'array' then v_act->'drinkItems' else '[]'::jsonb end
+      ) as x
+      where public.js_trim(x) <> '';
+
+      if jsonb_array_length(v_food_items) = 0 and jsonb_array_length(v_drink_items) = 0 then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'meal', 'ok', false, 'error', 'empty_meal_items'));
+        continue;
+      end if;
+
+      v_date := case when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date') else v_today_jst end;
+      v_time := case when public.js_trim(coalesce(v_act->>'time', '')) ~ '^\d{2}:\d{2}$' then public.js_trim(v_act->>'time') else v_time_jst end;
+      v_meal_hour := coalesce(substring(v_time from 1 for 2)::int, v_hour_jst);
+      v_meal_type := public.js_trim(coalesce(v_act->>'mealType', ''));
+
+      if jsonb_array_length(v_food_items) = 0 and jsonb_array_length(v_drink_items) > 0 then
+        v_meal_type := '飲料';
+      elsif v_meal_type not in ('朝食', '昼食', '夕食', '間食', '夜食') then
+        v_meal_type := case
+          when v_meal_hour >= 5 and v_meal_hour < 10 then '朝食'
+          when v_meal_hour >= 10 and v_meal_hour < 15 then '昼食'
+          when v_meal_hour >= 15 and v_meal_hour < 17 then '間食'
+          when v_meal_hour >= 17 and v_meal_hour < 22 then '夕食'
+          else '夜食'
+        end;
+      end if;
+
+      select coalesce(string_agg(x, E'\n'), '') into v_food_text from jsonb_array_elements_text(v_food_items) as x;
+      select coalesce(string_agg(x, E'\n'), '') into v_drink_text from jsonb_array_elements_text(v_drink_items) as x;
+      v_note := public.js_trim(coalesce(v_act->>'note', ''));
+
+      v_supple_meals := v_supple_meals || jsonb_build_array(
+        jsonb_build_object(
+          'id', 'meal_' || v_now_ms::text || '_' || v_idx::text,
+          'date', v_date,
+          'time', v_time,
+          'mealType', v_meal_type,
+          'content', v_food_text,
+          'items', v_food_items,
+          'foodItems', v_food_items,
+          'drinkContent', v_drink_text,
+          'drinkItems', v_drink_items,
+          'note', v_note,
+          'photo', '',
+          'createdAt', v_now_iso,
+          'updatedAt', ''
+        )
+      );
+
+      v_supple_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'meal', 'ok', true, 'mealType', v_meal_type));
+
+    elsif v_type = 'inbox' then
+      v_content := public.js_trim(coalesce(v_act->>'content', v_act->>'text', ''));
+      if v_content = '' then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'inbox', 'ok', false, 'error', 'empty_content'));
+        continue;
+      end if;
+
+      v_lane := lower(public.js_trim(coalesce(v_act->>'lane', 'inbox')));
+      if v_lane = 'todo' then
+        v_folder := 'やることリスト';
+      elsif v_lane = 'log' then
+        v_folder := 'ログ';
+      else
+        v_lane := 'inbox';
+        v_folder := 'INBOX';
+      end if;
+
+      v_rec_id := gen_random_uuid()::text;
+      if v_lane = 'inbox' then
+        insert into public.inbox (id, user_id, created_at, content, is_deleted)
+        values (v_rec_id, v_uid, clock_timestamp(), v_content, false);
+      else
+        insert into public.config_records (user_id, folder, file, is_deleted)
+        values (v_uid, v_folder, '未整理', false)
+        on conflict (user_id, folder, file) do update set is_deleted = false;
+
+        insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+        values (v_rec_id, v_uid, clock_timestamp(), v_folder, '未整理', v_content, false);
+      end if;
+
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'inbox', 'ok', true, 'lane', v_lane, 'id', v_rec_id));
+
+    elsif v_type = 'checklist' then
+      if not v_checklist_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_checklist_row_id, v_checklist_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'checklist_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_checklist_lists := case when jsonb_typeof(v_checklist_snap->'lists') = 'array' then v_checklist_snap->'lists' else '[]'::jsonb end;
+        v_checklist_genres := case when jsonb_typeof(v_checklist_snap->'customGenres') = 'array' then v_checklist_snap->'customGenres' else '[]'::jsonb end;
+        v_checklist_loaded := true;
+      end if;
+
+      v_op := lower(public.js_trim(coalesce(v_act->>'op', 'add')));
+      if v_op not in ('add', 'check') then v_op := 'add'; end if;
+
+      if jsonb_typeof(v_act->'items') = 'array' then
+        select coalesce(jsonb_agg(to_jsonb(public.js_trim(x))), '[]'::jsonb)
+        into v_items_arr
+        from jsonb_array_elements_text(v_act->'items') as x
+        where public.js_trim(x) <> '';
+      elsif public.js_trim(coalesce(v_act->>'item', v_act->>'text', '')) <> '' then
+        v_items_arr := jsonb_build_array(public.js_trim(coalesce(v_act->>'item', v_act->>'text', '')));
+      else
+        v_items_arr := '[]'::jsonb;
+      end if;
+
+      if jsonb_array_length(v_items_arr) = 0 then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'checklist', 'ok', false, 'error', 'empty_items'));
+        continue;
+      end if;
+
+      v_list_id := public.js_trim(coalesce(v_act->>'listId', ''));
+      v_list_title := public.js_trim(coalesce(v_act->>'listTitle', ''));
+      v_list_idx := null;
+
+      if v_list_id <> '' then
+        select (ord - 1)::int into v_list_idx
+        from jsonb_array_elements(v_checklist_lists) with ordinality as t(l, ord)
+        where coalesce(l->>'id', '') = v_list_id
+        limit 1;
+      end if;
+
+      if v_list_idx is null and v_list_title <> '' then
+        select (ord - 1)::int into v_list_idx
+        from jsonb_array_elements(v_checklist_lists) with ordinality as t(l, ord)
+        where lower(regexp_replace(coalesce(l->>'title', ''), '\s+', '', 'g'))
+            = lower(regexp_replace(v_list_title, '\s+', '', 'g'))
+        limit 1;
+
+        if v_list_idx is null then
+          select (ord - 1)::int into v_list_idx
+          from jsonb_array_elements(v_checklist_lists) with ordinality as t(l, ord)
+          where position(lower(regexp_replace(v_list_title, '\s+', '', 'g')) in lower(regexp_replace(coalesce(l->>'title', ''), '\s+', '', 'g'))) > 0
+             or position(lower(regexp_replace(coalesce(l->>'title', ''), '\s+', '', 'g')) in lower(regexp_replace(v_list_title, '\s+', '', 'g'))) > 0
+          limit 1;
+        end if;
+      end if;
+
+      if v_list_idx is null and jsonb_array_length(v_checklist_lists) > 0 then
+        if v_list_title ~ '買|かいもの|ショッピング' then
+          select (ord - 1)::int into v_list_idx
+          from jsonb_array_elements(v_checklist_lists) with ordinality as t(l, ord)
+          where coalesce(l->>'genre', '') = '買い物'
+          limit 1;
+        end if;
+        if v_list_idx is null and v_list_title = '' then
+          v_list_idx := 0;
+        end if;
+      end if;
+
+      if v_list_idx is null then
+        v_list_obj := jsonb_build_object(
+          'id', 'cl_' || v_now_ms::text || '_' || v_idx::text,
+          'title', coalesce(nullif(v_list_title, ''), 'メモリスト'),
+          'genre', case when v_list_title ~ '買|かいもの' then '買い物' else 'その他' end,
+          'items', '[]'::jsonb,
+          'createdAt', v_now_iso,
+          'updatedAt', v_now_iso
+        );
+        v_checklist_lists := jsonb_build_array(v_list_obj) || v_checklist_lists;
+        v_list_idx := 0;
+      else
+        v_list_obj := v_checklist_lists->v_list_idx;
+      end if;
+
+      v_list_items := case when jsonb_typeof(v_list_obj->'items') = 'array' then v_list_obj->'items' else '[]'::jsonb end;
+
+      for v_item_raw in select value from jsonb_array_elements_text(v_items_arr)
+      loop
+        v_item_raw := public.js_trim(v_item_raw);
+        if v_op = 'check' then
+          v_list_items := (
+            select coalesce(
+              jsonb_agg(
+                case
+                  when position(lower(regexp_replace(v_item_raw, '\s+', '', 'g')) in lower(regexp_replace(coalesce(it->>'text', ''), '\s+', '', 'g'))) > 0
+                    then jsonb_set(
+                      jsonb_set(it, '{checked}', 'true'::jsonb, true),
+                      '{checkedCount}',
+                      case when coalesce((it->>'quantity')::int, 0) > 0 then to_jsonb((it->>'quantity')::int) else coalesce(it->'checkedCount', '0'::jsonb) end,
+                      true
+                    )
+                  else it
+                end
+              ),
+              '[]'::jsonb
+            )
+            from jsonb_array_elements(v_list_items) as it
+          );
+        else
+          v_q_match := regexp_match(v_item_raw, '^(.*?)\s*[×xX*]\s*(\d{1,3})$');
+          if v_q_match is not null and public.js_trim(v_q_match[1]) <> '' then
+            v_item_text := left(public.js_trim(v_q_match[1]), 200);
+            v_item_qty := greatest(0, least(999, v_q_match[2]::int));
+          else
+            v_item_text := left(v_item_raw, 200);
+            v_item_qty := 0;
+          end if;
+          v_list_items := v_list_items || jsonb_build_array(
+            jsonb_build_object(
+              'id', 'cli_' || v_now_ms::text || '_' || v_idx::text || '_' || jsonb_array_length(v_list_items)::text,
+              'text', v_item_text,
+              'checked', false,
+              'quantity', v_item_qty,
+              'checkedCount', 0,
+              'memo', ''
+            )
+          );
+        end if;
+      end loop;
+
+      v_list_obj := jsonb_set(v_list_obj, '{items}', v_list_items, true);
+      v_list_obj := jsonb_set(v_list_obj, '{updatedAt}', to_jsonb(v_now_iso), true);
+      v_checklist_lists := jsonb_set(v_checklist_lists, array[v_list_idx::text], v_list_obj, false);
+
+      v_checklist_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'checklist', 'ok', true, 'title', coalesce(v_list_obj->>'title', '')));
+
+    elsif v_type = 'workout' then
+      if not v_workout_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_workout_row_id, v_workout_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'workout_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_workout_exercises := case when jsonb_typeof(v_workout_snap->'exercises') = 'array' then v_workout_snap->'exercises' else '[]'::jsonb end;
+        v_workout_logs := case when jsonb_typeof(v_workout_snap->'logs') = 'array' then v_workout_snap->'logs' else '[]'::jsonb end;
+        v_workout_loaded := true;
+      end if;
+
+      v_ex_id := public.js_trim(coalesce(v_act->>'exerciseId', ''));
+      v_ex_name := public.js_trim(coalesce(v_act->>'exerciseName', v_act->>'name', ''));
+      v_matched_idx := null;
+
+      if v_ex_id <> '' then
+        select (ord - 1)::int into v_matched_idx
+        from jsonb_array_elements(v_workout_exercises) with ordinality as t(ex, ord)
+        where coalesce(ex->>'id', '') = v_ex_id
+        limit 1;
+      end if;
+
+      if v_matched_idx is null and v_ex_name <> '' then
+        select (ord - 1)::int into v_matched_idx
+        from jsonb_array_elements(v_workout_exercises) with ordinality as t(ex, ord)
+        where lower(regexp_replace(coalesce(ex->>'name', ''), '\s+', '', 'g'))
+            = lower(regexp_replace(v_ex_name, '\s+', '', 'g'))
+           or position(lower(regexp_replace(v_ex_name, '\s+', '', 'g')) in lower(regexp_replace(coalesce(ex->>'name', ''), '\s+', '', 'g'))) > 0
+           or position(lower(regexp_replace(coalesce(ex->>'name', ''), '\s+', '', 'g')) in lower(regexp_replace(v_ex_name, '\s+', '', 'g'))) > 0
+        limit 1;
+      end if;
+
+      if v_matched_idx is not null then
+        v_ex_id := coalesce((v_workout_exercises->v_matched_idx)->>'id', '');
+        v_ex_name := public.js_trim(coalesce((v_workout_exercises->v_matched_idx)->>'name', v_ex_name));
+        v_ex_cat := public.js_trim(coalesce((v_workout_exercises->v_matched_idx)->>'category', 'その他'));
+        v_ex_unit := public.js_trim(coalesce(nullif(v_act->>'unit', ''), (v_workout_exercises->v_matched_idx)->>'unit', '回'));
+      else
+        v_ex_id := '';
+        v_ex_cat := public.js_trim(coalesce(v_act->>'category', 'その他'));
+        v_ex_unit := public.js_trim(coalesce(v_act->>'unit', '回'));
+      end if;
+
+      if v_ex_name = '' then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'workout', 'ok', false, 'error', 'missing_exercise_name'));
+        continue;
+      end if;
+
+      if v_ex_cat not in ('胸', '背中', '脚', '腹・体幹', '肩・腕', '全身・有酸素', 'その他') then
+        v_ex_cat := 'その他';
+      end if;
+      if v_ex_unit not in ('回', '秒', '分', 'm') then
+        v_ex_unit := '回';
+      end if;
+
+      v_date := case when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date') else v_today_jst end;
+      v_time := case when public.js_trim(coalesce(v_act->>'time', '')) ~ '^\d{2}:\d{2}$' then public.js_trim(v_act->>'time') else v_time_jst end;
+      v_reps := case when public.js_trim(coalesce(v_act->>'reps', '')) ~ '^\d+$' then greatest(1, least(9999, (public.js_trim(v_act->>'reps'))::int)) else 10 end;
+      v_sets := case when public.js_trim(coalesce(v_act->>'sets', '')) ~ '^\d+$' then greatest(1, least(99, (public.js_trim(v_act->>'sets'))::int)) else 1 end;
+      v_weight := null;
+      if public.js_trim(coalesce(v_act->>'weight', '')) ~ '^\d+(\.\d+)?$' then
+        v_weight := round((public.js_trim(v_act->>'weight'))::numeric, 1);
+        if v_weight <= 0 then v_weight := null; end if;
+      end if;
+      v_note := public.js_trim(coalesce(v_act->>'memo', v_act->>'note', ''));
+
+      v_workout_logs := jsonb_build_array(
+        jsonb_build_object(
+          'id', 'wlog_' || v_now_ms::text || '_' || v_idx::text,
+          'exerciseId', v_ex_id,
+          'exerciseName', v_ex_name,
+          'category', v_ex_cat,
+          'date', v_date,
+          'time', v_time,
+          'reps', v_reps,
+          'unit', v_ex_unit,
+          'sets', v_sets,
+          'weight', v_weight,
+          'memo', v_note,
+          'createdAt', v_now_iso
+        )
+      ) || v_workout_logs;
+
+      if jsonb_array_length(v_workout_logs) > 1000 then
+        select coalesce(jsonb_agg(elem order by ord), '[]'::jsonb)
+        into v_workout_logs
+        from jsonb_array_elements(v_workout_logs) with ordinality as t(elem, ord)
+        where ord <= 1000;
+      end if;
+
+      v_workout_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'workout', 'ok', true, 'exerciseName', v_ex_name));
+
+    elsif v_type = 'sleep' then
+      v_sleep_mode := lower(public.js_trim(coalesce(v_act->>'mode', 'record')));
+      v_note := public.js_trim(coalesce(v_act->>'memo', v_act->>'note', ''));
+
+      if v_sleep_mode = 'start' then
+        v_start_at := coalesce(public.parse_timestamptz_safe(v_act->>'startAt'), clock_timestamp());
+        update public.sleep_settings
+        set active_sleep_start = v_start_at,
+            active_sleep_source = 'assistant',
+            last_event_at = now(),
+            last_event_type = 'sleep_start',
+            last_event_detail = 'アシスタント就寝開始 (' || to_char(v_start_at at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ')',
+            updated_at = now()
+        where user_id = v_uid
+        returning * into v_cfg;
+
+        v_saved_count := v_saved_count + 1;
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', true, 'mode', 'start'));
+
+      elsif v_sleep_mode = 'end' then
+        v_end_at := coalesce(public.parse_timestamptz_safe(v_act->>'endAt'), clock_timestamp());
+        v_start_at := coalesce(v_cfg.active_sleep_start, v_cfg.last_screen_off_at);
+        if v_start_at is null or v_end_at <= v_start_at then
+          v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', false, 'error', 'no_active_sleep_start'));
+          continue;
+        end if;
+        v_gap_min := greatest(1, least(1440, round(extract(epoch from (v_end_at - v_start_at)) / 60.0)::int));
+        insert into public.sleep_records (
+          id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+          wake_date, source, quality, memo, is_deleted, updated_at
+        )
+        values (
+          gen_random_uuid()::text, v_uid, v_start_at, v_end_at, v_gap_min, 0,
+          (v_end_at at time zone 'Asia/Tokyo')::date, 'assistant', null, v_note, false, now()
+        )
+        returning * into v_sleep_rec;
+
+        update public.sleep_settings
+        set active_sleep_start = null,
+            active_sleep_source = null,
+            last_screen_off_at = null,
+            last_event_at = now(),
+            last_event_type = 'sleep_end',
+            last_event_detail = 'アシスタント起床記録 (' || v_sleep_rec.duration_minutes || '分)',
+            updated_at = now()
+        where user_id = v_uid
+        returning * into v_cfg;
+
+        v_saved_count := v_saved_count + 1;
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', true, 'mode', 'end', 'id', v_sleep_rec.id));
+
+      else
+        v_start_at := public.parse_timestamptz_safe(coalesce(nullif(v_act->>'startAt', ''), v_act->>'start'));
+        v_end_at := public.parse_timestamptz_safe(coalesce(nullif(v_act->>'endAt', ''), v_act->>'end'));
+        if v_start_at is null or v_end_at is null or v_end_at <= v_start_at then
+          v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', false, 'error', 'invalid_sleep_span'));
+          continue;
+        end if;
+        v_gap_min := round(extract(epoch from (v_end_at - v_start_at)) / 60.0)::int;
+        if v_gap_min < 1 or v_gap_min > 1440 then
+          v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', false, 'error', 'sleep_span_out_of_range'));
+          continue;
+        end if;
+        v_quality := case
+          when public.js_trim(coalesce(v_act->>'quality', '')) ~ '^[1-5]$' then (public.js_trim(v_act->>'quality'))::smallint
+          else null
+        end;
+
+        insert into public.sleep_records (
+          id, user_id, start_at, end_at, duration_minutes, awake_minutes,
+          wake_date, source, quality, memo, is_deleted, updated_at
+        )
+        values (
+          gen_random_uuid()::text, v_uid, v_start_at, v_end_at, v_gap_min, 0,
+          (v_end_at at time zone 'Asia/Tokyo')::date, 'assistant', v_quality, v_note, false, now()
+        )
+        returning * into v_sleep_rec;
+
+        v_saved_count := v_saved_count + 1;
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', true, 'mode', 'record', 'id', v_sleep_rec.id));
+      end if;
+
+    else
+      v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', v_type, 'ok', false, 'error', 'unknown_action_type'));
+    end if;
+  end loop;
+
+  -- Persist modified __SYSTEM__ snapshots with strictly monotonic updatedAt
+  if v_supple_dirty then
+    v_prev_ts := public.parse_timestamptz_safe(v_supple_snap->>'updatedAt');
+    v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
+    v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    v_payload_text := jsonb_build_object(
+      'v', 1,
+      'updatedAt', v_next_iso,
+      'masters', v_supple_masters,
+      'intakes', v_supple_intakes,
+      'meals', v_supple_meals,
+      'routines', v_supple_routines,
+      'dismissedAutoRoutines', v_supple_dismissed
+    )::text;
+
+    insert into public.config_records (user_id, folder, file, is_deleted)
+    values (v_uid, '__SYSTEM__', 'supple_data', false)
+    on conflict (user_id, folder, file) do update set is_deleted = false;
+
+    if v_supple_row_id is not null then
+      update public.data_records
+      set created_at = clock_timestamp(),
+          content = v_payload_text
+      where id = v_supple_row_id and user_id = v_uid and not is_deleted;
+    else
+      insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+      values (gen_random_uuid()::text, v_uid, clock_timestamp(), '__SYSTEM__', 'supple_data', v_payload_text, false);
+    end if;
+  end if;
+
+  if v_checklist_dirty then
+    v_prev_ts := public.parse_timestamptz_safe(v_checklist_snap->>'updatedAt');
+    v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
+    v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    v_payload_text := jsonb_build_object(
+      'v', 1,
+      'updatedAt', v_next_iso,
+      'lists', v_checklist_lists,
+      'customGenres', v_checklist_genres
+    )::text;
+
+    insert into public.config_records (user_id, folder, file, is_deleted)
+    values (v_uid, '__SYSTEM__', 'checklist_data', false)
+    on conflict (user_id, folder, file) do update set is_deleted = false;
+
+    if v_checklist_row_id is not null then
+      update public.data_records
+      set created_at = clock_timestamp(),
+          content = v_payload_text
+      where id = v_checklist_row_id and user_id = v_uid and not is_deleted;
+    else
+      insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+      values (gen_random_uuid()::text, v_uid, clock_timestamp(), '__SYSTEM__', 'checklist_data', v_payload_text, false);
+    end if;
+  end if;
+
+  if v_workout_dirty then
+    v_prev_ts := public.parse_timestamptz_safe(v_workout_snap->>'updatedAt');
+    v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
+    v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    v_payload_text := jsonb_build_object(
+      'v', 1,
+      'updatedAt', v_next_iso,
+      'exercises', v_workout_exercises,
+      'logs', v_workout_logs
+    )::text;
+
+    insert into public.config_records (user_id, folder, file, is_deleted)
+    values (v_uid, '__SYSTEM__', 'workout_data', false)
+    on conflict (user_id, folder, file) do update set is_deleted = false;
+
+    if v_workout_row_id is not null then
+      update public.data_records
+      set created_at = clock_timestamp(),
+          content = v_payload_text
+      where id = v_workout_row_id and user_id = v_uid and not is_deleted;
+    else
+      insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+      values (gen_random_uuid()::text, v_uid, clock_timestamp(), '__SYSTEM__', 'workout_data', v_payload_text, false);
+    end if;
+  end if;
+
+  if v_saved_count > 0 then
+    insert into public.user_sync_meta (user_id, stamp, updated_at)
+    values (v_uid, ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text, clock_timestamp())
+    on conflict (user_id) do update
+      set stamp = excluded.stamp,
+          updated_at = excluded.updated_at;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'savedCount', v_saved_count,
+    'results', v_results
+  );
+end;
+$$;
+
+revoke all on function public.assistant_resolve_user_id(text) from public, anon, authenticated;
+revoke all on function public.assistant_get_context(text) from public;
+revoke all on function public.assistant_commit_actions(jsonb, text) from public;
+
 grant execute on function public.js_trim(text) to authenticated;
 grant execute on function public.format_jst_date(timestamptz) to authenticated;
 grant execute on function public.is_excluded_data_location(text) to authenticated;
@@ -2773,3 +3769,5 @@ grant execute on function public.touch_sync_meta() to authenticated;
 grant execute on function public.dump_api_single(jsonb) to authenticated;
 grant execute on function public.dump_api(jsonb) to authenticated;
 grant execute on function public.sleep_webhook_ingest(text, text, jsonb) to anon, authenticated;
+grant execute on function public.assistant_get_context(text) to anon, authenticated;
+grant execute on function public.assistant_commit_actions(jsonb, text) to anon, authenticated;

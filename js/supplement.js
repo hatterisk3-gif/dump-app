@@ -752,30 +752,74 @@ async function uploadSuppleMasterPhotoToDrive(masterId, dataUrl) {
   }
 }
 
-function hasSuppleHistorySelection() {
+function getSuppleHistorySelectionParts() {
   pruneSuppleHistorySelection();
-  return !!(suppleHistorySelectedIds && suppleHistorySelectedIds.size > 0);
+  const intakeIds = new Set((Array.isArray(suppleIntakes) ? suppleIntakes : []).map((it) => it && it.id).filter(Boolean));
+  const mealIds = new Set((Array.isArray(suppleMeals) ? suppleMeals : []).map((m) => m && m.id).filter(Boolean));
+  const selectedIntakes = [];
+  const selectedMeals = [];
+  Array.from(suppleHistorySelectedIds).forEach((id) => {
+    if (intakeIds.has(id)) selectedIntakes.push(id);
+    else if (mealIds.has(id)) selectedMeals.push(id);
+  });
+  return { selectedIntakes, selectedMeals };
+}
+
+function getSuppleHistorySelectionKind() {
+  const parts = getSuppleHistorySelectionParts();
+  if (parts.selectedMeals.length) return 'meal';
+  if (parts.selectedIntakes.length) return 'supple';
+  return 'none';
+}
+
+function hasSuppleHistorySelection() {
+  return getSuppleHistorySelectionKind() !== 'none';
+}
+
+function clearSuppleHistorySelectionOfKind(kind) {
+  if (kind === 'meal') {
+    const mealIds = new Set((Array.isArray(suppleMeals) ? suppleMeals : []).map((m) => m && m.id).filter(Boolean));
+    Array.from(suppleHistorySelectedIds).forEach((id) => {
+      if (mealIds.has(id)) suppleHistorySelectedIds.delete(id);
+    });
+    return;
+  }
+  if (kind === 'supple') {
+    const intakeIds = new Set((Array.isArray(suppleIntakes) ? suppleIntakes : []).map((it) => it && it.id).filter(Boolean));
+    Array.from(suppleHistorySelectedIds).forEach((id) => {
+      if (intakeIds.has(id)) suppleHistorySelectedIds.delete(id);
+    });
+  }
 }
 
 function syncSuppleFabMainState() {
   const fab = document.getElementById('supple-fab-add');
   const mainBtn = document.getElementById('supple-fab-main');
-  const hasSelection = hasSuppleHistorySelection();
+  const iconEl = document.getElementById('supple-fab-main-icon');
+  const selectionKind = getSuppleHistorySelectionKind();
+  const hasSelection = selectionKind !== 'none';
   if (hasSelection && fab) {
     fab.classList.remove('supple-fab-open');
   }
   if (!mainBtn) return;
   if (hasSelection) {
+    const isMeal = selectionKind === 'meal';
     mainBtn.setAttribute('aria-expanded', 'false');
-    mainBtn.setAttribute('aria-label', '選択したサプリを摂取記録');
-    mainBtn.setAttribute('title', '選択したサプリを摂取記録');
-    mainBtn.dataset.mode = 'history-record';
+    mainBtn.setAttribute('aria-label', isMeal ? '選択した食事を記録' : '選択したサプリを摂取記録');
+    mainBtn.setAttribute('title', isMeal ? '選択した食事を記録' : '選択したサプリを摂取記録');
+    mainBtn.dataset.mode = isMeal ? 'history-meal-record' : 'history-record';
+    mainBtn.className = isMeal
+      ? 'w-14 h-14 rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white shadow-[0_10px_25px_rgba(245,158,11,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden'
+      : 'w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(16,185,129,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden';
+    if (iconEl) iconEl.textContent = '✓';
   } else {
     const isOpen = !!(fab && fab.classList.contains('supple-fab-open'));
     mainBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     mainBtn.setAttribute('aria-label', isOpen ? 'サプリ・食事メニューを閉じる' : 'サプリ・食事メニューを開く');
     mainBtn.setAttribute('title', isOpen ? 'サプリ・食事メニューを閉じる' : 'サプリ・食事メニューを開く');
     mainBtn.dataset.mode = 'menu';
+    mainBtn.className = 'w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(16,185,129,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden';
+    if (iconEl) iconEl.textContent = '＋';
   }
 }
 
@@ -785,10 +829,21 @@ function closeSuppleFabMenu() {
   syncSuppleFabMainState();
 }
 
+function handleSuppleHistoryRecordAction() {
+  const kind = getSuppleHistorySelectionKind();
+  if (kind === 'meal') {
+    recordMealFromHistorySelection();
+    return;
+  }
+  if (kind === 'supple') {
+    recordSuppleIntakeFromHistorySelection();
+  }
+}
+
 function handleSuppleFabMainClick() {
   if (hasSuppleHistorySelection()) {
     closeSuppleFabMenu();
-    recordSuppleIntakeFromHistorySelection();
+    handleSuppleHistoryRecordAction();
     return;
   }
   toggleSuppleFabMenu();
@@ -797,7 +852,7 @@ function handleSuppleFabMainClick() {
 function toggleSuppleFabMenu() {
   if (hasSuppleHistorySelection()) {
     closeSuppleFabMenu();
-    recordSuppleIntakeFromHistorySelection();
+    handleSuppleHistoryRecordAction();
     return;
   }
   const fab = document.getElementById('supple-fab-add');
@@ -2339,7 +2394,13 @@ function isStoredSuppleRoutine(r) {
 }
 
 function pruneSuppleHistorySelection() {
-  const existingIds = new Set((Array.isArray(suppleIntakes) ? suppleIntakes : []).map((it) => it && it.id).filter(Boolean));
+  const existingIds = new Set();
+  (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((it) => {
+    if (it && it.id) existingIds.add(it.id);
+  });
+  (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((m) => {
+    if (m && m.id) existingIds.add(m.id);
+  });
   Array.from(suppleHistorySelectedIds).forEach((id) => {
     if (!existingIds.has(id)) suppleHistorySelectedIds.delete(id);
   });
@@ -2349,12 +2410,47 @@ function syncSuppleHistorySelectionBar() {
   syncSuppleFabMainState();
   const bar = document.getElementById('supple-history-select-bar');
   const summary = document.getElementById('supple-history-select-summary');
+  const actionBtn = document.getElementById('supple-history-select-action');
   if (!bar) return;
-  const count = suppleHistorySelectedIds.size;
-  bar.classList.toggle('hidden', count === 0 || suppleHistoryFilter === 'meal');
+  const parts = getSuppleHistorySelectionParts();
+  const selectionKind = parts.selectedMeals.length ? 'meal' : (parts.selectedIntakes.length ? 'supple' : 'none');
+  const count = selectionKind === 'meal' ? parts.selectedMeals.length : parts.selectedIntakes.length;
+  bar.classList.toggle('hidden', selectionKind === 'none');
+  if (selectionKind === 'meal') {
+    bar.className = 'sticky top-2 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#070a14]/95 border border-amber-500/55 shadow-lg shadow-black/40 backdrop-blur-md';
+  } else if (selectionKind === 'supple') {
+    bar.className = 'sticky top-2 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#070a14]/95 border border-emerald-500/55 shadow-lg shadow-black/40 backdrop-blur-md';
+  } else {
+    bar.className = 'hidden sticky top-2 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#070a14]/95 border border-emerald-500/55 shadow-lg shadow-black/40 backdrop-blur-md';
+  }
+  if (actionBtn) {
+    if (selectionKind === 'meal') {
+      actionBtn.textContent = '✓ 食事記録';
+      actionBtn.className = 'px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-md shadow-amber-500/25 active:scale-95 transition';
+    } else {
+      actionBtn.textContent = '✓ 摂取記録';
+      actionBtn.className = 'px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold shadow-md shadow-emerald-500/25 active:scale-95 transition';
+    }
+  }
   if (!summary) return;
-  if (count === 0) {
+  if (selectionKind === 'none') {
+    summary.className = 'text-[11px] font-extrabold text-emerald-200 truncate';
     summary.textContent = '0件選択中';
+    return;
+  }
+  if (selectionKind === 'meal') {
+    const uniqueFood = new Set();
+    const uniqueDrink = new Set();
+    (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
+      if (!meal || !suppleHistorySelectedIds.has(meal.id)) return;
+      mealFoodItemsOf(meal).forEach((text) => uniqueFood.add(mealItemNameKey(text)));
+      mealDrinkItemsOf(meal).forEach((text) => uniqueDrink.add(mealItemNameKey(text)));
+    });
+    const itemBits = [];
+    if (uniqueFood.size) itemBits.push('食事' + uniqueFood.size);
+    if (uniqueDrink.size) itemBits.push('飲料' + uniqueDrink.size);
+    summary.className = 'text-[11px] font-extrabold text-amber-200 truncate';
+    summary.textContent = '✓ ' + count + '件選択中' + (itemBits.length ? '（' + itemBits.join('・') + '）' : '');
     return;
   }
   const uniqueSupples = new Set();
@@ -2363,6 +2459,7 @@ function syncSuppleHistorySelectionBar() {
       uniqueSupples.add(it.suppleId);
     }
   });
+  summary.className = 'text-[11px] font-extrabold text-emerald-200 truncate';
   summary.textContent = '✓ ' + count + '件選択中' + (uniqueSupples.size ? '（' + uniqueSupples.size + '種）' : '');
 }
 
@@ -2372,6 +2469,19 @@ function toggleSuppleHistoryItemSelection(intakeId) {
   if (suppleHistorySelectedIds.has(id)) {
     suppleHistorySelectedIds.delete(id);
   } else {
+    clearSuppleHistorySelectionOfKind('meal');
+    suppleHistorySelectedIds.add(id);
+  }
+  renderSuppleHistory();
+}
+
+function toggleSuppleMealHistorySelection(mealId) {
+  const id = String(mealId || '');
+  if (!id) return;
+  if (suppleHistorySelectedIds.has(id)) {
+    suppleHistorySelectedIds.delete(id);
+  } else {
+    clearSuppleHistorySelectionOfKind('supple');
     suppleHistorySelectedIds.add(id);
   }
   renderSuppleHistory();
@@ -2386,6 +2496,7 @@ function toggleSuppleHistorySessionSelection(dateStr, timeLabel) {
     .filter(Boolean);
   if (!matchingIds.length) return;
   const allSelected = matchingIds.every((id) => suppleHistorySelectedIds.has(id));
+  if (!allSelected) clearSuppleHistorySelectionOfKind('meal');
   matchingIds.forEach((id) => {
     if (allSelected) suppleHistorySelectedIds.delete(id);
     else suppleHistorySelectedIds.add(id);
@@ -2653,7 +2764,12 @@ function syncSuppleHistoryFilterControls() {
       : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
   });
   const hintEl = document.getElementById('supple-history-select-hint');
-  if (hintEl) hintEl.classList.toggle('hidden', filter === 'meal');
+  if (hintEl) {
+    hintEl.classList.remove('hidden');
+    if (filter === 'meal') hintEl.textContent = '食事はチェックで再記録';
+    else if (filter === 'supple') hintEl.textContent = 'サプリはチェックで再記録';
+    else hintEl.textContent = 'チェックで再記録';
+  }
 }
 
 function setSuppleHistoryFilter(filter) {
@@ -2682,11 +2798,18 @@ function buildSuppleMealHistoryCard(meal) {
   const tMeta = MEAL_TYPES.find((t) => t.name === meal.mealType) || (isDrinkOnly ? MEAL_DRINK_BADGE : MEAL_TYPES[1]);
   const showDrinkBadge = hasDrink && (isDrinkOnly ? tMeta.name !== '飲料' : true);
   const timeLabel = formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--';
+  const mealId = String(meal.id || '');
+  const isSelected = !!(mealId && suppleHistorySelectedIds.has(mealId));
   const card = document.createElement('div');
-  card.dataset.mealId = String(meal.id || '');
-  card.className = isDrinkOnly
-    ? 'rounded-xl border border-sky-700/55 bg-sky-950/20 overflow-hidden transition-colors'
-    : 'rounded-xl border border-amber-800/50 bg-amber-950/15 overflow-hidden transition-colors';
+  card.dataset.mealId = mealId;
+  card.dataset.historySelected = isSelected ? '1' : '0';
+  if (isSelected) {
+    card.className = 'rounded-xl border border-amber-400/75 bg-amber-950/25 ring-1 ring-amber-400/35 overflow-hidden transition-colors';
+  } else if (isDrinkOnly) {
+    card.className = 'rounded-xl border border-sky-700/55 bg-sky-950/20 overflow-hidden transition-colors';
+  } else {
+    card.className = 'rounded-xl border border-amber-800/50 bg-amber-950/15 overflow-hidden transition-colors';
+  }
 
   const foodHtml = hasFood
     ? (hasDrink
@@ -2700,32 +2823,45 @@ function buildSuppleMealHistoryCard(meal) {
     : '';
   const photoBorderClass = isDrinkOnly ? 'border-sky-700/50' : 'border-amber-700/50';
   const photoHtml = meal.photo
-    ? `<button type="button" onclick="openSuppleMealPhotoPreview('${escapeHtml(meal.id)}', event)" class="shrink-0 rounded-xl overflow-hidden border ${photoBorderClass} bg-black/40 w-12 h-12 active:scale-95 transition" title="写真を拡大表示">
+    ? `<button type="button" onclick="openSuppleMealPhotoPreview('${escapeHtml(mealId)}', event)" class="shrink-0 rounded-xl overflow-hidden border ${photoBorderClass} bg-black/40 w-12 h-12 active:scale-95 transition" title="写真を拡大表示">
          <img src="${escapeHtml(meal.photo)}" alt="記録写真" class="w-full h-full object-cover" />
        </button>`
     : '';
-  const headerBorderBg = isDrinkOnly ? 'border-sky-900/40 bg-sky-950/35' : 'border-amber-900/40 bg-amber-950/25';
+  const headerBorderBg = isSelected
+    ? 'border-amber-700/50 bg-amber-950/40'
+    : (isDrinkOnly ? 'border-sky-900/40 bg-sky-950/35' : 'border-amber-900/40 bg-amber-950/25');
   const timePillClass = isDrinkOnly
     ? 'bg-sky-950/80 border border-sky-500/45 text-sky-100'
     : 'bg-amber-900/70 border border-amber-600/40 text-amber-100';
   const editHoverClass = isDrinkOnly ? 'hover:text-sky-200' : 'hover:text-amber-200';
   const noteColorClass = isDrinkOnly ? 'text-sky-200/70' : 'text-amber-200/70';
+  const checkBoxClass = isSelected
+    ? 'bg-amber-400 border-amber-300 text-slate-950'
+    : 'border-slate-500 bg-black/30 text-transparent';
 
   card.innerHTML = `
     <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b ${headerBorderBg}">
-      <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+      <button type="button" onclick="toggleSuppleMealHistorySelection('${escapeHtml(mealId)}')"
+        aria-pressed="${isSelected ? 'true' : 'false'}"
+        title="タップで選択（食事再記録用）"
+        class="flex items-center gap-1.5 min-w-0 flex-wrap text-left rounded-lg -ml-0.5 px-0.5 py-0.5 hover:bg-black/20 transition-colors">
+        <span class="w-4 h-4 rounded border ${checkBoxClass} flex items-center justify-center text-[10px] font-black shrink-0">${isSelected ? '✓' : ''}</span>
         <span class="shrink-0 inline-flex items-center justify-center min-w-[3.2rem] px-1.5 py-0.5 rounded-lg ${timePillClass} text-[12px] font-extrabold tabular-nums">${escapeHtml(timeLabel)}</span>
         <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${tMeta.badge} shrink-0">${tMeta.emoji} ${escapeHtml(tMeta.name)}</span>
         ${showDrinkBadge ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${MEAL_DRINK_BADGE.badge} shrink-0">${MEAL_DRINK_BADGE.emoji} 飲料</span>` : ''}
-      </div>
+      </button>
       <div class="flex items-center gap-0.5 shrink-0">
-        <button type="button" onclick="openMealEditModal('${escapeHtml(meal.id)}', event)" class="p-1 rounded-lg text-slate-400 ${editHoverClass} hover:bg-slate-800 text-xs transition" title="この記録を編集">✎</button>
-        <button type="button" onclick="deleteMealRecord('${escapeHtml(meal.id)}', event)" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 text-xs transition" title="この記録を削除">✕</button>
+        <button type="button" onclick="openMealEditModal('${escapeHtml(mealId)}', event)" class="p-1 rounded-lg text-slate-400 ${editHoverClass} hover:bg-slate-800 text-xs transition" title="この記録を編集">✎</button>
+        <button type="button" onclick="deleteMealRecord('${escapeHtml(mealId)}', event)" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 text-xs transition" title="この記録を削除">✕</button>
       </div>
     </div>
     <div class="flex items-start gap-2.5 px-3 py-2.5">
       ${photoHtml}
-      <div class="min-w-0 flex-1 space-y-1.5">
+      <div class="min-w-0 flex-1 space-y-1.5 cursor-pointer select-none rounded-lg -mx-1 px-1 py-0.5 hover:bg-black/15 transition-colors"
+        role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}"
+        onclick="toggleSuppleMealHistorySelection('${escapeHtml(mealId)}')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSuppleMealHistorySelection('${escapeHtml(mealId)}');}"
+        title="タップで選択（食事再記録用）">
         ${foodHtml}
         ${drinkHtml}
         ${meal.note ? `<p class="text-[10px] ${noteColorClass} font-medium break-words">${escapeHtml(meal.note)}</p>` : ''}
@@ -2751,8 +2887,10 @@ function renderSuppleHistory() {
   const visibleMeals = showMeals ? suppleMeals.filter((m) => m && m.date) : [];
   const visibleIntakes = showSupples ? suppleIntakes.filter((i) => i && i.date) : [];
 
+  if (!showMeals) clearSuppleHistorySelectionOfKind('meal');
+  if (!showSupples) clearSuppleHistorySelectionOfKind('supple');
+
   if (!visibleMeals.length && !visibleIntakes.length) {
-    if (!showSupples) suppleHistorySelectedIds.clear();
     syncSuppleHistorySelectionBar();
     const emptyTitle = suppleHistoryFilter === 'meal'
       ? 'まだ食事記録がありません'
@@ -4846,7 +4984,52 @@ function openSuppleMealPhotoPreview(mealId, ev) {
   }
 }
 
-function openMealModal() {
+function collectMealItemsFromHistorySelection() {
+  const selected = (Array.isArray(suppleMeals) ? suppleMeals : [])
+    .filter((meal) => meal && meal.id && suppleHistorySelectedIds.has(meal.id));
+  if (!selected.length) return null;
+  selected.sort((a, b) => {
+    const ka = String(a.date || '') + '|' + (intakeTimeOf(a) || '') + '|' + String(a.createdAt || '');
+    const kb = String(b.date || '') + '|' + (intakeTimeOf(b) || '') + '|' + String(b.createdAt || '');
+    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  });
+  const foodItems = [];
+  const drinkItems = [];
+  const seen = new Set();
+  selected.forEach((meal) => {
+    mealFoodItemsOf(meal).forEach((text) => {
+      const key = 'f:' + mealItemNameKey(text);
+      if (!text || seen.has(key)) return;
+      seen.add(key);
+      foodItems.push(text);
+    });
+    mealDrinkItemsOf(meal).forEach((text) => {
+      const key = 'd:' + mealItemNameKey(text);
+      if (!text || seen.has(key)) return;
+      seen.add(key);
+      drinkItems.push(text);
+    });
+  });
+  return { selected, foodItems, drinkItems };
+}
+
+function recordMealFromHistorySelection() {
+  const packed = collectMealItemsFromHistorySelection();
+  if (!packed) return;
+  if (!packed.foodItems.length && !packed.drinkItems.length) {
+    alert('選択した履歴に食事・飲料の内容がありません');
+    return;
+  }
+  openMealModal({
+    foodItems: packed.foodItems,
+    drinkItems: packed.drinkItems,
+    selectedCount: packed.selected.length,
+    fromHistory: true
+  });
+}
+
+function openMealModal(opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
   closeSuppleFabMenu();
   initMealTypeSelector();
   mealTypeManuallyPicked = false;
@@ -4859,17 +5042,39 @@ function openMealModal() {
   const timeEl = document.getElementById('meal-input-time');
   const noteEl = document.getElementById('meal-input-note');
 
+  const foodItems = Array.isArray(options.foodItems)
+    ? options.foodItems.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const drinkItems = Array.isArray(options.drinkItems)
+    ? options.drinkItems.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const fromHistory = !!options.fromHistory;
+  const selectedCount = Math.max(0, parseInt(options.selectedCount, 10) || 0);
+  const uniqueCount = foodItems.length + drinkItems.length;
+
   if (editEl) editEl.value = '';
-  if (titleEl) titleEl.textContent = '食事・飲料の記録';
-  if (subEl) subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（同一名称は全記録で同期・Enterで次枠）';
+  if (titleEl) titleEl.textContent = fromHistory ? '食事・飲料の再記録' : '食事・飲料の記録';
+  if (subEl) {
+    if (fromHistory) {
+      subEl.textContent = selectedCount > 1
+        ? ('選択 ' + selectedCount + '件 → 重複除外で ' + uniqueCount + '項目（日時は現在）')
+        : (uniqueCount + '項目を現在時刻で記録します');
+    } else {
+      subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（同一名称は全記録で同期・Enterで次枠）';
+    }
+  }
   if (submitBtn) submitBtn.textContent = '✓ 記録する';
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
-  renderMealItemSlots([{ text: '', kind: 'food' }]);
+  renderMealItemSlots(buildMealItemSlotsFromParts(foodItems, drinkItems));
   if (noteEl) noteEl.value = '';
 
-  selectMealType(guessMealTypeByHour(new Date().getHours()), false);
+  if (!foodItems.length && drinkItems.length) {
+    selectMealType('飲料', false);
+  } else {
+    selectMealType(guessMealTypeByHour(new Date().getHours()), false);
+  }
   clearMealPhoto();
   renderMealRecentChips();
   showSuppleSheetModal('modal-supple-meal');
@@ -4993,6 +5198,7 @@ function submitMealRecord() {
   if (photo && photo.startsWith('data:image/')) {
     uploadMealPhotoToDrive(saved.id, photo);
   }
+  if (!editId) clearSuppleHistorySelectionOfKind('meal');
   closeMealModal();
   renderSuppleAll();
   const savedFood = mealFoodItemsOf(saved);
@@ -5011,7 +5217,9 @@ function deleteMealRecord(id, ev) {
   const label = target ? ('「' + mealContentLabel(target) + '」の') : '';
   const kindLabel = (target && !mealHasFood(target) && mealHasDrink(target)) ? '飲料記録' : '食事記録';
   if (!confirm(label + kindLabel + 'を削除しますか？')) return false;
-  suppleMeals = suppleMeals.filter((m) => m.id !== String(id || ''));
+  const mealId = String(id || '');
+  suppleHistorySelectedIds.delete(mealId);
+  suppleMeals = suppleMeals.filter((m) => m.id !== mealId);
   saveSuppleMeals(suppleMeals);
   renderSuppleAll();
   return true;

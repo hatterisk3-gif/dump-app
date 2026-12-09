@@ -13,6 +13,7 @@
   <link rel="preload" href="./js/sleep.js" as="script">
   <link rel="preload" href="./js/workout.js" as="script">
   <link rel="preload" href="./js/checklist.js" as="script">
+  <link rel="preload" href="./js/assistant.js" as="script">
   <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -486,7 +487,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v571';
+    window.__DUMP_BUILD__ = 'v574';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2374,6 +2375,12 @@
       background: #f5f3ff;
       color: #5b21b6;
       border-color: rgba(124, 58, 237, 0.45);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-quote {
+      background: #fffbeb !important;
+      border-color: rgba(217, 119, 6, 0.35) !important;
+      color: #92400e !important;
     }
 
     html[data-theme-tone="light"] .abstinence-home-dns {
@@ -10207,9 +10214,13 @@
 
     #abstinence-sec-counter,
     #abstinence-sec-slip,
-    #abstinence-sec-wet,
-    #abstinence-dns-lock-panel {
+    #abstinence-sec-wet {
       scroll-margin-top: calc(8.6rem + env(safe-area-inset-top, 0px));
+    }
+
+    .abstinence-home .abstinence-home-quote,
+    .abstinence-home #abstinence-quote-text {
+      max-width: 22rem;
     }
 
     .abstinence-hub-btn {
@@ -12322,6 +12333,9 @@
                 class="hidden sm:inline"></span>
             </h2>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="capture-assistant-btn" onclick="openDumpAssistantModal({ autoMic: true })"
+                title="音声・自然言語で記録" aria-label="音声・自然言語で記録"
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-indigo-950/80 border border-indigo-500/60 text-indigo-100 shadow-[0_0_12px_rgba(99,102,241,0.25)] active:scale-95 transition">🎙️</button>
               <button type="button" id="capture-cancel-replace-btn" onclick="cancelInputHistoryReplace()"
                 title="登録チェックの読み込みを取り消す" aria-label="登録チェックの読み込みを取り消す"
                 class="hidden inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-amber-950/70 border border-amber-600/60 text-[11px] font-extrabold text-amber-200 hover:text-amber-50 hover:border-amber-400 active:scale-95 transition">取り消し</button>
@@ -13473,11 +13487,20 @@
                   <span id="abstinence-home-dns-left" class="abstinence-home-stat-value">—</span>
                 </div>
               </div>
+              <div
+                class="abstinence-home-quote bg-slate-900/60 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200/90 font-bold leading-relaxed flex items-start gap-2 shadow-inner w-full max-w-sm">
+                <span class="text-amber-400 text-lg flex-shrink-0">📜</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] text-amber-400/80 font-extrabold tracking-wider mb-0.5">本日の自制格言</div>
+                  <div id="abstinence-quote-text" class="italic">「汝自身の欲望を支配せよ。さもなくば欲望が汝を支配する。」</div>
+                </div>
+              </div>
+
               <div class="abstinence-home-cta" role="navigation" aria-label="タイマーメニュー">
                 <button type="button" class="abstinence-hub-btn abstinence-hub-abstinence"
                   data-abstinence-key="abstinence" aria-pressed="false" onclick="openAbstinenceFeature('abstinence')">
                   <span class="abstinence-hub-title">記録と詳細</span>
-                  <span class="abstinence-hub-desc">履歴・スリップ・DNS</span>
+                  <span class="abstinence-hub-desc">履歴・スリップ・無意識</span>
                 </button>
                 <div class="abstinence-home-actions">
                   <button type="button" class="abstinence-home-action abstinence-home-action-slip"
@@ -13485,8 +13508,9 @@
                   <button type="button" class="abstinence-home-action abstinence-home-action-wet"
                     onclick="openAbstinenceWetModal()">無意識イベント</button>
                 </div>
-                <button type="button" class="abstinence-home-dns"
-                  onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">
+                <button type="button" class="abstinence-home-dns abstinence-hub-btn"
+                  data-abstinence-key="dns" aria-pressed="false"
+                  onclick="openAbstinenceFeature('dns')">
                   <span class="abstinence-hub-title">DNSロック</span>
                   <span class="abstinence-hub-desc">成人向けサイトの遮断と解除</span>
                 </button>
@@ -13501,7 +13525,6 @@
         <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-counter')">継続</button>
         <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-slip')">スリップ</button>
         <button type="button" onclick="scrollAbstinenceSection('abstinence-sec-wet')">無意識</button>
-        <button type="button" onclick="scrollAbstinenceSection('abstinence-dns-lock-panel')">DNS</button>
       </nav>
       <div id="abstinence-panel-root" class="abstinence-panel-root settings-acc-list space-y-3 hidden"></div>
     </div>
@@ -13742,7 +13765,7 @@
                   aria-pressed="false"
                   class="supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all">💊 サプリ</button>
               </div>
-              <span id="supple-history-select-hint" class="text-[10px] text-slate-400 font-medium">サプリはチェックで再記録</span>
+              <span id="supple-history-select-hint" class="text-[10px] text-slate-400 font-medium">チェックで再記録</span>
             </div>
 
             <div id="supple-history-select-bar"
@@ -13751,7 +13774,7 @@
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="clearSuppleHistorySelection()"
                   class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-bold transition">解除</button>
-                <button type="button" onclick="recordSuppleIntakeFromHistorySelection()"
+                <button type="button" id="supple-history-select-action" onclick="handleSuppleHistoryRecordAction()"
                   class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold shadow-md shadow-emerald-500/25 active:scale-95 transition">✓ 摂取記録</button>
               </div>
             </div>
@@ -14202,6 +14225,51 @@
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
             日記タブなど古い画面が残る・更新されないときに使います。Service Worker とアプリキャッシュを消して再読み込みします。メモデータ（INBOX等）は消えません。
           </p>
+        </div>
+
+        <div id="settings-card-assistant"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+              <span>🎙️ アシスタント連携・音声記録</span>
+            </h3>
+            <span id="assistant-settings-engine-badge"
+              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-cyan-600/45 bg-cyan-950/40 text-cyan-200">確認中…</span>
+          </div>
+          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
+            自然言語や音声（「プロテイン飲んだ、昼にパスタ、買い物リストに卵追加、腕立て20回3セット」）を解析して、サプリ・食事・飲料・DUMPメモ・チェックリスト・筋トレ・睡眠へ一括登録します。
+          </p>
+          <button type="button" onclick="openDumpAssistantModal({ autoMic: false })"
+            class="w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-extrabold active:scale-[0.99] transition">
+            🎙️ 音声・自然言語で記録を開く
+          </button>
+          <div class="rounded-xl border border-cyan-900/60 bg-black/30 p-3 space-y-2">
+            <div class="text-xs font-extrabold text-cyan-200">🤖 Android「OK Google、DUMP記録を開いて」連携</div>
+            <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
+              DUMP睡眠センサーAPK（v1.3.0以降）をインストールして連携すると、端末に「DUMP記録」が追加され、Googleアシスタント / Gemini から声だけで記録画面を呼び出せます。
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a href="https://github.com/hatterisk3-gif/dump-app/releases/download/sleep-apk-latest/dump-sleep-sensor.apk"
+                target="_blank" rel="noopener noreferrer"
+                class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
+                ⬇ Android APKをダウンロード
+              </a>
+              <button type="button" onclick="openSleepSensorDeepLink()"
+                class="h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
+                🔗 トークンを自動連携
+              </button>
+            </div>
+            <div class="pt-1">
+              <div class="text-[10px] font-bold text-slate-400 mb-1">Googleルーティン / ショートカット用 音声起動URL</div>
+              <div class="flex gap-1.5">
+                <input id="assistant-routine-url-input" type="text" readonly
+                  value="https://dump-app.pages.dev/?assistant=1&autoMic=1"
+                  class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-[11px] font-mono text-slate-200">
+                <button type="button" onclick="copyDumpAssistantRoutineUrl()"
+                  class="shrink-0 h-8 px-3 rounded-lg border border-cyan-700/60 bg-cyan-950/60 text-cyan-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="settings-card-release-notes"
@@ -15022,101 +15090,6 @@
                 </div>
               </div>
 
-              <!-- DNS Family ロック（PC=ヘルパー / スマホ=ガイド+iOSプロファイル） -->
-              <div id="abstinence-dns-lock-panel" class="hidden mt-4 pt-3 border-t border-violet-900/40 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h4 id="abstinence-dns-lock-title" class="text-xs font-extrabold text-violet-300 tracking-wider">
-                    DNSロック（1.1.1.3）</h4>
-                  <span id="abstinence-dns-lock-badge"
-                    class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200">未設定</span>
-                </div>
-                <p id="abstinence-dns-lock-desc" class="text-[11px] font-bold text-slate-400 leading-relaxed">
-                  過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong
-                    class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Cloudflare Family DNS で成人向けサイトを遮断します。</p>
-                <div class="flex flex-wrap gap-2 text-[11px] font-bold">
-                  <span class="px-2.5 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50 text-slate-300">最長
-                    <span id="abstinence-dns-prev" class="font-mono text-slate-100">—</span>日</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-cyan-950/40 border border-cyan-800/40 text-cyan-200">平均 <span
-                      id="abstinence-dns-avg" class="font-mono text-cyan-100">—</span>日</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-violet-950/40 border border-violet-700/40 text-violet-200">解除目標
-                    <span id="abstinence-dns-threshold" class="font-mono text-violet-100">—</span>日超</span>
-                </div>
-                <p id="abstinence-dns-lock-status"
-                  class="text-[11px] font-extrabold text-violet-200/90 leading-relaxed"></p>
-
-                <!-- Windows -->
-                <div id="abstinence-dns-actions-windows" class="hidden space-y-2">
-                  <div class="flex flex-wrap gap-2">
-                    <button type="button" id="abstinence-dns-lock-btn" onclick="runAbstinenceDnsHelper('lock')"
-                      class="bg-violet-950/70 hover:bg-violet-900/80 text-violet-100 font-bold px-3 py-1.5 rounded-lg border border-violet-700/60 transition active:scale-95 text-xs">🔒
-                      DNSをロック</button>
-                    <button type="button" id="abstinence-dns-unlock-btn" onclick="requestAbstinenceDnsUnlock()"
-                      class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
-                      解除する</button>
-                    <button type="button" onclick="downloadAbstinenceDnsHelper()"
-                      class="bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-bold px-3 py-1.5 rounded-lg border border-slate-600/50 transition active:scale-95 text-xs">ヘルパー入手</button>
-                  </div>
-                  <p class="text-[10px] font-bold text-slate-500 leading-relaxed">初回: <code
-                      class="text-slate-400">tools/Install-DumpDnsHelper.cmd</code> をダブルクリック（.ps1
-                    は開かないでください＝メモ帳になります）。手動なら <code
-                      class="text-slate-400">%LOCALAPPDATA%\DUMP\DumpDns-Lock.cmd</code>。Chrome/Edge
-                    の「セキュアDNS」がONだとロックを迂回します。</p>
-                </div>
-
-                <!-- iOS / iPadOS -->
-                <div id="abstinence-dns-actions-ios" class="hidden space-y-2">
-                  <div class="rounded-xl border border-violet-900/40 bg-black/30 px-3 py-2.5 space-y-1.5">
-                    <div class="text-[10px] font-black tracking-wider text-violet-300">iPhone / iPad の手順</div>
-                    <ol class="list-decimal pl-4 space-y-1 text-[11px] font-bold text-slate-300 leading-relaxed">
-                      <li><strong class="text-violet-100">Safari</strong> で下の「構成プロファイル」を開き、許可する</li>
-                      <li>設定 → 一般 → VPNとデバイス管理 → ダウンロード済みプロファイルを<strong class="text-violet-100">インストール</strong></li>
-                      <li>戻って「ロックした（記録）」を押す（解除目標の管理が始まります）</li>
-                    </ol>
-                  </div>
-                  <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="downloadAbstinenceDnsIosProfile()"
-                      class="bg-violet-950/70 hover:bg-violet-900/80 text-violet-100 font-bold px-3 py-1.5 rounded-lg border border-violet-700/60 transition active:scale-95 text-xs">📥
-                      構成プロファイル</button>
-                    <button type="button" id="abstinence-dns-mark-locked-ios"
-                      onclick="markAbstinenceDnsMobileLocked('ios')"
-                      class="bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-100 font-bold px-3 py-1.5 rounded-lg border border-fuchsia-700/50 transition active:scale-95 text-xs">🔒
-                      ロックした（記録）</button>
-                    <button type="button" id="abstinence-dns-unlock-btn-ios" onclick="requestAbstinenceDnsUnlock()"
-                      class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
-                      解除する</button>
-                  </div>
-                  <p class="text-[10px] font-bold text-slate-500 leading-relaxed">解除時は設定 → 一般 → VPNとデバイス管理 から「DUMP
-                    Family DNS」を削除します。Chrome 等ではプロファイルがインストールされないことがあるため、Safari を使ってください。</p>
-                </div>
-
-                <!-- Android -->
-                <div id="abstinence-dns-actions-android" class="hidden space-y-2">
-                  <div class="rounded-xl border border-violet-900/40 bg-black/30 px-3 py-2.5 space-y-1.5">
-                    <div class="text-[10px] font-black tracking-wider text-violet-300">Android の手順（プライベート DNS）</div>
-                    <ol class="list-decimal pl-4 space-y-1 text-[11px] font-bold text-slate-300 leading-relaxed">
-                      <li>設定 → ネットワークとインターネット → <strong class="text-violet-100">プライベート DNS</strong></li>
-                      <li>「プライベート DNS プロバイダのホスト名」を選び、次を入力:<br><code
-                          class="text-violet-200 break-all">family.cloudflare-dns.com</code></li>
-                      <li>保存したら「ロックした（記録）」を押す</li>
-                    </ol>
-                  </div>
-                  <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="copyAbstinenceDnsAndroidHost()"
-                      class="bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-bold px-3 py-1.5 rounded-lg border border-slate-600/50 transition active:scale-95 text-xs">📋
-                      ホスト名をコピー</button>
-                    <button type="button" id="abstinence-dns-mark-locked-android"
-                      onclick="markAbstinenceDnsMobileLocked('android')"
-                      class="bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-100 font-bold px-3 py-1.5 rounded-lg border border-fuchsia-700/50 transition active:scale-95 text-xs">🔒
-                      ロックした（記録）</button>
-                    <button type="button" id="abstinence-dns-unlock-btn-android" onclick="requestAbstinenceDnsUnlock()"
-                      class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
-                      解除する</button>
-                  </div>
-                  <p class="text-[10px] font-bold text-slate-500 leading-relaxed">解除時はプライベート DNS
-                    を「自動」に戻します。機種によってメニュー名が少し違う場合があります。VPN 利用中は効かないことがあります。</p>
-                </div>
-              </div>
-
               <!-- スリップ登録（日数は維持、パラメータ減衰） -->
               <div id="abstinence-sec-slip" class="mt-4 pt-3 border-t border-rose-900/40 space-y-3">
                 <h4 class="text-xs font-extrabold text-rose-300 tracking-wider">スリップ</h4>
@@ -15327,17 +15300,104 @@
               </div>
             </div>
 
-            <!-- 📜 格言・モチベーションカード -->
-            <div
-              class="bg-slate-900/60 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200/90 font-bold leading-relaxed flex items-start gap-2 shadow-inner">
-              <span class="text-amber-400 text-lg flex-shrink-0">📜</span>
-              <div>
-                <div class="text-[10px] text-amber-400/80 font-extrabold tracking-wider mb-0.5">本日の自制格言</div>
-                <div id="abstinence-quote-text" class="italic">「汝自身の欲望を支配せよ。さもなくば欲望が汝を支配する。」</div>
+          </div>
+        </div>
+        <div id="abstinence-dns-card"
+          class="hidden bg-black/40 border-2 border-violet-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
+          data-settings-skip-acc="1">
+          <h3 class="text-base font-extrabold text-violet-300 flex items-center gap-2">🔒 DNSロック</h3>
+          <p class="text-[11px] text-slate-400 font-bold mt-1 mb-3 leading-relaxed">成人向けサイトの遮断と解除</p>
+          <div id="abstinence-dns-lock-panel" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 id="abstinence-dns-lock-title" class="text-xs font-extrabold text-violet-300 tracking-wider">
+                DNSロック（1.1.1.3）</h4>
+              <span id="abstinence-dns-lock-badge"
+                class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200">未設定</span>
+            </div>
+            <p id="abstinence-dns-lock-desc" class="text-[11px] font-bold text-slate-400 leading-relaxed">
+              過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong
+                class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Cloudflare Family DNS で成人向けサイトを遮断します。</p>
+            <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+              <span class="px-2.5 py-1 rounded-lg bg-violet-950/40 border border-violet-700/40 text-violet-200">解除目標
+                <span id="abstinence-dns-threshold" class="font-mono text-violet-100">—</span>日超</span>
+            </div>
+            <p id="abstinence-dns-lock-status"
+              class="text-[11px] font-extrabold text-violet-200/90 leading-relaxed"></p>
+
+            <!-- Windows -->
+            <div id="abstinence-dns-actions-windows" class="hidden space-y-2">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="abstinence-dns-lock-btn" onclick="runAbstinenceDnsHelper('lock')"
+                  class="bg-violet-950/70 hover:bg-violet-900/80 text-violet-100 font-bold px-3 py-1.5 rounded-lg border border-violet-700/60 transition active:scale-95 text-xs">🔒
+                  DNSをロック</button>
+                <button type="button" id="abstinence-dns-unlock-btn" onclick="requestAbstinenceDnsUnlock()"
+                  class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
+                  解除する</button>
+                <button type="button" onclick="downloadAbstinenceDnsHelper()"
+                  class="bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-bold px-3 py-1.5 rounded-lg border border-slate-600/50 transition active:scale-95 text-xs">ヘルパー入手</button>
               </div>
+              <p class="text-[10px] font-bold text-slate-500 leading-relaxed">初回: <code
+                  class="text-slate-400">tools/Install-DumpDnsHelper.cmd</code> をダブルクリック（.ps1
+                は開かないでください＝メモ帳になります）。手動なら <code
+                  class="text-slate-400">%LOCALAPPDATA%\DUMP\DumpDns-Lock.cmd</code>。Chrome/Edge
+                の「セキュアDNS」がONだとロックを迂回します。</p>
+            </div>
+
+            <!-- iOS / iPadOS -->
+            <div id="abstinence-dns-actions-ios" class="hidden space-y-2">
+              <div class="rounded-xl border border-violet-900/40 bg-black/30 px-3 py-2.5 space-y-1.5">
+                <div class="text-[10px] font-black tracking-wider text-violet-300">iPhone / iPad の手順</div>
+                <ol class="list-decimal pl-4 space-y-1 text-[11px] font-bold text-slate-300 leading-relaxed">
+                  <li><strong class="text-violet-100">Safari</strong> で下の「構成プロファイル」を開き、許可する</li>
+                  <li>設定 → 一般 → VPNとデバイス管理 → ダウンロード済みプロファイルを<strong class="text-violet-100">インストール</strong></li>
+                  <li>戻って「ロックした（記録）」を押す（解除目標の管理が始まります）</li>
+                </ol>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="downloadAbstinenceDnsIosProfile()"
+                  class="bg-violet-950/70 hover:bg-violet-900/80 text-violet-100 font-bold px-3 py-1.5 rounded-lg border border-violet-700/60 transition active:scale-95 text-xs">📥
+                  構成プロファイル</button>
+                <button type="button" id="abstinence-dns-mark-locked-ios"
+                  onclick="markAbstinenceDnsMobileLocked('ios')"
+                  class="bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-100 font-bold px-3 py-1.5 rounded-lg border border-fuchsia-700/50 transition active:scale-95 text-xs">🔒
+                  ロックした（記録）</button>
+                <button type="button" id="abstinence-dns-unlock-btn-ios" onclick="requestAbstinenceDnsUnlock()"
+                  class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
+                  解除する</button>
+              </div>
+              <p class="text-[10px] font-bold text-slate-500 leading-relaxed">解除時は設定 → 一般 → VPNとデバイス管理 から「DUMP
+                Family DNS」を削除します。Chrome 等ではプロファイルがインストールされないことがあるため、Safari を使ってください。</p>
+            </div>
+
+            <!-- Android -->
+            <div id="abstinence-dns-actions-android" class="hidden space-y-2">
+              <div class="rounded-xl border border-violet-900/40 bg-black/30 px-3 py-2.5 space-y-1.5">
+                <div class="text-[10px] font-black tracking-wider text-violet-300">Android の手順（プライベート DNS）</div>
+                <ol class="list-decimal pl-4 space-y-1 text-[11px] font-bold text-slate-300 leading-relaxed">
+                  <li>設定 → ネットワークとインターネット → <strong class="text-violet-100">プライベート DNS</strong></li>
+                  <li>「プライベート DNS プロバイダのホスト名」を選び、次を入力:<br><code
+                      class="text-violet-200 break-all">family.cloudflare-dns.com</code></li>
+                  <li>保存したら「ロックした（記録）」を押す</li>
+                </ol>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="copyAbstinenceDnsAndroidHost()"
+                  class="bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-bold px-3 py-1.5 rounded-lg border border-slate-600/50 transition active:scale-95 text-xs">📋
+                  ホスト名をコピー</button>
+                <button type="button" id="abstinence-dns-mark-locked-android"
+                  onclick="markAbstinenceDnsMobileLocked('android')"
+                  class="bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-100 font-bold px-3 py-1.5 rounded-lg border border-fuchsia-700/50 transition active:scale-95 text-xs">🔒
+                  ロックした（記録）</button>
+                <button type="button" id="abstinence-dns-unlock-btn-android" onclick="requestAbstinenceDnsUnlock()"
+                  class="bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 font-bold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition active:scale-95 text-xs disabled:opacity-40 disabled:pointer-events-none">🔓
+                  解除する</button>
+              </div>
+              <p class="text-[10px] font-bold text-slate-500 leading-relaxed">解除時はプライベート DNS
+                を「自動」に戻します。機種によってメニュー名が少し違う場合があります。VPN 利用中は効かないことがあります。</p>
             </div>
           </div>
         </div>
+
       </div>
 
       <div id="settings-panel-fortune" class="settings-acc-list space-y-3 hidden" data-settings-category="fortune">
@@ -20205,6 +20265,60 @@
     </div>
   </div>
 
+  <!-- 音声・自然言語アシスタントモーダル -->
+  <div id="dump-assistant-modal" role="dialog" aria-modal="true" aria-labelledby="dump-assistant-modal-title"
+    class="fixed inset-0 hidden z-[10010] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+    onclick="if(event.target===this)closeDumpAssistantModal()">
+    <div class="w-full max-w-lg max-h-[90vh] rounded-3xl border border-cyan-800/60 bg-[#0b1021] text-slate-100 shadow-[0_0_40px_rgba(34,211,238,0.18)] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-700/60 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 id="dump-assistant-modal-title" class="text-sm font-black text-cyan-100 truncate">🎙️ DUMP記録アシスタント</h3>
+          <span id="dump-assistant-engine-badge" class="hidden"></span>
+        </div>
+        <button type="button" onclick="closeDumpAssistantModal()" aria-label="閉じる"
+          class="w-8 h-8 rounded-full border border-slate-600/60 flex items-center justify-center text-sm font-black text-slate-300 hover:text-white active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 flex-1 min-h-0 overflow-y-auto">
+        <p id="dump-assistant-status" class="text-[11px] font-bold text-slate-400 min-h-[16px]"></p>
+
+        <textarea id="dump-assistant-input" rows="3"
+          placeholder="話した内容・記録したい内容を入力&#10;例: プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加。"
+          onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();runDumpAssistantParse();}"
+          class="w-full p-3 rounded-2xl bg-black/40 border border-cyan-800/60 text-sm font-bold text-cyan-50 placeholder-slate-500 focus:outline-none focus:border-cyan-400 resize-y min-h-[84px]"></textarea>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="dump-assistant-mic-btn" onclick="toggleDumpAssistantMic()"
+            class="h-10 px-3.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5">
+            🎙️ 音声入力
+          </button>
+          <button type="button" id="dump-assistant-parse-btn" onclick="runDumpAssistantParse()"
+            class="h-10 px-3.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5">
+            ✨ 自動解析する
+          </button>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-extrabold text-cyan-300/90 mb-2">振り分けプレビュー（編集・チェック切替可能）</div>
+          <div id="dump-assistant-preview-empty"
+            class="rounded-2xl border border-dashed border-slate-700/80 bg-black/20 p-4 text-center text-xs font-bold text-slate-500">
+            「音声入力」または「自動解析する」を押すと、ここに振り分け結果が表示されます
+          </div>
+          <div id="dump-assistant-preview-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] border-t border-slate-700/60 grid grid-cols-2 gap-2 shrink-0 bg-black/25">
+        <button type="button" onclick="closeDumpAssistantModal()"
+          class="h-10 rounded-xl border border-slate-600/60 text-xs font-extrabold text-slate-300 active:scale-[0.99] transition">キャンセル</button>
+        <button type="button" id="dump-assistant-commit-btn" onclick="commitDumpAssistantActions()" disabled
+          class="h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs font-extrabold active:scale-[0.99] transition">
+          💾 保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
@@ -20213,6 +20327,7 @@
   <script src="./js/sleep.js" defer></script>
   <script src="./js/workout.js" defer></script>
   <script src="./js/checklist.js" defer></script>
+  <script src="./js/assistant.js" defer></script>
 </body>
 
 </html>

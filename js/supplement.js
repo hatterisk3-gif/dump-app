@@ -868,22 +868,60 @@ async function uploadSuppleMasterPhotoToDrive(masterId, dataUrl) {
   }
 }
 
+function makeSuppleMealItemSelectionKey(mealId, kind, index) {
+  return 'mitem|' + String(mealId || '') + '|' + (kind === 'drink' ? 'drink' : 'food') + '|' + String(index);
+}
+
+function parseSuppleMealItemSelectionKey(key) {
+  const raw = String(key || '');
+  if (!raw.startsWith('mitem|')) return null;
+  const parts = raw.split('|');
+  if (parts.length !== 4) return null;
+  const kind = parts[2] === 'drink' ? 'drink' : (parts[2] === 'food' ? 'food' : '');
+  const index = parseInt(parts[3], 10);
+  if (!kind || !Number.isFinite(index) || index < 0 || !parts[1]) return null;
+  return { mealId: parts[1], kind, index };
+}
+
+function isSuppleMealItemSelectionKey(key) {
+  return !!parseSuppleMealItemSelectionKey(key);
+}
+
+function listSuppleMealItemSelectionKeys(meal) {
+  if (!meal || !meal.id) return [];
+  const mealId = String(meal.id);
+  const keys = [];
+  mealFoodItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'food', idx)));
+  mealDrinkItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'drink', idx)));
+  return keys;
+}
+
+function resolveSuppleMealItemSelection(key) {
+  const parsed = parseSuppleMealItemSelectionKey(key);
+  if (!parsed) return null;
+  const meal = (Array.isArray(suppleMeals) ? suppleMeals : []).find((m) => m && String(m.id) === parsed.mealId);
+  if (!meal) return null;
+  const lines = parsed.kind === 'drink' ? mealDrinkItemsOf(meal) : mealFoodItemsOf(meal);
+  const text = String(lines[parsed.index] || '').trim();
+  if (!text) return null;
+  return { meal, kind: parsed.kind, index: parsed.index, text };
+}
+
 function getSuppleHistorySelectionParts() {
   pruneSuppleHistorySelection();
   const intakeIds = new Set((Array.isArray(suppleIntakes) ? suppleIntakes : []).map((it) => it && it.id).filter(Boolean));
-  const mealIds = new Set((Array.isArray(suppleMeals) ? suppleMeals : []).map((m) => m && m.id).filter(Boolean));
   const selectedIntakes = [];
-  const selectedMeals = [];
+  const selectedMealItems = [];
   Array.from(suppleHistorySelectedIds).forEach((id) => {
     if (intakeIds.has(id)) selectedIntakes.push(id);
-    else if (mealIds.has(id)) selectedMeals.push(id);
+    else if (isSuppleMealItemSelectionKey(id)) selectedMealItems.push(id);
   });
-  return { selectedIntakes, selectedMeals };
+  return { selectedIntakes, selectedMealItems };
 }
 
 function getSuppleHistorySelectionKind() {
   const parts = getSuppleHistorySelectionParts();
-  if (parts.selectedMeals.length) return 'meal';
+  if (parts.selectedMealItems.length) return 'meal';
   if (parts.selectedIntakes.length) return 'supple';
   return 'none';
 }
@@ -894,9 +932,8 @@ function hasSuppleHistorySelection() {
 
 function clearSuppleHistorySelectionOfKind(kind) {
   if (kind === 'meal') {
-    const mealIds = new Set((Array.isArray(suppleMeals) ? suppleMeals : []).map((m) => m && m.id).filter(Boolean));
     Array.from(suppleHistorySelectedIds).forEach((id) => {
-      if (mealIds.has(id)) suppleHistorySelectedIds.delete(id);
+      if (isSuppleMealItemSelectionKey(id)) suppleHistorySelectedIds.delete(id);
     });
     return;
   }
@@ -2619,8 +2656,8 @@ function pruneSuppleHistorySelection() {
   (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((it) => {
     if (it && it.id) existingIds.add(it.id);
   });
-  (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((m) => {
-    if (m && m.id) existingIds.add(m.id);
+  (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
+    listSuppleMealItemSelectionKeys(meal).forEach((key) => existingIds.add(key));
   });
   Array.from(suppleHistorySelectedIds).forEach((id) => {
     if (!existingIds.has(id)) suppleHistorySelectedIds.delete(id);
@@ -2634,8 +2671,8 @@ function syncSuppleHistorySelectionBar() {
   const actionBtn = document.getElementById('supple-history-select-action');
   if (!bar) return;
   const parts = getSuppleHistorySelectionParts();
-  const selectionKind = parts.selectedMeals.length ? 'meal' : (parts.selectedIntakes.length ? 'supple' : 'none');
-  const count = selectionKind === 'meal' ? parts.selectedMeals.length : parts.selectedIntakes.length;
+  const selectionKind = parts.selectedMealItems.length ? 'meal' : (parts.selectedIntakes.length ? 'supple' : 'none');
+  const count = selectionKind === 'meal' ? parts.selectedMealItems.length : parts.selectedIntakes.length;
   bar.classList.toggle('hidden', selectionKind === 'none');
   if (selectionKind === 'meal') {
     bar.className = 'sticky top-2 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#070a14]/95 border border-amber-500/55 shadow-lg shadow-black/40 backdrop-blur-md';
@@ -2662,16 +2699,17 @@ function syncSuppleHistorySelectionBar() {
   if (selectionKind === 'meal') {
     const uniqueFood = new Set();
     const uniqueDrink = new Set();
-    (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
-      if (!meal || !suppleHistorySelectedIds.has(meal.id)) return;
-      mealFoodItemsOf(meal).forEach((text) => uniqueFood.add(mealItemNameKey(text)));
-      mealDrinkItemsOf(meal).forEach((text) => uniqueDrink.add(mealItemNameKey(text)));
+    parts.selectedMealItems.forEach((key) => {
+      const hit = resolveSuppleMealItemSelection(key);
+      if (!hit) return;
+      if (hit.kind === 'drink') uniqueDrink.add(mealItemNameKey(hit.text));
+      else uniqueFood.add(mealItemNameKey(hit.text));
     });
     const itemBits = [];
     if (uniqueFood.size) itemBits.push('食事' + uniqueFood.size);
     if (uniqueDrink.size) itemBits.push('飲料' + uniqueDrink.size);
     summary.className = 'text-[11px] font-extrabold text-amber-200 truncate';
-    summary.textContent = '✓ ' + count + '件選択中' + (itemBits.length ? '（' + itemBits.join('・') + '）' : '');
+    summary.textContent = '✓ ' + count + '項目選択中' + (itemBits.length ? '（' + itemBits.join('・') + '）' : '');
     return;
   }
   const uniqueSupples = new Set();
@@ -2696,14 +2734,29 @@ function toggleSuppleHistoryItemSelection(intakeId) {
   renderSuppleHistory();
 }
 
-function toggleSuppleMealHistorySelection(mealId) {
-  const id = String(mealId || '');
-  if (!id) return;
-  if (suppleHistorySelectedIds.has(id)) {
-    suppleHistorySelectedIds.delete(id);
+function toggleSuppleMealItemHistorySelection(mealId, kind, index) {
+  const key = makeSuppleMealItemSelectionKey(mealId, kind, index);
+  if (!resolveSuppleMealItemSelection(key) && !suppleHistorySelectedIds.has(key)) return;
+  if (suppleHistorySelectedIds.has(key)) {
+    suppleHistorySelectedIds.delete(key);
   } else {
     clearSuppleHistorySelectionOfKind('supple');
-    suppleHistorySelectedIds.add(id);
+    suppleHistorySelectedIds.add(key);
+  }
+  renderSuppleHistory();
+}
+
+function toggleSuppleMealHistorySelection(mealId) {
+  const meal = (Array.isArray(suppleMeals) ? suppleMeals : []).find((m) => m && String(m.id) === String(mealId || ''));
+  if (!meal) return;
+  const keys = listSuppleMealItemSelectionKeys(meal);
+  if (!keys.length) return;
+  const allSelected = keys.every((key) => suppleHistorySelectedIds.has(key));
+  if (allSelected) {
+    keys.forEach((key) => suppleHistorySelectedIds.delete(key));
+  } else {
+    clearSuppleHistorySelectionOfKind('supple');
+    keys.forEach((key) => suppleHistorySelectedIds.add(key));
   }
   renderSuppleHistory();
 }
@@ -2987,7 +3040,7 @@ function syncSuppleHistoryFilterControls() {
   const hintEl = document.getElementById('supple-history-select-hint');
   if (hintEl) {
     hintEl.classList.remove('hidden');
-    if (filter === 'meal') hintEl.textContent = '食事はチェックで再記録';
+    if (filter === 'meal') hintEl.textContent = '項目チェックで再記録';
     else if (filter === 'supple') hintEl.textContent = 'サプリはチェックで再記録';
     else hintEl.textContent = 'チェックで再記録';
   }
@@ -3000,14 +3053,37 @@ function setSuppleHistoryFilter(filter) {
   renderSuppleHistory();
 }
 
-function formatMealHistoryLinesHtml(lines, textClass) {
+function formatMealHistorySelectableLinesHtml(mealId, kind, lines, textClass) {
   if (!lines.length) return '';
-  if (lines.length > 1) {
-    return '<ul class="space-y-0.5">' + lines.map((line) => (
-      '<li class="text-xs font-bold ' + textClass + ' break-words leading-relaxed">・' + escapeHtml(line) + '</li>'
-    )).join('') + '</ul>';
-  }
-  return '<p class="text-xs font-bold ' + textClass + ' whitespace-pre-wrap break-words leading-relaxed">' + escapeHtml(lines[0]) + '</p>';
+  const id = String(mealId || '');
+  const itemKind = kind === 'drink' ? 'drink' : 'food';
+  const selectedBorder = itemKind === 'drink'
+    ? 'border-sky-400/70 bg-sky-950/35 ring-1 ring-sky-400/25'
+    : 'border-amber-400/70 bg-amber-950/35 ring-1 ring-amber-400/25';
+  const idleBorder = itemKind === 'drink'
+    ? 'border-sky-900/40 bg-black/20 hover:border-sky-500/50'
+    : 'border-amber-900/40 bg-black/20 hover:border-amber-500/50';
+  return '<ul class="space-y-1">' + lines.map((line, idx) => {
+    const key = makeSuppleMealItemSelectionKey(id, itemKind, idx);
+    const isSelected = suppleHistorySelectedIds.has(key);
+    const checkBoxClass = isSelected
+      ? (itemKind === 'drink' ? 'bg-sky-400 border-sky-300 text-slate-950' : 'bg-amber-400 border-amber-300 text-slate-950')
+      : 'border-slate-500 bg-black/30 text-transparent';
+    return (
+      '<li>'
+      + '<button type="button" onclick="toggleSuppleMealItemHistorySelection(\'' + escapeHtml(id) + '\', \'' + itemKind + '\', ' + idx + ')"'
+      + ' aria-pressed="' + (isSelected ? 'true' : 'false') + '"'
+      + ' title="この項目を選択（再記録用）"'
+      + ' class="w-full flex items-start gap-2 px-2 py-1.5 rounded-lg border text-left transition active:scale-[0.99] '
+      + (isSelected ? selectedBorder : idleBorder) + '">'
+      + '<span class="w-4 h-4 mt-0.5 rounded border ' + checkBoxClass + ' flex items-center justify-center text-[10px] font-black shrink-0">'
+      + (isSelected ? '✓' : '') + '</span>'
+      + '<span class="min-w-0 flex-1 text-xs font-bold ' + textClass + ' whitespace-pre-wrap break-words leading-relaxed">'
+      + escapeHtml(line) + '</span>'
+      + '</button>'
+      + '</li>'
+    );
+  }).join('') + '</ul>';
 }
 
 function buildSuppleMealHistoryCard(meal) {
@@ -3023,12 +3099,17 @@ function buildSuppleMealHistoryCard(meal) {
     ? formatMealTimeRangeLabel(meal)
     : (formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--');
   const mealId = String(meal.id || '');
-  const isSelected = !!(mealId && suppleHistorySelectedIds.has(mealId));
+  const itemKeys = listSuppleMealItemSelectionKeys(meal);
+  const selectedCount = itemKeys.filter((key) => suppleHistorySelectedIds.has(key)).length;
+  const allSelected = itemKeys.length > 0 && selectedCount === itemKeys.length;
+  const someSelected = selectedCount > 0 && !allSelected;
   const card = document.createElement('div');
   card.dataset.mealId = mealId;
-  card.dataset.historySelected = isSelected ? '1' : '0';
-  if (isSelected) {
+  card.dataset.historySelected = selectedCount > 0 ? '1' : '0';
+  if (allSelected) {
     card.className = 'rounded-xl border border-amber-400/75 bg-amber-950/25 ring-1 ring-amber-400/35 overflow-hidden transition-colors';
+  } else if (someSelected) {
+    card.className = 'rounded-xl border border-amber-500/55 bg-amber-950/20 overflow-hidden transition-colors';
   } else if (isDrinkOnly) {
     card.className = 'rounded-xl border border-sky-700/55 bg-sky-950/20 overflow-hidden transition-colors';
   } else {
@@ -3037,13 +3118,13 @@ function buildSuppleMealHistoryCard(meal) {
 
   const foodHtml = hasFood
     ? (hasDrink
-      ? '<div class="space-y-0.5"><div class="text-[10px] font-extrabold text-orange-300/90">🍽️ 食事</div>' + formatMealHistoryLinesHtml(foodLines, 'text-amber-50') + '</div>'
-      : formatMealHistoryLinesHtml(foodLines, 'text-amber-50'))
+      ? '<div class="space-y-1"><div class="text-[10px] font-extrabold text-orange-300/90 px-0.5">🍽️ 食事</div>' + formatMealHistorySelectableLinesHtml(mealId, 'food', foodLines, 'text-amber-50') + '</div>'
+      : formatMealHistorySelectableLinesHtml(mealId, 'food', foodLines, 'text-amber-50'))
     : '';
   const drinkHtml = hasDrink
     ? (hasFood
-      ? '<div class="space-y-0.5 pt-1 border-t border-sky-900/35"><div class="text-[10px] font-extrabold text-sky-300">🥤 飲料</div>' + formatMealHistoryLinesHtml(drinkLines, 'text-sky-100') + '</div>'
-      : formatMealHistoryLinesHtml(drinkLines, 'text-sky-50'))
+      ? '<div class="space-y-1 pt-1 border-t border-sky-900/35"><div class="text-[10px] font-extrabold text-sky-300 px-0.5">🥤 飲料</div>' + formatMealHistorySelectableLinesHtml(mealId, 'drink', drinkLines, 'text-sky-100') + '</div>'
+      : formatMealHistorySelectableLinesHtml(mealId, 'drink', drinkLines, 'text-sky-50'))
     : '';
   const photoBorderClass = isDrinkOnly ? 'border-sky-700/50' : 'border-amber-700/50';
   const photoHtml = meal.photo
@@ -3051,7 +3132,7 @@ function buildSuppleMealHistoryCard(meal) {
          <img src="${escapeHtml(meal.photo)}" alt="記録写真" class="w-full h-full object-cover" />
        </button>`
     : '';
-  const headerBorderBg = isSelected
+  const headerBorderBg = selectedCount > 0
     ? 'border-amber-700/50 bg-amber-950/40'
     : (isDrinkOnly ? 'border-sky-900/40 bg-sky-950/35' : 'border-amber-900/40 bg-amber-950/25');
   const timePillClass = isDrinkOnly
@@ -3060,20 +3141,24 @@ function buildSuppleMealHistoryCard(meal) {
   const timePillMinClass = hasTimeSpan ? 'min-w-0' : 'min-w-[3.2rem]';
   const editHoverClass = isDrinkOnly ? 'hover:text-sky-200' : 'hover:text-amber-200';
   const noteColorClass = isDrinkOnly ? 'text-sky-200/70' : 'text-amber-200/70';
-  const checkBoxClass = isSelected
+  const headerCheckBoxClass = allSelected
     ? 'bg-amber-400 border-amber-300 text-slate-950'
-    : 'border-slate-500 bg-black/30 text-transparent';
+    : (someSelected
+      ? 'bg-amber-900/80 border-amber-400/80 text-amber-200'
+      : 'border-slate-500 bg-black/30 text-transparent');
+  const headerCheckMark = allSelected ? '✓' : (someSelected ? '−' : '');
 
   card.innerHTML = `
     <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b ${headerBorderBg}">
       <button type="button" onclick="toggleSuppleMealHistorySelection('${escapeHtml(mealId)}')"
-        aria-pressed="${isSelected ? 'true' : 'false'}"
-        title="タップで選択（食事再記録用）"
+        aria-pressed="${allSelected ? 'true' : 'false'}"
+        title="この回の項目をまとめて選択"
         class="flex items-center gap-1.5 min-w-0 flex-wrap text-left rounded-lg -ml-0.5 px-0.5 py-0.5 hover:bg-black/20 transition-colors">
-        <span class="w-4 h-4 rounded border ${checkBoxClass} flex items-center justify-center text-[10px] font-black shrink-0">${isSelected ? '✓' : ''}</span>
+        <span class="w-4 h-4 rounded border ${headerCheckBoxClass} flex items-center justify-center text-[10px] font-black shrink-0">${headerCheckMark}</span>
         <span class="shrink-0 inline-flex items-center justify-center ${timePillMinClass} px-1.5 py-0.5 rounded-lg ${timePillClass} text-[12px] font-extrabold tabular-nums" title="${hasTimeSpan ? '前回の食事から終了までの時間帯' : ''}">${escapeHtml(timeLabel)}</span>
         <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${tMeta.badge} shrink-0">${tMeta.emoji} ${escapeHtml(tMeta.name)}</span>
         ${showDrinkBadge ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${MEAL_DRINK_BADGE.badge} shrink-0">${MEAL_DRINK_BADGE.emoji} 飲料</span>` : ''}
+        ${selectedCount > 0 ? `<span class="text-[10px] font-semibold text-amber-300 shrink-0">${selectedCount}/${itemKeys.length}</span>` : ''}
       </button>
       <div class="flex items-center gap-0.5 shrink-0">
         <button type="button" onclick="openMealEditModal('${escapeHtml(mealId)}', event)" class="p-1 rounded-lg text-slate-400 ${editHoverClass} hover:bg-slate-800 text-xs transition" title="この記録を編集">✎</button>
@@ -3082,14 +3167,10 @@ function buildSuppleMealHistoryCard(meal) {
     </div>
     <div class="flex items-start gap-2.5 px-3 py-2.5">
       ${photoHtml}
-      <div class="min-w-0 flex-1 space-y-1.5 cursor-pointer select-none rounded-lg -mx-1 px-1 py-0.5 hover:bg-black/15 transition-colors"
-        role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}"
-        onclick="toggleSuppleMealHistorySelection('${escapeHtml(mealId)}')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSuppleMealHistorySelection('${escapeHtml(mealId)}');}"
-        title="タップで選択（食事再記録用）">
+      <div class="min-w-0 flex-1 space-y-1.5">
         ${foodHtml}
         ${drinkHtml}
-        ${meal.note ? `<p class="text-[10px] ${noteColorClass} font-medium break-words">${escapeHtml(meal.note)}</p>` : ''}
+        ${meal.note ? `<p class="text-[10px] ${noteColorClass} font-medium break-words px-0.5">${escapeHtml(meal.note)}</p>` : ''}
       </div>
     </div>
   `;
@@ -5304,32 +5385,31 @@ function openSuppleMealPhotoPreview(mealId, ev) {
 }
 
 function collectMealItemsFromHistorySelection() {
-  const selected = (Array.isArray(suppleMeals) ? suppleMeals : [])
-    .filter((meal) => meal && meal.id && suppleHistorySelectedIds.has(meal.id));
-  if (!selected.length) return null;
-  selected.sort((a, b) => {
-    const ka = String(a.date || '') + '|' + (intakeTimeOf(a) || '') + '|' + String(a.createdAt || '');
-    const kb = String(b.date || '') + '|' + (intakeTimeOf(b) || '') + '|' + String(b.createdAt || '');
+  const selectedKeys = Array.from(suppleHistorySelectedIds).filter(isSuppleMealItemSelectionKey);
+  if (!selectedKeys.length) return null;
+  const resolved = selectedKeys.map(resolveSuppleMealItemSelection).filter(Boolean);
+  if (!resolved.length) return null;
+  resolved.sort((a, b) => {
+    const ka = String(a.meal.date || '') + '|' + (intakeTimeOf(a.meal) || '') + '|' + String(a.meal.createdAt || '') + '|' + a.kind + '|' + a.index;
+    const kb = String(b.meal.date || '') + '|' + (intakeTimeOf(b.meal) || '') + '|' + String(b.meal.createdAt || '') + '|' + b.kind + '|' + b.index;
     return ka < kb ? 1 : ka > kb ? -1 : 0;
   });
   const foodItems = [];
   const drinkItems = [];
   const seen = new Set();
-  selected.forEach((meal) => {
-    mealFoodItemsOf(meal).forEach((text) => {
-      const key = 'f:' + mealItemNameKey(text);
-      if (!text || seen.has(key)) return;
-      seen.add(key);
-      foodItems.push(text);
-    });
-    mealDrinkItemsOf(meal).forEach((text) => {
-      const key = 'd:' + mealItemNameKey(text);
-      if (!text || seen.has(key)) return;
-      seen.add(key);
-      drinkItems.push(text);
-    });
+  resolved.forEach((hit) => {
+    const dedupeKey = (hit.kind === 'drink' ? 'd:' : 'f:') + mealItemNameKey(hit.text);
+    if (!hit.text || seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    if (hit.kind === 'drink') drinkItems.push(hit.text);
+    else foodItems.push(hit.text);
   });
-  return { selected, foodItems, drinkItems };
+  return {
+    selectedCount: selectedKeys.length,
+    uniqueCount: foodItems.length + drinkItems.length,
+    foodItems,
+    drinkItems
+  };
 }
 
 function recordMealFromHistorySelection() {
@@ -5342,7 +5422,7 @@ function recordMealFromHistorySelection() {
   openMealModal({
     foodItems: packed.foodItems,
     drinkItems: packed.drinkItems,
-    selectedCount: packed.selected.length,
+    selectedCount: packed.selectedCount,
     fromHistory: true
   });
 }
@@ -5375,8 +5455,8 @@ function openMealModal(opts) {
   if (titleEl) titleEl.textContent = fromHistory ? '食事・飲料の再記録' : '食事・飲料の記録';
   if (subEl) {
     if (fromHistory) {
-      subEl.textContent = selectedCount > 1
-        ? ('選択 ' + selectedCount + '件 → 重複除外で ' + uniqueCount + '項目（日時は現在）')
+      subEl.textContent = selectedCount > uniqueCount
+        ? ('選択 ' + selectedCount + '項目 → 重複除外で ' + uniqueCount + '項目（日時は現在）')
         : (uniqueCount + '項目を現在時刻で記録します');
     } else {
       subEl.textContent = '同じ入力枠で記録し、食事／飲料ボタンで振り分け（同一名称は全記録で同期・Enterで次枠）';
@@ -5562,7 +5642,14 @@ function deleteMealRecord(id, ev) {
   const kindLabel = (target && !mealHasFood(target) && mealHasDrink(target)) ? '飲料記録' : '食事記録';
   if (!confirm(label + kindLabel + 'を削除しますか？')) return false;
   const mealId = String(id || '');
-  suppleHistorySelectedIds.delete(mealId);
+  if (target) {
+    listSuppleMealItemSelectionKeys(target).forEach((key) => suppleHistorySelectedIds.delete(key));
+  } else {
+    Array.from(suppleHistorySelectedIds).forEach((key) => {
+      const parsed = parseSuppleMealItemSelectionKey(key);
+      if (parsed && parsed.mealId === mealId) suppleHistorySelectedIds.delete(key);
+    });
+  }
   suppleMeals = suppleMeals.filter((m) => m.id !== mealId);
   saveSuppleMeals(suppleMeals);
   renderSuppleAll();

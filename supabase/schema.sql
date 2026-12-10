@@ -3093,8 +3093,10 @@ declare
   v_new_master jsonb;
   v_food_items jsonb;
   v_drink_items jsonb;
+  v_dessert_items jsonb;
   v_food_text text;
   v_drink_text text;
+  v_dessert_text text;
   v_meal_type text;
   v_meal_hour int;
   v_lane text;
@@ -3301,7 +3303,14 @@ begin
       ) as x
       where public.js_trim(x) <> '';
 
-      if jsonb_array_length(v_food_items) = 0 and jsonb_array_length(v_drink_items) = 0 then
+      select coalesce(jsonb_agg(to_jsonb(public.js_trim(x))), '[]'::jsonb)
+      into v_dessert_items
+      from jsonb_array_elements_text(
+        case when jsonb_typeof(v_act->'dessertItems') = 'array' then v_act->'dessertItems' else '[]'::jsonb end
+      ) as x
+      where public.js_trim(x) <> '';
+
+      if jsonb_array_length(v_food_items) = 0 and jsonb_array_length(v_drink_items) = 0 and jsonb_array_length(v_dessert_items) = 0 then
         v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'meal', 'ok', false, 'error', 'empty_meal_items'));
         continue;
       end if;
@@ -3309,22 +3318,19 @@ begin
       v_date := case when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date') else v_today_jst end;
       v_time := case when public.js_trim(coalesce(v_act->>'time', '')) ~ '^\d{2}:\d{2}$' then public.js_trim(v_act->>'time') else v_time_jst end;
       v_meal_hour := coalesce(substring(v_time from 1 for 2)::int, v_hour_jst);
-      v_meal_type := public.js_trim(coalesce(v_act->>'mealType', ''));
-
-      if jsonb_array_length(v_food_items) = 0 and jsonb_array_length(v_drink_items) > 0 then
-        v_meal_type := '飲料';
-      elsif v_meal_type not in ('朝食', '昼食', '夕食', '間食', '夜食') then
-        v_meal_type := case
-          when v_meal_hour >= 5 and v_meal_hour < 10 then '朝食'
-          when v_meal_hour >= 10 and v_meal_hour < 15 then '昼食'
-          when v_meal_hour >= 15 and v_meal_hour < 17 then '間食'
-          when v_meal_hour >= 17 and v_meal_hour < 22 then '夕食'
-          else '夜食'
-        end;
+      -- 朝食/昼食などの区分は廃止。内容から食事・飲料・デザートを組み立てる
+      v_meal_type := concat_ws('・',
+        case when jsonb_array_length(v_food_items) > 0 then '食事' else null end,
+        case when jsonb_array_length(v_drink_items) > 0 then '飲料' else null end,
+        case when jsonb_array_length(v_dessert_items) > 0 then 'デザート' else null end
+      );
+      if v_meal_type = '' then
+        v_meal_type := '食事';
       end if;
 
       select coalesce(string_agg(x, E'\n'), '') into v_food_text from jsonb_array_elements_text(v_food_items) as x;
       select coalesce(string_agg(x, E'\n'), '') into v_drink_text from jsonb_array_elements_text(v_drink_items) as x;
+      select coalesce(string_agg(x, E'\n'), '') into v_dessert_text from jsonb_array_elements_text(v_dessert_items) as x;
       v_note := public.js_trim(coalesce(v_act->>'note', ''));
 
       v_supple_meals := v_supple_meals || jsonb_build_array(
@@ -3338,6 +3344,8 @@ begin
           'foodItems', v_food_items,
           'drinkContent', v_drink_text,
           'drinkItems', v_drink_items,
+          'dessertContent', v_dessert_text,
+          'dessertItems', v_dessert_items,
           'note', v_note,
           'photo', '',
           'createdAt', v_now_iso,

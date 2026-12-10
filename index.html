@@ -487,7 +487,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v588';
+    window.__DUMP_BUILD__ = 'v590';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12929,13 +12929,19 @@
 
         <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
           <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">タスクを追加</div>
+          <p class="text-[10px] font-bold text-cyan-700/80">参照元: 優先順位（カテゴリ → 作業）</p>
           <label class="block text-[10px] font-bold text-cyan-500">候補のフォルダ
             <select id="gantt-source-folder" onchange="setGanttSourceFolder(this.value)"
               class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"
-              aria-label="候補のフォルダ"></select>
+              aria-label="候補のフォルダ（優先順位カテゴリ）"></select>
+          </label>
+          <label class="block text-[10px] font-bold text-cyan-500">表示する作業
+            <select id="gantt-source-task" onchange="setGanttSourceTask(this.value)"
+              class="mt-1 w-full h-10 px-2 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400"
+              aria-label="表示する作業（カテゴリ内の優先順位タスク）"></select>
           </label>
           <div>
-            <input id="gantt-new-title" list="gantt-todo-datalist" type="text" maxlength="60" placeholder="タスク名"
+            <input id="gantt-new-title" list="gantt-todo-datalist" type="text" maxlength="60" placeholder="作業を選ぶか、直接入力"
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
             <datalist id="gantt-todo-datalist"></datalist>
           </div>
@@ -13010,7 +13016,7 @@
         <div class="rounded-2xl border border-cyan-800/50 bg-black/35 p-3 space-y-2">
           <div class="text-[11px] font-extrabold text-cyan-400 tracking-wider">優先順位タスクを追加</div>
           <div>
-            <input id="gantt-prio-new-title" list="gantt-todo-datalist" type="text" maxlength="60"
+            <input id="gantt-prio-new-title" type="text" maxlength="60"
               placeholder="タスク名（Enterで追加）"
               onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addGanttPriorityTaskFromForm();}"
               class="w-full h-10 px-3 rounded-lg bg-black/50 border border-cyan-800/50 text-sm font-bold text-cyan-50 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
@@ -13851,7 +13857,7 @@
             <div class="flex items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">📊</span>
-                <h3 id="supple-chart-title" class="font-bold text-cyan-100 text-xs sm:text-sm truncate">摂取間隔グラフ（食事・飲料）</h3>
+                <h3 id="supple-chart-title" class="font-bold text-cyan-100 text-xs sm:text-sm truncate">摂取間隔グラフ（食事・飲料・デザート）</h3>
               </div>
               <!-- グラフ軸切り替え（デフォルト：食事） -->
               <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-extrabold shrink-0" role="group" aria-label="グラフ表示切り替え">
@@ -19020,7 +19026,7 @@
           </div>
           <div class="min-w-0">
             <h3 id="meal-modal-title" class="font-extrabold text-amber-50 text-base truncate">食事・飲料の記録</h3>
-            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">同じ入力枠で記録し、食事／飲料ボタンで振り分け（Enterで次枠）</p>
+            <p id="meal-modal-subtitle" class="text-[11px] text-amber-300/80 truncate">同じ入力枠で記録し、食事／飲料／デザートボタンで振り分け（Enterで次枠）</p>
           </div>
         </div>
         <button type="button" onclick="closeMealModal()"
@@ -19057,17 +19063,12 @@
         <input type="hidden" id="meal-input-time-start" value="" />
         <input type="hidden" id="meal-input-date-start" value="" />
 
-        <!-- 2. 食事区分 -->
-        <div>
-          <label class="block text-xs font-bold text-amber-200 mb-1.5">🏷️ 食事区分</label>
-          <div id="meal-type-container" class="grid grid-cols-5 gap-1.5"></div>
-          <input type="hidden" id="meal-input-type" value="昼食" />
-        </div>
-
-        <!-- 3. 項目内容（食事／飲料をボタンで振り分け） -->
+        <!-- 2. 項目内容（食事／飲料／デザートをボタンで振り分け） -->
+        <input type="hidden" id="meal-input-type" value="" />
+        <div id="meal-type-container" class="hidden" aria-hidden="true"></div>
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="block text-xs font-bold text-amber-200">🍽️🥤 項目 <span class="text-[10px] font-medium text-slate-400 ml-1">食事／飲料ボタンで分類</span></label>
+            <label class="block text-xs font-bold text-amber-200">🍽️🥤🍰 項目 <span class="text-[10px] font-medium text-slate-400 ml-1">食事／飲料／デザートで分類</span></label>
             <button type="button" id="meal-btn-add-slot" onclick="addMealItemSlot()"
               class="text-[11px] font-extrabold text-amber-100 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/50 hover:bg-amber-900 active:scale-95 transition">＋ 枠を追加</button>
           </div>

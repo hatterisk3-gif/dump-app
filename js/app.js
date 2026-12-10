@@ -41528,7 +41528,7 @@
       });
     }
 
-    const GOOGLE_PHOTOS_CLIENT_ID = '';
+    const GOOGLE_PHOTOS_CLIENT_ID = '887409690279-m357kcd2j7nq2j79mjko8938puvv18ls.apps.googleusercontent.com';
     const GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY = 'dump_gphotos_client_id';
     const GOOGLE_PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
     const GOOGLE_PHOTOS_PICKER_API = 'https://photospicker.googleapis.com/v1';
@@ -50438,16 +50438,25 @@
       }
       const matchedTodo = findGanttTodoCandidateByTitle(title) || ganttSelectedTodoCandidate;
       ganttSelectedTodoCandidate = null;
-      const task = normalizeGanttTask({
-        id: ganttNewId(),
-        title,
-        start,
-        end,
-        color: GANTT_COLORS[ganttTasks.length % GANTT_COLORS.length],
-        done: false
-      });
-      saveGanttCache(ganttTasks.concat([task]));
-      const removedFromTodo = matchedTodo ? removeGanttTodoCandidateFromTodoList(matchedTodo) : false;
+
+      let task = null;
+      let linkedFromPriority = false;
+      if (matchedTodo && matchedTodo.sourceKind === 'priority' && matchedTodo.priorityId) {
+        task = sendPriorityTaskToGantt(matchedTodo.priorityId, { title, start, end, markDone: false });
+        linkedFromPriority = !!task;
+      }
+      if (!task) {
+        task = normalizeGanttTask({
+          id: ganttNewId(),
+          title,
+          start,
+          end,
+          color: GANTT_COLORS[ganttTasks.length % GANTT_COLORS.length],
+          done: false
+        });
+        saveGanttCache(ganttTasks.concat([task]));
+      }
+
       if (titleEl) {
         titleEl.value = '';
         try { titleEl.blur(); } catch (_) { }
@@ -50468,8 +50477,13 @@
 
       renderGanttAll();
       scrollGanttToTop();
-      const sourceLabel = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(getGanttSourceLaneKey()) : 'フォルダ';
-      setGanttSyncStatus(removedFromTodo ? ('保存しました（' + sourceLabel + 'から削除）') : '保存しました', 'text-emerald-500/80');
+      const sourceLabel = getGanttSourceGenreLabel(getGanttSourceGenreKey());
+      setGanttSyncStatus(
+        linkedFromPriority
+          ? ('保存しました（優先順位「' + sourceLabel + '」から連携）')
+          : '保存しました',
+        'text-emerald-500/80'
+      );
 
       if (isGanttGCalSyncEnabled()) {
         setGanttSyncStatus('📅 Googleカレンダーに同期中…', 'text-sky-400 font-bold');
@@ -50499,7 +50513,6 @@
       if (genre && !getEffectiveGanttGenres().includes(genre)) {
         saveGanttGenresCache(getEffectiveGanttGenres().concat([genre]), { queueCloud: false });
       }
-      const matchedTodo = findGanttTodoCandidateByTitle(title) || ganttSelectedTodoCandidate;
       ganttSelectedTodoCandidate = null;
       const priorityOrder = getNextGanttPriorityOrder(ganttPriorityTasks, starred, genre);
       const prioTask = normalizeGanttPriorityTask({
@@ -50511,15 +50524,13 @@
         done: false
       });
       saveGanttPriorityCache(ganttPriorityTasks.concat([prioTask]));
-      const removedFromTodo = matchedTodo ? removeGanttTodoCandidateFromTodoList(matchedTodo) : false;
       if (titleEl) {
         titleEl.value = '';
         try { titleEl.blur(); } catch (_) { }
       }
       resetGanttNewStarBtn('gantt-prio-new-star-btn');
       renderGanttAll();
-      const sourceLabel = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(getGanttSourceLaneKey()) : 'フォルダ';
-      setGanttSyncStatus(removedFromTodo ? ('追加しました（' + sourceLabel + 'から削除）') : '優先順位に追加しました', 'text-emerald-500/80');
+      setGanttSyncStatus('優先順位に追加しました', 'text-emerald-500/80');
     }
     function toggleGanttTaskDone(id) {
       const next = ganttTasks.map((t) => t.id === id ? { ...t, done: !t.done } : t);
@@ -50752,171 +50763,102 @@
     }
 
     let ganttSelectedTodoCandidate = null;
-    const GANTT_SOURCE_LANE_KEY = 'gantt_source_lane_v1';
+    const GANTT_SOURCE_GENRE_KEY = 'gantt_source_genre_v1';
 
-    function getGanttSourceLaneKey() {
-      let key = '';
-      try { key = localStorage.getItem(GANTT_SOURCE_LANE_KEY) || ''; } catch (_) { }
-      if (typeof isKnownDumpLane === 'function' && isKnownDumpLane(key)) return key;
-      return 'todo';
+    function getGanttSourceGenreLabel(key) {
+      if (key === '__STARRED__') return '★ 最優先';
+      if (key === '__UNCATEGORIZED__' || !key) return '未分類';
+      return normalizeGanttGenreName(key) || '未分類';
     }
 
-    function ganttRecordMatchesSource(record, laneKey) {
-      if (!record) return false;
-      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
-      const spec = specs.find((item) => item.key === laneKey);
-      if (!spec) return false;
-      const folder = String(record.destFolder || record.folder || '').replace(/^📥\s*/, '').trim();
-      if (spec.isInbox || spec.key === 'inbox') {
-        if (record.isInbox === true || record.isInboxDest === true) return true;
-        return !folder || folder === 'INBOX';
-      }
-      if (String(record.lane || '') === spec.key) return true;
-      if (typeof historyEntryLane === 'function' && historyEntryLane(record) === spec.key) return true;
-      return folder === spec.folder;
+    function listGanttSourceGenreOptions() {
+      const genres = getEffectiveGanttGenres();
+      return [
+        { key: '__STARRED__', label: '★ 最優先' },
+        ...genres.map((g) => ({ key: g, label: g })),
+        { key: '__UNCATEGORIZED__', label: '未分類' }
+      ];
+    }
+
+    function getGanttSourceGenreKey() {
+      let key = '';
+      try { key = localStorage.getItem(GANTT_SOURCE_GENRE_KEY) || ''; } catch (_) { }
+      const options = listGanttSourceGenreOptions();
+      if (options.some((item) => item.key === key)) return key;
+      return options[0] ? options[0].key : '__UNCATEGORIZED__';
     }
 
     function setGanttSourceFolder(key) {
-      const next = (typeof isKnownDumpLane === 'function' && isKnownDumpLane(key)) ? key : 'todo';
-      try { localStorage.setItem(GANTT_SOURCE_LANE_KEY, next); } catch (_) { }
+      const options = listGanttSourceGenreOptions();
+      const next = options.some((item) => item.key === key) ? key : (options[0] ? options[0].key : '__UNCATEGORIZED__');
+      try { localStorage.setItem(GANTT_SOURCE_GENRE_KEY, next); } catch (_) { }
       ganttSelectedTodoCandidate = null;
+      const titleEl = document.getElementById('gantt-new-title');
+      if (titleEl) titleEl.value = '';
       renderGanttTodoCandidates();
+    }
+
+    function setGanttSourceTask(priorityId) {
+      const id = String(priorityId || '');
+      const taskSel = document.getElementById('gantt-source-task');
+      const titleEl = document.getElementById('gantt-new-title');
+      if (!id) {
+        ganttSelectedTodoCandidate = null;
+        if (titleEl) titleEl.value = '';
+        return;
+      }
+      const candidate = getGanttTodoCandidateEntries().find((c) => c.priorityId === id) || null;
+      ganttSelectedTodoCandidate = candidate;
+      if (titleEl && candidate) {
+        titleEl.value = candidate.title;
+        try { titleEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+      }
+      if (taskSel && candidate) taskSel.value = candidate.priorityId;
     }
 
     function renderGanttSourceFolderSelect() {
       const sel = document.getElementById('gantt-source-folder');
-      if (!sel || typeof listDumpLaneSpecs !== 'function') return;
-      const specs = listDumpLaneSpecs();
-      const current = getGanttSourceLaneKey();
-      const selected = specs.some((item) => item.key === current) ? current : 'todo';
-      sel.innerHTML = specs.map((item) => {
-        const label = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(item.key) : item.folder;
-        return '<option value="' + escapeHtmlText(item.key) + '">' + escapeHtmlText(label) + '</option>';
-      }).join('');
+      if (!sel) return;
+      const options = listGanttSourceGenreOptions();
+      const current = getGanttSourceGenreKey();
+      const selected = options.some((item) => item.key === current)
+        ? current
+        : (options[0] ? options[0].key : '__UNCATEGORIZED__');
+      sel.innerHTML = options.map((item) =>
+        '<option value="' + escapeHtmlText(item.key) + '">' + escapeHtmlText(item.label) + '</option>'
+      ).join('');
       sel.value = selected;
       if (selected !== current) {
-        try { localStorage.setItem(GANTT_SOURCE_LANE_KEY, selected); } catch (_) { }
+        try { localStorage.setItem(GANTT_SOURCE_GENRE_KEY, selected); } catch (_) { }
       }
       const titleEl = document.getElementById('gantt-new-title');
       if (titleEl) {
-        const label = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(selected) : 'フォルダ';
-        titleEl.placeholder = label + 'から選ぶか、直接入力';
+        titleEl.placeholder = getGanttSourceGenreLabel(selected) + 'から選ぶか、直接入力';
       }
     }
 
+    function getGanttPriorityTasksForSource(genreKey) {
+      const key = genreKey || getGanttSourceGenreKey();
+      const list = Array.isArray(ganttPriorityTasks) ? ganttPriorityTasks : [];
+      return list.filter((t) => {
+        if (!t || t.done) return false;
+        if (t.ganttTaskId && ganttTasks.some((g) => g && g.id === t.ganttTaskId)) return false;
+        if (key === '__STARRED__') return !!t.starred;
+        if (key === '__UNCATEGORIZED__') return !t.starred && !normalizeGanttGenreName(t.genre);
+        return !t.starred && normalizeGanttGenreName(t.genre) === normalizeGanttGenreName(key);
+      }).slice().sort(ganttPrioritySortCmp);
+    }
+
     function getGanttTodoCandidateEntries() {
-      const sourceLane = getGanttSourceLaneKey();
-      const sourceSpec = (typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : []).find((item) => item.key === sourceLane);
-      const byTitleKey = new Map();
-      const results = [];
-
-      const addCandidateRecord = (record) => {
-        if (!record || !record.content) return;
-        const title = extractGanttTodoTitle(record.content);
-        if (!title) return;
-        const titleKey = title.toLowerCase();
-        let group = byTitleKey.get(titleKey);
-        if (!group) {
-          group = { title, key: titleKey, entries: [] };
-          byTitleKey.set(titleKey, group);
-          results.push(group);
-        }
-        const contentKey = typeof dumpContentKey === 'function'
-          ? dumpContentKey(record.content)
-          : String(record.content || '').trim();
-        const existing = group.entries.find((e) => {
-          const eKey = typeof dumpContentKey === 'function' ? dumpContentKey(e.content) : String(e.content || '').trim();
-          return eKey === contentKey;
-        });
-        if (existing) {
-          if (!existing.id && record.id) existing.id = record.id;
-          if (!existing.dumpId && record.dumpId) existing.dumpId = record.dumpId;
-          if ((!existing.file || existing.file === '未整理') && record.file) existing.file = record.file;
-          return;
-        }
-        group.entries.push({
-          id: record.id ? String(record.id) : '',
-          dumpId: record.dumpId ? String(record.dumpId) : '',
-          content: String(record.content),
-          folder: record.folder || (sourceSpec ? sourceSpec.folder : 'やることリスト'),
-          file: record.file ? String(record.file) : '未整理',
-          lane: record.lane || sourceLane,
-          sourceKind: record.sourceKind || ''
-        });
-      };
-
-      if (typeof pendingDumpCache !== 'undefined' && Array.isArray(pendingDumpCache)) {
-        pendingDumpCache.forEach((p) => {
-          if (!p || !p.content) return;
-          const folder = String(p.destFolder || p.folder || '').trim();
-          const lane = p.lane || '';
-          if (ganttRecordMatchesSource({ lane, folder, destFolder: folder, isInbox: p.isInboxDest }, sourceLane)) {
-            addCandidateRecord({
-              id: '',
-              dumpId: p.id && !(typeof isTempId === 'function' && isTempId(p.id)) ? String(p.id) : '',
-              content: p.content,
-              folder,
-              lane: sourceLane,
-              file: p.destFile || p.file || '未整理',
-              sourceKind: 'pending'
-            });
-          }
-        });
-      }
-
-      if (typeof getLocalInputHistory === 'function') {
-        const entries = getLocalInputHistory();
-        const deduped = typeof dedupeInputHistoryEntriesByContent === 'function'
-          ? dedupeInputHistoryEntriesByContent(entries)
-          : (entries || []);
-        const sorted = (deduped || []).slice().sort((a, b) => {
-          const ta = typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(a) : new Date(a.timestamp || 0).getTime();
-          const tb = typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(b) : new Date(b.timestamp || 0).getTime();
-          return (tb || 0) - (ta || 0);
-        });
-        sorted.forEach((e) => {
-          if (!e || !e.content) return;
-          if (typeof isInputHistoryTombstoned === 'function' && isInputHistoryTombstoned(e)) return;
-          if (typeof isUsableInputHistoryContent === 'function' && !isUsableInputHistoryContent(e.content)) return;
-          const folder = String(e.destFolder || e.folder || '').replace(/^📥\s*/, '').trim();
-          if (ganttRecordMatchesSource(e, sourceLane)) {
-            addCandidateRecord({
-              id: e.id ? String(e.id) : '',
-              dumpId: e.dumpId && !(typeof isTempId === 'function' && isTempId(e.dumpId)) ? String(e.dumpId) : '',
-              content: e.content,
-              folder,
-              lane: sourceLane,
-              file: e.file || '未整理',
-              sourceKind: 'history'
-            });
-          }
-        });
-      }
-
-      if (typeof storedItemsCache !== 'undefined' && Array.isArray(storedItemsCache.items)) {
-        const items = storedItemsCache.items.slice().sort((a, b) => {
-          const ta = new Date(a.timestamp || 0).getTime();
-          const tb = new Date(b.timestamp || 0).getTime();
-          return (tb || 0) - (ta || 0);
-        });
-        items.forEach((item) => {
-          if (item && item.content) {
-            if (ganttRecordMatchesSource(item, sourceLane)) {
-              addCandidateRecord({
-                id: '',
-                dumpId: item.id && !(typeof isTempId === 'function' && isTempId(item.id)) ? String(item.id) : '',
-                content: item.content,
-                folder: String(item.folder || '').replace(/^📥\s*/, '').trim(),
-                lane: sourceLane,
-                file: item.file || '未整理',
-                sourceKind: 'stored'
-              });
-            }
-          }
-        });
-      }
-
-      return results;
+      return getGanttPriorityTasksForSource().map((t) => ({
+        title: String(t.title || '').trim().slice(0, 60),
+        key: String(t.title || '').trim().toLowerCase(),
+        priorityId: String(t.id || ''),
+        genre: normalizeGanttGenreName(t.genre),
+        starred: !!t.starred,
+        sourceKind: 'priority',
+        entries: []
+      })).filter((c) => c.title && c.priorityId);
     }
 
     function getGanttTodoCandidates() {
@@ -50930,62 +50872,63 @@
     }
 
     function bindGanttNewTitleTodoTracker() {
-      ['gantt-new-title', 'gantt-prio-new-title'].forEach((id) => {
-        const titleEl = document.getElementById(id);
-        if (!titleEl || titleEl.dataset.ganttTodoBound === '1') return;
-        titleEl.dataset.ganttTodoBound = '1';
-        const syncSelection = () => {
-          const val = String(titleEl.value || '').trim();
-          if (!val) {
+      const titleEl = document.getElementById('gantt-new-title');
+      if (!titleEl || titleEl.dataset.ganttTodoBound === '1') return;
+      titleEl.dataset.ganttTodoBound = '1';
+      const syncSelection = () => {
+        const val = String(titleEl.value || '').trim();
+        const taskSel = document.getElementById('gantt-source-task');
+        if (!val) {
+          ganttSelectedTodoCandidate = null;
+          if (taskSel) taskSel.value = '';
+          return;
+        }
+        const exact = findGanttTodoCandidateByTitle(val);
+        if (exact) {
+          ganttSelectedTodoCandidate = exact;
+          if (taskSel) taskSel.value = exact.priorityId;
+          return;
+        }
+        if (taskSel) taskSel.value = '';
+        if (ganttSelectedTodoCandidate) {
+          const prevKey = ganttSelectedTodoCandidate.key;
+          const curKey = val.toLowerCase();
+          if (!prevKey.includes(curKey) && !curKey.includes(prevKey)) {
             ganttSelectedTodoCandidate = null;
-            return;
           }
-          const exact = findGanttTodoCandidateByTitle(val);
-          if (exact) {
-            ganttSelectedTodoCandidate = exact;
-            return;
-          }
-          if (ganttSelectedTodoCandidate) {
-            const prevKey = ganttSelectedTodoCandidate.key;
-            const curKey = val.toLowerCase();
-            if (!prevKey.includes(curKey) && !curKey.includes(prevKey)) {
-              ganttSelectedTodoCandidate = null;
-            }
-          }
-        };
-        titleEl.addEventListener('input', syncSelection);
-        titleEl.addEventListener('change', syncSelection);
-      });
+        }
+      };
+      titleEl.addEventListener('input', syncSelection);
+      titleEl.addEventListener('change', syncSelection);
     }
 
-    function removeGanttTodoCandidateFromTodoList(candidate) {
-      if (!candidate || !Array.isArray(candidate.entries) || !candidate.entries.length) return false;
-      const contents = [];
-      const storedIds = [];
-      candidate.entries.forEach((entry) => {
-        if (!entry || !entry.content) return;
-        contents.push(entry.content);
-        if (entry.dumpId && !(typeof isTempId === 'function' && isTempId(entry.dumpId))) {
-          storedIds.push(entry.dumpId);
+    function renderGanttSourceTaskSelect() {
+      const sel = document.getElementById('gantt-source-task');
+      if (!sel) return;
+      const candidates = getGanttTodoCandidateEntries();
+      const prevId = ganttSelectedTodoCandidate && ganttSelectedTodoCandidate.priorityId
+        ? ganttSelectedTodoCandidate.priorityId
+        : String(sel.value || '');
+      const options = ['<option value="">作業を選択...</option>'].concat(
+        candidates.map((c) => {
+          const label = c.starred ? ('★ ' + c.title) : c.title;
+          return '<option value="' + escapeHtmlText(c.priorityId) + '">' + escapeHtmlText(label) + '</option>';
+        })
+      );
+      sel.innerHTML = options.join('');
+      if (prevId && candidates.some((c) => c.priorityId === prevId)) {
+        sel.value = prevId;
+      } else {
+        sel.value = '';
+        if (ganttSelectedTodoCandidate && ganttSelectedTodoCandidate.priorityId === prevId) {
+          ganttSelectedTodoCandidate = null;
         }
-        if (typeof commitInputTabHistoryDelete === 'function') {
-          commitInputTabHistoryDelete(entry, false);
-        }
-      });
-      if (typeof forgetDumpedItemsByContents === 'function' && contents.length) {
-        forgetDumpedItemsByContents(contents, { includeStored: true });
       }
-      if (typeof rememberRecentDumpTrash === 'function' && (storedIds.length || contents.length)) {
-        rememberRecentDumpTrash({ ids: storedIds, contents });
-      }
-      if (typeof flushLocalInputHistoryCache === 'function') {
-        flushLocalInputHistoryCache();
-      }
-      return contents.length > 0;
     }
 
     function renderGanttTodoCandidates() {
       renderGanttSourceFolderSelect();
+      renderGanttSourceTaskSelect();
       const candidates = getGanttTodoCandidates();
 
       const datalist = document.getElementById('gantt-todo-datalist');
@@ -50994,6 +50937,9 @@
       }
     }
 
+    window.setGanttSourceFolder = setGanttSourceFolder;
+    window.setGanttSourceTask = setGanttSourceTask;
+    window.addGanttTaskFromForm = addGanttTaskFromForm;
     window.renderGanttTodoCandidates = renderGanttTodoCandidates;
 
 

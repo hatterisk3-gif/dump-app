@@ -268,18 +268,11 @@
           ` : ''}
         `;
       } else if (act.type === 'meal') {
-        const mealOpts = ['朝食', '昼食', '夕食', '間食', '夜食', '飲料'].map((t) =>
-          `<option value="${t}" ${act.mealType === t ? 'selected' : ''}>${t}</option>`
-        ).join('');
         editorHtml = `
-          <div class="grid grid-cols-2 gap-2 mt-2">
-            <select onchange="updateDumpAssistantField(${idx}, 'mealType', this.value)"
-              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
-              ${mealOpts}
-            </select>
+          <div class="mt-2">
             <input type="time" value="${esc(act.time || '')}"
               onchange="updateDumpAssistantField(${idx}, 'time', this.value)"
-              class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              class="h-8 w-full px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
           </div>
           <div class="space-y-1.5 mt-1.5">
             <input type="text" value="${esc((act.foodItems || []).join('、'))}" placeholder="食事内容（読点・カンマ区切り）"
@@ -288,6 +281,9 @@
             <input type="text" value="${esc((act.drinkItems || []).join('、'))}" placeholder="飲料内容（読点・カンマ区切り）"
               onchange="updateDumpAssistantField(${idx}, 'drinkItems', this.value)"
               class="w-full h-8 px-2.5 rounded-lg bg-black/30 border border-sky-500/40 text-xs font-bold text-sky-100">
+            <input type="text" value="${esc((act.dessertItems || []).join('、'))}" placeholder="デザート内容（読点・カンマ区切り）"
+              onchange="updateDumpAssistantField(${idx}, 'dessertItems', this.value)"
+              class="w-full h-8 px-2.5 rounded-lg bg-black/30 border border-pink-500/40 text-xs font-bold text-pink-100">
           </div>
         `;
       } else if (act.type === 'inbox') {
@@ -435,15 +431,22 @@
       act.summary = `${act.name} ×${act.qty}`;
       act.detail = `${act.date} ${act.time} · ${act.timing}`;
     } else if (act.type === 'meal') {
-      if (field === 'mealType') act.mealType = val;
-      else if (field === 'time' && /^\d{2}:\d{2}$/.test(val)) act.time = val;
+      if (field === 'time' && /^\d{2}:\d{2}$/.test(val)) act.time = val;
       else if (field === 'foodItems') act.foodItems = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
       else if (field === 'drinkItems') act.drinkItems = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
+      else if (field === 'dessertItems') act.dessertItems = val.split(/[、,・\n]+/).map((s) => s.trim()).filter(Boolean);
       const parts = [];
       if (act.foodItems && act.foodItems.length) parts.push(act.foodItems.join('・'));
       if (act.drinkItems && act.drinkItems.length) parts.push(`🥤${act.drinkItems.join('・')}`);
+      if (act.dessertItems && act.dessertItems.length) parts.push(`🍰${act.dessertItems.join('・')}`);
+      const kindLabel = [
+        (act.foodItems && act.foodItems.length) ? '食事' : '',
+        (act.drinkItems && act.drinkItems.length) ? '飲料' : '',
+        (act.dessertItems && act.dessertItems.length) ? 'デザート' : ''
+      ].filter(Boolean).join('・') || '食事';
+      act.mealType = kindLabel;
       act.summary = parts.join(' / ') || '食事記録';
-      act.detail = `${act.date} ${act.time} · ${act.mealType}`;
+      act.detail = `${act.date} ${act.time} · ${kindLabel}`;
     } else if (act.type === 'inbox') {
       if (field === 'lane') act.lane = val;
       else if (field === 'content') act.content = val;

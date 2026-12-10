@@ -378,14 +378,17 @@ function shiftJstDateStr(dateStr, offsetDays) {
   return dt.toISOString().slice(0, 10);
 }
 
-function guessMealTypeFromHour(hour) {
-  const h = Number(hour);
-  if (!Number.isFinite(h)) return "昼食";
-  if (h >= 5 && h < 10) return "朝食";
-  if (h >= 10 && h < 15) return "昼食";
-  if (h >= 15 && h < 17) return "間食";
-  if (h >= 17 && h < 22) return "夕食";
-  return "夜食";
+function deriveMealTypeFromItems(foodItems, drinkItems, dessertItems) {
+  const parts = [];
+  if ((foodItems || []).length) parts.push("食事");
+  if ((drinkItems || []).length) parts.push("飲料");
+  if ((dessertItems || []).length) parts.push("デザート");
+  return parts.join("・") || "食事";
+}
+
+function isDessertName(name) {
+  const s = String(name || "");
+  return /デザート|スイーツ|アイス|ケーキ|プリン|ゼリー|クッキー|ドーナツ|パフェ|チョコ|和菓子|洋菓子|スイーツ|おやつ|ティラミス|タルト|マカロン/.test(s);
 }
 
 function guessSuppleTimingFromHour(hour) {
@@ -747,6 +750,7 @@ export function parseWithRules(text, context, jstNow) {
     const suppleHits = [];
     const foodItems = [];
     const drinkItems = [];
+    const dessertItems = [];
 
     for (const tok of tokens) {
       const cleanedTok = stripMealFiller(tok);
@@ -771,15 +775,17 @@ export function parseWithRules(text, context, jstNow) {
 
       const isKnownFood = recentFoodSet.has(compactKey(cleanedTok));
       const isKnownDrink = isDrinkName(cleanedTok, recentDrinkSet);
-      if (isKnownDrink && !isKnownFood) {
+      const isDessert = isDessertName(cleanedTok);
+      if (isKnownDrink && !isKnownFood && !isDessert) {
         drinkItems.push(cleanedTok);
-      } else if (hasIntakeVerb || isKnownFood || isKnownDrink) {
-        if (isKnownDrink) drinkItems.push(cleanedTok);
+      } else if (hasIntakeVerb || isKnownFood || isKnownDrink || isDessert) {
+        if (isKnownDrink && !isDessert) drinkItems.push(cleanedTok);
+        else if (isDessert) dessertItems.push(cleanedTok);
         else foodItems.push(cleanedTok);
       }
     }
 
-    if (suppleHits.length || foodItems.length || drinkItems.length) {
+    if (suppleHits.length || foodItems.length || drinkItems.length || dessertItems.length) {
       const hourNum = Number(dtInfo.time.slice(0, 2));
       for (const s of suppleHits) {
         actions.push({
@@ -793,23 +799,15 @@ export function parseWithRules(text, context, jstNow) {
           note: ""
         });
       }
-      if (foodItems.length || drinkItems.length) {
-        let mealType = "飲料";
-        if (foodItems.length) {
-          if (/朝食|朝ごはん|今朝|朝に/.test(rawClause)) mealType = "朝食";
-          else if (/昼食|昼ごはん|ランチ|お昼|昼に/.test(rawClause)) mealType = "昼食";
-          else if (/間食|おやつ/.test(rawClause)) mealType = "間食";
-          else if (/夕食|晩ごはん|夕飯|夜ごはん|夜に|晩に/.test(rawClause)) mealType = "夕食";
-          else if (/夜食/.test(rawClause)) mealType = "夜食";
-          else mealType = guessMealTypeFromHour(hourNum);
-        }
+      if (foodItems.length || drinkItems.length || dessertItems.length) {
         actions.push({
           type: "meal",
           date: dtInfo.date,
           time: dtInfo.time,
-          mealType,
+          mealType: deriveMealTypeFromItems(foodItems, drinkItems, dessertItems),
           foodItems,
           drinkItems,
+          dessertItems,
           note: ""
         });
       }
@@ -873,22 +871,24 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
     } else if (type === "meal") {
       let foodItems = Array.isArray(raw.foodItems) ? raw.foodItems.map((s) => String(s || "").trim()).filter(Boolean) : [];
       let drinkItems = Array.isArray(raw.drinkItems) ? raw.drinkItems.map((s) => String(s || "").trim()).filter(Boolean) : [];
-      // Ensure known drinks inside foodItems move to drinkItems when clearly drink
+      let dessertItems = Array.isArray(raw.dessertItems) ? raw.dessertItems.map((s) => String(s || "").trim()).filter(Boolean) : [];
+      // Ensure known drinks / desserts inside foodItems move to the right buckets
       const nextFood = [];
       for (const f of foodItems) {
-        if (isDrinkName(f, recentDrinkSet) && !drinkItems.includes(f)) drinkItems.push(f);
+        if (isDrinkName(f, recentDrinkSet) && !isDessertName(f) && !drinkItems.includes(f)) drinkItems.push(f);
+        else if (isDessertName(f) && !dessertItems.includes(f)) dessertItems.push(f);
         else nextFood.push(f);
       }
       foodItems = nextFood;
-      if (!foodItems.length && !drinkItems.length) continue;
+      if (!foodItems.length && !drinkItems.length && !dessertItems.length) continue;
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? String(raw.date) : refNow.date;
       const time = /^\d{2}:\d{2}$/.test(String(raw.time || "")) ? String(raw.time) : refNow.time;
-      const validTypes = ["朝食", "昼食", "夕食", "間食", "夜食"];
-      let mealType = !foodItems.length ? "飲料" : (validTypes.includes(raw.mealType) ? raw.mealType : guessMealTypeFromHour(Number(time.slice(0, 2))));
+      const mealType = deriveMealTypeFromItems(foodItems, drinkItems, dessertItems);
       const note = String(raw.note || "").trim();
       const parts = [];
       if (foodItems.length) parts.push(foodItems.join("・"));
       if (drinkItems.length) parts.push(`🥤${drinkItems.join("・")}`);
+      if (dessertItems.length) parts.push(`🍰${dessertItems.join("・")}`);
       out.push({
         type: "meal",
         selected: true,
@@ -897,6 +897,7 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
         mealType,
         foodItems,
         drinkItems,
+        dessertItems,
         note,
         summary: parts.join(" / "),
         detail: `${date} ${time} · ${mealType}`
@@ -1066,8 +1067,8 @@ async function parseWithGemini(text, context, jstNow, env) {
     "利用可能な action type:",
     "1. supple: {\"type\":\"supple\", \"suppleId\":\"一致IDまたは空\", \"name\":\"サプリ名\", \"qty\":整数(1..99), \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"timing\":\"朝|昼|夕|就寝前|随時\", \"note\":\"\"}",
     "   ※ プロテイン・ビタミン・ミネラル・アミノ酸・整腸剤などは meal ではなく supple にしてください。",
-    "2. meal: {\"type\":\"meal\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"mealType\":\"朝食|昼食|夕食|間食|夜食|飲料\", \"foodItems\":[\"食べ物\"], \"drinkItems\":[\"飲み物\"], \"note\":\"\"}",
-    "   ※ 食べ物と飲み物を分け、飲み物だけのときは mealType=\"飲料\" にしてください。",
+    "2. meal: {\"type\":\"meal\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"mealType\":\"食事|飲料|デザート|食事・飲料 など内容由来\", \"foodItems\":[\"食べ物\"], \"drinkItems\":[\"飲み物\"], \"dessertItems\":[\"デザート\"], \"note\":\"\"}",
+    "   ※ 食べ物・飲み物・デザートを分けてください。朝食/昼食などの時間帯区分は不要です（時刻で判別）。",
     "3. inbox: {\"type\":\"inbox\", \"lane\":\"inbox|todo|log\", \"content\":\"本文\"}",
     "   ※ 「やること」「TODO」「タスク」は lane=\"todo\"、「ログ」「日記」は lane=\"log\"、その他メモは lane=\"inbox\"。",
     "4. checklist: {\"type\":\"checklist\", \"op\":\"add|check\", \"listId\":\"一致IDまたは空\", \"listTitle\":\"リスト名\", \"items\":[\"項目1\"]}",

@@ -248,14 +248,14 @@ function getMcpToolsDefinition() {
     },
     {
       name: "record_meal",
-      title: "食事・飲料記録",
-      description: "食事や飲み物を記録します。食べ物(foodItems)と飲み物(drinkItems)を分けて渡せます。",
+      title: "食事・飲料・デザート記録",
+      description: "食事・飲み物・デザートを記録します。foodItems / drinkItems / dessertItems を分けて渡せます。時間帯区分は不要です。",
       inputSchema: {
         type: "object",
         properties: {
           foodItems: { type: "array", items: { type: "string" }, description: "食べたもののリスト" },
           drinkItems: { type: "array", items: { type: "string" }, description: "飲んだもののリスト" },
-          mealType: { type: "string", enum: ["朝食", "昼食", "夕食", "間食", "夜食", "飲料"], description: "食事区分" },
+          dessertItems: { type: "array", items: { type: "string" }, description: "デザートのリスト" },
           date: { type: "string", description: "日付 YYYY-MM-DD（省略時は今日）" },
           time: { type: "string", description: "時刻 HH:MM（省略時は現在時刻）" },
           note: { type: "string", description: "メモ（任意）" }
@@ -388,8 +388,8 @@ async function executeMcpTool(name, args, auth, context, env, deps) {
     return commitSingle({ type: "supple", ...a });
   }
   if (name === "record_meal") {
-    if (!Array.isArray(a.foodItems) && !Array.isArray(a.drinkItems)) {
-      return { isError: true, content: [{ type: "text", text: "foodItems または drinkItems を1つ以上指定してください。" }] };
+    if (!Array.isArray(a.foodItems) && !Array.isArray(a.drinkItems) && !Array.isArray(a.dessertItems)) {
+      return { isError: true, content: [{ type: "text", text: "foodItems / drinkItems / dessertItems のいずれかを1つ以上指定してください。" }] };
     }
     return commitSingle({ type: "meal", ...a });
   }

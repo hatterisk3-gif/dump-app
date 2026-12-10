@@ -487,7 +487,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v587';
+    window.__DUMP_BUILD__ = 'v588';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12481,11 +12481,12 @@
                     <button type="button" id="dump-compose-attach-plus"
                       class="dump-compose-image-add dump-compose-attach-plus"
                       onclick="toggleDumpComposeAttachMenu(event)"
-                      title="写真またはJSONを追加" aria-label="添付を追加" aria-haspopup="menu"
+                      title="写真・Googleフォト・JSONを追加" aria-label="添付を追加" aria-haspopup="menu"
                       aria-expanded="false" aria-controls="dump-compose-attach-menu">＋</button>
                     <div id="dump-compose-attach-menu" class="dump-compose-attach-menu" role="menu"
                       aria-label="添付メニュー">
                       <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()">📷 写真</button>
+                      <button type="button" role="menuitem" onclick="pickDumpComposeGooglePhotosFromMenu()">🖼️ Googleフォト</button>
                       <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()">{ } JSON</button>
                     </div>
                   </div>
@@ -12842,9 +12843,20 @@
           class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 dump-memo-font text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
         <div id="check-blocks-compose-images" aria-label="添付写真"></div>
         <div id="check-blocks-compose-toolbar">
-          <button type="button" class="dump-compose-image-add" onclick="pickCheckBlockImages()"
-            title="写真を追加（入力欄の下にプレビュー）" aria-label="写真を追加">📷 写真</button>
-          <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・📷で写真を追加</span>
+          <div id="check-blocks-attach-wrap" class="dump-compose-attach-wrap">
+            <button type="button" id="check-blocks-attach-plus"
+              class="dump-compose-image-add dump-compose-attach-plus"
+              onclick="toggleCheckBlockAttachMenu(event)"
+              title="写真またはGoogleフォトを追加" aria-label="写真を追加" aria-haspopup="menu"
+              aria-expanded="false" aria-controls="check-blocks-attach-menu">＋</button>
+            <div id="check-blocks-attach-menu" class="dump-compose-attach-menu" role="menu"
+              aria-label="ブロック添付メニュー">
+              <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()">📷 写真</button>
+              <button type="button" role="menuitem" onclick="pickCheckBlockGooglePhotosFromMenu()">🖼️ Googleフォト</button>
+            </div>
+          </div>
+
+          <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・＋で写真を追加</span>
           <input type="file" id="check-blocks-image-input" class="hidden" accept="image/*" multiple
             onchange="onCheckBlockImageInputChange(this)">
         </div>
@@ -14484,6 +14496,25 @@
                 class="shrink-0 h-8 px-3 rounded-lg border border-indigo-600/60 bg-indigo-950/60 text-indigo-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
             </div>
           </div>
+        </div>
+
+        <div id="settings-card-google-photos"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>🖼️ Googleフォト連携</span>
+          </h3>
+          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
+            Photos Picker API を有効化した Google Cloud の OAuth クライアントID（ウェブ / 承認済み JavaScript 生成元に <span class="font-mono text-cyan-200">https://dump-app.pages.dev</span>）を入力します。
+          </p>
+          <div class="flex gap-1.5">
+            <input id="gphotos-client-id-input" type="text"
+              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+              autocomplete="off" spellcheck="false"
+              class="flex-1 min-w-0 h-9 px-2.5 rounded-lg bg-black/40 border border-cyan-800/60 text-xs font-mono text-cyan-100 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
+            <button type="button" onclick="saveGooglePhotosClientIdFromSettings()"
+              class="shrink-0 h-9 px-3 rounded-lg border border-cyan-600/60 bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-100 text-xs font-extrabold active:scale-95 transition">保存</button>
+          </div>
+          <p id="gphotos-settings-status" class="text-[11px] font-bold text-emerald-300 min-h-[1rem]"></p>
         </div>
 
         <div id="settings-card-release-notes"

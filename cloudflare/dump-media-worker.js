@@ -6,7 +6,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dump-Token, MCP-Protocol-Version, Mcp-Session-Id",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dump-Token, X-Google-Token, MCP-Protocol-Version, Mcp-Session-Id",
   "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate"
 };
 
@@ -121,6 +121,91 @@ async function fetchAllowedProductImage(rawUrl) {
       ...CORS_HEADERS,
       "Content-Type": mime,
       "Cache-Control": "public, max-age=86400"
+    }
+  });
+}
+
+function isAllowedGooglePhotosMediaHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  return host === "googleusercontent.com" || host.endsWith(".googleusercontent.com");
+}
+
+async function fetchGooglePhotosMedia(request, url) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+  const googleToken = String(request.headers.get("X-Google-Token") || "").trim();
+  if (!googleToken) {
+    return jsonResponse({ error: "missing_google_token" }, 400);
+  }
+  const rawUrl = url.searchParams.get("url") || "";
+  let current;
+  try {
+    current = new URL(rawUrl);
+  } catch (_) {
+    return jsonResponse({ error: "bad_url" }, 400);
+  }
+  if (current.protocol !== "https:" || !isAllowedGooglePhotosMediaHost(current.hostname)) {
+    return jsonResponse({ error: "bad_url" }, 400);
+  }
+
+  let upstream = null;
+  for (let hop = 0; hop < 3; hop++) {
+    upstream = await fetch(current.toString(), {
+      redirect: "manual",
+      headers: {
+        "Authorization": `Bearer ${googleToken}`,
+        "User-Agent": "DumpAppMedia/1.0",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+      }
+    });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const location = upstream.headers.get("location");
+      if (!location) return jsonResponse({ error: "upstream", status: upstream.status }, 502);
+      let next;
+      try {
+        next = new URL(location, current);
+      } catch (_) {
+        return jsonResponse({ error: "upstream", status: upstream.status }, 502);
+      }
+      if (next.protocol !== "https:" || !isAllowedGooglePhotosMediaHost(next.hostname)) {
+        return jsonResponse({ error: "bad_url" }, 400);
+      }
+      current = next;
+      continue;
+    }
+    break;
+  }
+
+  if (!upstream) {
+    return jsonResponse({ error: "upstream", status: 502 }, 502);
+  }
+  if (!upstream.ok) {
+    const outStatus = (upstream.status === 401 || upstream.status === 403) ? upstream.status : 502;
+    return jsonResponse({ error: "upstream", status: upstream.status }, outStatus);
+  }
+
+  const buf = await upstream.arrayBuffer();
+  if (!buf.byteLength) {
+    return jsonResponse({ error: "empty" }, 502);
+  }
+  if (buf.byteLength > 20 * 1024 * 1024) {
+    return jsonResponse({ error: "too_large" }, 413);
+  }
+  const bytes = new Uint8Array(buf);
+  const headerType = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const mime = headerType.startsWith("image/") ? headerType : sniffImageMime(bytes);
+  if (!mime) {
+    return jsonResponse({ error: "not_image" }, 415);
+  }
+
+  return new Response(buf, {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": mime,
+      "Cache-Control": "no-store"
     }
   });
 }
@@ -1248,6 +1333,10 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/fetch-image") {
       return fetchAllowedProductImage(url.searchParams.get("url") || "");
+    }
+
+    if (request.method === "GET" && url.pathname === "/gphotos/media") {
+      return fetchGooglePhotosMedia(request, url);
     }
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/sleep") {

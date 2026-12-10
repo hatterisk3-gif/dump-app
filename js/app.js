@@ -41502,20 +41502,557 @@
     }
 
     function bindDumpComposeAttachMenuUi() {
+      initGooglePhotosSettingsInput();
       if (bindDumpComposeAttachMenuUi._bound) return;
       bindDumpComposeAttachMenuUi._bound = true;
       document.addEventListener('click', (e) => {
-        const wrap = document.getElementById('dump-compose-attach-wrap');
-        if (!wrap || !wrap.classList.contains('is-open')) return;
-        if (wrap.contains(e.target)) return;
-        closeDumpComposeAttachMenu();
+        const composeWrap = document.getElementById('dump-compose-attach-wrap');
+        if (composeWrap && composeWrap.classList.contains('is-open') && !composeWrap.contains(e.target)) {
+          closeDumpComposeAttachMenu();
+        }
+        const blockWrap = document.getElementById('check-blocks-attach-wrap');
+        if (blockWrap && blockWrap.classList.contains('is-open') && !blockWrap.contains(e.target)) {
+          closeCheckBlockAttachMenu();
+        }
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        const wrap = document.getElementById('dump-compose-attach-wrap');
-        if (!wrap || !wrap.classList.contains('is-open')) return;
-        closeDumpComposeAttachMenu();
+        const composeWrap = document.getElementById('dump-compose-attach-wrap');
+        if (composeWrap && composeWrap.classList.contains('is-open')) {
+          closeDumpComposeAttachMenu();
+        }
+        const blockWrap = document.getElementById('check-blocks-attach-wrap');
+        if (blockWrap && blockWrap.classList.contains('is-open')) {
+          closeCheckBlockAttachMenu();
+        }
       });
+    }
+
+    const GOOGLE_PHOTOS_CLIENT_ID = '';
+    const GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY = 'dump_gphotos_client_id';
+    const GOOGLE_PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+    const GOOGLE_PHOTOS_PICKER_API = 'https://photospicker.googleapis.com/v1';
+    const DUMP_MEDIA_WORKER_ORIGIN = 'https://dump-media.hatterisk3.workers.dev';
+
+    let googleIdentityScriptPromise = null;
+    let googlePhotosTokenClient = null;
+    let googlePhotosTokenClientId = '';
+    let googlePhotosTokenPending = null;
+    let googlePhotosAccessToken = '';
+    let googlePhotosTokenExpiresAt = 0;
+    let googlePhotosHadTokenOnce = false;
+    let googlePhotosPickerBusy = false;
+
+    function getStoredGooglePhotosClientId() {
+      try {
+        const stored = String(localStorage.getItem(GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY) || '').trim();
+        if (stored) return stored;
+      } catch (_) { }
+      return String(GOOGLE_PHOTOS_CLIENT_ID || '').trim();
+    }
+
+    function initGooglePhotosSettingsInput() {
+      const input = document.getElementById('gphotos-client-id-input');
+      if (!input) return;
+      input.value = getStoredGooglePhotosClientId();
+    }
+
+    function clearGooglePhotosTokenCache() {
+      googlePhotosAccessToken = '';
+      googlePhotosTokenExpiresAt = 0;
+    }
+
+    function saveGooglePhotosClientIdFromSettings() {
+      const input = document.getElementById('gphotos-client-id-input');
+      const status = document.getElementById('gphotos-settings-status');
+      const val = input ? String(input.value || '').trim() : '';
+      try {
+        if (val) {
+          localStorage.setItem(GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY, val);
+        } else {
+          localStorage.removeItem(GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY);
+        }
+      } catch (_) { }
+      googlePhotosTokenClient = null;
+      googlePhotosTokenClientId = '';
+      googlePhotosHadTokenOnce = false;
+      clearGooglePhotosTokenCache();
+      if (status) {
+        const msg = val
+          ? 'クライアントIDを保存しました'
+          : '保存済みのクライアントIDを削除しました';
+        status.textContent = msg;
+        status.className = 'text-[11px] font-bold text-emerald-300 min-h-[1rem]';
+        setTimeout(() => {
+          if (status.textContent === msg) status.textContent = '';
+        }, 2500);
+      }
+    }
+
+    function getGooglePhotosClientId() {
+      const existing = getStoredGooglePhotosClientId();
+      if (existing) return existing;
+      const entered = prompt(
+        'Google Cloud の OAuth クライアントID（ウェブ）を貼り付けてください\n'
+        + '（設定タブの「Googleフォト連携」からも変更できます）'
+      );
+      const trimmed = entered ? String(entered).trim() : '';
+      if (!trimmed) return '';
+      try { localStorage.setItem(GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY, trimmed); } catch (_) { }
+      initGooglePhotosSettingsInput();
+      return trimmed;
+    }
+
+    function loadGoogleIdentityScript() {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+        return Promise.resolve();
+      }
+      if (googleIdentityScriptPromise) return googleIdentityScriptPromise;
+      googleIdentityScriptPromise = new Promise((resolve, reject) => {
+        const waitReady = () => {
+          const started = Date.now();
+          const tick = () => {
+            if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+              resolve();
+              return;
+            }
+            if (Date.now() - started > 8000) {
+              googleIdentityScriptPromise = null;
+              reject(new Error('gis_timeout'));
+              return;
+            }
+            setTimeout(tick, 50);
+          };
+          tick();
+        };
+        const existing = document.querySelector('script[data-dump-gis="1"]');
+        if (existing) {
+          existing.addEventListener('load', waitReady, { once: true });
+          existing.addEventListener('error', () => {
+            googleIdentityScriptPromise = null;
+            reject(new Error('gis_load_failed'));
+          }, { once: true });
+          waitReady();
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.dataset.dumpGis = '1';
+        script.onload = waitReady;
+        script.onerror = () => {
+          googleIdentityScriptPromise = null;
+          reject(new Error('gis_load_failed'));
+        };
+        document.head.appendChild(script);
+      });
+      return googleIdentityScriptPromise;
+    }
+
+    async function getGooglePhotosAccessToken(clientId) {
+      const now = Date.now();
+      if (googlePhotosAccessToken && now < googlePhotosTokenExpiresAt - 60000) {
+        return googlePhotosAccessToken;
+      }
+      await loadGoogleIdentityScript();
+      if (!googlePhotosTokenClient || googlePhotosTokenClientId !== clientId) {
+        googlePhotosTokenClientId = clientId;
+        googlePhotosTokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: GOOGLE_PHOTOS_SCOPE,
+          callback: (resp) => {
+            const pending = googlePhotosTokenPending;
+            googlePhotosTokenPending = null;
+            if (!pending) return;
+            if (resp && resp.access_token) {
+              const expiresSec = Number(resp.expires_in) || 3600;
+              googlePhotosAccessToken = String(resp.access_token);
+              googlePhotosTokenExpiresAt = Date.now() + expiresSec * 1000;
+              googlePhotosHadTokenOnce = true;
+              pending.resolve(googlePhotosAccessToken);
+            } else {
+              const errMsg = (resp && (resp.error_description || resp.error)) || 'oauth_failed';
+              pending.reject(new Error(errMsg));
+            }
+          },
+          error_callback: (err) => {
+            const pending = googlePhotosTokenPending;
+            googlePhotosTokenPending = null;
+            if (!pending) return;
+            const type = err && err.type ? String(err.type) : 'oauth_error';
+            pending.reject(new Error(type));
+          }
+        });
+      }
+      return new Promise((resolve, reject) => {
+        googlePhotosTokenPending = { resolve, reject };
+        try {
+          googlePhotosTokenClient.requestAccessToken({
+            prompt: googlePhotosHadTokenOnce ? '' : 'consent'
+          });
+        } catch (err) {
+          googlePhotosTokenPending = null;
+          reject(err);
+        }
+      });
+    }
+
+    function parseGoogleDurationMs(str, fallbackMs, minMs) {
+      const m = String(str || '').trim().match(/^(\d+(?:\.\d+)?)s$/i);
+      if (!m) return fallbackMs;
+      const ms = Math.round(Number(m[1]) * 1000);
+      if (!Number.isFinite(ms) || ms <= 0) return fallbackMs;
+      return minMs ? Math.max(minMs, ms) : ms;
+    }
+
+    function showGooglePhotosPickerOverlay(opts) {
+      const old = document.getElementById('gphotos-picker-overlay');
+      if (old) { try { old.remove(); } catch (_) { } }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'gphotos-picker-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'width:100%;max-width:22rem;border-radius:1.25rem;border:1px solid rgba(34,211,238,0.45);background:#0b1220;padding:1.25rem;color:#ecfeff;box-shadow:0 20px 45px rgba(0,0,0,0.55);text-align:center;';
+
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:1rem;font-weight:800;color:#67e8f9;margin-bottom:0.5rem;';
+      title.textContent = '🖼️ Googleフォト連携';
+
+      const msg = document.createElement('p');
+      msg.style.cssText = 'font-size:0.85rem;font-weight:700;line-height:1.55;color:#cffafe;margin:0 0 1rem;';
+      msg.textContent = 'Googleフォトで写真を選んで「完了」を押してください';
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;flex-direction:column;gap:0.55rem;';
+
+      const openLink = document.createElement('a');
+      openLink.href = opts.pickerUri;
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      openLink.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;height:2.75rem;border-radius:0.85rem;background:linear-gradient(90deg,#0891b2,#4f46e5);color:#fff;font-size:0.875rem;font-weight:800;text-decoration:none;';
+      openLink.textContent = 'Googleフォトを開く';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.style.cssText = 'height:2.5rem;border-radius:0.85rem;border:1px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.75);color:#cbd5e1;font-size:0.8rem;font-weight:800;cursor:pointer;';
+      cancelBtn.textContent = 'キャンセル';
+      cancelBtn.onclick = () => {
+        if (typeof opts.onCancel === 'function') opts.onCancel();
+      };
+
+      actions.appendChild(openLink);
+      actions.appendChild(cancelBtn);
+      card.appendChild(title);
+      card.appendChild(msg);
+      card.appendChild(actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      return {
+        updateStatus: (text) => {
+          msg.textContent = text;
+        },
+        setLoadingState: () => {
+          openLink.style.display = 'none';
+        },
+        close: () => {
+          try { overlay.remove(); } catch (_) { }
+        }
+      };
+    }
+
+    async function pickFromGooglePhotos(maxCount) {
+      if (googlePhotosPickerBusy) return [];
+      const limit = Math.max(1, Number(maxCount) || DUMP_COMPOSE_IMAGE_MAX);
+      const clientId = getGooglePhotosClientId();
+      if (!clientId) return [];
+
+      googlePhotosPickerBusy = true;
+      let googleToken = '';
+      let sessionId = '';
+      let overlay = null;
+      let cancelled = false;
+      let wakePollTimer = null;
+      let wakePollResolve = null;
+
+      const sleepInterruptible = (ms) => new Promise((resolve) => {
+        if (cancelled) { resolve(); return; }
+        wakePollResolve = resolve;
+        wakePollTimer = setTimeout(() => {
+          wakePollTimer = null;
+          wakePollResolve = null;
+          resolve();
+        }, ms);
+      });
+
+      const triggerCancel = () => {
+        cancelled = true;
+        if (wakePollTimer) {
+          clearTimeout(wakePollTimer);
+          wakePollTimer = null;
+        }
+        if (wakePollResolve) {
+          const r = wakePollResolve;
+          wakePollResolve = null;
+          r();
+        }
+        if (overlay) overlay.close();
+      };
+
+      try {
+        googleToken = await getGooglePhotosAccessToken(clientId);
+        if (!googleToken) return [];
+
+        const createRes = await fetch(`${GOOGLE_PHOTOS_PICKER_API}/sessions`, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + googleToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            pickingConfig: {
+              maxItemCount: String(limit)
+            }
+          })
+        });
+        if (createRes.status === 401) {
+          clearGooglePhotosTokenCache();
+          googlePhotosHadTokenOnce = false;
+          throw new Error('gphotos_unauthorized');
+        }
+        if (!createRes.ok) {
+          throw new Error('gphotos_session_create_' + createRes.status);
+        }
+        const session = await createRes.json();
+        sessionId = String(session && session.id || '');
+        const pickerUri = String(session && session.pickerUri || '');
+        if (!sessionId || !pickerUri) {
+          throw new Error('gphotos_session_invalid');
+        }
+
+        let pollingConfig = (session && session.pollingConfig) || {};
+        let pollIntervalMs = parseGoogleDurationMs(pollingConfig.pollInterval, 3000, 2000);
+        const timeoutMs = parseGoogleDurationMs(pollingConfig.timeoutIn, 10 * 60 * 1000, 10000);
+
+        overlay = showGooglePhotosPickerOverlay({
+          pickerUri,
+          onCancel: triggerCancel
+        });
+        try {
+          window.open(`${pickerUri}/autoclose`, '_blank', 'noopener');
+        } catch (_) { }
+
+        const startedAt = Date.now();
+        let ready = !!(session && session.mediaItemsSet);
+        while (!ready && !cancelled) {
+          await sleepInterruptible(pollIntervalMs);
+          if (cancelled) break;
+          if (Date.now() - startedAt > timeoutMs) {
+            throw new Error('gphotos_timeout');
+          }
+          const pollRes = await fetch(`${GOOGLE_PHOTOS_PICKER_API}/sessions/${encodeURIComponent(sessionId)}`, {
+            method: 'GET',
+            headers: {
+              'Authorization': 'Bearer ' + googleToken
+            }
+          });
+          if (pollRes.status === 401) {
+            clearGooglePhotosTokenCache();
+            googlePhotosHadTokenOnce = false;
+            throw new Error('gphotos_unauthorized');
+          }
+          if (!pollRes.ok) {
+            throw new Error('gphotos_poll_' + pollRes.status);
+          }
+          const pollData = await pollRes.json();
+          if (pollData && pollData.pollingConfig && pollData.pollingConfig.pollInterval) {
+            pollIntervalMs = parseGoogleDurationMs(pollData.pollingConfig.pollInterval, pollIntervalMs, 2000);
+          }
+          if (pollData && pollData.mediaItemsSet === true) {
+            ready = true;
+            break;
+          }
+        }
+
+        if (cancelled) return [];
+
+        if (overlay) {
+          overlay.setLoadingState();
+          overlay.updateStatus('選んだ写真を読み込んでいます...');
+        }
+
+        const photoItems = [];
+        let pageToken = '';
+        do {
+          let listUrl = `${GOOGLE_PHOTOS_PICKER_API}/mediaItems?sessionId=${encodeURIComponent(sessionId)}&pageSize=100`;
+          if (pageToken) listUrl += `&pageToken=${encodeURIComponent(pageToken)}`;
+          const listRes = await fetch(listUrl, {
+            method: 'GET',
+            headers: {
+              'Authorization': 'Bearer ' + googleToken
+            }
+          });
+          if (listRes.status === 401) {
+            clearGooglePhotosTokenCache();
+            googlePhotosHadTokenOnce = false;
+            throw new Error('gphotos_unauthorized');
+          }
+          if (!listRes.ok) {
+            throw new Error('gphotos_list_' + listRes.status);
+          }
+          const listData = await listRes.json();
+          const items = Array.isArray(listData && listData.mediaItems) ? listData.mediaItems : [];
+          for (const item of items) {
+            if (item && item.type === 'PHOTO' && item.mediaFile && item.mediaFile.baseUrl) {
+              photoItems.push(item);
+              if (photoItems.length >= limit) break;
+            }
+          }
+          pageToken = (photoItems.length < limit && listData && listData.nextPageToken)
+            ? String(listData.nextPageToken)
+            : '';
+        } while (pageToken && !cancelled);
+
+        if (cancelled || !photoItems.length) return [];
+
+        const supabaseToken = (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function')
+          ? await window.dumpAuth.getAccessToken()
+          : '';
+        if (!supabaseToken) {
+          throw new Error('supabase_unauthorized');
+        }
+
+        const files = [];
+        let failedCount = 0;
+        for (let i = 0; i < photoItems.length; i++) {
+          if (cancelled) return [];
+          const item = photoItems[i];
+          if (overlay) {
+            overlay.updateStatus(`写真を読み込み中 (${i + 1} / ${photoItems.length})...`);
+          }
+          const baseUrl = String(item.mediaFile.baseUrl || '');
+          const fetchUrl = `${DUMP_MEDIA_WORKER_ORIGIN}/gphotos/media?url=${encodeURIComponent(baseUrl + '=w2048-h2048')}`;
+          try {
+            const mediaRes = await fetch(fetchUrl, {
+              method: 'GET',
+              headers: {
+                'Authorization': 'Bearer ' + supabaseToken,
+                'X-Google-Token': googleToken
+              }
+            });
+            if (!mediaRes.ok) {
+              if (mediaRes.status === 401) {
+                clearGooglePhotosTokenCache();
+              }
+              failedCount++;
+              continue;
+            }
+            const blob = await mediaRes.blob();
+            const fileName = String(item.mediaFile.filename || '').trim() || `gphoto-${i + 1}.jpg`;
+            const fileType = blob.type || String(item.mediaFile.mimeType || '') || 'image/jpeg';
+            files.push(new File([blob], fileName, { type: fileType }));
+          } catch (err) {
+            console.warn('Google Photos media fetch failed:', err);
+            failedCount++;
+          }
+        }
+
+        if (!files.length && failedCount > 0) {
+          throw new Error('gphotos_media_fetch_failed');
+        }
+        return files;
+      } catch (err) {
+        const msg = err && err.message ? String(err.message) : '';
+        if (msg === 'popup_closed') {
+          return [];
+        }
+        console.warn('pickFromGooglePhotos failed:', err);
+        if (msg === 'popup_failed_to_open') {
+          alert('Googleログインのポップアップを開けませんでした。ブラウザのポップアップ許可を確認してください');
+        } else if (msg === 'gphotos_timeout') {
+          alert('Googleフォトの選択がタイムアウトしました。もう一度お試しください');
+        } else if (msg === 'gphotos_unauthorized') {
+          alert('Googleフォトの認証が切れました。もう一度お試しください');
+        } else if (msg === 'gis_load_failed' || msg === 'gis_timeout') {
+          alert('Googleログイン機能の読み込みに失敗しました。通信状況を確認してください');
+        } else if (msg === 'supabase_unauthorized') {
+          alert('ログイン状態を確認できませんでした。再読み込み後にお試しください');
+        } else {
+          alert('Googleフォトからの写真取得に失敗しました');
+        }
+        return [];
+      } finally {
+        if (wakePollTimer) {
+          clearTimeout(wakePollTimer);
+          wakePollTimer = null;
+        }
+        if (overlay) overlay.close();
+        if (sessionId && googleToken) {
+          fetch(`${GOOGLE_PHOTOS_PICKER_API}/sessions/${encodeURIComponent(sessionId)}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': 'Bearer ' + googleToken
+            }
+          }).catch(() => { });
+        }
+        googlePhotosPickerBusy = false;
+      }
+    }
+
+    async function pickDumpComposeGooglePhotosFromMenu() {
+      closeDumpComposeAttachMenu();
+      const room = DUMP_COMPOSE_IMAGE_MAX - dumpComposeImages.length;
+      if (room <= 0) {
+        alert('写真は最大' + DUMP_COMPOSE_IMAGE_MAX + '枚までです');
+        return;
+      }
+      const files = await pickFromGooglePhotos(room);
+      if (files && files.length) {
+        await addDumpComposeImageFiles(files);
+      }
+    }
+
+    function setCheckBlockAttachMenuOpen(open) {
+      const wrap = document.getElementById('check-blocks-attach-wrap');
+      const plus = document.getElementById('check-blocks-attach-plus');
+      if (!wrap) return;
+      wrap.classList.toggle('is-open', !!open);
+      if (plus) plus.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function toggleCheckBlockAttachMenu(event) {
+      if (event) {
+        try { event.preventDefault(); } catch (_) { }
+        try { event.stopPropagation(); } catch (_) { }
+      }
+      const wrap = document.getElementById('check-blocks-attach-wrap');
+      if (!wrap) return;
+      setCheckBlockAttachMenuOpen(!wrap.classList.contains('is-open'));
+    }
+
+    function closeCheckBlockAttachMenu() {
+      setCheckBlockAttachMenuOpen(false);
+    }
+
+    function pickCheckBlockImagesFromMenu() {
+      closeCheckBlockAttachMenu();
+      pickCheckBlockImages();
+    }
+
+    async function pickCheckBlockGooglePhotosFromMenu() {
+      closeCheckBlockAttachMenu();
+      const room = DUMP_COMPOSE_IMAGE_MAX - checkBlockImages.length;
+      if (room <= 0) {
+        alert('写真は最大' + DUMP_COMPOSE_IMAGE_MAX + '枚までです');
+        return;
+      }
+      const files = await pickFromGooglePhotos(room);
+      if (files && files.length) {
+        await addCheckBlockImageFiles(files);
+      }
     }
 
     async function readJsonFileAsMemoText(file) {

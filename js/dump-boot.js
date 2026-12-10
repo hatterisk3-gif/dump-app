@@ -848,6 +848,52 @@
       updateTextUndoButtons(textarea);
     }
 
+    function textUndoExport(textarea) {
+      if (!textarea) return null;
+      const store = ensureTextUndo(textarea);
+      if (!store) return null;
+      commitTextUndo(textarea);
+      const mapSnap = (s) => ({
+        value: String(s && s.value != null ? s.value : ''),
+        start: Math.max(0, Number(s && s.start) || 0),
+        end: Math.max(0, Number(s && s.end) || 0)
+      });
+      return {
+        undo: (store.undo || []).map(mapSnap),
+        redo: (store.redo || []).map(mapSnap),
+        last: String(store.last || '')
+      };
+    }
+
+    function textUndoImport(textarea, data) {
+      if (!textarea) return;
+      const store = ensureTextUndo(textarea);
+      if (!store) return;
+      if (store.timer) {
+        clearTimeout(store.timer);
+        store.timer = null;
+      }
+      const cleanSnap = (s) => {
+        if (s == null) return null;
+        if (typeof s === 'string') return { value: s, start: 0, end: 0 };
+        if (typeof s !== 'object') return null;
+        return {
+          value: String(s.value != null ? s.value : ''),
+          start: Math.max(0, Number(s.start) || 0),
+          end: Math.max(0, Number(s.end) || 0)
+        };
+      };
+      const undo = (Array.isArray(data && data.undo) ? data.undo : []).map(cleanSnap).filter(Boolean);
+      const redo = (Array.isArray(data && data.redo) ? data.redo : []).map(cleanSnap).filter(Boolean);
+      while (undo.length > TEXT_UNDO_LIMIT) undo.shift();
+      while (redo.length > TEXT_UNDO_LIMIT) redo.shift();
+      store.undo = undo;
+      store.redo = redo;
+      store.last = textarea.value;
+      store.applying = false;
+      updateTextUndoButtons(textarea);
+    }
+
     function undoCaptureInput() {
       undoTextareaUndo(document.getElementById('input-content'));
     }

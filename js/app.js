@@ -41030,6 +41030,33 @@
           });
         }
       } catch (_) { }
+      try {
+        if (checkBlocksExpandState && checkBlocksExpandState.entry && checkBlocksExpandState.entry.content
+          && /📷‹dimg-/.test(checkBlocksExpandState.entry.content)) {
+          const next = replaceDumpImagePlaceholders(checkBlocksExpandState.entry.content, byId);
+          if (next !== checkBlocksExpandState.entry.content) {
+            checkBlocksExpandState.entry = { ...checkBlocksExpandState.entry, content: next };
+            checkBlocksExpandState.lastPersistedContent = next;
+          }
+        }
+        if (Array.isArray(checkBlockImages) && checkBlockImages.length) {
+          let imgChanged = false;
+          checkBlockImages.forEach((img) => {
+            if (!img || !img.id) return;
+            const url = byId[img.id];
+            if (url && img.remoteUrl !== url) {
+              img.remoteUrl = url;
+              imgChanged = true;
+            }
+          });
+          if (imgChanged) {
+            paintCheckBlockImages();
+            if (checkBlocksExpandState) {
+              checkBlocksExpandState.lastPersistedImagesSig = checkBlockImagesSignature(checkBlockImages);
+            }
+          }
+        }
+      } catch (_) { }
     }
 
     async function uploadPendingImagesForJob(pendingImages, onProgress) {
@@ -46550,6 +46577,7 @@
       }
       checkBlockImages.splice(idx, 1);
       paintCheckBlockImages();
+      scheduleCheckBlockPersist();
     }
 
     function hydrateCheckBlockImagesFromContent(content) {
@@ -46628,6 +46656,7 @@
       if (statusEl && statusEl.textContent && (statusEl.textContent.includes('入力') || statusEl.textContent.includes('追加'))) {
         setCheckBlocksExpandStatus('');
       }
+      scheduleCheckBlockPersist();
       if (editor) {
         try { editor.focus({ preventScroll: true }); } catch (_) {
           try { editor.focus(); } catch (__) { }
@@ -46643,6 +46672,7 @@
       bindCheckBlockImageUi._bound = true;
       if (editor) {
         bindTextareaImagePaste(editor, addCheckBlockImageFiles);
+        editor.addEventListener('input', () => scheduleCheckBlockPersist());
       }
       bindImageDropTargets([expandView, editor], addCheckBlockImageFiles);
     }
@@ -46666,6 +46696,10 @@
         setCheckBlocksExpandStatus('');
         return;
       }
+      if (checkBlockPersistTimer) {
+        clearTimeout(checkBlockPersistTimer);
+        checkBlockPersistTimer = null;
+      }
       editor.value = '';
       clearCheckBlockImages();
       if (typeof textUndoReset === 'function') textUndoReset(editor);
@@ -46680,13 +46714,69 @@
       toggleFavoriteFromInputHistory(state.entry, btn);
     }
 
+    const CHECK_BLOCK_PERSIST_DEBOUNCE_MS = 700;
+    let checkBlockPersistTimer = null;
+    let checkBlockPersistBusy = false;
+    let checkBlockPersistQueued = false;
+    let checkBlockPersistStatusToken = 0;
+
+    function scheduleCheckBlockPersist(opts) {
+      opts = opts || {};
+      if (!checkBlocksExpandState) return;
+      if (checkBlockPersistTimer) {
+        clearTimeout(checkBlockPersistTimer);
+        checkBlockPersistTimer = null;
+      }
+      if (opts.immediate) {
+        flushCheckBlockPersist();
+        return;
+      }
+      checkBlockPersistTimer = setTimeout(() => {
+        checkBlockPersistTimer = null;
+        flushCheckBlockPersist();
+      }, CHECK_BLOCK_PERSIST_DEBOUNCE_MS);
+    }
+
+    function flushCheckBlockPersist() {
+      if (checkBlockPersistBusy) {
+        checkBlockPersistQueued = true;
+        return;
+      }
+      checkBlockPersistBusy = true;
+      try {
+        persistCheckBlockExpand();
+      } finally {
+        checkBlockPersistBusy = false;
+        if (checkBlockPersistQueued) {
+          checkBlockPersistQueued = false;
+          scheduleCheckBlockPersist({ immediate: true });
+        }
+      }
+    }
+
+    function exportCheckBlockEditHistory(editor) {
+      if (!editor || typeof textUndoExport !== 'function') return null;
+      return typeof normalizeBlockEditHistory === 'function'
+        ? normalizeBlockEditHistory(textUndoExport(editor))
+        : textUndoExport(editor);
+    }
+
     function openCheckBlockNew() {
       bindCheckBlockImageUi();
       clearCheckBlockImages();
+      if (checkBlockPersistTimer) {
+        clearTimeout(checkBlockPersistTimer);
+        checkBlockPersistTimer = null;
+      }
       if (!checkBlocksExpandState && typeof pushAppNavLocation === 'function' && typeof getAppLocationKey === 'function') {
         pushAppNavLocation(getAppLocationKey());
       }
-      checkBlocksExpandState = { mode: 'new', entry: null };
+      checkBlocksExpandState = {
+        mode: 'new',
+        entry: null,
+        lastPersistedContent: '',
+        lastPersistedImagesSig: ''
+      };
       const editor = document.getElementById('check-blocks-editor');
       if (editor) {
         editor.value = '';
@@ -46701,20 +46791,29 @@
     function openCheckBlockEdit(entry) {
       if (!entry) return;
       bindCheckBlockImageUi();
+      if (checkBlockPersistTimer) {
+        clearTimeout(checkBlockPersistTimer);
+        checkBlockPersistTimer = null;
+      }
       if (!checkBlocksExpandState && typeof pushAppNavLocation === 'function' && typeof getAppLocationKey === 'function') {
         pushAppNavLocation(getAppLocationKey());
       }
       const textOnly = hydrateCheckBlockImagesFromContent(entry.content || '');
+      const imagesSig = checkBlockImagesSignature(checkBlockImages);
       checkBlocksExpandState = {
         mode: 'edit',
         entry: { ...entry },
         initialText: textOnly,
-        initialImagesSig: checkBlockImagesSignature(checkBlockImages)
+        initialImagesSig: imagesSig,
+        lastPersistedContent: String(entry.content || ''),
+        lastPersistedImagesSig: imagesSig
       };
       const editor = document.getElementById('check-blocks-editor');
       if (editor) {
         editor.value = textOnly;
-        if (typeof textUndoReset === 'function') textUndoReset(editor);
+        const hist = normalizeBlockEditHistory(entry.editHistory);
+        if (hist && typeof textUndoImport === 'function') textUndoImport(editor, hist);
+        else if (typeof textUndoReset === 'function') textUndoReset(editor);
         editor.focus({ preventScroll: true });
       }
       syncCheckBlockExpandActions();
@@ -46724,15 +46823,12 @@
 
     function closeCheckBlockExpand(opts) {
       opts = opts || {};
-      const editor = document.getElementById('check-blocks-editor');
-      const state = checkBlocksExpandState;
-      if (!opts.silent && state && editor) {
-        const current = String(editor.value || '');
-        const dirty = state.mode === 'new'
-          ? (!!current.trim() || checkBlockImages.length > 0)
-          : (current !== (state.initialText != null ? state.initialText : '')
-            || checkBlockImagesSignature(checkBlockImages) !== (state.initialImagesSig || ''));
-        if (dirty && !confirm('編集内容を破棄して一覧へ戻りますか？')) return false;
+      if (checkBlockPersistTimer) {
+        clearTimeout(checkBlockPersistTimer);
+        checkBlockPersistTimer = null;
+      }
+      if (checkBlocksExpandState) {
+        try { persistCheckBlockExpand(); } catch (_) { }
       }
       checkBlocksExpandState = null;
       clearCheckBlockImages();
@@ -46742,13 +46838,14 @@
       return true;
     }
 
-    function saveCheckBlockExpand() {
+    function persistCheckBlockExpand() {
       const state = checkBlocksExpandState;
       const editor = document.getElementById('check-blocks-editor');
       if (!state || !editor) return;
       const rawTyped = String(editor.value || '');
       if (!rawTyped.trim() && !checkBlockImages.length) {
-        setCheckBlocksExpandStatus('内容または写真を追加してください', 'error');
+        if (state.mode === 'new') return;
+        // 既存メモを空にしても即削除はしない（ゴミ箱で明示削除）
         return;
       }
       const imagesToUpload = checkBlockImages.map((img) => ({ ...img }));
@@ -46756,10 +46853,17 @@
       const content = imagesToUpload.length
         ? appendDumpImagePlaceholders(stripDumpImageTokens(rawTyped), imagesToUpload).trim()
         : rawTyped.trim();
-      if (!content) {
-        setCheckBlocksExpandStatus('内容または写真を追加してください', 'error');
-        return;
-      }
+      if (!content) return;
+
+      const editHistory = exportCheckBlockEditHistory(editor);
+      const imagesSig = checkBlockImagesSignature(checkBlockImages);
+      const contentChanged = !dumpContentEquals(content, state.lastPersistedContent || '');
+      const imagesChanged = imagesSig !== (state.lastPersistedImagesSig || '');
+      const historyChanged = JSON.stringify(editHistory || null)
+        !== JSON.stringify(normalizeBlockEditHistory(state.entry && state.entry.editHistory) || null);
+
+      if (!contentChanged && !imagesChanged && !historyChanged && state.mode === 'edit') return;
+
       const registeredPendingIds = [];
       try {
         pendingUploadImages.forEach((img) => {
@@ -46768,25 +46872,77 @@
             registeredPendingIds.push(img.id);
           }
         });
+
         if (state.mode === 'new') {
-          queueCheckBlockAsNewDump(content, pendingUploadImages);
-        } else {
-          queueCheckBlockAsReplace(state.entry, content, pendingUploadImages);
+          const created = queueCheckBlockAsNewDump(content, pendingUploadImages);
+          const entry = created && created[0] ? { ...created[0] } : null;
+          if (entry) {
+            if (editHistory) entry.editHistory = editHistory;
+            patchLocalHistoryEditHistory(entry.id, entry.content, editHistory);
+            checkBlocksExpandState = {
+              mode: 'edit',
+              entry,
+              initialText: stripDumpImageTokens(rawTyped),
+              initialImagesSig: imagesSig,
+              lastPersistedContent: content,
+              lastPersistedImagesSig: imagesSig
+            };
+            syncCheckBlockExpandActions();
+          } else {
+            state.lastPersistedContent = content;
+            state.lastPersistedImagesSig = imagesSig;
+          }
+        } else if (state.entry) {
+          if (contentChanged || imagesChanged) {
+            queueCheckBlockAsReplace(state.entry, content, pendingUploadImages);
+          }
+          const nextEntry = {
+            ...state.entry,
+            content,
+            timestamp: new Date().toISOString()
+          };
+          if (editHistory) nextEntry.editHistory = editHistory;
+          else delete nextEntry.editHistory;
+          patchLocalHistoryEditHistory(nextEntry.id, content, editHistory);
+          if (!contentChanged && !imagesChanged && historyChanged
+            && nextEntry.id && typeof isLocalOnlyHistoryId === 'function'
+            && !isLocalOnlyHistoryId(nextEntry.id)
+            && typeof encodeInputHistoryPayload === 'function') {
+            const folder = historyDestIsInbox(nextEntry.folder) ? 'INBOX' : (nextEntry.folder || 'INBOX');
+            const file = nextEntry.file || '未整理';
+            const payload = encodeInputHistoryPayload(content, folder, file, nextEntry.timestamp);
+            if (payload) {
+              callAPI('updateDataRecord', { id: String(nextEntry.id), content: payload }, { silent: true }).catch(() => { });
+            }
+          }
+          checkBlocksExpandState = {
+            ...state,
+            mode: 'edit',
+            entry: nextEntry,
+            lastPersistedContent: content,
+            lastPersistedImagesSig: imagesSig
+          };
         }
-        clearCheckBlockImages({ keepBlobs: pendingUploadImages.length > 0 });
-        // ローカル反映だけ待ってすぐ一覧へ（クラウド同期は裏で）
-        checkBlocksExpandState = null;
-        setCheckBlocksExpandStatus('');
-        setCheckBlocksExpandVisible(false);
-        renderCheckBlocksList();
+
         if (typeof paintInputTabHistory === 'function') {
           paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
         }
+        const token = ++checkBlockPersistStatusToken;
+        setCheckBlocksExpandStatus('保持しました', 'ok');
+        setTimeout(() => {
+          if (token === checkBlockPersistStatusToken && checkBlocksExpandState) {
+            setCheckBlocksExpandStatus('');
+          }
+        }, 1600);
       } catch (e) {
         registeredPendingIds.forEach((id) => localPendingImagesMap.delete(id));
-        console.warn('saveCheckBlockExpand failed', e);
-        setCheckBlocksExpandStatus('保存に失敗しました', 'error');
+        console.warn('persistCheckBlockExpand failed', e);
+        setCheckBlocksExpandStatus('保持に失敗しました', 'error');
       }
+    }
+
+    function saveCheckBlockExpand() {
+      scheduleCheckBlockPersist({ immediate: true });
     }
 
     function queueCheckBlockAsNewDump(content, pendingImages) {
@@ -46800,7 +46956,7 @@
       const images = Array.isArray(pendingImages) && pendingImages.length
         ? pendingImages.map((img) => ({ ...img }))
         : [];
-      appendLocalInputHistory(addedChunks, destFolder, destFile);
+      const createdEntries = appendLocalInputHistory(addedChunks, destFolder, destFile);
       const optimisticItems = addedChunks.map((c) => ({
         id: makeTempId(),
         content: c,
@@ -46885,6 +47041,7 @@
         historyId,
         onError: () => clearPendingWriteQueued(dumpJob.id)
       });
+      return createdEntries || [];
     }
 
     function queueCheckBlockAsReplace(entry, newContent, pendingImages) {
@@ -53315,14 +53472,72 @@
       }
       if (keep.length !== pending.length) savePendingInputHistoryDeletes(keep);
     }
+    const BLOCK_EDIT_HISTORY_PERSIST_LIMIT = 24;
+
+    function normalizeBlockEditHistory(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const cleanSnap = (s) => {
+        if (s == null) return null;
+        if (typeof s === 'string') return { value: s, start: 0, end: 0 };
+        if (typeof s !== 'object') return null;
+        return {
+          value: String(s.value != null ? s.value : ''),
+          start: Math.max(0, Number(s.start) || 0),
+          end: Math.max(0, Number(s.end) || 0)
+        };
+      };
+      const undo = (Array.isArray(raw.undo) ? raw.undo : []).map(cleanSnap).filter(Boolean);
+      const redo = (Array.isArray(raw.redo) ? raw.redo : []).map(cleanSnap).filter(Boolean);
+      while (undo.length > BLOCK_EDIT_HISTORY_PERSIST_LIMIT) undo.shift();
+      while (redo.length > BLOCK_EDIT_HISTORY_PERSIST_LIMIT) redo.shift();
+      if (!undo.length && !redo.length) return null;
+      return { undo, redo };
+    }
+
+    function lookupBlockEditHistoryForContent(content) {
+      if (!isUsableInputHistoryContent(content)) return null;
+      try {
+        const list = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
+        const hit = (list || []).find((e) => e && dumpContentEquals(e.content, content) && e.editHistory);
+        return normalizeBlockEditHistory(hit && hit.editHistory);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function patchLocalHistoryEditHistory(entryId, content, editHistory) {
+      const hist = normalizeBlockEditHistory(editHistory);
+      const id = entryId != null ? String(entryId) : '';
+      const raw = Array.isArray(localInputHistoryCache)
+        ? localInputHistoryCache.slice()
+        : (typeof getLocalInputHistory === 'function' ? getLocalInputHistory().slice() : []);
+      let changed = false;
+      const next = raw.map((e) => {
+        if (!e) return e;
+        const sameId = id && e.id != null && sameInputHistoryId(e.id, id);
+        const sameContent = content && dumpContentEquals(e.content, content);
+        if (!sameId && !sameContent) return e;
+        changed = true;
+        if (hist) return { ...e, editHistory: hist };
+        const copy = { ...e };
+        delete copy.editHistory;
+        return copy;
+      });
+      if (changed) cacheLocalInputHistory(next);
+      return hist;
+    }
+
     function encodeInputHistoryPayload(content, folder, file, updatedAt) {
       if (!isUsableInputHistoryContent(content)) return '';
-      return JSON.stringify({
+      const payload = {
         content: content,
         folder: folder || 'INBOX',
         file: file || '未整理',
         updatedAt: updatedAt || new Date().toISOString()
-      });
+      };
+      const hist = lookupBlockEditHistoryForContent(content);
+      if (hist) payload.editHistory = hist;
+      return JSON.stringify(payload);
     }
 
     /** 削除マーカーJSONが本文として混入しているかを検出 */
@@ -53469,13 +53684,16 @@
           };
         }
         if (!String(payload.content || '').trim()) return null;
-        return {
+        const parsed = {
           id: row.id,
           timestamp: payload.updatedAt || row.timestamp || '',
           content: payload.content,
           folder: payload.folder || 'INBOX',
           file: payload.file || '未整理'
         };
+        const hist = normalizeBlockEditHistory(payload.editHistory);
+        if (hist) parsed.editHistory = hist;
+        return parsed;
       }
       // 旧ローカル形式やプレーンテキストのフォールバック
       if (isInputHistoryTombstoneText(row.content)) {
@@ -53947,16 +54165,24 @@
       const localMs = historyEntryTimestampMs(localEntry);
       const cloudMs = historyEntryTimestampMs(cloudEntry);
       const cloudId = cloudEntry && cloudEntry.id != null ? String(cloudEntry.id) : '';
+      const withEditHistory = (primary, secondary, id) => {
+        const out = { ...primary, id };
+        const hist = normalizeBlockEditHistory(primary && primary.editHistory)
+          || normalizeBlockEditHistory(secondary && secondary.editHistory);
+        if (hist) out.editHistory = hist;
+        else delete out.editHistory;
+        return out;
+      };
       if (cloudMs > localMs) {
-        return { ...cloudEntry, id: cloudId || localEntry.id };
+        return withEditHistory(cloudEntry, localEntry, cloudId || localEntry.id);
       }
       if (localMs > cloudMs) {
-        return { ...localEntry, id: cloudId || localEntry.id };
+        return withEditHistory(localEntry, cloudEntry, cloudId || localEntry.id);
       }
       if (!isLocalOnlyHistoryId(cloudId) && isLocalOnlyHistoryId(localEntry.id)) {
-        return { ...cloudEntry, id: cloudId || localEntry.id };
+        return withEditHistory(cloudEntry, localEntry, cloudId || localEntry.id);
       }
-      return { ...localEntry, id: cloudId || localEntry.id };
+      return withEditHistory(localEntry, cloudEntry, cloudId || localEntry.id);
     }
 
     function pruneStaleLocalInputHistory() {

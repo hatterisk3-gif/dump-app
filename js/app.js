@@ -22969,11 +22969,85 @@
 
     // ===== ミチシルベ：採用・組織相性（HR） =====
     const HR_STATE_KEY = 'michi_hr_state_v1';
+    const HR_STATE_KEY_V2 = 'michi_hr_state_v2';
     const HR_ROLE_LABEL = {
       boss: '上司',
       mentor: '教育担当候補',
       member: 'メンバー'
     };
+
+    function hrNewId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function hrNormalizeMember(m) {
+      if (!m || !m.date) return null;
+      return {
+        id: String(m.id || hrNewId()),
+        name: String(m.name || 'メンバー'),
+        date: String(m.date || ''),
+        role: ['boss', 'mentor', 'member'].includes(m.role) ? m.role : 'member'
+      };
+    }
+
+    function hrNormalizeCompany(c) {
+      if (!c) return null;
+      const members = Array.isArray(c.members)
+        ? c.members.map(hrNormalizeMember).filter(Boolean)
+        : [];
+      return {
+        id: String(c.id || hrNewId()),
+        name: String(c.name || ''),
+        date: String(c.date || ''),
+        members
+      };
+    }
+
+    function hrDefaultState() {
+      return { companies: [], activeCompanyId: '', applicant: { name: '', date: '' } };
+    }
+
+    function hrMigrateLegacyState(raw) {
+      try {
+        const p = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!p) return null;
+        if (Array.isArray(p.companies)) {
+          const companies = p.companies.map(hrNormalizeCompany).filter(Boolean);
+          let activeCompanyId = String(p.activeCompanyId || '');
+          if (companies.length && !companies.some((c) => c.id === activeCompanyId)) {
+            activeCompanyId = companies[0].id;
+          }
+          if (!companies.length) activeCompanyId = '';
+          return {
+            companies,
+            activeCompanyId,
+            applicant: {
+              name: String((p.applicant && p.applicant.name) || ''),
+              date: String((p.applicant && p.applicant.date) || '')
+            }
+          };
+        }
+        // v1: { company, members, applicant }
+        if (p.company || Array.isArray(p.members) || p.applicant) {
+          const company = hrNormalizeCompany({
+            id: hrNewId(),
+            name: (p.company && p.company.name) || '',
+            date: (p.company && p.company.date) || '',
+            members: Array.isArray(p.members) ? p.members : []
+          });
+          const hasData = !!(company.name || company.date || company.members.length);
+          return {
+            companies: hasData ? [company] : [],
+            activeCompanyId: hasData ? company.id : '',
+            applicant: {
+              name: String((p.applicant && p.applicant.name) || ''),
+              date: String((p.applicant && p.applicant.date) || '')
+            }
+          };
+        }
+      } catch (_) { /* ignore */ }
+      return null;
+    }
     const HR_ENERGY_TYPES = [
       {
         key: 'wood',
@@ -23462,50 +23536,89 @@
     }
 
     function hrLoadState() {
-      const def = { company: { name: '', date: '' }, members: [], applicant: { name: '', date: '' } };
+      const def = hrDefaultState();
       try {
-        const raw = localStorage.getItem(HR_STATE_KEY);
-        if (!raw) return def;
-        const p = JSON.parse(raw);
-        return {
-          company: {
-            name: String((p && p.company && p.company.name) || ''),
-            date: String((p && p.company && p.company.date) || '')
-          },
-          members: Array.isArray(p && p.members)
-            ? p.members.filter((m) => m && m.date).map((m) => ({
-              id: String(m.id || Date.now().toString(36)),
-              name: String(m.name || 'メンバー'),
-              date: String(m.date || ''),
-              role: ['boss', 'mentor', 'member'].includes(m.role) ? m.role : 'member'
-            }))
-            : [],
-          applicant: {
-            name: String((p && p.applicant && p.applicant.name) || ''),
-            date: String((p && p.applicant && p.applicant.date) || '')
+        const v2 = localStorage.getItem(HR_STATE_KEY_V2);
+        if (v2) {
+          return hrMigrateLegacyState(v2) || def;
+        }
+        const v1 = localStorage.getItem(HR_STATE_KEY);
+        if (v1) {
+          const migrated = hrMigrateLegacyState(v1);
+          if (migrated) {
+            hrSaveState(migrated);
+            return migrated;
           }
-        };
-      } catch (_) {
-        return def;
-      }
+        }
+      } catch (_) { /* ignore */ }
+      return def;
     }
 
     function hrSaveState(state) {
       try {
-        localStorage.setItem(HR_STATE_KEY, JSON.stringify(state));
+        const normalized = hrMigrateLegacyState(state) || hrDefaultState();
+        localStorage.setItem(HR_STATE_KEY_V2, JSON.stringify(normalized));
       } catch (_) { /* ignore */ }
+    }
+
+    function hrGetActiveCompany(state) {
+      const s = state || hrLoadState();
+      if (!s.companies.length) return null;
+      return s.companies.find((c) => c.id === s.activeCompanyId) || s.companies[0] || null;
+    }
+
+    function hrEnsureActiveCompany(state, createIfEmpty) {
+      const s = state || hrLoadState();
+      let company = hrGetActiveCompany(s);
+      if (!company && createIfEmpty) {
+        company = hrNormalizeCompany({ id: hrNewId(), name: '', date: '', members: [] });
+        s.companies.push(company);
+        s.activeCompanyId = company.id;
+        hrSaveState(s);
+      } else if (company && s.activeCompanyId !== company.id) {
+        s.activeCompanyId = company.id;
+        hrSaveState(s);
+      }
+      return company;
+    }
+
+    function hrCompanyOptionLabel(c) {
+      const name = (c && c.name) ? c.name : '名称未設定';
+      const date = (c && c.date) ? c.date : '設立日未設定';
+      const n = (c && Array.isArray(c.members)) ? c.members.length : 0;
+      return `${name}（${date}・${n}名）`;
+    }
+
+    function hrRenderCompanySelect() {
+      const s = hrLoadState();
+      const sel = document.getElementById('hr-company-select');
+      const countEl = document.getElementById('hr-company-count');
+      const delBtn = document.getElementById('hr-company-delete-btn');
+      if (countEl) countEl.textContent = s.companies.length ? `${s.companies.length}社登録` : '未登録';
+      if (delBtn) delBtn.disabled = !s.companies.length;
+      if (!sel) return;
+      if (!s.companies.length) {
+        sel.innerHTML = '<option value="">会社を選択 / 新規作成</option>';
+        return;
+      }
+      const activeId = (hrGetActiveCompany(s) || {}).id || '';
+      sel.innerHTML = s.companies.map((c) =>
+        `<option value="${escapeHtmlText(c.id)}"${c.id === activeId ? ' selected' : ''}>${escapeHtmlText(hrCompanyOptionLabel(c))}</option>`
+      ).join('');
     }
 
     function hrLoadForm() {
       const s = hrLoadState();
+      const company = hrGetActiveCompany(s);
       const cn = document.getElementById('hr-company-name');
       const cd = document.getElementById('hr-company-date');
       const an = document.getElementById('hr-applicant-name');
       const ad = document.getElementById('hr-applicant-date');
-      if (cn) cn.value = s.company.name;
-      if (cd) cd.value = s.company.date;
+      if (cn) cn.value = company ? company.name : '';
+      if (cd) cd.value = company ? company.date : '';
       if (an) an.value = s.applicant.name;
       if (ad) ad.value = s.applicant.date;
+      hrRenderCompanySelect();
     }
 
     function hrSaveForm() {
@@ -23514,22 +23627,80 @@
       const cd = document.getElementById('hr-company-date');
       const an = document.getElementById('hr-applicant-name');
       const ad = document.getElementById('hr-applicant-date');
-      if (cn) s.company.name = cn.value.trim();
-      if (cd) s.company.date = cd.value || '';
+      let company = hrGetActiveCompany(s);
+      if (!company && ((cn && cn.value.trim()) || (cd && cd.value))) {
+        company = hrNormalizeCompany({ id: hrNewId(), name: '', date: '', members: [] });
+        s.companies.push(company);
+        s.activeCompanyId = company.id;
+      }
+      if (company) {
+        if (cn) company.name = cn.value.trim();
+        if (cd) company.date = cd.value || '';
+      }
       if (an) s.applicant.name = an.value.trim();
       if (ad) s.applicant.date = ad.value || '';
       hrSaveState(s);
+      hrRenderCompanySelect();
+    }
+
+    function hrSelectCompany(id) {
+      const s = hrLoadState();
+      if (!id || !s.companies.some((c) => c.id === id)) return;
+      s.activeCompanyId = id;
+      hrSaveState(s);
+      hrLoadForm();
+      hrRenderMembers();
+      const outEl = document.getElementById('hr-result');
+      if (outEl) outEl.innerHTML = '';
+    }
+
+    function hrCreateCompany() {
+      hrSaveForm();
+      const s = hrLoadState();
+      const company = hrNormalizeCompany({ id: hrNewId(), name: '', date: '', members: [] });
+      s.companies.push(company);
+      s.activeCompanyId = company.id;
+      hrSaveState(s);
+      hrLoadForm();
+      hrRenderMembers();
+      const outEl = document.getElementById('hr-result');
+      if (outEl) outEl.innerHTML = '';
+      const cn = document.getElementById('hr-company-name');
+      if (cn) cn.focus();
+    }
+
+    function hrDeleteCompany() {
+      const s = hrLoadState();
+      const company = hrGetActiveCompany(s);
+      if (!company) {
+        alert('削除する会社がありません');
+        return;
+      }
+      const label = company.name || '名称未設定';
+      if (!confirm(`「${label}」と所属メンバーを削除しますか？`)) return;
+      s.companies = s.companies.filter((c) => c.id !== company.id);
+      s.activeCompanyId = s.companies.length ? s.companies[0].id : '';
+      hrSaveState(s);
+      hrLoadForm();
+      hrRenderMembers();
+      const outEl = document.getElementById('hr-result');
+      if (outEl) outEl.innerHTML = '';
     }
 
     function hrRenderMembers() {
       const listEl = document.getElementById('hr-member-list');
       if (!listEl) return;
-      const s = hrLoadState();
-      if (!s.members.length) {
+      const company = hrGetActiveCompany();
+      const members = company ? company.members : [];
+      if (!company) {
+        listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-500 py-1">先に会社を選択または新規作成してください</div>';
+        return;
+      }
+      if (!members.length) {
         listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-500 py-1">メンバー未登録（会社単体で分析します）</div>';
         return;
       }
-      listEl.innerHTML = s.members.map((m) => {
+      listEl.innerHTML = members.map((m) => {
         const ch = hrChart(m.date);
         const en = hrEnergyProfile(ch);
         const type = HR_ENERGY_TYPES[en.top];
@@ -23557,23 +23728,33 @@
         alert('メンバーの生年月日を入力してください');
         return;
       }
+      hrSaveForm();
       const s = hrLoadState();
-      s.members.push({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      const company = hrEnsureActiveCompany(s, true);
+      if (!company) return;
+      const active = s.companies.find((c) => c.id === company.id);
+      if (!active) return;
+      active.members.push({
+        id: hrNewId(),
         name: (nameEl && nameEl.value.trim()) || 'メンバー',
         date,
         role: (roleEl && roleEl.value) || 'member'
       });
+      s.activeCompanyId = active.id;
       hrSaveState(s);
       if (nameEl) nameEl.value = '';
       if (dateEl) dateEl.value = '';
+      hrRenderCompanySelect();
       hrRenderMembers();
     }
 
     function hrRemoveMember(id) {
       const s = hrLoadState();
-      s.members = s.members.filter((m) => m.id !== id);
+      const company = hrGetActiveCompany(s);
+      if (!company) return;
+      company.members = company.members.filter((m) => m.id !== id);
       hrSaveState(s);
+      hrRenderCompanySelect();
       hrRenderMembers();
     }
 
@@ -23694,16 +23875,17 @@
     function runFortuneHrDiagnosis() {
       hrSaveForm();
       const s = hrLoadState();
-      if (!s.company.date) {
+      const company = hrGetActiveCompany(s);
+      if (!company || !company.date) {
         alert('会社の設立日を入力してください');
         return;
       }
       const outEl = document.getElementById('hr-result');
       if (!outEl) return;
 
-      const companyName = s.company.name || '自社';
-      const companyChart = hrChart(s.company.date);
-      const members = s.members.map((m) => ({ ...m, chart: hrChart(m.date) }));
+      const companyName = company.name || '自社';
+      const companyChart = hrChart(company.date);
+      const members = (company.members || []).map((m) => ({ ...m, chart: hrChart(m.date) }));
       const org = hrAnalyzeOrg(companyChart, members.map((m) => m.chart));
       const companyTopType = HR_ENERGY_TYPES[org.companyTop];
       const gapIdxSet = new Set(org.gaps.map((g) => g.idx));
@@ -23914,6 +24096,9 @@
     window.openFortuneHrScreen = openFortuneHrScreen;
     window.closeFortuneHrScreen = closeFortuneHrScreen;
     window.hrSaveForm = hrSaveForm;
+    window.hrSelectCompany = hrSelectCompany;
+    window.hrCreateCompany = hrCreateCompany;
+    window.hrDeleteCompany = hrDeleteCompany;
     window.hrAddMember = hrAddMember;
     window.hrRemoveMember = hrRemoveMember;
     window.hrFillFromProfile = hrFillFromProfile;

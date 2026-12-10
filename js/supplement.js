@@ -141,9 +141,58 @@ function intakeTimeOf(item) {
   return '';
 }
 
+function mealTimeStartOf(meal) {
+  return normalizeSuppleTime(meal && meal.timeStart) || '';
+}
+
+function mealDateStartOf(meal) {
+  const ds = String((meal && meal.dateStart) || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) return ds;
+  return String((meal && meal.date) || '').trim();
+}
+
 function formatSuppleTimeLabel(timeStr) {
   const t = normalizeSuppleTime(timeStr);
   return t || '';
+}
+
+function formatMealTimeRangeLabel(meal) {
+  const endTime = formatSuppleTimeLabel(intakeTimeOf(meal));
+  const startTime = formatSuppleTimeLabel(mealTimeStartOf(meal));
+  if (!startTime || !endTime) return endTime || startTime || '--:--';
+  const endDate = String((meal && meal.date) || '').trim();
+  const startDate = mealDateStartOf(meal);
+  if (startDate && endDate && startDate !== endDate) {
+    return startDate.slice(5).replace('-', '/') + ' ' + startTime + '〜' + endTime;
+  }
+  return startTime + '〜' + endTime;
+}
+
+// 指定日時より前の「食事」（食事項目あり）を優先して探す。なければ直前の記録へフォールバック。
+function findPreviousMealForTimeSpan(beforeDate, beforeTime, excludeId) {
+  const beforeMs = parseSuppleEventTimestampMs(beforeDate, beforeTime);
+  if (!Number.isFinite(beforeMs)) return null;
+  const exclude = String(excludeId || '');
+  let bestFood = null;
+  let bestFoodMs = -Infinity;
+  let bestAny = null;
+  let bestAnyMs = -Infinity;
+  (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
+    if (!meal || !meal.date) return;
+    if (exclude && String(meal.id || '') === exclude) return;
+    const t = intakeTimeOf(meal);
+    const ms = parseSuppleEventTimestampMs(meal.date, t);
+    if (!Number.isFinite(ms) || ms >= beforeMs) return;
+    if (ms > bestAnyMs) {
+      bestAnyMs = ms;
+      bestAny = meal;
+    }
+    if (mealHasFood(meal) && ms > bestFoodMs) {
+      bestFoodMs = ms;
+      bestFood = meal;
+    }
+  });
+  return bestFood || bestAny;
 }
 
 function suppleIntakeSortKey(item) {
@@ -422,10 +471,27 @@ function normalizeSuppleMeal(raw) {
   } else {
     mealType = time ? guessMealTypeByHour(parseInt(time.slice(0, 2), 10)) : '昼食';
   }
+  let timeStart = normalizeSuppleTime(raw.timeStart) || '';
+  let dateStart = String(raw.dateStart || '').trim();
+  if (timeStart) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStart)) dateStart = date;
+    const startMs = parseSuppleEventTimestampMs(dateStart, timeStart);
+    const endMs = parseSuppleEventTimestampMs(date, time);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+      timeStart = '';
+      dateStart = '';
+    } else if (dateStart === date) {
+      dateStart = '';
+    }
+  } else {
+    dateStart = '';
+  }
   return {
     id: String(raw.id || ('meal_' + Date.now())),
     date,
     time,
+    timeStart,
+    dateStart,
     mealType,
     content,
     items: foodItems,
@@ -1037,7 +1103,8 @@ function updateSuppleChartSubtitle(mode = suppleChartMode) {
     const pal = getSuppleChartPalette('meal');
     subtitleEl.innerHTML = '<span>0〜24時の記録</span>'
       + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.pointBg + '"></span>食事</span>'
-      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.drinkPointBg + '"></span>飲料</span>';
+      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.drinkPointBg + '"></span>飲料</span>'
+      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-1.5 rounded-sm" style="background:rgba(56,189,248,0.45)"></span>時間帯</span>';
   } else {
     subtitleEl.textContent = '0〜24時の摂取タイミングと間隔';
   }
@@ -1234,7 +1301,10 @@ function collectSuppleTimelineEvents(mode = 'meal') {
         ms,
         mealTypes: [],
         foodItems: [],
-        drinkItems: []
+        drinkItems: [],
+        timeStart: '',
+        dateStart: '',
+        rangeStartMs: NaN
       });
     }
     const g = mealGroups.get(key);
@@ -1247,6 +1317,16 @@ function collectSuppleTimelineEvents(mode = 'meal') {
     mealDrinkItemsOf(meal).forEach((item) => {
       if (item) g.drinkItems.push(item);
     });
+    const spanStart = mealTimeStartOf(meal);
+    if (spanStart) {
+      const spanDate = mealDateStartOf(meal) || meal.date;
+      const startMs = parseSuppleEventTimestampMs(spanDate, spanStart);
+      if (Number.isFinite(startMs) && startMs < ms && (!Number.isFinite(g.rangeStartMs) || startMs < g.rangeStartMs)) {
+        g.rangeStartMs = startMs;
+        g.timeStart = spanStart;
+        g.dateStart = spanDate;
+      }
+    }
   });
 
   mealGroups.forEach((g) => {
@@ -1266,10 +1346,19 @@ function collectSuppleTimelineEvents(mode = 'meal') {
     } else {
       label = (primaryType && primaryType !== '飲料') ? (primaryType + '・飲料') : '飲料';
     }
+    let startHourFloat = null;
+    if (g.timeStart) {
+      const sh = parseInt(g.timeStart.slice(0, 2), 10);
+      const sm = parseInt(g.timeStart.slice(3, 5), 10);
+      if (Number.isFinite(sh) && Number.isFinite(sm)) startHourFloat = sh + sm / 60;
+    }
     events.push({
       id: g.ids[0] || '',
       date: g.date,
       time: g.time,
+      timeStart: g.timeStart || '',
+      dateStart: g.dateStart || '',
+      startHourFloat,
       hourFloat: g.hourFloat,
       ms: g.ms,
       mealType: primaryType || (hasFood ? '食事' : '飲料'),
@@ -1374,6 +1463,45 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     });
   });
 
+  // 前回〜今の時間帯バー（ちびちび飲んだ区間など）
+  const rangeBands = [];
+  allEvents.forEach((ev) => {
+    if (!ev || !ev.timeStart || ev.startHourFloat == null) return;
+    const endDate = String(ev.date || '');
+    const startDate = String(ev.dateStart || ev.date || '');
+    if (!dateIndexMap.has(endDate) && !dateIndexMap.has(startDate)) return;
+    const kind = ev.hasDrink && !ev.hasFood ? 'drink' : (ev.hasDrink ? 'drink' : 'food');
+    if (startDate === endDate) {
+      if (!dateIndexMap.has(endDate)) return;
+      rangeBands.push({
+        y: dateIndexMap.get(endDate),
+        x1: ev.startHourFloat,
+        x2: ev.hourFloat,
+        kind,
+        ev
+      });
+      return;
+    }
+    if (dateIndexMap.has(startDate)) {
+      rangeBands.push({
+        y: dateIndexMap.get(startDate),
+        x1: ev.startHourFloat,
+        x2: 24,
+        kind,
+        ev
+      });
+    }
+    if (dateIndexMap.has(endDate)) {
+      rangeBands.push({
+        y: dateIndexMap.get(endDate),
+        x1: 0,
+        x2: ev.hourFloat,
+        kind,
+        ev
+      });
+    }
+  });
+
   const nowTimeMs = now.getTime();
   const nowHour = now.getHours() + now.getMinutes() / 60;
   const pastEvents = intervalEvents.filter((ev) => ev.ms <= nowTimeMs);
@@ -1431,6 +1559,7 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     dateIndexMap,
     points,
     drinkPoints,
+    rangeBands,
     todayStr,
     yesterdayStr,
     todayIdx: dateIndexMap.has(todayStr) ? dateIndexMap.get(todayStr) : -1,
@@ -1836,6 +1965,39 @@ function renderSuppleChart() {
         c.restore();
       }
 
+      // 前回の食事〜終了の時間帯バー（ちびちび補給など）
+      if (mode === 'meal' && Array.isArray(chartData.rangeBands)) {
+        const bandH = days === 1 ? 10 : (days <= 7 ? 8 : 5);
+        chartData.rangeBands.forEach((band) => {
+          if (!band || band.y == null) return;
+          const yPx = yScale.getPixelForValue(band.y);
+          const x1 = xScale.getPixelForValue(Math.max(0, Math.min(24, band.x1)));
+          const x2 = xScale.getPixelForValue(Math.max(0, Math.min(24, band.x2)));
+          if (!Number.isFinite(yPx) || !Number.isFinite(x1) || !Number.isFinite(x2)) return;
+          const left = Math.min(x1, x2);
+          const width = Math.max(2, Math.abs(x2 - x1));
+          c.save();
+          c.fillStyle = band.kind === 'drink'
+            ? (palette.drinkRangeBg || 'rgba(56, 189, 248, 0.28)')
+            : (palette.foodRangeBg || 'rgba(251, 146, 60, 0.22)');
+          c.strokeStyle = band.kind === 'drink'
+            ? (palette.drinkPointBg || 'rgba(56, 189, 248, 0.7)')
+            : (palette.pointBg || 'rgba(251, 146, 60, 0.7)');
+          c.lineWidth = 1;
+          const top = yPx - bandH / 2;
+          const r = Math.min(4, bandH / 2, width / 2);
+          c.beginPath();
+          if (typeof c.roundRect === 'function') {
+            c.roundRect(left, top, width, bandH, r);
+          } else {
+            c.rect(left, top, width, bandH);
+          }
+          c.fill();
+          c.stroke();
+          c.restore();
+        });
+      }
+
       rowGroups.forEach((rowPts, yIdx) => {
         const yPx = yScale.getPixelForValue(yIdx);
         if (!Number.isFinite(yPx) || !rowPts.length) return;
@@ -2093,7 +2255,10 @@ function renderSuppleChart() {
               if (!raw || !raw.ev) return '';
               const ev = raw.ev;
               const dayLbl = chartData.dateLabels[raw.y] || ev.date;
-              return dayLbl + ' ' + ev.time + '（' + ev.label + '）';
+              const timeLbl = ev.timeStart
+                ? formatMealTimeRangeLabel({ date: ev.date, time: ev.time, timeStart: ev.timeStart, dateStart: ev.dateStart })
+                : ev.time;
+              return dayLbl + ' ' + timeLbl + '（' + ev.label + '）';
             },
             label: (c) => {
               const ev = c.raw && c.raw.ev;
@@ -2107,6 +2272,9 @@ function renderSuppleChart() {
                   }
                   if (ev.drinkDetail) {
                     lines.push('🥤 ' + (ev.drinkDetail.length > 34 ? ev.drinkDetail.slice(0, 34) + '…' : ev.drinkDetail));
+                  }
+                  if (ev.timeStart) {
+                    lines.push('時間帯: ' + formatMealTimeRangeLabel({ date: ev.date, time: ev.time, timeStart: ev.timeStart, dateStart: ev.dateStart }));
                   }
                   if (ev.prevDiffMin != null) {
                     const prevPrefix = ev.prevDate === ev.date ? '' : (ev.prevDate.slice(5).replace('-', '/') + ' ');
@@ -2124,6 +2292,9 @@ function renderSuppleChart() {
                 } else {
                   if (ev.drinkDetail) {
                     lines.push('🥤 ' + (ev.drinkDetail.length > 34 ? ev.drinkDetail.slice(0, 34) + '…' : ev.drinkDetail));
+                  }
+                  if (ev.timeStart) {
+                    lines.push('時間帯: ' + formatMealTimeRangeLabel({ date: ev.date, time: ev.time, timeStart: ev.timeStart, dateStart: ev.dateStart }));
                   }
                   if (ev.drinkPrevDiffMin != null) {
                     const prevPrefix = ev.drinkPrevDate === ev.date ? '' : (ev.drinkPrevDate.slice(5).replace('-', '/') + ' ');
@@ -2847,7 +3018,10 @@ function buildSuppleMealHistoryCard(meal) {
   const isDrinkOnly = !hasFood && hasDrink;
   const tMeta = MEAL_TYPES.find((t) => t.name === meal.mealType) || (isDrinkOnly ? MEAL_DRINK_BADGE : MEAL_TYPES[1]);
   const showDrinkBadge = hasDrink && (isDrinkOnly ? tMeta.name !== '飲料' : true);
-  const timeLabel = formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--';
+  const hasTimeSpan = !!mealTimeStartOf(meal);
+  const timeLabel = hasTimeSpan
+    ? formatMealTimeRangeLabel(meal)
+    : (formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--');
   const mealId = String(meal.id || '');
   const isSelected = !!(mealId && suppleHistorySelectedIds.has(mealId));
   const card = document.createElement('div');
@@ -2883,6 +3057,7 @@ function buildSuppleMealHistoryCard(meal) {
   const timePillClass = isDrinkOnly
     ? 'bg-sky-950/80 border border-sky-500/45 text-sky-100'
     : 'bg-amber-900/70 border border-amber-600/40 text-amber-100';
+  const timePillMinClass = hasTimeSpan ? 'min-w-0' : 'min-w-[3.2rem]';
   const editHoverClass = isDrinkOnly ? 'hover:text-sky-200' : 'hover:text-amber-200';
   const noteColorClass = isDrinkOnly ? 'text-sky-200/70' : 'text-amber-200/70';
   const checkBoxClass = isSelected
@@ -2896,7 +3071,7 @@ function buildSuppleMealHistoryCard(meal) {
         title="タップで選択（食事再記録用）"
         class="flex items-center gap-1.5 min-w-0 flex-wrap text-left rounded-lg -ml-0.5 px-0.5 py-0.5 hover:bg-black/20 transition-colors">
         <span class="w-4 h-4 rounded border ${checkBoxClass} flex items-center justify-center text-[10px] font-black shrink-0">${isSelected ? '✓' : ''}</span>
-        <span class="shrink-0 inline-flex items-center justify-center min-w-[3.2rem] px-1.5 py-0.5 rounded-lg ${timePillClass} text-[12px] font-extrabold tabular-nums">${escapeHtml(timeLabel)}</span>
+        <span class="shrink-0 inline-flex items-center justify-center ${timePillMinClass} px-1.5 py-0.5 rounded-lg ${timePillClass} text-[12px] font-extrabold tabular-nums" title="${hasTimeSpan ? '前回の食事から終了までの時間帯' : ''}">${escapeHtml(timeLabel)}</span>
         <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${tMeta.badge} shrink-0">${tMeta.emoji} ${escapeHtml(tMeta.name)}</span>
         ${showDrinkBadge ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${MEAL_DRINK_BADGE.badge} shrink-0">${MEAL_DRINK_BADGE.emoji} 飲料</span>` : ''}
       </button>
@@ -4577,6 +4752,97 @@ function onMealTimeInputChange() {
   }
 }
 
+function onMealDateOrTimeChange() {
+  onMealTimeInputChange();
+  syncMealTimeSpanUi();
+}
+
+function setMealTimeSpanChecked(checked) {
+  const spanEl = document.getElementById('meal-input-time-span');
+  if (spanEl) spanEl.checked = !!checked;
+}
+
+function clearMealTimeSpanFields() {
+  const startTimeEl = document.getElementById('meal-input-time-start');
+  const startDateEl = document.getElementById('meal-input-date-start');
+  if (startTimeEl) startTimeEl.value = '';
+  if (startDateEl) startDateEl.value = '';
+}
+
+function onMealTimeSpanToggle() {
+  const spanEl = document.getElementById('meal-input-time-span');
+  if (spanEl && spanEl.checked) {
+    const dateEl = document.getElementById('meal-input-date');
+    const timeEl = document.getElementById('meal-input-time');
+    if (dateEl && !String(dateEl.value || '').trim()) dateEl.value = getSuppleTodayStr(0);
+    if (timeEl) timeEl.value = getSuppleNowTimeStr();
+    clearMealTimeSpanFields();
+    syncMealTimeSpanUi({ forceResolve: true });
+    onMealTimeInputChange();
+    return;
+  }
+  clearMealTimeSpanFields();
+  syncMealTimeSpanUi();
+}
+
+function syncMealTimeSpanUi(opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const spanEl = document.getElementById('meal-input-time-span');
+  const hintEl = document.getElementById('meal-time-span-hint');
+  const labelEl = document.getElementById('meal-time-field-label');
+  const startTimeEl = document.getElementById('meal-input-time-start');
+  const startDateEl = document.getElementById('meal-input-date-start');
+  const dateEl = document.getElementById('meal-input-date');
+  const timeEl = document.getElementById('meal-input-time');
+  const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
+  const checked = !!(spanEl && spanEl.checked);
+
+  if (labelEl) labelEl.textContent = checked ? '🕐 終了時刻' : '🕐 時刻';
+  if (!checked) {
+    clearMealTimeSpanFields();
+    if (hintEl) hintEl.textContent = '食事後にちびちび飲んだ時間帯として記録します';
+    return null;
+  }
+
+  const date = String((dateEl && dateEl.value) || '').trim() || getSuppleTodayStr(0);
+  const time = normalizeSuppleTime(timeEl && timeEl.value) || getSuppleNowTimeStr();
+  let startTime = normalizeSuppleTime(startTimeEl && startTimeEl.value);
+  let startDate = String((startDateEl && startDateEl.value) || '').trim();
+  const endMs = parseSuppleEventTimestampMs(date, time);
+  let startMs = startTime ? parseSuppleEventTimestampMs(startDate || date, startTime) : NaN;
+  const needResolve = !!options.forceResolve || !startTime || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs;
+
+  if (needResolve) {
+    const prev = findPreviousMealForTimeSpan(date, time, editId);
+    if (!prev) {
+      clearMealTimeSpanFields();
+      if (hintEl) hintEl.textContent = '前回の食事記録がありません。先に食事を記録するか、通常の時刻で登録してください';
+      return null;
+    }
+    startTime = intakeTimeOf(prev);
+    startDate = String(prev.date || date);
+    startMs = parseSuppleEventTimestampMs(startDate, startTime);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+      clearMealTimeSpanFields();
+      if (hintEl) hintEl.textContent = '前回の食事より後の終了時刻を指定してください';
+      return null;
+    }
+    if (startTimeEl) startTimeEl.value = startTime;
+    if (startDateEl) startDateEl.value = startDate;
+  }
+
+  if (startTimeEl) startTimeEl.value = startTime;
+  if (startDateEl) startDateEl.value = startDate;
+  const durMin = Math.max(0, Math.round((endMs - startMs) / 60000));
+  const startLbl = (startDate !== date)
+    ? (startDate.slice(5).replace('-', '/') + ' ' + startTime)
+    : startTime;
+  if (hintEl) {
+    hintEl.textContent = startLbl + ' 〜 ' + time + '（' + formatIntervalDurationJa(durMin) + '）';
+  }
+  return { dateStart: startDate, timeStart: startTime, date, time, durationMin: durMin };
+}
+
 const MEAL_CONTENT_SLOT_MAX = 20;
 var mealItemActiveSlotIndex = 0;
 var mealRecentItemPresets = [];
@@ -5120,6 +5386,9 @@ function openMealModal(opts) {
   if (delBtn) delBtn.classList.add('hidden');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
+  setMealTimeSpanChecked(false);
+  clearMealTimeSpanFields();
+  syncMealTimeSpanUi();
   renderMealItemSlots(buildMealItemSlotsFromParts(foodItems, drinkItems));
   if (noteEl) noteEl.value = '';
 
@@ -5157,6 +5426,19 @@ function openMealEditModal(mealId, ev) {
   if (timeEl) timeEl.value = intakeTimeOf(meal) || getSuppleNowTimeStr();
   // normalize 経由で旧飲料データを drinkItems 側へ寄せてから枠を作る
   const editMeal = normalizeSuppleMeal(meal) || meal;
+  const editStart = mealTimeStartOf(editMeal);
+  if (editStart) {
+    setMealTimeSpanChecked(true);
+    const startTimeEl = document.getElementById('meal-input-time-start');
+    const startDateEl = document.getElementById('meal-input-date-start');
+    if (startTimeEl) startTimeEl.value = editStart;
+    if (startDateEl) startDateEl.value = mealDateStartOf(editMeal);
+    syncMealTimeSpanUi();
+  } else {
+    setMealTimeSpanChecked(false);
+    clearMealTimeSpanFields();
+    syncMealTimeSpanUi();
+  }
   renderMealItemSlots(buildMealItemSlotsFromParts(mealFoodItemsOf(editMeal), mealDrinkItemsOf(editMeal)));
   if (noteEl) noteEl.value = editMeal.note || meal.note || '';
 
@@ -5187,9 +5469,15 @@ function submitMealRecord() {
   const drinkItems = split.drinkItems;
   const note = (document.getElementById('meal-input-note')?.value || '').trim();
   const photo = (document.getElementById('meal-photo-data')?.value || '').trim();
+  const spanChecked = !!(document.getElementById('meal-input-time-span')?.checked);
+  const spanState = spanChecked ? syncMealTimeSpanUi() : null;
 
   if (!date || (!foodItems.length && !drinkItems.length)) {
     alert('日付と、食事または飲料の内容を入力してください');
+    return;
+  }
+  if (spanChecked && (!spanState || !spanState.timeStart)) {
+    alert('前回の食事〜今の時間を使えません。前回の食事記録があるか、終了時刻が後になっているか確認してください');
     return;
   }
 
@@ -5206,6 +5494,8 @@ function submitMealRecord() {
   const base = {
     date,
     time,
+    timeStart: spanState ? spanState.timeStart : '',
+    dateStart: spanState && spanState.dateStart !== date ? spanState.dateStart : '',
     mealType,
     content: foodItems.join('\n'),
     items: foodItems,
@@ -5261,7 +5551,8 @@ function submitMealRecord() {
     ? (saved.mealType + '・飲料')
     : (savedFood.length ? saved.mealType : (saved.mealType === '飲料' ? '飲料' : (saved.mealType + '・飲料')));
   const syncNote = kindSynced ? '・同一名称の区分を同期' : '';
-  setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + time + '）を記録しました' + syncNote, 'ok');
+  const timeShown = mealTimeStartOf(saved) ? formatMealTimeRangeLabel(saved) : time;
+  setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + timeShown + '）を記録しました' + syncNote, 'ok');
 }
 
 function deleteMealRecord(id, ev) {

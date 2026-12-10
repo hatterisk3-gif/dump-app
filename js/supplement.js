@@ -698,7 +698,8 @@ var suppleRoutines = loadSuppleRoutines();
 var suppleDismissedAutoRoutines = loadSuppleDismissedAutoRoutines();
 var suppleIntakePicks = [];
 var suppleHistorySelectedIds = new Set();
-var suppleChartMode = 'meal';
+var SUPPLE_CHART_CATEGORIES = ['food', 'drink', 'dessert', 'supple'];
+var suppleChartVisible = { food: true, drink: true, dessert: true, supple: true };
 var suppleHistoryFilter = 'all';
 var suppleChartPeriod = 7;
 var suppleChartInstance = null;
@@ -1179,42 +1180,67 @@ function renderSuppleAll() {
   } catch (e) { console.error('renderSuppleIntakeConfirmList failed', e); }
 }
 
-function updateSuppleChartSubtitle(mode = suppleChartMode) {
+function normalizeSuppleChartMode(mode) {
+  if (mode === 'supple' || mode === 'all') return mode;
+  return 'meal';
+}
+
+function getSuppleChartVisibility() {
+  return {
+    food: !!suppleChartVisible.food,
+    drink: !!suppleChartVisible.drink,
+    dessert: !!suppleChartVisible.dessert,
+    supple: !!suppleChartVisible.supple
+  };
+}
+
+function updateSuppleChartSubtitle() {
   const subtitleEl = document.getElementById('supple-chart-subtitle');
   if (!subtitleEl) return;
-  if (mode !== 'supple') {
-    const pal = getSuppleChartPalette('meal');
-    subtitleEl.innerHTML = '<span>0〜24時の記録</span>'
-      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.pointBg + '"></span>食事</span>'
-      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.drinkPointBg + '"></span>飲料</span>'
-      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + (pal.dessertPointBg || '#ec4899') + '"></span>デザート</span>'
-      + '<span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-1.5 rounded-sm" style="background:rgba(56,189,248,0.45)"></span>時間帯</span>';
-  } else {
-    subtitleEl.textContent = '0〜24時の摂取タイミングと間隔';
+  const vis = getSuppleChartVisibility();
+  const pal = getSuppleChartPalette('all');
+  const bits = ['<span>0〜24時の記録</span>'];
+  if (vis.food) {
+    bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.pointBg + '"></span>食事</span>');
   }
+  if (vis.drink) {
+    bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + pal.drinkPointBg + '"></span>飲料</span>');
+  }
+  if (vis.dessert) {
+    bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + (pal.dessertPointBg || '#ec4899') + '"></span>デザート</span>');
+  }
+  if (vis.supple) {
+    bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:' + (pal.supplePointBg || '#34d399') + '"></span>サプリ</span>');
+  }
+  if (vis.food || vis.drink || vis.dessert) {
+    bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-1.5 rounded-sm" style="background:rgba(56,189,248,0.45)"></span>時間帯</span>');
+  }
+  if (bits.length === 1) {
+    subtitleEl.textContent = '表示する項目を選択してください';
+    return;
+  }
+  subtitleEl.innerHTML = bits.join('');
 }
 
 function syncSuppleChartControls() {
-  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
-  const btnMeal = document.getElementById('supple-chart-mode-meal');
-  const btnSupple = document.getElementById('supple-chart-mode-supple');
+  const vis = getSuppleChartVisibility();
   const titleEl = document.getElementById('supple-chart-title');
-  if (btnMeal) {
-    btnMeal.setAttribute('aria-pressed', mode === 'meal' ? 'true' : 'false');
-    btnMeal.className = mode === 'meal'
-      ? 'supple-seg-btn is-active-meal px-2.5 py-1 rounded-lg bg-amber-600/85 text-white shadow-xs transition-all'
-      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
-  }
-  if (btnSupple) {
-    btnSupple.setAttribute('aria-pressed', mode === 'supple' ? 'true' : 'false');
-    btnSupple.className = mode === 'supple'
-      ? 'supple-seg-btn is-active-supple px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-xs transition-all'
-      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
-  }
-  if (titleEl) {
-    titleEl.textContent = mode === 'meal' ? '摂取間隔グラフ（食事・飲料・デザート）' : '摂取間隔グラフ（サプリ）';
-  }
-  updateSuppleChartSubtitle(mode);
+  const inactiveBtn = 'supple-seg-btn px-2.5 py-2 rounded-xl text-slate-400 bg-slate-900/50 border border-slate-700/60 text-[11px] sm:text-xs font-extrabold transition-all';
+  const specs = [
+    { id: 'food', el: 'supple-chart-cat-food', on: 'supple-seg-btn is-active-meal px-2.5 py-2 rounded-xl bg-amber-600/85 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'drink', el: 'supple-chart-cat-drink', on: 'supple-seg-btn is-active-drink px-2.5 py-2 rounded-xl bg-sky-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'dessert', el: 'supple-chart-cat-dessert', on: 'supple-seg-btn is-active-dessert px-2.5 py-2 rounded-xl bg-pink-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'supple', el: 'supple-chart-cat-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' }
+  ];
+  specs.forEach((spec) => {
+    const btn = document.getElementById(spec.el);
+    if (!btn) return;
+    const on = !!vis[spec.id];
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.className = on ? spec.on : inactiveBtn;
+  });
+  if (titleEl) titleEl.textContent = '摂取間隔グラフ';
+  updateSuppleChartSubtitle();
   [1, 7, 30].forEach((d) => {
     const btn = document.getElementById('supple-btn-period-' + d);
     if (!btn) return;
@@ -1224,8 +1250,10 @@ function syncSuppleChartControls() {
   });
 }
 
-function setSuppleChartMode(mode) {
-  suppleChartMode = mode === 'supple' ? 'supple' : 'meal';
+function toggleSuppleChartCategory(category) {
+  const key = String(category || '');
+  if (SUPPLE_CHART_CATEGORIES.indexOf(key) < 0) return;
+  suppleChartVisible[key] = !suppleChartVisible[key];
   syncSuppleChartControls();
   renderSuppleSummary();
   renderSuppleChart();
@@ -1322,8 +1350,26 @@ function assignSequentialIntervals(list, prefix = '') {
 }
 
 function collectSuppleTimelineEvents(mode = 'meal') {
+  const normalized = normalizeSuppleChartMode(mode);
+  if (normalized === 'all') {
+    const mealEvents = collectSuppleTimelineEvents('meal');
+    const suppleEvents = collectSuppleTimelineEvents('supple').map((ev) => Object.assign({}, ev, {
+      isSupple: true,
+      hasSupple: true,
+      hasFood: false,
+      hasDrink: false,
+      hasDessert: false,
+      category: 'supple'
+    }));
+    const combined = mealEvents.concat(suppleEvents);
+    combined.sort((a, b) => a.ms - b.ms || a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    // 食事(食品)とサプリを横断した摂取間隔を再計算（飲料・デザート間隔は食事側のまま）
+    assignSequentialIntervals(combined.filter((e) => e.hasFood || e.isSupple), '');
+    return combined;
+  }
+
   const events = [];
-  if (mode === 'supple') {
+  if (normalized === 'supple') {
     const mastersMap = new Map((Array.isArray(suppleMasters) ? suppleMasters : []).map((m) => [m.id, m]));
     const groups = new Map();
     (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((item) => {
@@ -1497,7 +1543,7 @@ function shiftSuppleDateStr(dateStr, deltaDays) {
   return Number.isNaN(dt.getTime()) ? '' : formatSuppleDateYmd(dt);
 }
 
-function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
+function buildSuppleIntervalChartData(periodDays, nowMs) {
   const now = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
   const days = Math.max(1, parseInt(periodDays, 10) || 7);
   const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
@@ -1506,6 +1552,7 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
   const dateKeys = [];
   const dateLabels = [];
   const dateIndexMap = new Map();
+  const vis = getSuppleChartVisibility();
 
   for (let i = days - 1; i >= 0; i--) {
     const dateStr = shiftSuppleDateStr(todayStr, -i);
@@ -1524,44 +1571,43 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     }
   }
 
-  const allEvents = collectSuppleTimelineEvents(mode);
-  const isMealMode = mode !== 'supple';
-  // 食事/飲料/デザート点: 同居時は種類ごとに出す
-  const intervalEvents = isMealMode ? allEvents.filter((ev) => ev.hasFood) : allEvents;
-  const drinkEvents = isMealMode ? allEvents.filter((ev) => ev.hasDrink) : [];
-  const dessertEvents = isMealMode ? allEvents.filter((ev) => ev.hasDessert) : [];
+  const allEvents = collectSuppleTimelineEvents('all');
+  const foodEvents = vis.food ? allEvents.filter((ev) => ev.hasFood) : [];
+  const drinkEvents = vis.drink ? allEvents.filter((ev) => ev.hasDrink) : [];
+  const dessertEvents = vis.dessert ? allEvents.filter((ev) => ev.hasDessert) : [];
+  const suppleOnlyEvents = vis.supple ? allEvents.filter((ev) => ev.isSupple) : [];
 
-  const points = [];
-  intervalEvents.forEach((ev) => {
-    if (!dateIndexMap.has(ev.date)) return;
-    points.push({
-      x: ev.hourFloat,
-      y: dateIndexMap.get(ev.date),
-      ev
-    });
+  const intervalKeyOf = (ev) => String(ev.date || '') + '|' + String(ev.time || '') + '|' + String(ev.ms || '');
+  const intervalMap = new Map();
+  const addIntervalEv = (ev) => {
+    if (!ev || !dateIndexMap.has(ev.date)) return;
+    const key = intervalKeyOf(ev);
+    if (!intervalMap.has(key)) intervalMap.set(key, ev);
+  };
+  foodEvents.forEach(addIntervalEv);
+  drinkEvents.forEach(addIntervalEv);
+  dessertEvents.forEach(addIntervalEv);
+  suppleOnlyEvents.forEach(addIntervalEv);
+
+  const intervalEvents = Array.from(intervalMap.values())
+    .map((ev) => Object.assign({}, ev))
+    .sort((a, b) => a.ms - b.ms || a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  assignSequentialIntervals(intervalEvents, '');
+  const intervalByKey = new Map(intervalEvents.map((ev) => [intervalKeyOf(ev), ev]));
+
+  const toPoint = (ev, enriched) => ({
+    x: ev.hourFloat,
+    y: dateIndexMap.get(ev.date),
+    ev: enriched || ev
   });
 
-  const drinkPoints = [];
-  drinkEvents.forEach((ev) => {
-    if (!dateIndexMap.has(ev.date)) return;
-    drinkPoints.push({
-      x: ev.hourFloat,
-      y: dateIndexMap.get(ev.date),
-      ev
-    });
-  });
+  const points = intervalEvents.map((ev) => toPoint(ev));
+  const foodPoints = foodEvents.map((ev) => toPoint(ev, intervalByKey.get(intervalKeyOf(ev)) || ev));
+  const drinkPoints = drinkEvents.map((ev) => toPoint(ev));
+  const dessertPoints = dessertEvents.map((ev) => toPoint(ev));
+  const supplePoints = suppleOnlyEvents.map((ev) => toPoint(ev, intervalByKey.get(intervalKeyOf(ev)) || ev));
 
-  const dessertPoints = [];
-  dessertEvents.forEach((ev) => {
-    if (!dateIndexMap.has(ev.date)) return;
-    dessertPoints.push({
-      x: ev.hourFloat,
-      y: dateIndexMap.get(ev.date),
-      ev
-    });
-  });
-
-  // 前回〜今の時間帯バー（ちびちび飲んだ区間など）
+  // 前回〜今の時間帯バー（ちびちび飲んだ区間など）※選択中カテゴリのみ
   const rangeBands = [];
   allEvents.forEach((ev) => {
     if (!ev || !ev.timeStart || ev.startHourFloat == null) return;
@@ -1571,6 +1617,7 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     const kind = ev.hasDrink && !ev.hasFood && !ev.hasDessert
       ? 'drink'
       : (ev.hasDessert && !ev.hasFood && !ev.hasDrink ? 'dessert' : (ev.hasDrink ? 'drink' : 'food'));
+    if ((kind === 'food' && !vis.food) || (kind === 'drink' && !vis.drink) || (kind === 'dessert' && !vis.dessert)) return;
     if (startDate === endDate) {
       if (!dateIndexMap.has(endDate)) return;
       rangeBands.push({
@@ -1649,21 +1696,22 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
     ? Math.round(periodIntervals.reduce((a, b) => a + b, 0) / periodIntervals.length)
     : null;
   const todayCount = points.filter((p) => p.ev.date === todayStr).length;
-  const todayDrinkCount = isMealMode
-    ? allEvents.filter((ev) => ev.date === todayStr && ev.hasDrink).length
-    : 0;
-  const todayDessertCount = isMealMode
-    ? allEvents.filter((ev) => ev.date === todayStr && ev.hasDessert).length
-    : 0;
+  const todayFoodCount = vis.food ? foodEvents.filter((ev) => ev.date === todayStr).length : 0;
+  const todayDrinkCount = vis.drink ? drinkEvents.filter((ev) => ev.date === todayStr).length : 0;
+  const todayDessertCount = vis.dessert ? dessertEvents.filter((ev) => ev.date === todayStr).length : 0;
+  const todaySuppleCount = vis.supple ? suppleOnlyEvents.filter((ev) => ev.date === todayStr).length : 0;
 
   return {
     dateKeys,
     dateLabels,
     dateIndexMap,
     points,
+    foodPoints,
     drinkPoints,
     dessertPoints,
+    supplePoints,
     rangeBands,
+    visibility: vis,
     todayStr,
     yesterdayStr,
     todayIdx: dateIndexMap.has(todayStr) ? dateIndexMap.get(todayStr) : -1,
@@ -1679,17 +1727,19 @@ function buildSuppleIntervalChartData(mode, periodDays, nowMs) {
       priorGapTitle,
       avgIntervalMin,
       todayCount,
+      todayFoodCount,
       todayDrinkCount,
-      todayDessertCount
+      todayDessertCount,
+      todaySuppleCount
     }
   };
 }
 
 function renderSuppleSummary() {
-  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
   const mealsList = Array.isArray(suppleMeals) ? suppleMeals : [];
   const intakesList = Array.isArray(suppleIntakes) ? suppleIntakes : [];
-  const stats = buildSuppleIntervalChartData(mode, suppleChartPeriod).stats;
+  const vis = getSuppleChartVisibility();
+  const stats = buildSuppleIntervalChartData(suppleChartPeriod).stats;
 
   const lbl1 = document.getElementById('supple-stat-label-1');
   const lbl2 = document.getElementById('supple-stat-label-2');
@@ -1706,10 +1756,10 @@ function renderSuppleSummary() {
 
   if (lbl1) lbl1.textContent = '前回から';
   if (lbl2) lbl2.textContent = '平均間隔';
-  if (lbl3) lbl3.textContent = mode === 'meal' ? '今日の食事' : '今日のサプリ';
+  if (lbl3) lbl3.textContent = '今日の摂取';
 
   if (elToday) {
-    elToday.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-amber-400' : 'text-emerald-400');
+    elToday.className = 'text-sm sm:text-base font-black text-cyan-300';
     elToday.textContent = elapsedText;
   }
   if (elSinceFrom) {
@@ -1722,18 +1772,22 @@ function renderSuppleSummary() {
     elPriorGap.classList.toggle('hidden', !stats.priorGapLabel);
   }
   if (elWeek) {
-    elWeek.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-orange-300' : 'text-teal-300');
+    elWeek.className = 'text-sm sm:text-base font-black text-sky-300';
     elWeek.textContent = avgText;
   }
   if (elCount) {
-    elCount.className = 'text-sm sm:text-base font-black ' + (mode === 'meal' ? 'text-amber-200' : 'text-cyan-300');
+    elCount.className = 'text-sm sm:text-base font-black text-cyan-200';
     elCount.innerHTML = stats.todayCount + '<span class="text-[10px] font-normal text-slate-400 ml-0.5">回</span>';
   }
   const elDrinkToday = document.getElementById('supple-stat-drink-today');
   if (elDrinkToday) {
-    const showDrink = mode === 'meal' && stats.todayDrinkCount > 0;
-    elDrinkToday.textContent = showDrink ? ('飲料 ' + stats.todayDrinkCount + '回') : '';
-    elDrinkToday.classList.toggle('hidden', !showDrink);
+    const bits = [];
+    if (vis.food && stats.todayFoodCount > 0) bits.push('食事 ' + stats.todayFoodCount + '回');
+    if (vis.drink && stats.todayDrinkCount > 0) bits.push('飲料 ' + stats.todayDrinkCount + '回');
+    if (vis.dessert && stats.todayDessertCount > 0) bits.push('デザート ' + stats.todayDessertCount + '回');
+    if (vis.supple && stats.todaySuppleCount > 0) bits.push('サプリ ' + stats.todaySuppleCount + '回');
+    elDrinkToday.textContent = bits.join('・');
+    elDrinkToday.classList.toggle('hidden', !bits.length);
   }
 
   const foodCount = mealsList.filter(mealHasFood).length;
@@ -1760,7 +1814,8 @@ function renderSuppleSummary() {
 }
 
 function getSuppleChartPalette(mode = 'meal') {
-  const isMeal = mode !== 'supple';
+  const chartMode = normalizeSuppleChartMode(mode);
+  const isMeal = chartMode !== 'supple';
   const root = document.documentElement;
   const theme = (root && root.dataset && root.dataset.theme) || 'dark';
   const isLight = !!(root && root.dataset && root.dataset.themeTone === 'light');
@@ -1954,9 +2009,19 @@ function getSuppleChartPalette(mode = 'meal') {
       dessertRangeBg: pal.dessertRangeBg || 'rgba(236, 72, 153, 0.26)'
     });
   };
-  if (palettes[theme]) return withDessert(palettes[theme]);
+  const withAllExtras = (pal) => {
+    const base = withDessert(pal);
+    if (chartMode !== 'all' || !base) return base;
+    return Object.assign({}, base, {
+      supplePointBg: base.supplePointBg || (isLight ? '#0f766e' : '#34d399'),
+      lineColor: isLight ? 'rgba(8, 145, 178, 0.72)' : 'rgba(34, 211, 238, 0.72)',
+      dashedLine: isLight ? 'rgba(8, 145, 178, 0.40)' : 'rgba(34, 211, 238, 0.40)',
+      intervalText: isLight ? '#0e7490' : '#a5f3fc'
+    });
+  };
+  if (palettes[theme]) return withAllExtras(palettes[theme]);
   if (isLight) {
-    return withDessert(isMeal ? {
+    return withAllExtras(isMeal ? {
       pointBg: '#ea580c',
       drinkPointBg: '#0284c7',
       pointBorder: '#ffffff',
@@ -1985,7 +2050,7 @@ function getSuppleChartPalette(mode = 'meal') {
       tooltipText: '#ffffff'
     });
   }
-  return withDessert(isMeal ? {
+  return withAllExtras(isMeal ? {
     pointBg: '#fb923c',
     drinkPointBg: '#38bdf8',
     pointBorder: cssBg || '#0b0e14',
@@ -2028,12 +2093,12 @@ function renderSuppleChart() {
     }
     return;
   }
-  const mode = suppleChartMode === 'supple' ? 'supple' : 'meal';
   const days = Math.max(1, parseInt(suppleChartPeriod, 10) || 7);
   const ctx = canvas.getContext('2d');
-  const palette = getSuppleChartPalette(mode);
-  const chartData = buildSuppleIntervalChartData(mode, days);
-  updateSuppleChartSubtitle(mode);
+  const palette = getSuppleChartPalette('all');
+  const chartData = buildSuppleIntervalChartData(days);
+  const vis = chartData.visibility || getSuppleChartVisibility();
+  updateSuppleChartSubtitle();
 
   if (suppleChartInstance) {
     suppleChartInstance.destroy();
@@ -2084,7 +2149,7 @@ function renderSuppleChart() {
       }
 
       // 前回の食事〜終了の時間帯バー（ちびちび補給など）
-      if (mode === 'meal' && Array.isArray(chartData.rangeBands)) {
+      if (Array.isArray(chartData.rangeBands) && chartData.rangeBands.length) {
         const bandH = days === 1 ? 10 : (days <= 7 ? 8 : 5);
         chartData.rangeBands.forEach((band) => {
           if (!band || band.y == null) return;
@@ -2231,14 +2296,15 @@ function renderSuppleChart() {
       if (!xScale || !yScale || !area) return;
       const c = chart.ctx;
 
-      if (!chartData.points.length && !(chartData.drinkPoints && chartData.drinkPoints.length) && !(chartData.dessertPoints && chartData.dessertPoints.length) && !chartData.hasTodayElapsedFromPrevDay) {
+      const hasAnySelected = !!(vis.food || vis.drink || vis.dessert || vis.supple);
+      if (!chartData.points.length && !(chartData.drinkPoints && chartData.drinkPoints.length) && !(chartData.dessertPoints && chartData.dessertPoints.length) && !(chartData.supplePoints && chartData.supplePoints.length) && !chartData.hasTodayElapsedFromPrevDay) {
         c.save();
         c.fillStyle = palette.tick;
         c.font = '700 11px sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(
-          mode === 'meal' ? 'この期間の時刻付き食事・飲料・デザート記録がありません' : 'この期間の時刻付きサプリ記録がありません',
+          hasAnySelected ? 'この期間の表示対象の記録がありません' : '表示する項目を選択してください',
           (area.left + area.right) / 2,
           (area.top + area.bottom) / 2
         );
@@ -2309,56 +2375,58 @@ function renderSuppleChart() {
     }
   };
 
-  const datasets = mode === 'meal'
-    ? [
-        {
-          label: '食事',
-          data: chartData.points,
-          backgroundColor: palette.pointBg,
-          borderColor: palette.pointBorder,
-          borderWidth: 2,
-          pointRadius: days === 1 ? 6.5 : (days <= 7 ? 5 : 3.5),
-          pointHoverRadius: 7,
-          pointHitRadius: 14,
-          order: 1,
-          clip: false
-        },
-        {
-          label: '飲料',
-          data: chartData.drinkPoints || [],
-          backgroundColor: palette.drinkPointBg,
-          borderColor: palette.pointBorder,
-          borderWidth: 2,
-          pointRadius: days === 1 ? 6 : (days <= 7 ? 4.8 : 3.4),
-          pointHoverRadius: 7,
-          pointHitRadius: 12,
-          order: 2,
-          clip: false
-        },
-        {
-          label: 'デザート',
-          data: chartData.dessertPoints || [],
-          backgroundColor: palette.dessertPointBg || '#ec4899',
-          borderColor: palette.pointBorder,
-          borderWidth: 2,
-          pointRadius: days === 1 ? 6 : (days <= 7 ? 4.8 : 3.4),
-          pointHoverRadius: 7,
-          pointHitRadius: 12,
-          order: 3,
-          clip: false
-        }
-      ]
-    : [{
-        label: 'サプリ摂取時刻',
-        data: chartData.points,
-        backgroundColor: palette.pointBg,
-        borderColor: palette.pointBorder,
-        borderWidth: 2,
-        pointRadius: days === 1 ? 6.5 : (days <= 7 ? 5 : 3.5),
-        pointHoverRadius: 7,
-        pointHitRadius: 14,
-        clip: false
-      }];
+  const pointRadiusMain = days === 1 ? 6.5 : (days <= 7 ? 5 : 3.5);
+  const pointRadiusSub = days === 1 ? 6 : (days <= 7 ? 4.8 : 3.4);
+  const datasets = [
+    {
+      label: '食事',
+      data: chartData.foodPoints || [],
+      backgroundColor: palette.pointBg,
+      borderColor: palette.pointBorder,
+      borderWidth: 2,
+      pointRadius: pointRadiusMain,
+      pointHoverRadius: 7,
+      pointHitRadius: 14,
+      order: 1,
+      clip: false
+    },
+    {
+      label: '飲料',
+      data: chartData.drinkPoints || [],
+      backgroundColor: palette.drinkPointBg,
+      borderColor: palette.pointBorder,
+      borderWidth: 2,
+      pointRadius: pointRadiusSub,
+      pointHoverRadius: 7,
+      pointHitRadius: 12,
+      order: 2,
+      clip: false
+    },
+    {
+      label: 'デザート',
+      data: chartData.dessertPoints || [],
+      backgroundColor: palette.dessertPointBg || '#ec4899',
+      borderColor: palette.pointBorder,
+      borderWidth: 2,
+      pointRadius: pointRadiusSub,
+      pointHoverRadius: 7,
+      pointHitRadius: 12,
+      order: 3,
+      clip: false
+    },
+    {
+      label: 'サプリ',
+      data: chartData.supplePoints || [],
+      backgroundColor: palette.supplePointBg || '#34d399',
+      borderColor: palette.pointBorder,
+      borderWidth: 2,
+      pointRadius: pointRadiusMain,
+      pointHoverRadius: 7,
+      pointHitRadius: 14,
+      order: 4,
+      clip: false
+    }
+  ];
 
   suppleChartInstance = new Chart(ctx, {
     type: 'scatter',
@@ -2398,7 +2466,8 @@ function renderSuppleChart() {
               const ev = c.raw && c.raw.ev;
               if (!ev) return [];
               const lines = [];
-              if (mode === 'meal') {
+              const showAsSupple = ev.isSupple || c.datasetIndex === 3;
+              if (!showAsSupple) {
                 const showAsDrink = (c.datasetIndex === 1) || (!ev.hasFood && !ev.hasDessert && ev.hasDrink);
                 const showAsDessert = (c.datasetIndex === 2) || (!ev.hasFood && !ev.hasDrink && ev.hasDessert);
                 if (showAsDessert) {
@@ -3157,13 +3226,6 @@ function syncSuppleHistoryFilterControls() {
       ? f.on
       : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
   });
-  const hintEl = document.getElementById('supple-history-select-hint');
-  if (hintEl) {
-    hintEl.classList.remove('hidden');
-    if (filter === 'meal') hintEl.textContent = '項目チェックで再記録';
-    else if (filter === 'supple') hintEl.textContent = 'サプリはチェックで再記録';
-    else hintEl.textContent = 'チェックで再記録';
-  }
 }
 
 function setSuppleHistoryFilter(filter) {

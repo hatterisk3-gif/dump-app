@@ -22240,6 +22240,7 @@
       const cleanDaysEl = document.getElementById('abstinence-home-clean-days');
       const dnsLeftEl = document.getElementById('abstinence-home-dns-left');
       const winsEl = document.getElementById('abstinence-home-wins');
+      const drawsEl = document.getElementById('abstinence-home-draws');
       const lossesEl = document.getElementById('abstinence-home-losses');
       const winrateEl = document.getElementById('abstinence-home-winrate');
       if (!daysEl || !clockEl || !rankEl) return;
@@ -22283,15 +22284,21 @@
             ? `${formatAbstinenceResetAverage(info.avgDays)}日`
             : '—';
         }
-        const pastWinDays = (info.history || []).reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0);
-        const winDays = pastWinDays + Math.max(0, Number(abstSnap.days) || 0);
-        const lossDays = Math.max(0, Number(info.resetCount) || 0);
-        if (winsEl) winsEl.textContent = `${winDays}日`;
-        if (lossesEl) lossesEl.textContent = `${lossDays}日`;
+        const record = typeof getAbstinenceWldRecord === 'function'
+          ? getAbstinenceWldRecord(abstSnap.days)
+          : {
+            winDays: (info.history || []).reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0)
+              + Math.max(0, Number(abstSnap.days) || 0),
+            drawDays: 0,
+            lossDays: Math.max(0, Number(info.resetCount) || 0),
+            winratePct: null
+          };
+        if (winsEl) winsEl.textContent = `${record.winDays}日`;
+        if (drawsEl) drawsEl.textContent = `${record.drawDays}日`;
+        if (lossesEl) lossesEl.textContent = `${record.lossDays}日`;
         if (winrateEl) {
-          const denom = winDays + lossDays;
-          winrateEl.textContent = denom > 0
-            ? `${Math.round((winDays / denom) * 100)}%`
+          winrateEl.textContent = record.winratePct != null
+            ? `${record.winratePct}%`
             : '—';
         }
       }
@@ -25684,6 +25691,62 @@
         avgDays,
         label: formatAbstinenceChallengeLabel(challengeNo),
         history
+      };
+    }
+
+    function abstinenceLocalDayKey(iso) {
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // 閲覧スリップがあった暦日 = 引き分け。同日複数は1日。
+    function getAbstinenceDrawDayCount() {
+      const dayKeys = new Set();
+      const addSlip = (s) => {
+        const key = abstinenceLocalDayKey(s && s.at);
+        if (key) dayKeys.add(key);
+      };
+      try {
+        getAbstinenceViewSlips().forEach(addSlip);
+      } catch (_) { }
+      try {
+        if (typeof getAbstinenceViewSlipLog === 'function') {
+          getAbstinenceViewSlipLog().forEach(addSlip);
+        }
+      } catch (_) { }
+      let orphanEstimate = 0;
+      try {
+        getAbstinenceResetStats().forEach((r) => {
+          const views = (r && r.viewSlips) || [];
+          if (views.length) {
+            views.forEach(addSlip);
+            return;
+          }
+          const slipCount = Math.max(0, Math.round(Number(r && r.slipCount) || 0));
+          if (!slipCount) return;
+          const streakDays = Math.max(0, Math.round(Number(r && r.days) || 0));
+          orphanEstimate += streakDays > 0 ? Math.min(slipCount, streakDays) : slipCount;
+        });
+      } catch (_) { }
+      return dayKeys.size + orphanEstimate;
+    }
+
+    // 勝ち=クリーン継続日 / 引き分け=スリップ日 / 負け=リセット回数。勝率は引き分け込み。
+    function getAbstinenceWldRecord(currentDays) {
+      const info = getAbstinenceChallengeInfo(currentDays);
+      const pastStreakDays = (info.history || []).reduce((sum, s) => sum + Math.max(0, Number(s.days) || 0), 0);
+      const streakDays = pastStreakDays + Math.max(0, Number(currentDays) || 0);
+      const drawDays = Math.max(0, Math.min(streakDays, getAbstinenceDrawDayCount()));
+      const winDays = Math.max(0, streakDays - drawDays);
+      const lossDays = Math.max(0, Number(info.resetCount) || 0);
+      const denom = winDays + lossDays + drawDays;
+      return {
+        winDays,
+        drawDays,
+        lossDays,
+        streakDays,
+        winratePct: denom > 0 ? Math.round((winDays / denom) * 100) : null
       };
     }
 
@@ -45593,7 +45656,8 @@
           drag.lastX = ev.clientX;
           drag.lastY = ev.clientY;
           if (!drag.started) {
-            if (!drag.scrolling && dist > 8) {
+            // 長押し待ち中の微振動は許容し、明確な移動のみスクロール扱い
+            if (!drag.scrolling && dist > 14) {
               drag.scrolling = true;
               if (drag.card) drag.card.dataset.suppressClick = '1';
               if (drag.timer) clearTimeout(drag.timer);
@@ -45619,6 +45683,7 @@
         document.addEventListener('pointermove', onMove, true);
         document.addEventListener('pointerup', onUp, true);
         document.addEventListener('pointercancel', onUp, true);
+        // 0.5秒以上の長押しでドラッグモードへ（クリック展開と衝突しにくくする）
         drag.timer = setTimeout(() => {
           if (checkBlockDrag !== drag || drag.started || drag.scrolling) return;
           startCheckBlockDrag({
@@ -45626,7 +45691,7 @@
             clientX: drag.lastX,
             clientY: drag.lastY
           });
-        }, 160);
+        }, 500);
       });
       card.addEventListener('contextmenu', (e) => {
         e.preventDefault();

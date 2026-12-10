@@ -42069,6 +42069,24 @@
       pickCheckBlockImages();
     }
 
+    function pickCheckBlockJsonFiles() {
+      const input = document.getElementById('check-blocks-json-input');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+
+    function onCheckBlockJsonInputChange(input) {
+      const files = input && input.files ? Array.from(input.files) : [];
+      if (files.length) void importJsonFilesIntoCheckBlock(files);
+      if (input) input.value = '';
+    }
+
+    function pickCheckBlockJsonFromMenu() {
+      closeCheckBlockAttachMenu();
+      pickCheckBlockJsonFiles();
+    }
+
     async function pickCheckBlockGooglePhotosFromMenu() {
       closeCheckBlockAttachMenu();
       const room = DUMP_COMPOSE_IMAGE_MAX - checkBlockImages.length;
@@ -42149,6 +42167,56 @@
       } else if (skipped.length) {
         alert('一部スキップ: ' + skipped.join(' / '));
       }
+    }
+
+    async function importJsonFilesIntoCheckBlock(files) {
+      const list = Array.from(files || []).filter(isDumpJsonImportFile);
+      if (!list.length) return;
+      const ta = document.getElementById('check-blocks-editor');
+      if (!ta || !checkBlocksExpandState) return;
+
+      const parts = [];
+      const skipped = [];
+      for (const file of list) {
+        if (Number(file.size || 0) > DUMP_JSON_IMPORT_MAX_BYTES) {
+          skipped.push(String(file.name || 'JSON') + '（2MB超）');
+          continue;
+        }
+        try {
+          parts.push(await readJsonFileAsMemoText(file));
+        } catch (err) {
+          console.warn('importJsonFilesIntoCheckBlock read failed:', err);
+          skipped.push(String(file.name || 'JSON'));
+        }
+      }
+      if (!parts.length) {
+        alert(skipped.length
+          ? ('JSONを取り込めませんでした: ' + skipped.join(' / '))
+          : '取り込む JSON ファイルがありません');
+        return;
+      }
+
+      const prev = String(ta.value || '');
+      const chunk = parts.join('\n\n');
+      const next = prev.trim()
+        ? prev.replace(/\s+$/, '') + '\n\n' + chunk
+        : chunk;
+      ta.value = next;
+      try { ta.setSelectionRange(next.length, next.length); } catch (_) { }
+      try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+      if (typeof textUndoRemember === 'function') textUndoRemember(ta, prev);
+      if (typeof scheduleCheckBlockPersist === 'function') scheduleCheckBlockPersist();
+      try { ta.focus({ preventScroll: true }); } catch (_) {
+        try { ta.focus(); } catch (__) { }
+      }
+
+      let msg = 'JSONを取り込みました（' + parts.length + '件）';
+      if (skipped.length) msg += ' / スキップ: ' + skipped.join(' / ');
+      setCheckBlocksExpandStatus(msg, skipped.length ? 'error' : 'ok');
+      setTimeout(() => {
+        const el = document.getElementById('check-blocks-expand-status');
+        if (el && el.textContent === msg) setCheckBlocksExpandStatus('');
+      }, 2200);
     }
 
     async function loadImageElementFromBlob(file) {
@@ -46674,7 +46742,7 @@
         bindTextareaImagePaste(editor, addCheckBlockImageFiles);
         editor.addEventListener('input', () => scheduleCheckBlockPersist());
       }
-      bindImageDropTargets([expandView, editor], addCheckBlockImageFiles);
+      bindImageDropTargets([expandView, editor], addCheckBlockImageFiles, importJsonFilesIntoCheckBlock);
     }
 
     function copyCheckBlockExpand() {

@@ -1114,6 +1114,12 @@
         sup.classList.toggle('is-syncing', kind === 'busy');
         sup.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
       }
+      ['blocks-sync-btn', 'blocks-expand-sync-btn'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('is-syncing', kind === 'busy');
+        el.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
+      });
     }
 
     function canSilentRefreshOrganize() {
@@ -1489,7 +1495,7 @@
         // リロードされない場合だけ解除
         setTimeout(() => {
           dumpLatestUpdateRunning = false;
-          ['capture-sync-btn', 'cross-device-sync-btn', 'supple-sync-btn'].forEach((id) => {
+          ['capture-sync-btn', 'cross-device-sync-btn', 'supple-sync-btn', 'blocks-sync-btn', 'blocks-expand-sync-btn'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.classList.remove('is-syncing');
           });

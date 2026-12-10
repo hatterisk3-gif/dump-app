@@ -699,9 +699,10 @@ var suppleDismissedAutoRoutines = loadSuppleDismissedAutoRoutines();
 var suppleIntakePicks = [];
 var suppleHistorySelectedIds = new Set();
 var SUPPLE_CHART_CATEGORIES = ['food', 'drink', 'dessert', 'supple'];
+var SUPPLE_HISTORY_CATEGORIES = ['food', 'drink', 'dessert', 'supple'];
 var suppleChartVisible = { food: true, drink: true, dessert: true, supple: true };
+var suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: true };
 var suppleMainView = 'chart';
-var suppleHistoryFilter = 'all';
 var suppleChartPeriod = 7;
 var suppleChartInstance = null;
 var suppleHtml5QrScanner = null;
@@ -932,13 +933,14 @@ function isSuppleMealItemSelectionKey(key) {
   return !!parseSuppleMealItemSelectionKey(key);
 }
 
-function listSuppleMealItemSelectionKeys(meal) {
+function listSuppleMealItemSelectionKeys(meal, visibility) {
   if (!meal || !meal.id) return [];
   const mealId = String(meal.id);
+  const vis = visibility || getSuppleHistoryVisibility();
   const keys = [];
-  mealFoodItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'food', idx)));
-  mealDrinkItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'drink', idx)));
-  mealDessertItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'dessert', idx)));
+  if (vis.food) mealFoodItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'food', idx)));
+  if (vis.drink) mealDrinkItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'drink', idx)));
+  if (vis.dessert) mealDessertItemsOf(meal).forEach((_, idx) => keys.push(makeSuppleMealItemSelectionKey(mealId, 'dessert', idx)));
   return keys;
 }
 
@@ -1794,8 +1796,6 @@ function buildSuppleIntervalChartData(periodDays, nowMs) {
 }
 
 function renderSuppleSummary() {
-  const mealsList = Array.isArray(suppleMeals) ? suppleMeals : [];
-  const intakesList = Array.isArray(suppleIntakes) ? suppleIntakes : [];
   const vis = getSuppleChartVisibility();
   const stats = buildSuppleIntervalChartData(suppleChartPeriod).stats;
 
@@ -1848,27 +1848,7 @@ function renderSuppleSummary() {
     elDrinkToday.classList.toggle('hidden', !bits.length);
   }
 
-  const foodCount = mealsList.filter(mealHasFood).length;
-  const drinkCount = mealsList.filter(mealHasDrink).length;
-  const dessertCount = mealsList.filter(mealHasDessert).length;
-  if (elHistCount) {
-    if (suppleHistoryFilter === 'meal') {
-      const bits = [];
-      if (foodCount) bits.push('食事 ' + foodCount + ' 件');
-      if (drinkCount) bits.push('飲料 ' + drinkCount + ' 件');
-      if (dessertCount) bits.push('デザート ' + dessertCount + ' 件');
-      elHistCount.textContent = bits.length ? bits.join('・') : ('記録 ' + mealsList.length + ' 件');
-    } else if (suppleHistoryFilter === 'supple') {
-      elHistCount.textContent = 'サプリ ' + intakesList.length + ' 件';
-    } else {
-      const bits = [];
-      if (foodCount) bits.push('食事 ' + foodCount);
-      if (drinkCount) bits.push('飲料 ' + drinkCount);
-      if (dessertCount) bits.push('デザート ' + dessertCount);
-      bits.push('サプリ ' + intakesList.length);
-      elHistCount.textContent = bits.join('・');
-    }
-  }
+  if (elHistCount) elHistCount.textContent = '';
 }
 
 function getSuppleChartPalette(mode = 'meal') {
@@ -3268,28 +3248,65 @@ function submitSuppleIntakeConfirm() {
   setSuppleSyncStatus('✓ ' + picks.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
 }
 
+function getSuppleHistoryVisibility() {
+  return {
+    food: !!suppleHistoryVisible.food,
+    drink: !!suppleHistoryVisible.drink,
+    dessert: !!suppleHistoryVisible.dessert,
+    supple: !!suppleHistoryVisible.supple
+  };
+}
+
 function syncSuppleHistoryFilterControls() {
-  const filter = (suppleHistoryFilter === 'meal' || suppleHistoryFilter === 'supple') ? suppleHistoryFilter : 'all';
-  const filters = [
-    { id: 'all', el: 'supple-history-filter-all', on: 'supple-seg-btn is-active-all px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-100 shadow-xs transition-all' },
-    { id: 'meal', el: 'supple-history-filter-meal', on: 'supple-seg-btn is-active-meal px-2.5 py-1 rounded-lg bg-amber-600/85 text-white shadow-xs transition-all' },
-    { id: 'supple', el: 'supple-history-filter-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-xs transition-all' }
+  const vis = getSuppleHistoryVisibility();
+  const inactiveBtn = 'supple-seg-btn px-2.5 py-2.5 rounded-xl text-slate-400 bg-slate-900/50 border border-slate-700/60 text-[11px] sm:text-xs font-extrabold transition-all';
+  const specs = [
+    { id: 'food', el: 'supple-history-cat-food', on: 'supple-seg-btn is-active-meal px-2.5 py-2.5 rounded-xl bg-amber-600/85 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'drink', el: 'supple-history-cat-drink', on: 'supple-seg-btn is-active-drink px-2.5 py-2.5 rounded-xl bg-sky-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'dessert', el: 'supple-history-cat-dessert', on: 'supple-seg-btn is-active-dessert px-2.5 py-2.5 rounded-xl bg-pink-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
+    { id: 'supple', el: 'supple-history-cat-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' }
   ];
-  filters.forEach((f) => {
-    const btn = document.getElementById(f.el);
+  specs.forEach((spec) => {
+    const btn = document.getElementById(spec.el);
     if (!btn) return;
-    const isActive = f.id === filter;
-    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-    btn.className = isActive
-      ? f.on
-      : 'supple-seg-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-all';
+    const on = !!vis[spec.id];
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.className = on ? spec.on : inactiveBtn;
   });
 }
 
-function setSuppleHistoryFilter(filter) {
-  suppleHistoryFilter = (filter === 'meal' || filter === 'supple') ? filter : 'all';
+function clearSuppleHistorySelectionOfMealKind(kind) {
+  const target = (kind === 'drink' || kind === 'dessert') ? kind : 'food';
+  Array.from(suppleHistorySelectedIds).forEach((id) => {
+    const parsed = parseSuppleMealItemSelectionKey(id);
+    if (parsed && parsed.kind === target) suppleHistorySelectedIds.delete(id);
+  });
+}
+
+function toggleSuppleHistoryCategory(category) {
+  const key = String(category || '');
+  if (SUPPLE_HISTORY_CATEGORIES.indexOf(key) < 0) return;
+  const next = !suppleHistoryVisible[key];
+  suppleHistoryVisible[key] = next;
+  if (!next) {
+    if (key === 'supple') clearSuppleHistorySelectionOfKind('supple');
+    else clearSuppleHistorySelectionOfMealKind(key);
+  }
   syncSuppleHistoryFilterControls();
-  renderSuppleSummary();
+  syncSuppleHistorySelectionBar();
+  renderSuppleHistory();
+}
+
+function setSuppleHistoryFilter(filter) {
+  // 互換: 旧の排他切替呼び出しを複数選択へ寄せる
+  if (filter === 'supple') {
+    suppleHistoryVisible = { food: false, drink: false, dessert: false, supple: true };
+  } else if (filter === 'meal') {
+    suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: false };
+  } else {
+    suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: true };
+  }
+  syncSuppleHistoryFilterControls();
   renderSuppleHistory();
 }
 
@@ -3332,13 +3349,15 @@ function formatMealHistorySelectableLinesHtml(mealId, kind, lines, textClass) {
   }).join('') + '</ul>';
 }
 
-function buildSuppleMealHistoryCard(meal) {
-  const foodLines = mealFoodItemsOf(meal);
-  const drinkLines = mealDrinkItemsOf(meal);
-  const dessertLines = mealDessertItemsOf(meal);
+function buildSuppleMealHistoryCard(meal, visibility) {
+  const vis = visibility || getSuppleHistoryVisibility();
+  const foodLines = vis.food ? mealFoodItemsOf(meal) : [];
+  const drinkLines = vis.drink ? mealDrinkItemsOf(meal) : [];
+  const dessertLines = vis.dessert ? mealDessertItemsOf(meal) : [];
   const hasFood = foodLines.length > 0;
   const hasDrink = drinkLines.length > 0;
   const hasDessert = dessertLines.length > 0;
+  if (!hasFood && !hasDrink && !hasDessert) return null;
   const isDrinkOnly = !hasFood && !hasDessert && hasDrink;
   const isDessertOnly = !hasFood && !hasDrink && hasDessert;
   const kindCount = (hasFood ? 1 : 0) + (hasDrink ? 1 : 0) + (hasDessert ? 1 : 0);
@@ -3348,7 +3367,10 @@ function buildSuppleMealHistoryCard(meal) {
     ? formatMealTimeRangeLabel(meal)
     : (formatSuppleTimeLabel(intakeTimeOf(meal)) || '--:--');
   const mealId = String(meal.id || '');
-  const itemKeys = listSuppleMealItemSelectionKeys(meal);
+  const itemKeys = [];
+  if (hasFood) foodLines.forEach((_, idx) => itemKeys.push(makeSuppleMealItemSelectionKey(mealId, 'food', idx)));
+  if (hasDrink) drinkLines.forEach((_, idx) => itemKeys.push(makeSuppleMealItemSelectionKey(mealId, 'drink', idx)));
+  if (hasDessert) dessertLines.forEach((_, idx) => itemKeys.push(makeSuppleMealItemSelectionKey(mealId, 'dessert', idx)));
   const selectedCount = itemKeys.filter((key) => suppleHistorySelectedIds.has(key)).length;
   const allSelected = itemKeys.length > 0 && selectedCount === itemKeys.length;
   const someSelected = selectedCount > 0 && !allSelected;
@@ -3438,6 +3460,14 @@ function buildSuppleMealHistoryCard(meal) {
   return card;
 }
 
+function mealMatchesHistoryVisibility(meal, visibility) {
+  const vis = visibility || getSuppleHistoryVisibility();
+  if (vis.food && mealHasFood(meal)) return true;
+  if (vis.drink && mealHasDrink(meal)) return true;
+  if (vis.dessert && mealHasDessert(meal)) return true;
+  return false;
+}
+
 // 記録履歴の描画（日付 → 時間順で食事カード・サプリセッションを統合表示）
 function renderSuppleHistory() {
   const container = document.getElementById('supple-history-container');
@@ -3449,19 +3479,25 @@ function renderSuppleHistory() {
   }
   container.innerHTML = '';
 
-  const showMeals = suppleHistoryFilter === 'all' || suppleHistoryFilter === 'meal';
-  const showSupples = suppleHistoryFilter === 'all' || suppleHistoryFilter === 'supple';
-  const visibleMeals = showMeals ? suppleMeals.filter((m) => m && m.date) : [];
-  const visibleIntakes = showSupples ? suppleIntakes.filter((i) => i && i.date) : [];
+  const vis = getSuppleHistoryVisibility();
+  const showMealKinds = !!(vis.food || vis.drink || vis.dessert);
+  const showSupples = !!vis.supple;
+  const visibleMeals = showMealKinds
+    ? (Array.isArray(suppleMeals) ? suppleMeals : []).filter((m) => m && m.date && mealMatchesHistoryVisibility(m, vis))
+    : [];
+  const visibleIntakes = showSupples
+    ? (Array.isArray(suppleIntakes) ? suppleIntakes : []).filter((i) => i && i.date)
+    : [];
 
-  if (!showMeals) clearSuppleHistorySelectionOfKind('meal');
+  if (!vis.food) clearSuppleHistorySelectionOfMealKind('food');
+  if (!vis.drink) clearSuppleHistorySelectionOfMealKind('drink');
+  if (!vis.dessert) clearSuppleHistorySelectionOfMealKind('dessert');
   if (!showSupples) clearSuppleHistorySelectionOfKind('supple');
 
   if (!visibleMeals.length && !visibleIntakes.length) {
     syncSuppleHistorySelectionBar();
-    const emptyTitle = suppleHistoryFilter === 'meal'
-      ? 'まだ食事記録がありません'
-      : (suppleHistoryFilter === 'supple' ? 'まだ摂取記録がありません' : 'まだ記録がありません');
+    const hasAnySelected = !!(vis.food || vis.drink || vis.dessert || vis.supple);
+    const emptyTitle = hasAnySelected ? '表示対象の記録がありません' : '表示する項目を選択してください';
     container.innerHTML = `
       <div class="bg-[#0b1021]/60 rounded-3xl p-6 text-center border border-cyan-900/30 space-y-3">
         <div>
@@ -3469,7 +3505,7 @@ function renderSuppleHistory() {
           <p class="text-[11px] text-slate-500 mt-1">右下の「＋」ボタンまたは下のボタンから記録できます</p>
         </div>
         <div class="flex items-center justify-center gap-2">
-          ${showMeals ? '<button type="button" onclick="openMealModal()" class="px-3 py-1.5 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-extrabold transition">🍽️ 食事・飲料を記録</button>' : ''}
+          ${showMealKinds ? '<button type="button" onclick="openMealModal()" class="px-3 py-1.5 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-extrabold transition">🍽️ 食事・飲料を記録</button>' : ''}
           ${showSupples ? '<button type="button" onclick="openSuppleIntakeModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition">💊 サプリを記録</button>' : ''}
         </div>
       </div>
@@ -3523,15 +3559,6 @@ function renderSuppleHistory() {
       byTime[t].push(item);
     });
 
-    const summaryParts = [];
-    const foodDayCount = dayBucket.meals.filter(mealHasFood).length;
-    const drinkDayCount = dayBucket.meals.filter(mealHasDrink).length;
-    const dessertDayCount = dayBucket.meals.filter(mealHasDessert).length;
-    if (foodDayCount) summaryParts.push('食事 ' + foodDayCount + '回');
-    if (drinkDayCount) summaryParts.push('飲料 ' + drinkDayCount + '回');
-    if (dessertDayCount) summaryParts.push('デザート ' + dessertDayCount + '回');
-    if (dayBucket.intakes.length) summaryParts.push('サプリ ' + timeOrder.length + '回・' + dayBucket.intakes.length + '種');
-
     const dateGroupEl = document.createElement('div');
     dateGroupEl.className = 'bg-[#0b1021]/80 rounded-2xl p-3 sm:p-4 border border-cyan-900/40 space-y-2.5';
     dateGroupEl.innerHTML = `
@@ -3540,7 +3567,6 @@ function renderSuppleHistory() {
           <span class="font-extrabold text-cyan-50 text-xs sm:text-sm">${escapeHtml(dateLabel)}</span>
           ${badgeHtml}
         </div>
-        <span class="text-[10px] font-semibold text-slate-400">${escapeHtml(summaryParts.join(' / '))}</span>
       </div>
       <div class="space-y-2.5 pt-0.5" data-supple-time-sessions="1"></div>
     `;
@@ -3576,7 +3602,8 @@ function renderSuppleHistory() {
 
     timelineBlocks.forEach((block) => {
       if (block.kind === 'meal') {
-        sessionsContainer.appendChild(buildSuppleMealHistoryCard(block.meal));
+        const mealCard = buildSuppleMealHistoryCard(block.meal, vis);
+        if (mealCard) sessionsContainer.appendChild(mealCard);
         return;
       }
       const timeLabel = block.timeLabel;

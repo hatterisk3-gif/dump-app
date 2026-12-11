@@ -698,11 +698,8 @@ var suppleRoutines = loadSuppleRoutines();
 var suppleDismissedAutoRoutines = loadSuppleDismissedAutoRoutines();
 var suppleIntakePicks = [];
 var suppleHistorySelectedIds = new Set();
-var SUPPLE_CHART_CATEGORIES = ['food', 'drink', 'dessert', 'supple'];
-var SUPPLE_HISTORY_CATEGORIES = ['food', 'drink', 'dessert', 'supple'];
-var suppleChartVisible = { food: true, drink: true, dessert: true, supple: true };
-var suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: true };
-var suppleMainView = 'chart';
+var SUPPLE_CONTENT_VIEWS = ['all', 'food', 'drink', 'dessert', 'supple'];
+var suppleContentView = 'all';
 var suppleChartPeriod = 7;
 var suppleChartInstance = null;
 var suppleHtml5QrScanner = null;
@@ -1163,9 +1160,8 @@ function initSupplementTab() {
   if (badge) {
     badge.textContent = today.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', weekday: 'short' });
   }
-  syncSuppleMainView();
+  syncSuppleContentViewControls();
   syncSuppleChartControls();
-  syncSuppleHistoryFilterControls();
   renderSuppleAll();
   syncSuppleData({ render: true }).catch(() => { });
 }
@@ -1189,19 +1185,33 @@ function normalizeSuppleChartMode(mode) {
   return 'meal';
 }
 
+function normalizeSuppleContentView(view) {
+  const key = String(view || '');
+  if (key === 'meal') return 'food';
+  return SUPPLE_CONTENT_VIEWS.indexOf(key) >= 0 ? key : 'all';
+}
+
+function getSuppleContentVisibility(view = suppleContentView) {
+  const v = normalizeSuppleContentView(view);
+  if (v === 'food') return { food: true, drink: false, dessert: false, supple: false };
+  if (v === 'drink') return { food: false, drink: true, dessert: false, supple: false };
+  if (v === 'dessert') return { food: false, drink: false, dessert: true, supple: false };
+  if (v === 'supple') return { food: false, drink: false, dessert: false, supple: true };
+  return { food: true, drink: true, dessert: true, supple: true };
+}
+
 function getSuppleChartVisibility() {
-  return {
-    food: !!suppleChartVisible.food,
-    drink: !!suppleChartVisible.drink,
-    dessert: !!suppleChartVisible.dessert,
-    supple: !!suppleChartVisible.supple
-  };
+  return getSuppleContentVisibility();
+}
+
+function getSuppleHistoryVisibility(view = suppleContentView) {
+  return getSuppleContentVisibility(view);
 }
 
 function updateSuppleChartSubtitle() {
   const subtitleEl = document.getElementById('supple-chart-subtitle');
   if (!subtitleEl) return;
-  const vis = getSuppleChartVisibility();
+  const vis = getSuppleContentVisibility();
   const pal = getSuppleChartPalette('all');
   const bits = ['<span>0〜24時の記録</span>'];
   if (vis.food) {
@@ -1219,87 +1229,45 @@ function updateSuppleChartSubtitle() {
   if (vis.food || vis.drink || vis.dessert) {
     bits.push('<span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-1.5 rounded-sm" style="background:rgba(56,189,248,0.45)"></span>時間帯</span>');
   }
-  if (bits.length === 1) {
-    subtitleEl.textContent = '表示する項目を選択してください';
-    return;
-  }
   subtitleEl.innerHTML = bits.join('');
 }
 
-function normalizeSuppleMainView(view) {
-  return view === 'history' ? 'history' : 'chart';
-}
-
-function syncSuppleMainView() {
-  const view = normalizeSuppleMainView(suppleMainView);
-  const tabChart = document.getElementById('supple-main-tab-chart');
-  const tabHistory = document.getElementById('supple-main-tab-history');
-  const panelChart = document.getElementById('supple-main-panel-chart');
-  const panelHistory = document.getElementById('supple-main-panel-history');
-  const activeTab = 'supple-seg-btn flex-1 px-3 py-2.5 rounded-xl bg-cyan-900/70 text-cyan-100 shadow-xs transition-all';
-  const inactiveTab = 'supple-seg-btn flex-1 px-3 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all';
-  if (tabChart) {
-    tabChart.setAttribute('aria-selected', view === 'chart' ? 'true' : 'false');
-    tabChart.className = view === 'chart' ? activeTab : inactiveTab;
-  }
-  if (tabHistory) {
-    tabHistory.setAttribute('aria-selected', view === 'history' ? 'true' : 'false');
-    tabHistory.className = view === 'history' ? activeTab : inactiveTab;
-  }
-  if (panelChart) {
-    panelChart.classList.toggle('hidden', view !== 'chart');
-    if (view === 'chart') panelChart.removeAttribute('hidden');
-    else panelChart.setAttribute('hidden', '');
-  }
-  if (panelHistory) {
-    panelHistory.classList.toggle('hidden', view !== 'history');
-    if (view === 'history') panelHistory.removeAttribute('hidden');
-    else panelHistory.setAttribute('hidden', '');
-  }
-}
-
-function setSuppleMainView(view) {
-  const next = normalizeSuppleMainView(view);
-  const changed = normalizeSuppleMainView(suppleMainView) !== next;
-  suppleMainView = next;
-  syncSuppleMainView();
-  if (next === 'chart') {
-    // 非表示→表示後に Chart.js のサイズを取り直す
-    try { renderSuppleSummary(); } catch (_) { }
-    try { renderSuppleChart(); } catch (_) { }
-    if (changed) {
-      requestAnimationFrame(() => {
-        try {
-          if (suppleChartInstance && typeof suppleChartInstance.resize === 'function') {
-            suppleChartInstance.resize();
-          } else {
-            renderSuppleChart();
-          }
-        } catch (_) { }
-      });
-    }
-  } else {
-    try { renderSuppleSummary(); } catch (_) { }
-    try { renderSuppleHistory(); } catch (_) { }
-  }
-}
-
-function syncSuppleChartControls() {
-  const vis = getSuppleChartVisibility();
-  const inactiveBtn = 'supple-seg-btn px-2.5 py-2 rounded-xl text-slate-400 bg-slate-900/50 border border-slate-700/60 text-[11px] sm:text-xs font-extrabold transition-all';
+function syncSuppleContentViewControls() {
+  const view = normalizeSuppleContentView(suppleContentView);
+  const inactiveBtn = 'supple-seg-btn flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all';
   const specs = [
-    { id: 'food', el: 'supple-chart-cat-food', on: 'supple-seg-btn is-active-meal px-2.5 py-2 rounded-xl bg-amber-600/85 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'drink', el: 'supple-chart-cat-drink', on: 'supple-seg-btn is-active-drink px-2.5 py-2 rounded-xl bg-sky-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'dessert', el: 'supple-chart-cat-dessert', on: 'supple-seg-btn is-active-dessert px-2.5 py-2 rounded-xl bg-pink-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'supple', el: 'supple-chart-cat-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' }
+    { id: 'all', el: 'supple-content-view-all', on: 'supple-seg-btn is-active-all flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl bg-cyan-900/70 text-cyan-100 shadow-xs transition-all' },
+    { id: 'food', el: 'supple-content-view-food', on: 'supple-seg-btn is-active-meal flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl bg-amber-600/85 text-white shadow-xs transition-all' },
+    { id: 'drink', el: 'supple-content-view-drink', on: 'supple-seg-btn is-active-drink flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl bg-sky-500/90 text-white shadow-xs transition-all' },
+    { id: 'dessert', el: 'supple-content-view-dessert', on: 'supple-seg-btn is-active-dessert flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl bg-pink-500/90 text-white shadow-xs transition-all' },
+    { id: 'supple', el: 'supple-content-view-supple', on: 'supple-seg-btn is-active-supple flex-1 min-w-[3.2rem] px-2 py-2.5 rounded-xl bg-emerald-600 text-white shadow-xs transition-all' }
   ];
   specs.forEach((spec) => {
     const btn = document.getElementById(spec.el);
     if (!btn) return;
-    const on = !!vis[spec.id];
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const on = spec.id === view;
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
     btn.className = on ? spec.on : inactiveBtn;
   });
+}
+
+function setSuppleContentView(view) {
+  const next = normalizeSuppleContentView(view);
+  suppleContentView = next;
+  const vis = getSuppleContentVisibility(next);
+  if (!vis.food) clearSuppleHistorySelectionOfMealKind('food');
+  if (!vis.drink) clearSuppleHistorySelectionOfMealKind('drink');
+  if (!vis.dessert) clearSuppleHistorySelectionOfMealKind('dessert');
+  if (!vis.supple) clearSuppleHistorySelectionOfKind('supple');
+  syncSuppleContentViewControls();
+  syncSuppleChartControls();
+  syncSuppleHistorySelectionBar();
+  renderSuppleSummary();
+  renderSuppleChart();
+  renderSuppleHistory();
+}
+
+function syncSuppleChartControls() {
   updateSuppleChartSubtitle();
   [1, 7, 30].forEach((d) => {
     const btn = document.getElementById('supple-btn-period-' + d);
@@ -1310,21 +1278,21 @@ function syncSuppleChartControls() {
   });
 }
 
-function toggleSuppleChartCategory(category) {
-  const key = String(category || '');
-  if (SUPPLE_CHART_CATEGORIES.indexOf(key) < 0) return;
-  suppleChartVisible[key] = !suppleChartVisible[key];
-  syncSuppleChartControls();
-  renderSuppleSummary();
-  renderSuppleChart();
-}
-
 function setSuppleChartPeriod(days) {
   const parsed = parseInt(days, 10);
   suppleChartPeriod = (parsed === 1 || parsed === 30) ? parsed : 7;
   syncSuppleChartControls();
   renderSuppleSummary();
   renderSuppleChart();
+}
+
+function toggleSuppleChartCategory(category) {
+  // 互換: 旧トグルは共通ビュー切替へ
+  setSuppleContentView(category);
+}
+
+function setSuppleMainView() {
+  // 互換: タブ切替は廃止（上下並び固定）
 }
 
 function parseSuppleEventTimestampMs(dateStr, timeStr) {
@@ -3248,33 +3216,6 @@ function submitSuppleIntakeConfirm() {
   setSuppleSyncStatus('✓ ' + picks.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
 }
 
-function getSuppleHistoryVisibility() {
-  return {
-    food: !!suppleHistoryVisible.food,
-    drink: !!suppleHistoryVisible.drink,
-    dessert: !!suppleHistoryVisible.dessert,
-    supple: !!suppleHistoryVisible.supple
-  };
-}
-
-function syncSuppleHistoryFilterControls() {
-  const vis = getSuppleHistoryVisibility();
-  const inactiveBtn = 'supple-seg-btn px-2.5 py-2.5 rounded-xl text-slate-400 bg-slate-900/50 border border-slate-700/60 text-[11px] sm:text-xs font-extrabold transition-all';
-  const specs = [
-    { id: 'food', el: 'supple-history-cat-food', on: 'supple-seg-btn is-active-meal px-2.5 py-2.5 rounded-xl bg-amber-600/85 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'drink', el: 'supple-history-cat-drink', on: 'supple-seg-btn is-active-drink px-2.5 py-2.5 rounded-xl bg-sky-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'dessert', el: 'supple-history-cat-dessert', on: 'supple-seg-btn is-active-dessert px-2.5 py-2.5 rounded-xl bg-pink-500/90 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' },
-    { id: 'supple', el: 'supple-history-cat-supple', on: 'supple-seg-btn is-active-supple px-2.5 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-xs font-extrabold shadow-xs transition-all' }
-  ];
-  specs.forEach((spec) => {
-    const btn = document.getElementById(spec.el);
-    if (!btn) return;
-    const on = !!vis[spec.id];
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.className = on ? spec.on : inactiveBtn;
-  });
-}
-
 function clearSuppleHistorySelectionOfMealKind(kind) {
   const target = (kind === 'drink' || kind === 'dessert') ? kind : 'food';
   Array.from(suppleHistorySelectedIds).forEach((id) => {
@@ -3283,31 +3224,20 @@ function clearSuppleHistorySelectionOfMealKind(kind) {
   });
 }
 
-function toggleSuppleHistoryCategory(category) {
-  const key = String(category || '');
-  if (SUPPLE_HISTORY_CATEGORIES.indexOf(key) < 0) return;
-  const next = !suppleHistoryVisible[key];
-  suppleHistoryVisible[key] = next;
-  if (!next) {
-    if (key === 'supple') clearSuppleHistorySelectionOfKind('supple');
-    else clearSuppleHistorySelectionOfMealKind(key);
-  }
-  syncSuppleHistoryFilterControls();
-  syncSuppleHistorySelectionBar();
-  renderSuppleHistory();
+function syncSuppleHistoryFilterControls() {
+  syncSuppleContentViewControls();
+}
+
+function setSuppleHistoryView(view) {
+  setSuppleContentView(view);
 }
 
 function setSuppleHistoryFilter(filter) {
-  // 互換: 旧の排他切替呼び出しを複数選択へ寄せる
-  if (filter === 'supple') {
-    suppleHistoryVisible = { food: false, drink: false, dessert: false, supple: true };
-  } else if (filter === 'meal') {
-    suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: false };
-  } else {
-    suppleHistoryVisible = { food: true, drink: true, dessert: true, supple: true };
-  }
-  syncSuppleHistoryFilterControls();
-  renderSuppleHistory();
+  setSuppleContentView(filter === 'meal' ? 'food' : filter);
+}
+
+function toggleSuppleHistoryCategory(category) {
+  setSuppleContentView(category);
 }
 
 function formatMealHistorySelectableLinesHtml(mealId, kind, lines, textClass) {
@@ -3496,8 +3426,11 @@ function renderSuppleHistory() {
 
   if (!visibleMeals.length && !visibleIntakes.length) {
     syncSuppleHistorySelectionBar();
-    const hasAnySelected = !!(vis.food || vis.drink || vis.dessert || vis.supple);
-    const emptyTitle = hasAnySelected ? '表示対象の記録がありません' : '表示する項目を選択してください';
+    const view = normalizeSuppleContentView(suppleContentView);
+    const emptyTitle = view === 'food' ? 'まだ食事記録がありません'
+      : (view === 'drink' ? 'まだ飲料記録がありません'
+        : (view === 'dessert' ? 'まだデザート記録がありません'
+          : (view === 'supple' ? 'まだサプリ記録がありません' : 'まだ記録がありません')));
     container.innerHTML = `
       <div class="bg-[#0b1021]/60 rounded-3xl p-6 text-center border border-cyan-900/30 space-y-3">
         <div>

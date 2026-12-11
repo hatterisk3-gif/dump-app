@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>利用規約 / Terms of Service — DUMP</title>
+  <meta name="theme-color" content="#0b0e14">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: #0b0e14;
+      color: #eef2f7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      line-height: 1.75;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #111621;
+      border: 1px solid #243047;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .nav a {
+      color: #38bdf8;
+      text-decoration: none;
+    }
+    .nav a:hover { text-decoration: underline; }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      color: #e0f2fe;
+    }
+    .meta {
+      font-size: 12px;
+      color: #9aa7bc;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 24px 0 8px;
+      font-size: 16px;
+      color: #7dd3fc;
+      border-bottom: 1px solid #243047;
+      padding-bottom: 4px;
+    }
+    p, li {
+      font-size: 14px;
+      color: #d6e0ee;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0;
+    }
+    code {
+      background: #070a11;
+      border: 1px solid #243047;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 12px;
+      color: #a5f3fc;
+    }
+    .en-note {
+      margin-top: 28px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #0c1019;
+      border: 1px solid #243047;
+      font-size: 13px;
+      color: #b6c4d8;
+    }
+    .en-note h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #bae6fd;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <nav class="nav">
+      <a href="./">← DUMP アプリへ戻る</a>
+      <a href="./privacy.html">プライバシーポリシー (Privacy Policy)</a>
+    </nav>
+
+    <h1>DUMP 利用規約 (Terms of Service)</h1>
+    <div class="meta">最終更新日: 2026年12月12日 / Last Updated: December 12, 2026</div>
+
+    <p>
+      本利用規約（以下「本規約」）は、個人開発者が提供する個人用ライフログ・タスク管理サービス「DUMP」（Webアプリ <code>https://dump-app.pages.dev</code>、リモート MCP サーバー <code>https://dump-media.hatterisk3.workers.dev/mcp</code>、および関連連携機能を含み、以下「本サービス」）の利用条件を定めるものです。ユーザーは、本サービスを利用または OAuth 認可を行うことにより、本規約に同意したものとみなされます。
+    </p>
+
+    <h2>1. サービス内容</h2>
+    <p>
+      本サービスは、メモ・TODO・チェックリスト・サプリメント摂取・食事および飲料・筋トレ・睡眠記録などを記録・管理し、ユーザーが許可した外部 AI アシスタント（Google Gemini、Google Connected Apps、MCP クライアント、Google Tasks 等）と連携して記録を行える機能を提供します。
+    </p>
+
+    <h2>2. アカウント管理および外部連携</h2>
+    <ul>
+      <li>ユーザーは、自身の認証情報（ログイン情報、連携トークン、OAuth 2.1 トークン）を適切に管理し、第三者に共有・譲渡しないものとします。</li>
+      <li>外部アプリ・AI アシスタントとの連携は、ユーザー自身の明示的な認可（OAuth 2.1 承認または連携トークン設定）に基づいて行われます。ユーザーはいつでも連携を解除またはトークンを失効（<code>/oauth/revoke</code> またはアプリ内再発行）できます。</li>
+    </ul>
+
+    <h2>3. 健康・生活記録に関する免責</h2>
+    <p>
+      本サービスが扱うサプリメント・食事・運動・睡眠などの記録および AI 解析による自動振り分けは、ユーザー自身の自己管理を支援する参考情報であり、医療行為・診断・治療・専門的助言を提供するものではありません。AI によるテキスト解析結果の正確性・完全性は保証されず、ユーザーは必要に応じて内容を確認・修正するものとします。
+    </p>
+
+    <h2>4. 禁止事項</h2>
+    <ul>
+      <li>法令または公序良俗に反する行為</li>
+      <li>本サービスのサーバー・API・認証機構への不正アクセス、過度な負荷をかける行為、またはリバースエンジニアリング等の妨害行為</li>
+      <li>第三者の権利・プライバシーを侵害する情報の登録または送信</li>
+    </ul>
+
+    <h2>5. サービスの変更・停止および免責事項</h2>
+    <ul>
+      <li>運営者は、メンテナンス・仕様変更・外部サービス（Supabase、Cloudflare、Google API 等）の障害その他の理由により、予告なく本サービスの内容を変更・中断・終了できるものとします。</li>
+      <li>本サービスは現状有姿（AS-IS）で提供され、特定目的への適合性、無停止性、データの完全な保全について明示・黙示を問わず保証しません。運営者に故意または重過失がある場合を除き、本サービスの利用または利用不能から生じた損害について責任を負いません。</li>
+    </ul>
+
+    <h2>6. 準拠法およびお問い合わせ</h2>
+    <p>
+      本規約は日本法を準拠法とします。本サービスおよび本規約に関するお問い合わせは、開発者リポジトリ（<a href="https://github.com/hatterisk3-gif/dump-app" style="color:#38bdf8;">github.com/hatterisk3-gif/dump-app</a>）またはアプリ内サポート窓口までご連絡ください。
+    </p>
+
+    <section class="en-note" aria-label="English Summary">
+      <h3>English Summary (Terms of Service)</h3>
+      <p>
+        DUMP is a personal life-logging and task-management service accessible at <code>https://dump-app.pages.dev</code> and via its remote MCP endpoint <code>https://dump-media.hatterisk3.workers.dev/mcp</code>. By signing in or authorizing an integration via OAuth 2.1, you agree to keep your credentials secure, refrain from abuse or unauthorized access, and acknowledge that supplement, meal, workout, and sleep records (including AI-assisted parsing) are for personal self-tracking only and do not constitute medical advice. The service is provided "as is" without warranties of uninterrupted availability, and you may revoke access or delete your records at any time. Governed by the laws of Japan.
+      </p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1108,8 +1108,8 @@ function inferSuppleDominantTiming(items) {
 }
 
 function openSuppleStockModal() {
-  renderSuppleMasterList();
-  showSuppleSheetModal('modal-supple-stock');
+  // 登録サプリ・在庫確認 UI は廃止
+  return;
 }
 
 function closeSuppleStockModal() {
@@ -1167,10 +1167,8 @@ function initSupplementTab() {
 }
 
 function renderSuppleAll() {
-  try { renderSuppleLowStockBanner(); } catch (e) { console.error('renderSuppleLowStockBanner failed', e); }
   try { renderSuppleSummary(); } catch (e) { console.error('renderSuppleSummary failed', e); }
   try { renderSuppleChart(); } catch (e) { console.error('renderSuppleChart failed', e); }
-  try { renderSuppleMasterList(); } catch (e) { console.error('renderSuppleMasterList failed', e); }
   try { renderSuppleHistory(); } catch (e) { console.error('renderSuppleHistory failed', e); }
   try { renderSuppleDropdownList(); } catch (e) { console.error('renderSuppleDropdownList failed', e); }
   try {

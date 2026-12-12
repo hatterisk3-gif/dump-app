@@ -25700,7 +25700,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    // 閲覧スリップがあった暦日 = 引き分け。同日複数は1日。
+    // 閲覧スリップ・無意識イベントがあった暦日 = 引き分け。同日複数は1日。
     function getAbstinenceDrawDayCount() {
       const dayKeys = new Set();
       const addSlip = (s) => {
@@ -25714,6 +25714,15 @@
         if (typeof getAbstinenceViewSlipLog === 'function') {
           getAbstinenceViewSlipLog().forEach(addSlip);
         }
+      } catch (_) { }
+      try {
+        getAbstinenceWetSlips().forEach(addSlip);
+      } catch (_) { }
+      try {
+        getAbstinenceWetSlipLog().forEach(addSlip);
+      } catch (_) { }
+      try {
+        getAbstinenceResetStats().forEach((r) => ((r && r.wetSlips) || []).forEach(addSlip));
       } catch (_) { }
       let orphanEstimate = 0;
       try {

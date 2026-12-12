@@ -489,12 +489,12 @@
           timeText = g.photoProgressText;
         } else if (hasOverdueJob) {
           timeText = 'クラウド同期中…';
-        } else if (remainSec > 0) {
-          timeText = '残り約' + remainSec + '秒';
         } else {
-          timeText = 'まもなく完了';
+          timeText = '';
         }
-        remainEl.textContent = g.jobs.length > 1 ? (doneN + '/' + g.jobs.length + ' · ' + timeText) : timeText;
+        remainEl.textContent = g.jobs.length > 1
+          ? (doneN + '/' + g.jobs.length + (timeText ? ' · ' + timeText : ''))
+          : timeText;
       }
     }
 

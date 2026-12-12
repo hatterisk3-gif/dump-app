@@ -550,7 +550,37 @@ function mealItemsArraysEqual(a, b) {
   return true;
 }
 
-// 最新記録を優先して名称→食事/飲料/デザートのマスタを構築
+// 項目の区分（食事/飲料/デザート）。1項目につき複数区分を同時に持てる
+const MEAL_ITEM_KIND_ORDER = ['food', 'drink', 'dessert'];
+
+function normalizeMealItemKinds(raw) {
+  let list = [];
+  if (Array.isArray(raw)) list = raw;
+  else if (raw instanceof Set) list = Array.from(raw);
+  else if (typeof raw === 'string' && raw) list = raw.split(',');
+  const set = new Set(list.map((s) => String(s || '').trim()));
+  const out = MEAL_ITEM_KIND_ORDER.filter((k) => set.has(k));
+  return out.length ? out : ['food'];
+}
+
+// 1記録内の 名称キー → 区分配列
+function collectMealItemKindsByKey(meal) {
+  const perMeal = new Map();
+  const add = (text, kind) => {
+    const key = mealItemNameKey(text);
+    if (!key) return;
+    if (!perMeal.has(key)) perMeal.set(key, new Set());
+    perMeal.get(key).add(kind);
+  };
+  mealFoodItemsOf(meal).forEach((text) => add(text, 'food'));
+  mealDrinkItemsOf(meal).forEach((text) => add(text, 'drink'));
+  mealDessertItemsOf(meal).forEach((text) => add(text, 'dessert'));
+  const out = new Map();
+  perMeal.forEach((set, key) => out.set(key, normalizeMealItemKinds(set)));
+  return out;
+}
+
+// 最新記録を優先して名称→区分配列（食事/飲料/デザートの複数可）のマスタを構築
 function buildMealItemKindMasterFromMeals(meals) {
   const map = new Map();
   const list = Array.isArray(meals) ? meals.slice() : [];
@@ -560,18 +590,7 @@ function buildMealItemKindMasterFromMeals(meals) {
     return ka < kb ? -1 : ka > kb ? 1 : 0;
   });
   list.forEach((meal) => {
-    mealFoodItemsOf(meal).forEach((text) => {
-      const key = mealItemNameKey(text);
-      if (key) map.set(key, 'food');
-    });
-    mealDrinkItemsOf(meal).forEach((text) => {
-      const key = mealItemNameKey(text);
-      if (key) map.set(key, 'drink');
-    });
-    mealDessertItemsOf(meal).forEach((text) => {
-      const key = mealItemNameKey(text);
-      if (key) map.set(key, 'dessert');
-    });
+    collectMealItemKindsByKey(meal).forEach((kinds, key) => map.set(key, kinds));
   });
   return map;
 }
@@ -585,23 +604,50 @@ function applyMealItemKindMasterToMeal(meal, kindByKey) {
   const foods = mealFoodItemsOf(meal);
   const drinks = mealDrinkItemsOf(meal);
   const desserts = mealDessertItemsOf(meal);
-  const nextFood = [];
-  const nextDrink = [];
-  const nextDessert = [];
-  const seen = new Set();
-  const place = (text, fallbackKind) => {
-    const trimmed = String(text || '').trim();
-    const key = mealItemNameKey(trimmed);
-    if (!trimmed || !key || seen.has(key)) return;
-    seen.add(key);
-    const kind = kindByKey.has(key) ? kindByKey.get(key) : fallbackKind;
-    if (kind === 'drink') nextDrink.push(trimmed);
-    else if (kind === 'dessert') nextDessert.push(trimmed);
-    else nextFood.push(trimmed);
+  // 名称ごとの最終区分（マスタがあればそれを優先、なければこの記録内の区分）
+  const order = [];
+  const info = new Map();
+  const collect = (items, kind) => {
+    items.forEach((text) => {
+      const trimmed = String(text || '').trim();
+      const key = mealItemNameKey(trimmed);
+      if (!trimmed || !key) return;
+      if (!info.has(key)) {
+        info.set(key, { text: trimmed, kinds: new Set() });
+        order.push(key);
+      }
+      info.get(key).kinds.add(kind);
+    });
   };
-  foods.forEach((text) => place(text, 'food'));
-  drinks.forEach((text) => place(text, 'drink'));
-  desserts.forEach((text) => place(text, 'dessert'));
+  collect(foods, 'food');
+  collect(drinks, 'drink');
+  collect(desserts, 'dessert');
+  const finalKinds = new Map();
+  info.forEach((entry, key) => {
+    finalKinds.set(key, normalizeMealItemKinds(kindByKey.has(key) ? kindByKey.get(key) : entry.kinds));
+  });
+  const buildKindItems = (orig, kind) => {
+    const out = [];
+    const seen = new Set();
+    orig.forEach((text) => {
+      const trimmed = String(text || '').trim();
+      const key = mealItemNameKey(trimmed);
+      if (!trimmed || !key || seen.has(key)) return;
+      seen.add(key);
+      if (finalKinds.get(key).indexOf(kind) !== -1) out.push(trimmed);
+    });
+    order.forEach((key) => {
+      if (seen.has(key)) return;
+      if (finalKinds.get(key).indexOf(kind) !== -1) {
+        seen.add(key);
+        out.push(info.get(key).text);
+      }
+    });
+    return out;
+  };
+  const nextFood = buildKindItems(foods, 'food');
+  const nextDrink = buildKindItems(drinks, 'drink');
+  const nextDessert = buildKindItems(desserts, 'dessert');
 
   if (
     mealItemsArraysEqual(foods, nextFood)
@@ -649,19 +695,7 @@ function syncAllMealItemKindsFromLatest(meals) {
 // 今回保存した記録の分類をマスタとして全記録へ反映（日時が古くても今回の指定を優先）
 function syncMealItemKindsFromMeal(meals, sourceMeal) {
   if (!sourceMeal) return false;
-  const overrides = new Map();
-  mealFoodItemsOf(sourceMeal).forEach((text) => {
-    const key = mealItemNameKey(text);
-    if (key) overrides.set(key, 'food');
-  });
-  mealDrinkItemsOf(sourceMeal).forEach((text) => {
-    const key = mealItemNameKey(text);
-    if (key) overrides.set(key, 'drink');
-  });
-  mealDessertItemsOf(sourceMeal).forEach((text) => {
-    const key = mealItemNameKey(text);
-    if (key) overrides.set(key, 'dessert');
-  });
+  const overrides = collectMealItemKindsByKey(sourceMeal);
   return applyMealItemKindOverridesToMeals(meals, overrides);
 }
 
@@ -5083,7 +5117,7 @@ function syncMealTimeSpanUi(opts) {
   if (labelEl) labelEl.textContent = checked ? '🕐 終了時刻' : '🕐 時刻';
   if (!checked) {
     clearMealTimeSpanFields();
-    if (hintEl) hintEl.textContent = '食事後にちびちび飲んだ時間帯として記録します';
+    if (hintEl) hintEl.textContent = '食事後から少しずつ摂取した時間帯として記録します';
     return null;
   }
 
@@ -5142,23 +5176,22 @@ function normalizeMealItemSlot(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     return {
       text: String(raw.text != null ? raw.text : (raw.value != null ? raw.value : '')),
-      kind: normalizeMealItemKind(raw.kind)
+      kinds: normalizeMealItemKinds(raw.kinds != null ? raw.kinds : raw.kind)
     };
   }
-  return { text: String(raw == null ? '' : raw), kind: 'food' };
+  return { text: String(raw == null ? '' : raw), kinds: ['food'] };
 }
 
 function readMealItemSlots() {
   const host = document.getElementById('meal-item-slots');
-  if (!host) return [{ text: '', kind: 'food' }];
+  if (!host) return [{ text: '', kinds: ['food'] }];
   const rows = Array.from(host.querySelectorAll('[data-meal-item-row]'));
-  if (!rows.length) return [{ text: '', kind: 'food' }];
+  if (!rows.length) return [{ text: '', kinds: ['food'] }];
   return rows.map((row) => {
     const input = row.querySelector('.meal-item-slot-input');
-    const kind = normalizeMealItemKind(row.getAttribute('data-item-kind'));
     return {
       text: input ? input.value : '',
-      kind
+      kinds: normalizeMealItemKinds(row.getAttribute('data-item-kinds'))
     };
   });
 }
@@ -5168,27 +5201,28 @@ function setMealItemActiveSlot(index) {
   mealItemActiveSlotIndex = Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function mealItemKindToggleHtml(index, kind) {
-  const k = normalizeMealItemKind(kind);
-  const foodCls = k === 'food'
+function mealItemKindToggleHtml(index, kinds) {
+  const ks = normalizeMealItemKinds(kinds);
+  const on = (k) => ks.indexOf(k) !== -1;
+  const foodCls = on('food')
     ? 'bg-amber-600/90 text-white border-amber-400'
     : 'bg-black/30 text-slate-400 border-amber-900/40 hover:bg-amber-950/40 hover:text-amber-100';
-  const drinkCls = k === 'drink'
+  const drinkCls = on('drink')
     ? 'bg-sky-600/90 text-white border-sky-400'
     : 'bg-black/30 text-slate-400 border-sky-900/40 hover:bg-sky-950/40 hover:text-sky-100';
-  const dessertCls = k === 'dessert'
+  const dessertCls = on('dessert')
     ? 'bg-pink-600/90 text-white border-pink-400'
     : 'bg-black/30 text-slate-400 border-pink-900/40 hover:bg-pink-950/40 hover:text-pink-100';
   return (
-    '<div class="flex items-center shrink-0 rounded-xl overflow-hidden border border-slate-700/60" role="group" aria-label="項目の種類">'
-    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'food\')" title="食事"'
-    + ' aria-pressed="' + (k === 'food' ? 'true' : 'false') + '"'
+    '<div class="flex items-center shrink-0 rounded-xl overflow-hidden border border-slate-700/60" role="group" aria-label="項目の種類（複数選択可）">'
+    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'food\')" title="食事（複数選択可）"'
+    + ' aria-pressed="' + (on('food') ? 'true' : 'false') + '"'
     + ' class="px-1.5 py-1.5 text-[10px] font-extrabold border-r border-slate-700/60 transition ' + foodCls + '">食事</button>'
-    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'drink\')" title="飲料"'
-    + ' aria-pressed="' + (k === 'drink' ? 'true' : 'false') + '"'
+    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'drink\')" title="飲料（複数選択可）"'
+    + ' aria-pressed="' + (on('drink') ? 'true' : 'false') + '"'
     + ' class="px-1.5 py-1.5 text-[10px] font-extrabold border-r border-slate-700/60 transition ' + drinkCls + '">飲料</button>'
-    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'dessert\')" title="デザート"'
-    + ' aria-pressed="' + (k === 'dessert' ? 'true' : 'false') + '"'
+    + '<button type="button" onclick="setMealItemSlotKind(' + index + ', \'dessert\')" title="デザート（複数選択可）"'
+    + ' aria-pressed="' + (on('dessert') ? 'true' : 'false') + '"'
     + ' class="px-1.5 py-1.5 text-[10px] font-extrabold transition ' + dessertCls + '">デザート</button>'
     + '</div>'
   );
@@ -5199,10 +5233,11 @@ function renderMealItemSlots(slots, focusIndex = -1) {
   if (!host) return;
   const list = (Array.isArray(slots) && slots.length)
     ? slots.slice(0, MEAL_CONTENT_SLOT_MAX).map(normalizeMealItemSlot)
-    : [{ text: '', kind: 'food' }];
+    : [{ text: '', kinds: ['food'] }];
   const canRemove = list.length > 1;
   host.innerHTML = list.map((slot, i) => {
-    const kind = normalizeMealItemKind(slot.kind);
+    const kinds = normalizeMealItemKinds(slot.kinds);
+    const kind = kinds[0];
     const borderClass = kind === 'drink'
       ? 'border-sky-700/60 focus:border-sky-400'
       : (kind === 'dessert'
@@ -5215,7 +5250,7 @@ function renderMealItemSlots(slots, focusIndex = -1) {
         ? (i === 0 ? '例: ヨーグルト' : '例: チョコ')
         : (i === 0 ? '例: 鶏むね肉' : '例: 味噌汁'));
     return (
-      '<div class="flex items-center gap-1.5" data-meal-item-row data-item-kind="' + kind + '">'
+      '<div class="flex items-center gap-1.5" data-meal-item-row data-item-kinds="' + kinds.join(',') + '">'
       + '<span class="w-5 text-center text-[10px] font-black ' + numClass + ' shrink-0">' + (i + 1) + '</span>'
       + '<input type="text" data-slot-index="' + i + '" value="' + escapeHtml(slot.text) + '"'
       + ' placeholder="' + placeholder + '"'
@@ -5225,7 +5260,7 @@ function renderMealItemSlots(slots, focusIndex = -1) {
       + ' oncompositionstart="onMealItemSlotCompositionStart()"'
       + ' oncompositionend="onMealItemSlotCompositionEnd()"'
       + ' onkeydown="onMealItemSlotKeydown(event, ' + i + ')" />'
-      + mealItemKindToggleHtml(i, kind)
+      + mealItemKindToggleHtml(i, kinds)
       + '<button type="button" onclick="removeMealItemSlot(' + i + ')" title="この枠を削除"'
       + ' class="' + (canRemove ? '' : 'invisible') + ' w-8 h-8 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 shrink-0">✕</button>'
       + '</div>'
@@ -5245,7 +5280,15 @@ function renderMealItemSlots(slots, focusIndex = -1) {
 function setMealItemSlotKind(index, kind) {
   const slots = readMealItemSlots();
   if (!slots[index]) return;
-  slots[index].kind = normalizeMealItemKind(kind);
+  // 複数選択トグル: 押した区分をON/OFF（最低1つは残す）
+  const target = normalizeMealItemKind(kind);
+  const set = new Set(normalizeMealItemKinds(slots[index].kinds));
+  if (set.has(target)) {
+    if (set.size > 1) set.delete(target);
+  } else {
+    set.add(target);
+  }
+  slots[index].kinds = normalizeMealItemKinds(set);
   const current = document.querySelector('#meal-item-slots [data-slot-index="' + index + '"]');
   if (current) slots[index].text = current.value;
   renderMealItemSlots(slots, index);
@@ -5254,8 +5297,8 @@ function setMealItemSlotKind(index, kind) {
 function addMealItemSlot(focusNew = true) {
   const slots = readMealItemSlots();
   if (slots.length >= MEAL_CONTENT_SLOT_MAX) return -1;
-  const lastKind = slots.length ? slots[slots.length - 1].kind : 'food';
-  slots.push({ text: '', kind: lastKind });
+  const lastKinds = slots.length ? slots[slots.length - 1].kinds : ['food'];
+  slots.push({ text: '', kinds: normalizeMealItemKinds(lastKinds) });
   const nextIndex = slots.length - 1;
   renderMealItemSlots(slots, focusNew ? nextIndex : -1);
   return nextIndex;
@@ -5264,7 +5307,7 @@ function addMealItemSlot(focusNew = true) {
 function removeMealItemSlot(index) {
   const slots = readMealItemSlots();
   if (slots.length <= 1) {
-    renderMealItemSlots([{ text: '', kind: slots[0] ? slots[0].kind : 'food' }], 0);
+    renderMealItemSlots([{ text: '', kinds: slots[0] ? slots[0].kinds : ['food'] }], 0);
     return;
   }
   slots.splice(index, 1);
@@ -5299,8 +5342,8 @@ function onMealItemSlotKeydown(ev, index) {
       focusMealNoteInput();
       return;
     }
-    const inheritKind = slots[index] ? slots[index].kind : 'food';
-    slots.push({ text: '', kind: inheritKind });
+    const inheritKinds = slots[index] ? slots[index].kinds : ['food'];
+    slots.push({ text: '', kinds: normalizeMealItemKinds(inheritKinds) });
     renderMealItemSlots(slots, index + 1);
     return;
   }
@@ -5320,9 +5363,10 @@ function collectMealItemsByKind() {
   readMealItemSlots().forEach((slot) => {
     const text = String(slot.text || '').trim();
     if (!text) return;
-    if (slot.kind === 'drink') drinkItems.push(text);
-    else if (slot.kind === 'dessert') dessertItems.push(text);
-    else foodItems.push(text);
+    const kinds = normalizeMealItemKinds(slot.kinds);
+    if (kinds.indexOf('food') !== -1) foodItems.push(text);
+    if (kinds.indexOf('drink') !== -1) drinkItems.push(text);
+    if (kinds.indexOf('dessert') !== -1) dessertItems.push(text);
   });
   return { foodItems, drinkItems, dessertItems };
 }
@@ -5332,20 +5376,28 @@ function collectMealDrinkItems() { return collectMealItemsByKind().drinkItems; }
 function collectMealDessertItems() { return collectMealItemsByKind().dessertItems; }
 
 function buildMealItemSlotsFromParts(foodItems, drinkItems, dessertItems) {
+  // 同一名称が複数区分にある場合は1枠にまとめ、区分を複数ONにする
   const slots = [];
-  (Array.isArray(foodItems) ? foodItems : []).forEach((text) => {
-    const t = String(text || '').trim();
-    if (t) slots.push({ text: t, kind: 'food' });
-  });
-  (Array.isArray(drinkItems) ? drinkItems : []).forEach((text) => {
-    const t = String(text || '').trim();
-    if (t) slots.push({ text: t, kind: 'drink' });
-  });
-  (Array.isArray(dessertItems) ? dessertItems : []).forEach((text) => {
-    const t = String(text || '').trim();
-    if (t) slots.push({ text: t, kind: 'dessert' });
-  });
-  return slots.length ? slots : [{ text: '', kind: 'food' }];
+  const byKey = new Map();
+  const add = (list, kind) => {
+    (Array.isArray(list) ? list : []).forEach((text) => {
+      const t = String(text || '').trim();
+      if (!t) return;
+      const key = mealItemNameKey(t);
+      const hit = key ? byKey.get(key) : null;
+      if (hit) {
+        if (hit.kinds.indexOf(kind) === -1) hit.kinds = normalizeMealItemKinds(hit.kinds.concat(kind));
+        return;
+      }
+      const slot = { text: t, kinds: [kind] };
+      slots.push(slot);
+      if (key) byKey.set(key, slot);
+    });
+  };
+  add(foodItems, 'food');
+  add(drinkItems, 'drink');
+  add(dessertItems, 'dessert');
+  return slots.length ? slots : [{ text: '', kinds: ['food'] }];
 }
 
 // 互換ラッパー（旧呼び出しがあっても統一枠へ）
@@ -5402,8 +5454,8 @@ function renderMealRecentChips() {
         const key = mealItemNameKey(text);
         if (!text || !key || seen.has(key)) continue;
         seen.add(key);
-        const kind = kindMaster.has(key) ? kindMaster.get(key) : fallbackKind;
-        presets.push({ text, kind: normalizeMealItemKind(kind) });
+        const kinds = kindMaster.has(key) ? kindMaster.get(key) : [fallbackKind];
+        presets.push({ text, kinds: normalizeMealItemKinds(kinds) });
         if (presets.length >= 12) return true;
       }
       return false;
@@ -5422,7 +5474,7 @@ function renderMealRecentChips() {
   }
   wrap.classList.remove('hidden');
   chips.innerHTML = presets.map((preset, idx) => {
-    const kind = normalizeMealItemKind(preset.kind);
+    const kind = normalizeMealItemKinds(preset.kinds)[0];
     const cls = kind === 'drink'
       ? 'bg-sky-950/70 hover:bg-sky-900/80 border-sky-600/55 text-sky-50'
       : (kind === 'dessert'
@@ -5448,11 +5500,11 @@ function applyRecentMealItem(idx) {
     if (slots.length >= MEAL_CONTENT_SLOT_MAX) {
       target = slots.length - 1;
     } else {
-      slots.push({ text: '', kind: preset.kind });
+      slots.push({ text: '', kinds: normalizeMealItemKinds(preset.kinds) });
       target = slots.length - 1;
     }
   }
-  slots[target] = { text: preset.text, kind: normalizeMealItemKind(preset.kind) };
+  slots[target] = { text: preset.text, kinds: normalizeMealItemKinds(preset.kinds) };
   renderMealItemSlots(slots, target);
 }
 

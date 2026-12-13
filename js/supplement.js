@@ -5074,6 +5074,65 @@ function onMealDateOrTimeChange() {
   syncMealTimeSpanUi();
 }
 
+// 開始時刻を手動指定したか（true の間は終了時刻を動かしても開始を前回の食事へ戻さない）
+var mealSpanStartManual = false;
+
+function setMealEndDateTime(dateObj) {
+  const dateEl = document.getElementById('meal-input-date');
+  const timeEl = document.getElementById('meal-input-time');
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return;
+  if (dateEl) dateEl.value = formatSuppleDateYmd(dateObj);
+  if (timeEl) timeEl.value = String(dateObj.getHours()).padStart(2, '0') + ':' + String(dateObj.getMinutes()).padStart(2, '0');
+  onMealDateOrTimeChange();
+}
+
+function setMealEndTimeNow() {
+  setMealEndDateTime(new Date());
+}
+
+// 記録時刻（スパン有効時は終了時刻）を ±分ずらす
+function shiftMealEndTime(deltaMin) {
+  const date = String(document.getElementById('meal-input-date')?.value || '').trim() || getSuppleTodayStr(0);
+  const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
+  const baseMs = parseSuppleEventTimestampMs(date, time);
+  const base = Number.isFinite(baseMs) ? baseMs : Date.now();
+  setMealEndDateTime(new Date(base + (parseInt(deltaMin, 10) || 0) * 60000));
+}
+
+function onMealSpanStartChange() {
+  const startTimeEl = document.getElementById('meal-input-time-start');
+  const startDateEl = document.getElementById('meal-input-date-start');
+  const dateEl = document.getElementById('meal-input-date');
+  mealSpanStartManual = true;
+  if (startDateEl && !String(startDateEl.value || '').trim() && startTimeEl && String(startTimeEl.value || '').trim()) {
+    startDateEl.value = String((dateEl && dateEl.value) || '').trim() || getSuppleTodayStr(0);
+  }
+  syncMealTimeSpanUi();
+}
+
+// 'prev' = 前回の食事から / 数値 = 終了時刻の何分前から
+function setMealSpanStartPreset(preset) {
+  const startTimeEl = document.getElementById('meal-input-time-start');
+  const startDateEl = document.getElementById('meal-input-date-start');
+  if (preset === 'prev') {
+    mealSpanStartManual = false;
+    clearMealTimeSpanFields();
+    syncMealTimeSpanUi({ forceResolve: true });
+    return;
+  }
+  const min = parseInt(preset, 10);
+  if (!Number.isFinite(min) || min <= 0) return;
+  const date = String(document.getElementById('meal-input-date')?.value || '').trim() || getSuppleTodayStr(0);
+  const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
+  const endMs = parseSuppleEventTimestampMs(date, time);
+  if (!Number.isFinite(endMs)) return;
+  const st = new Date(endMs - min * 60000);
+  mealSpanStartManual = true;
+  if (startDateEl) startDateEl.value = formatSuppleDateYmd(st);
+  if (startTimeEl) startTimeEl.value = String(st.getHours()).padStart(2, '0') + ':' + String(st.getMinutes()).padStart(2, '0');
+  syncMealTimeSpanUi();
+}
+
 function setMealTimeSpanChecked(checked) {
   const spanEl = document.getElementById('meal-input-time-span');
   if (spanEl) spanEl.checked = !!checked;
@@ -5091,13 +5150,16 @@ function onMealTimeSpanToggle() {
   if (spanEl && spanEl.checked) {
     const dateEl = document.getElementById('meal-input-date');
     const timeEl = document.getElementById('meal-input-time');
+    // 入力済みの日時は上書きしない（空のときだけ現在値を入れる）
     if (dateEl && !String(dateEl.value || '').trim()) dateEl.value = getSuppleTodayStr(0);
-    if (timeEl) timeEl.value = getSuppleNowTimeStr();
+    if (timeEl && !normalizeSuppleTime(timeEl.value)) timeEl.value = getSuppleNowTimeStr();
+    mealSpanStartManual = false;
     clearMealTimeSpanFields();
     syncMealTimeSpanUi({ forceResolve: true });
     onMealTimeInputChange();
     return;
   }
+  mealSpanStartManual = false;
   clearMealTimeSpanFields();
   syncMealTimeSpanUi();
 }
@@ -5112,12 +5174,21 @@ function syncMealTimeSpanUi(opts) {
   const dateEl = document.getElementById('meal-input-date');
   const timeEl = document.getElementById('meal-input-time');
   const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
+  const panelEl = document.getElementById('meal-span-panel');
   const checked = !!(spanEl && spanEl.checked);
+  const setHint = (text, isError) => {
+    if (!hintEl) return;
+    hintEl.textContent = text;
+    hintEl.classList.toggle('text-rose-300', !!isError);
+    hintEl.classList.toggle('text-slate-400', !isError);
+  };
 
+  if (panelEl) panelEl.classList.toggle('hidden', !checked);
   if (labelEl) labelEl.textContent = checked ? '🕐 終了時刻' : '🕐 時刻';
   if (!checked) {
+    mealSpanStartManual = false;
     clearMealTimeSpanFields();
-    if (hintEl) hintEl.textContent = '食事後から少しずつ摂取した時間帯として記録します';
+    setHint('少しずつ摂取した時間帯として記録します', false);
     return null;
   }
 
@@ -5126,37 +5197,40 @@ function syncMealTimeSpanUi(opts) {
   let startTime = normalizeSuppleTime(startTimeEl && startTimeEl.value);
   let startDate = String((startDateEl && startDateEl.value) || '').trim();
   const endMs = parseSuppleEventTimestampMs(date, time);
-  let startMs = startTime ? parseSuppleEventTimestampMs(startDate || date, startTime) : NaN;
-  const needResolve = !!options.forceResolve || !startTime || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs;
 
-  if (needResolve) {
+  // 手動指定がない間は、終了時刻に合わせて「前回の食事」を開始に自動設定する
+  const needAutoStart = !!options.forceResolve || !startTime || !mealSpanStartManual;
+  if (needAutoStart) {
     const prev = findPreviousMealForTimeSpan(date, time, editId);
-    if (!prev) {
+    if (prev) {
+      startTime = intakeTimeOf(prev);
+      startDate = String(prev.date || date);
+    } else if (!startTime) {
       clearMealTimeSpanFields();
-      if (hintEl) hintEl.textContent = '前回の食事記録がありません。先に食事を記録するか、通常の時刻で登録してください';
+      setHint('前回の食事記録がありません。開始日時を入力してください', true);
       return null;
     }
-    startTime = intakeTimeOf(prev);
-    startDate = String(prev.date || date);
-    startMs = parseSuppleEventTimestampMs(startDate, startTime);
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
-      clearMealTimeSpanFields();
-      if (hintEl) hintEl.textContent = '前回の食事より後の終了時刻を指定してください';
-      return null;
-    }
-    if (startTimeEl) startTimeEl.value = startTime;
-    if (startDateEl) startDateEl.value = startDate;
   }
+  if (!startDate) startDate = date;
 
   if (startTimeEl) startTimeEl.value = startTime;
   if (startDateEl) startDateEl.value = startDate;
+
+  const startMs = parseSuppleEventTimestampMs(startDate, startTime);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    setHint('開始日時を正しく入力してください', true);
+    return null;
+  }
+  if (startMs >= endMs) {
+    setHint('開始は終了より前の時刻にしてください', true);
+    return null;
+  }
+
   const durMin = Math.max(0, Math.round((endMs - startMs) / 60000));
   const startLbl = (startDate !== date)
     ? (startDate.slice(5).replace('-', '/') + ' ' + startTime)
     : startTime;
-  if (hintEl) {
-    hintEl.textContent = startLbl + ' 〜 ' + time + '（' + formatIntervalDurationJa(durMin) + '）';
-  }
+  setHint(startLbl + ' 〜 ' + time + '（' + formatIntervalDurationJa(durMin) + '）' + (mealSpanStartManual ? '' : '・開始は前回の食事'), false);
   return { dateStart: startDate, timeStart: startTime, date, time, durationMin: durMin };
 }
 
@@ -5785,6 +5859,7 @@ function openMealEditModal(mealId, ev) {
   const editStart = mealTimeStartOf(editMeal);
   if (editStart) {
     setMealTimeSpanChecked(true);
+    mealSpanStartManual = true; // 保存済みの開始時刻を勝手に前回の食事へ戻さない
     const startTimeEl = document.getElementById('meal-input-time-start');
     const startDateEl = document.getElementById('meal-input-date-start');
     if (startTimeEl) startTimeEl.value = editStart;
@@ -5829,7 +5904,7 @@ function submitMealRecord() {
     return;
   }
   if (spanChecked && (!spanState || !spanState.timeStart)) {
-    alert('前回の食事〜今の時間を使えません。前回の食事記録があるか、終了時刻が後になっているか確認してください');
+    alert('時間帯の開始・終了を確認してください（開始は終了より前の日時にします）');
     return;
   }
 

@@ -1048,14 +1048,17 @@ function getGeminiModelChain(env) {
   return list.length ? list : DEFAULT_GEMINI_MODELS.slice();
 }
 
-async function parseWithGemini(text, context, jstNow, env) {
+async function parseWithGemini(text, context, jstNow, env, lang) {
   const apiKey = String(env?.GEMINI_API_KEY || "").trim();
   if (!apiKey) return { ok: false, reason: "no_api_key" };
   const models = getGeminiModelChain(env);
+  const userLang = String(lang || "ja").trim() || "ja";
 
   const systemPrompt = [
-    "あなたは個人記録アプリ「DUMP」の自然言語パーサーです。",
-    "ユーザーの日本語テキスト（音声入力を含む）を解析し、複数意図が含まれる場合は分割して JSON オブジェクト {\"actions\": [...]} のみを返してください。",
+    "あなたは個人記録アプリ「DUMP」の多言語対応・自然言語パーサーです。",
+    `ユーザーの入力テキスト（音声入力を含む。想定UI言語: ${userLang}、日本語・英語・中国語・韓国語・スペイン語・フランス語・インドネシア語・ベトナム語・フィリピン語・マレー語・タイ語などに対応）を解析し、複数意図が含まれる場合は分割して JSON オブジェクト {"actions": [...]} のみを返してください。`,
+    "※ 各項目のテキスト値（name, foodItems, drinkItems, dessertItems, content, listTitle, items, exerciseName, memo, note）はユーザーが入力した言語・表記をそのまま尊重して出力してください。",
+    "※ 一方で、システム内部の列挙値（type, timing, lane, op, category, unit, mode）は必ず下記仕様の正規値のいずれかを出力してください。",
     `現在の日時 (JST): ${jstNow.date} ${jstNow.time} (+09:00)`,
     "",
     "登録済みユーザーコンテキスト:",
@@ -1066,11 +1069,11 @@ async function parseWithGemini(text, context, jstNow, env) {
     "",
     "利用可能な action type:",
     "1. supple: {\"type\":\"supple\", \"suppleId\":\"一致IDまたは空\", \"name\":\"サプリ名\", \"qty\":整数(1..99), \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"timing\":\"朝|昼|夕|就寝前|随時\", \"note\":\"\"}",
-    "   ※ プロテイン・ビタミン・ミネラル・アミノ酸・整腸剤などは meal ではなく supple にしてください。",
+    "   ※ プロテイン・ビタミン・ミネラル・アミノ酸・整腸剤（protein, vitamin, mineral, supplement 等）は meal ではなく supple にしてください。",
     "2. meal: {\"type\":\"meal\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"mealType\":\"食事|飲料|デザート|食事・飲料 など内容由来\", \"foodItems\":[\"食べ物\"], \"drinkItems\":[\"飲み物\"], \"dessertItems\":[\"デザート\"], \"note\":\"\"}",
     "   ※ 食べ物・飲み物・デザートを分けてください。朝食/昼食などの時間帯区分は不要です（時刻で判別）。",
     "3. inbox: {\"type\":\"inbox\", \"lane\":\"inbox|todo|log\", \"content\":\"本文\"}",
-    "   ※ 「やること」「TODO」「タスク」は lane=\"todo\"、「ログ」「日記」は lane=\"log\"、その他メモは lane=\"inbox\"。",
+    "   ※ 「やること」「TODO」「タスク」(todo/task) は lane=\"todo\"、「ログ」「日記」(log/diary/journal) は lane=\"log\"、その他メモは lane=\"inbox\"。",
     "4. checklist: {\"type\":\"checklist\", \"op\":\"add|check\", \"listId\":\"一致IDまたは空\", \"listTitle\":\"リスト名\", \"items\":[\"項目1\"]}",
     "5. workout: {\"type\":\"workout\", \"exerciseId\":\"一致IDまたは空\", \"exerciseName\":\"種目名\", \"category\":\"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"reps\":整数, \"unit\":\"回|秒|分|m\", \"sets\":整数, \"weight\":数値またはnull, \"memo\":\"\"}",
     "6. sleep: {\"type\":\"sleep\", \"mode\":\"start|end|record\", \"startAt\":\"ISO8601(+09:00)\", \"endAt\":\"ISO8601(+09:00)\", \"quality\":1..5またはnull, \"memo\":\"\"}"
@@ -1211,13 +1214,14 @@ async function handleAssistantParse(request, url, env) {
 
   const context = ctxRes.data.context || {};
   const jstNow = getJstNowParts(body?.nowIso);
+  const reqLang = String(body?.lang || "ja").trim() || "ja";
   let engine = "rules";
   let usedModel = null;
   let fallbackReason = null;
   let rawActions = [];
 
   if (env?.GEMINI_API_KEY) {
-    const gem = await parseWithGemini(text, context, jstNow, env);
+    const gem = await parseWithGemini(text, context, jstNow, env, reqLang);
     if (gem.ok && Array.isArray(gem.actions) && gem.actions.length) {
       rawActions = gem.actions;
       engine = "gemini";
@@ -1253,6 +1257,176 @@ async function handleAssistantParse(request, url, env) {
     actions,
     context
   });
+}
+
+const I18N_LANG_NAMES = {
+  en: "English",
+  "zh-CN": "Simplified Chinese (简体中文)",
+  "zh-TW": "Traditional Chinese (繁體中文)",
+  ko: "Korean (한국어)",
+  es: "Spanish (Español)",
+  fr: "French (Français)",
+  id: "Indonesian (Bahasa Indonesia)",
+  vi: "Vietnamese (Tiếng Việt)",
+  fil: "Filipino (Tagalog / Filipino)",
+  ms: "Malay (Bahasa Melayu)",
+  th: "Thai (ไทย)"
+};
+
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function translateBatchWithGemini(texts, lang, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key" };
+  const targetName = I18N_LANG_NAMES[lang];
+  if (!targetName) return { ok: false, reason: "unsupported_lang" };
+  const models = getGeminiModelChain(env);
+
+  const systemPrompt = [
+    `You are a professional UI and East Asian fortune-telling (Sanmeigaku / Zi Wei Dou Shu / Four Pillars / Bazi) translator.`,
+    `Translate each Japanese string in the input JSON array into natural, accurate ${targetName}.`,
+    `Rules:`,
+    `1. Return ONLY a JSON object: {"translations": ["...", ...]} with the EXACT same array length and order as the input.`,
+    `2. Preserve all emojis, symbols, numbers, line breaks, and placeholders like {n} or {name}.`,
+    `3. For traditional East Asian astrology terms (palace names, stars, stems/branches, five elements), translate clearly into ${targetName} so users understand the meaning naturally.`,
+    `4. Keep UI labels concise and idiomatic in ${targetName}.`
+  ].join("\n");
+
+  let lastReason = "gemini_failed";
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: JSON.stringify({ texts }) }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+      if (!res.ok) {
+        lastReason = `${model}:http_${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawText);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.translations) ? parsed.translations : null);
+      if (!list || list.length !== texts.length) {
+        lastReason = `${model}:length_mismatch`;
+        continue;
+      }
+      return { ok: true, translations: list.map((v, i) => (typeof v === "string" && v.trim() ? v : texts[i])) };
+    } catch (err) {
+      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { ok: false, reason: lastReason };
+}
+
+async function handleI18nTranslate(request, env) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+  const lang = String(body?.lang || "").trim();
+  if (!I18N_LANG_NAMES[lang]) {
+    return jsonResponse({ ok: false, error: "unsupported_lang" }, 400);
+  }
+  const rawTexts = Array.isArray(body?.texts) ? body.texts : [];
+  const unique = [];
+  const seen = new Set();
+  let totalChars = 0;
+  for (const item of rawTexts) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > 4000 || seen.has(trimmed)) continue;
+    if (unique.length >= 40 || totalChars + trimmed.length > 16000) break;
+    seen.add(trimmed);
+    unique.push(trimmed);
+    totalChars += trimmed.length;
+  }
+  if (!unique.length) {
+    return jsonResponse({ ok: true, lang, translations: {}, cachedCount: 0, translatedCount: 0 });
+  }
+
+  const hashes = await Promise.all(unique.map((t) => sha256Hex(t)));
+  const translations = {};
+  const misses = [];
+  let cachedCount = 0;
+
+  if (env?.MEDIA_BUCKET) {
+    const r2Results = await Promise.all(
+      hashes.map(async (h) => {
+        try {
+          const obj = await env.MEDIA_BUCKET.get(`i18n-cache/${lang}/${h}.json`);
+          if (!obj) return null;
+          const data = await obj.json();
+          return data && typeof data.t === "string" ? data.t : null;
+        } catch (_) {
+          return null;
+        }
+      })
+    );
+    unique.forEach((orig, idx) => {
+      const hit = r2Results[idx];
+      if (hit) {
+        translations[orig] = hit;
+        cachedCount++;
+      } else {
+        misses.push({ orig, hash: hashes[idx] });
+      }
+    });
+  } else {
+    unique.forEach((orig, idx) => misses.push({ orig, hash: hashes[idx] }));
+  }
+
+  let translatedCount = 0;
+  if (misses.length) {
+    const gem = await translateBatchWithGemini(misses.map((m) => m.orig), lang, env);
+    if (!gem.ok) {
+      return jsonResponse({ ok: false, error: gem.reason || "translate_failed", translations, cachedCount }, 502);
+    }
+    const writes = [];
+    misses.forEach((m, idx) => {
+      const tr = gem.translations[idx];
+      translations[m.orig] = tr;
+      translatedCount++;
+      if (env?.MEDIA_BUCKET && tr && tr !== m.orig) {
+        writes.push(
+          env.MEDIA_BUCKET.put(
+            `i18n-cache/${lang}/${m.hash}.json`,
+            JSON.stringify({ o: m.orig, t: tr }),
+            { httpMetadata: { contentType: "application/json" } }
+          ).catch(() => { })
+        );
+      }
+    });
+    if (writes.length) {
+      await Promise.allSettled(writes);
+    }
+  }
+
+  return jsonResponse({ ok: true, lang, translations, cachedCount, translatedCount });
 }
 
 async function handleAssistantCommit(request, url) {
@@ -1354,6 +1528,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/assistant/commit") {
       return handleAssistantCommit(request, url);
+    }
+
+    if (request.method === "POST" && url.pathname === "/i18n/translate") {
+      return handleI18nTranslate(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

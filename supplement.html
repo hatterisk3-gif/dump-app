@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>サプリ管理アプリ - SuppleLog</title>
+  <script src="./js/i18n.js" defer></script>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js CDN -->
@@ -77,7 +78,11 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="today-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60"></span>
+        <span id="today-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60" data-no-i18n="1"></span>
+        <select id="standalone-lang-select" aria-label="Language"
+          onchange="window.dumpI18n && window.dumpI18n.setLanguage(this.value)"
+          class="text-xs font-bold px-2 py-1 rounded-full bg-white text-slate-700 border border-slate-200 focus:outline-none focus:border-emerald-500">
+        </select>
       </div>
     </div>
   </header>
@@ -689,8 +694,10 @@
     function initHeaderBadge() {
       const today = new Date();
       const options = { month: 'short', day: 'numeric', weekday: 'short' };
-      document.getElementById('today-badge').textContent = today.toLocaleDateString('ja-JP', options);
+      const loc = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
+      document.getElementById('today-badge').textContent = today.toLocaleDateString(loc, options);
     }
+    window.addEventListener('dump:language-changed', initHeaderBadge);
 
     function initDateInputs() {
       document.getElementById('intake-date').value = getTodayString(0);
@@ -1453,7 +1460,9 @@
     function showToast(message) {
       const toast = document.getElementById('toast');
       const msgEl = document.getElementById('toast-message');
-      msgEl.textContent = message;
+      msgEl.textContent = (window.dumpI18n && typeof window.dumpI18n.translateText === 'function')
+        ? window.dumpI18n.translateText(message)
+        : message;
       toast.classList.remove('hidden');
       setTimeout(() => {
         toast.classList.add('hidden');

@@ -7,12 +7,18 @@
   const AUTH_STORAGE_KEY = 'dump_sb_auth_v1';
   const ACTIVE_USER_KEY = 'dump_active_user_id';
   const PRESERVED_DEVICE_KEYS = new Set([
+    'setting_language',
     'setting_color_theme',
     'setting_ui_style',
     'setting_frame_style',
     'setting_lightweight_mode',
     'dump_boot_splash_style'
   ]);
+  function tr(text) {
+    return (window.dumpI18n && typeof window.dumpI18n.translateText === 'function')
+      ? window.dumpI18n.translateText(text)
+      : text;
+  }
   const SW_USER_CACHES = ['dump-pending-writes-v1', 'dump-input-draft-v1'];
 
   let supabaseClient = null;
@@ -25,6 +31,7 @@
   let authenticatedFiredForBoot = false;
   let legacyClaimStatusCache = null;
   let legacyPromptDismissedThisSession = false;
+  let lastAuthMsg = { text: '', tone: '' };
 
   function getAuthRedirectUrl() {
     try {
@@ -202,6 +209,7 @@
   }
 
   function setAuthMessage(text, tone) {
+    lastAuthMsg = { text: text || '', tone: tone || '' };
     const el = document.getElementById('auth-message');
     if (!el) return;
     if (!text) {
@@ -209,7 +217,7 @@
       el.className = 'hidden rounded-2xl px-4 py-3 text-xs font-bold leading-relaxed';
       return;
     }
-    el.textContent = text;
+    el.textContent = tr(text);
     if (tone === 'ok') {
       el.className = 'rounded-2xl px-4 py-3 text-xs font-bold leading-relaxed bg-emerald-950/70 border border-emerald-500/40 text-emerald-200';
     } else if (tone === 'info') {
@@ -237,9 +245,9 @@
     });
     const submitBtn = document.getElementById('auth-email-submit-btn');
     if (submitBtn && label) {
-      submitBtn.textContent = label;
+      submitBtn.textContent = tr(label);
     } else if (submitBtn && !busy) {
-      submitBtn.textContent = authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン';
+      submitBtn.textContent = tr(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
     }
   }
 
@@ -279,7 +287,7 @@
     if (displayNameWrap) displayNameWrap.classList.toggle('hidden', authMode !== 'signup');
     if (forgotLink) forgotLink.classList.toggle('hidden', authMode !== 'login');
     if (submitBtn) {
-      submitBtn.textContent = authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン';
+      submitBtn.textContent = tr(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
     }
     if (passwordInput) {
       passwordInput.setAttribute('autocomplete', authMode === 'signup' ? 'new-password' : 'current-password');
@@ -293,7 +301,7 @@
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
     if (btnEl) {
-      btnEl.textContent = show ? '隠す' : '表示';
+      btnEl.textContent = tr(show ? '隠す' : '表示');
     }
   }
 
@@ -329,6 +337,7 @@
   }
 
   function triggerOnAuthenticated() {
+    try { window.dispatchEvent(new CustomEvent('dump:auth-ready')); } catch (_) { }
     if (authenticatedFiredForBoot) return;
     if (typeof onAuthenticatedCallback === 'function') {
       authenticatedFiredForBoot = true;
@@ -777,7 +786,10 @@
     const claimWrap = document.getElementById('settings-legacy-claim-wrap');
 
     if (!info) {
-      if (nameEl) nameEl.textContent = '未ログイン';
+      if (nameEl) {
+        nameEl.removeAttribute('data-no-i18n');
+        nameEl.textContent = tr('未ログイン');
+      }
       if (emailEl) emailEl.textContent = '';
       if (providerEl) providerEl.textContent = '—';
       if (idEl) idEl.textContent = '';
@@ -785,9 +797,12 @@
       return;
     }
 
-    if (nameEl) nameEl.textContent = info.name;
+    if (nameEl) {
+      nameEl.setAttribute('data-no-i18n', '1');
+      nameEl.textContent = info.name;
+    }
     if (emailEl) {
-      emailEl.textContent = info.email || 'メール未設定（SNSアカウント）';
+      emailEl.textContent = info.email || tr('メール未設定（SNSアカウント）');
     }
     if (providerEl) providerEl.textContent = info.providerLabel;
     if (idEl) idEl.textContent = `ID: ${info.shortId}`;
@@ -939,4 +954,12 @@
     claimLegacyDataNow,
     translateAuthError
   };
+
+  window.addEventListener('dump:language-changed', () => {
+    if (lastAuthMsg && lastAuthMsg.text) {
+      setAuthMessage(lastAuthMsg.text, lastAuthMsg.tone);
+    }
+    setAuthLoading(authBusy);
+    renderAccountCard();
+  });
 })();

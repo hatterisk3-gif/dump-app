@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>プライバシーポリシー / Privacy Policy — DUMP</title>
+  <title data-legal-key="privacy.title">プライバシーポリシー / Privacy Policy — DUMP</title>
   <meta name="theme-color" content="#0b0e14">
+  <script src="./js/i18n.js" defer></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -28,10 +29,21 @@
     .nav {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 12px;
       font-size: 13px;
       font-weight: 700;
       margin-bottom: 18px;
+    }
+    .lang-sel {
+      margin-left: auto;
+      background: #070a11;
+      color: #e0f2fe;
+      border: 1px solid #243047;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
     }
     .nav a {
       color: #38bdf8;
@@ -90,60 +102,61 @@
 <body>
   <main class="wrap">
     <nav class="nav">
-      <a href="./">← DUMP アプリへ戻る</a>
-      <a href="./terms.html">利用規約 (Terms of Service)</a>
+      <a href="./" data-legal-key="privacy.nav.back">← DUMP アプリへ戻る</a>
+      <a href="./terms.html" data-legal-key="privacy.nav.terms">利用規約 (Terms of Service)</a>
+      <select id="standalone-lang-select" class="lang-sel" aria-label="Language" onchange="window.dumpI18n && window.dumpI18n.setLanguage(this.value)"></select>
     </nav>
 
-    <h1>DUMP プライバシーポリシー (Privacy Policy)</h1>
-    <div class="meta">最終更新日: 2026年12月12日 / Last Updated: December 12, 2026</div>
+    <h1 data-legal-key="privacy.h1">DUMP プライバシーポリシー (Privacy Policy)</h1>
+    <div class="meta" data-legal-key="privacy.meta">最終更新日: 2026年12月12日 / Last Updated: December 12, 2026</div>
 
-    <p>
+    <p data-legal-key="privacy.intro">
       本プライバシーポリシーは、「DUMP」（Webアプリ <code>https://dump-app.pages.dev</code>、リモート MCP サーバー <code>https://dump-media.hatterisk3.workers.dev/mcp</code>、および関連連携機能を含む、以下「本サービス」）におけるユーザーデータの取り扱いについて説明します。
     </p>
 
-    <h2>1. 取得する情報</h2>
+    <h2 data-legal-key="privacy.s1.h2">1. 取得する情報</h2>
     <ul>
-      <li><strong>認証情報</strong>：メールアドレス、ユーザー識別子（Supabase Auth により管理）、およびユーザーが設定した連携トークン・OAuth 2.1 トークン（ハッシュ化して保存）。</li>
-      <li><strong>ユーザーが登録する記録データ</strong>：メモ、TODO、チェックリスト、サプリメントマスタおよび摂取記録、食事・飲料記録、筋トレ記録、睡眠記録、およびユーザーが任意で添付した画像ファイル。</li>
-      <li><strong>連携リクエスト情報</strong>：Google Gemini / Google Connected Apps / MCP クライアント等からユーザーが送信した自然言語入力やツール実行パラメータ、および OAuth 2.1（PKCE）認可に必要なクライアント識別子・リダイレクト URI。</li>
+      <li data-legal-key="privacy.s1.li1"><strong>認証情報</strong>：メールアドレス、ユーザー識別子（Supabase Auth により管理）、およびユーザーが設定した連携トークン・OAuth 2.1 トークン（ハッシュ化して保存）。</li>
+      <li data-legal-key="privacy.s1.li2"><strong>ユーザーが登録する記録データ</strong>：メモ、TODO、チェックリスト、サプリメントマスタおよび摂取記録、食事・飲料記録、筋トレ記録、睡眠記録、およびユーザーが任意で添付した画像ファイル。</li>
+      <li data-legal-key="privacy.s1.li3"><strong>連携リクエスト情報</strong>：Google Gemini / Google Connected Apps / MCP クライアント等からユーザーが送信した自然言語入力やツール実行パラメータ、および OAuth 2.1（PKCE）認可に必要なクライアント識別子・リダイレクト URI。</li>
     </ul>
 
-    <h2>2. 利用目的</h2>
-    <p>取得した情報は、以下の目的にのみ使用し、広告配信や第三者へのデータ販売には一切使用しません。</p>
+    <h2 data-legal-key="privacy.s2.h2">2. 利用目的</h2>
+    <p data-legal-key="privacy.s2.p">取得した情報は、以下の目的にのみ使用し、広告配信や第三者へのデータ販売には一切使用しません。</p>
     <ul>
-      <li>本サービスの提供、端末間同期、およびアカウントごとのデータ分離・認証のため</li>
-      <li>ユーザーが明示的に指示または認可した音声・自然言語入力の解析（サプリ・食事・メモ等への振り分け）および記録保存のため</li>
-      <li>不正利用の防止およびサービス安定性の維持のため</li>
+      <li data-legal-key="privacy.s2.li1">本サービスの提供、端末間同期、およびアカウントごとのデータ分離・認証のため</li>
+      <li data-legal-key="privacy.s2.li2">ユーザーが明示的に指示または認可した音声・自然言語入力の解析（サプリ・食事・メモ等への振り分け）および記録保存のため</li>
+      <li data-legal-key="privacy.s2.li3">不正利用の防止およびサービス安定性の維持のため</li>
     </ul>
 
-    <h2>3. 外部サービスの利用および第三者提供</h2>
-    <p>
+    <h2 data-legal-key="privacy.s3.h2">3. 外部サービスの利用および第三者提供</h2>
+    <p data-legal-key="privacy.s3.p">
       本サービスは、法令に基づく場合を除き、ユーザーの同意なく個人データを第三者に販売・提供しません。機能提供のため、以下のインフラおよび API を利用する場合があります：
     </p>
     <ul>
-      <li><strong>Supabase</strong>（認証およびデータベース保管）</li>
-      <li><strong>Cloudflare</strong>（Pages ホスティング、Workers API / MCP サーバー実行、R2 画像保管）</li>
-      <li><strong>Google API（Gemini API / Google Tasks / Google Calendar 等）</strong>：自然言語解析やユーザーが明示的に有効化した外部連携機能の実行時にのみ必要な範囲のテキスト等を送信します。</li>
+      <li data-legal-key="privacy.s3.li1"><strong>Supabase</strong>（認証およびデータベース保管）</li>
+      <li data-legal-key="privacy.s3.li2"><strong>Cloudflare</strong>（Pages ホスティング、Workers API / MCP サーバー実行、R2 画像保管）</li>
+      <li data-legal-key="privacy.s3.li3"><strong>Google API（Gemini API / Google Tasks / Google Calendar 等）</strong>：自然言語解析やユーザーが明示的に有効化した外部連携機能の実行時にのみ必要な範囲のテキスト等を送信します。</li>
     </ul>
 
-    <h2>4. OAuth 2.1 スコープとアクセス制御</h2>
+    <h2 data-legal-key="privacy.s4.h2">4. OAuth 2.1 スコープとアクセス制御</h2>
     <ul>
-      <li>本サービスのリモート MCP サーバーは OAuth 2.1（PKCE <code>S256</code> 必須）を採用し、<code>dump:read</code>（登録済みマスタ・コンテキスト参照）および <code>dump:write</code>（記録の作成・更新）の最小権限スコープを使用します。</li>
-      <li>発行されたアクセストークンおよびリフレッシュトークンは SHA-256 でハッシュ化して保管され、<code>POST /oauth/revoke</code> またはアプリ設定からのトークン再発行によりいつでも無効化できます。</li>
+      <li data-legal-key="privacy.s4.li1">本サービスのリモート MCP サーバーは OAuth 2.1（PKCE <code>S256</code> 必須）を採用し、<code>dump:read</code>（登録済みマスタ・コンテキスト参照）および <code>dump:write</code>（記録の作成・更新）の最小権限スコープを使用します。</li>
+      <li data-legal-key="privacy.s4.li2">発行されたアクセストークンおよびリフレッシュトークンは SHA-256 でハッシュ化して保管され、<code>POST /oauth/revoke</code> またはアプリ設定からのトークン再発行によりいつでも無効化できます。</li>
     </ul>
 
-    <h2>5. データの保持・削除</h2>
-    <p>
+    <h2 data-legal-key="privacy.s5.h2">5. データの保持・削除</h2>
+    <p data-legal-key="privacy.s5.p">
       ユーザーはアプリ内の削除操作により個別の記録データを削除できます。アカウントおよび関連データの完全な削除を希望する場合は、下記のお問い合わせ先までご連絡ください。
     </p>
 
-    <h2>6. セキュリティ対策</h2>
-    <p>
+    <h2 data-legal-key="privacy.s6.h2">6. セキュリティ対策</h2>
+    <p data-legal-key="privacy.s6.p">
       すべての通信は HTTPS（TLS）で暗号化され、データベースはユーザー単位の Row Level Security（RLS）によって他ユーザーから隔離されています。
     </p>
 
-    <h2>7. お問い合わせ</h2>
-    <p>
+    <h2 data-legal-key="privacy.s7.h2">7. お問い合わせ</h2>
+    <p data-legal-key="privacy.s7.p">
       本ポリシーに関するお問い合わせ・データ削除のご請求は、開発者リポジトリ（<a href="https://github.com/hatterisk3-gif/dump-app" style="color:#38bdf8;">github.com/hatterisk3-gif/dump-app</a>）までご連絡ください。
     </p>
 

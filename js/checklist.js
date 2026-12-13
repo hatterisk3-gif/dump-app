@@ -425,7 +425,7 @@
       checklistCloudTimer = null;
       publishChecklistData()
         .then(() => {
-          const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+          const t = new Date().toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
           setChecklistSyncStatus('同期済み ' + t, 'ok');
         })
         .catch(() => {
@@ -469,7 +469,7 @@
       } else if (!cloud && (checklistLists.length || checklistCustomGenres.length || localUpdatedAt > 0)) {
         await publishChecklistData(null);
       }
-      const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+      const t = new Date().toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
       setChecklistSyncStatus('同期済み ' + t, 'ok');
     })();
     try {
@@ -750,7 +750,10 @@
     const resetBtn = document.getElementById('checklist-detail-reset-btn');
     const itemsEl = document.getElementById('checklist-detail-items');
 
-    if (titleEl) titleEl.textContent = list.title;
+    if (titleEl) {
+      titleEl.setAttribute('data-no-i18n', '1');
+      titleEl.textContent = list.title;
+    }
     if (genreEl) {
       genreEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ' + meta.badge;
       genreEl.innerHTML = '<span>' + escapeChecklistHtml(meta.emoji) + '</span><span>' + escapeChecklistHtml(list.genre) + '</span>';
@@ -802,14 +805,14 @@
         + '</span>'
         + '<span class="min-w-0 flex-1">'
         + '<span class="flex items-center gap-1.5 flex-wrap">'
-        + '<span class="checklist-item-text text-sm font-bold leading-snug break-words">'
+        + '<span class="checklist-item-text text-sm font-bold leading-snug break-words" data-no-i18n="1">'
         + escapeChecklistHtml(it.text) + '</span>'
         + (qty > 0
           ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ' + qtyBadgeClass + '">×' + qty + '</span>'
           : '')
         + '</span>'
         + (it.memo
-          ? '<span class="block text-[11px] checklist-muted font-medium mt-0.5 break-words">' + escapeChecklistHtml(it.memo) + '</span>'
+          ? '<span class="block text-[11px] checklist-muted font-medium mt-0.5 break-words" data-no-i18n="1">' + escapeChecklistHtml(it.memo) + '</span>'
           : '')
         + '</span>'
         + '</button>'

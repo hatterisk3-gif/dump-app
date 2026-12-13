@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v609';
+const CACHE_NAME = 'dump-app-v610';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -17,6 +17,7 @@ const ASSETS = [
   './release-notes.json',
   './iztro.min.js',
   './splash-dark.png',
+  './js/i18n.js',
   './js/dump-auth.js',
   './js/dump-boot.js',
   './js/app.js',

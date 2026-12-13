@@ -421,7 +421,7 @@
     workoutCloudTimer = setTimeout(() => {
       publishWorkoutData()
         .then(() => {
-          const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+          const t = new Date().toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
           setWorkoutSyncStatus('同期済み ' + t, 'ok');
         })
         .catch(() => {
@@ -455,7 +455,7 @@
       } else if (!cloud && (workoutExercises.length || workoutLogs.length || localUpdatedAt > 0)) {
         await publishWorkoutData(null);
       }
-      const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+      const t = new Date().toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
       setWorkoutSyncStatus('同期済み ' + t, 'ok');
     })();
     try {
@@ -694,7 +694,7 @@
           : '<span class="text-[10px] font-bold text-orange-400">' + escapeWorkoutHtml(st.statusLabel) + '</span>')
         + '    </div>'
         + '    <div class="flex items-baseline gap-2 flex-wrap">'
-        + '      <span class="text-sm font-black truncate">' + escapeWorkoutHtml(ex.name) + '</span>'
+        + '      <span class="text-sm font-black truncate" data-no-i18n="1">' + escapeWorkoutHtml(ex.name) + '</span>'
         + '      <span class="text-xs font-bold workout-muted tabular-nums">' + escapeWorkoutHtml(formatTargetSpec(ex)) + '</span>'
         + '    </div>'
         + '  </div>'
@@ -762,14 +762,14 @@
         + '        <span class="text-[10px] font-black px-2 py-0.5 rounded-full border ' + cat.badge + '">' + cat.emoji + ' ' + escapeWorkoutHtml(cat.name) + '</span>'
         + '        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ' + statusBadgeClass + '">' + escapeWorkoutHtml(formatFreqLabel(ex) + ' · ' + st.statusLabel) + '</span>'
         + '      </div>'
-        + '      <div class="text-sm sm:text-base font-black truncate">' + escapeWorkoutHtml(ex.name) + '</div>'
+        + '      <div class="text-sm sm:text-base font-black truncate" data-no-i18n="1">' + escapeWorkoutHtml(ex.name) + '</div>'
         + '    </div>'
         + '    <button type="button" onclick="openWorkoutExerciseModal(\'' + safeId + '\')" class="workout-card h-7 px-2.5 rounded-lg text-[11px] font-bold shrink-0 active:scale-95 transition">編集</button>'
         + '  </div>'
         + '  <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-500/15 flex-wrap">'
         + '    <div class="text-xs font-extrabold tabular-nums">'
         + '      <span>目標: ' + escapeWorkoutHtml(formatTargetSpec(ex)) + '</span>'
-        + (ex.memo ? '<span class="workout-muted font-medium ml-2 text-[11px]">· ' + escapeWorkoutHtml(ex.memo) + '</span>' : '')
+        + (ex.memo ? '<span class="workout-muted font-medium ml-2 text-[11px]" data-no-i18n="1">· ' + escapeWorkoutHtml(ex.memo) + '</span>' : '')
         + '    </div>'
         + '    <div class="flex items-center gap-1.5 shrink-0">'
         + '      <button type="button" onclick="openWorkoutLogModal(null, \'' + safeId + '\')" class="workout-card h-8 px-2.5 rounded-xl text-[11px] font-bold active:scale-95 transition">回数変更</button>'

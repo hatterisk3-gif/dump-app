@@ -587,7 +587,8 @@
       if (!g || (el && g.el !== el)) {
         if (wasHandedOff && !opts.failed) {
           if (handedOffSyncJobIds.size === 0 && typeof setCrossDeviceSyncStatus === 'function') {
-            const stamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const loc = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
+            const stamp = new Date().toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             setCrossDeviceSyncStatus('同期済み ' + stamp, 'ok');
           }
           return;
@@ -1244,7 +1245,8 @@
             const stampRes = await callAPI('getSyncStamp', {}, { silent: true });
             const stamp = stampRes && stampRes.stamp != null ? String(stampRes.stamp) : '';
             if (stamp && crossDeviceLastStamp && stamp === crossDeviceLastStamp) {
-              const keep = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+              const loc = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
+              const keep = new Date().toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
               setCrossDeviceSyncStatus('同期済み ' + keep, 'ok');
               return true;
             }
@@ -1293,7 +1295,8 @@
           }
         }
         if (!light) await refreshVisibleTabAfterSync(force);
-        const stamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const loc = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
+        const stamp = new Date().toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         // フル同期後にスタンプを更新（次回 poll の早期 return 用）
         if (!light || force || isManual) {
           try {

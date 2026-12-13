@@ -14811,7 +14811,7 @@
       try {
         const d = new Date(iso);
         if (Number.isNaN(d.getTime())) return '';
-        return d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       } catch (e) {
         return '';
       }
@@ -24334,6 +24334,7 @@
     const APP_PREFS_SYNC_FILE = 'app_prefs';
     const APP_PREFS_TS_PREFIX = 'app_prefs_ts:';
     const APP_PREFS_DEFAULTS = {
+      setting_language: 'auto',
       setting_color_theme: 'dark',
       setting_ui_style: 'standard',
       setting_frame_style: 'standard',
@@ -24354,6 +24355,11 @@
 
     function normalizeAppPrefValue(key, raw) {
       const value = raw == null ? '' : String(raw);
+      if (key === 'setting_language') {
+        return (window.dumpI18n && typeof window.dumpI18n.normalizePref === 'function')
+          ? window.dumpI18n.normalizePref(value)
+          : (value || 'auto');
+      }
       if (key === 'setting_color_theme') return normalizeColorTheme(value);
       if (key === 'setting_ui_style') return normalizeUiStyle(value);
       if (key === 'setting_frame_style') return normalizeFrameStyle(value);
@@ -24406,6 +24412,7 @@
       try { localStorage.setItem(APP_PREFS_TS_PREFIX + key, new Date().toISOString()); } catch (_) { }
       queueAppPrefsSync();
     }
+    window.touchAppPrefKey = touchAppPrefKey;
 
     function readExplicitLocalAppPrefs() {
       const map = {};
@@ -24459,6 +24466,9 @@
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
+        window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
+      }
     }
 
     function adoptAppPrefIfNewer(key, spec) {
@@ -24674,6 +24684,7 @@
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
       if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
       if (typeof window.refreshDumpAssistantSettingsCard === 'function') window.refreshDumpAssistantSettingsCard();
+      if (window.dumpI18n && typeof window.dumpI18n.syncSelectorUIs === 'function') window.dumpI18n.syncSelectorUIs();
 
       initAbstinenceHub();
       initFortuneHub();
@@ -25504,7 +25515,7 @@
 
     function formatAbstinenceResetWhen(iso) {
       try {
-        return new Date(iso).toLocaleString('ja-JP', {
+        return new Date(iso).toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
           month: '2-digit',
           day: '2-digit',
           hour: '2-digit',
@@ -27723,7 +27734,7 @@
 
     function formatAbstinenceSlipTime(iso) {
       try {
-        return new Date(iso).toLocaleString('ja-JP', {
+        return new Date(iso).toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
           month: '2-digit',
           day: '2-digit',
           hour: '2-digit',
@@ -29597,7 +29608,7 @@
         alert('未来の日時は指定できません');
         return;
       }
-      const whenLabel = resetDate.toLocaleString('ja-JP');
+      const whenLabel = resetDate.toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP');
       const comment = commentEl ? sanitizeTimerResetComment(commentEl.value) : '';
       const commentLine = comment ? `\nメモ: ${comment}` : '';
       if (!confirm(`禁欲タイマーをリセットしますか？\n再スタート: ${whenLabel}${commentLine}\n日数・スリップ・無意識イベント履歴と、減衰中・回復中の表示は0に戻します。\nパラメータは前回が長いと約半分残し、短いリセットが続くとほぼ初期です。\n基本性能は射精で一時的に下がり、数日で基準100付近へ戻ります。`)) return;
@@ -40197,6 +40208,9 @@
         host.appendChild(btn);
       });
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
+        window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
+      }
     }
 
     function renderBlocksLaneTabs() {
@@ -41220,6 +41234,7 @@
 
     function setDumpContentDisplay(el, content) {
       if (!el) return;
+      el.setAttribute('data-no-i18n', '1');
       const raw = String(content || '');
       if (!raw) {
         el.textContent = '';
@@ -41245,10 +41260,10 @@
             const thumb = driveImageThumbUrl(id);
             const open = driveImageOpenUrl(id);
             return '<div class="dump-content-image-wrap">'
-              + '<a class="dump-content-image-link" href="' + open + '" target="_blank" rel="noopener noreferrer" title="写真を開く">'
+              + '<a class="dump-content-image-link" data-i18n-allow="1" href="' + open + '" target="_blank" rel="noopener noreferrer" title="写真を開く">'
               + '<img class="dump-content-image" src="' + thumb + '" alt="" data-drive-id="' + id + '" loading="lazy" decoding="async">'
               + '</a>'
-              + '<button type="button" class="dump-content-image-copy-btn input-tab-history-icon-btn" data-image-url="' + url + '" title="この写真をコピー" aria-label="この写真をコピー">📋</button>'
+              + '<button type="button" class="dump-content-image-copy-btn input-tab-history-icon-btn" data-i18n-allow="1" data-image-url="' + url + '" title="この写真をコピー" aria-label="この写真をコピー">📋</button>'
               + '</div>';
           }
         );
@@ -41259,10 +41274,10 @@
           (full, urlEscaped) => {
             const url = String(urlEscaped || '').replace(/&amp;/g, '&');
             return '<div class="dump-content-image-wrap">'
-              + '<a class="dump-content-image-link" href="' + url + '" target="_blank" rel="noopener noreferrer" title="写真を開く">'
+              + '<a class="dump-content-image-link" data-i18n-allow="1" href="' + url + '" target="_blank" rel="noopener noreferrer" title="写真を開く">'
               + '<img class="dump-content-image" src="' + url + '" alt="" data-r2-url="' + url + '" loading="lazy" decoding="async">'
               + '</a>'
-              + '<button type="button" class="dump-content-image-copy-btn input-tab-history-icon-btn" data-image-url="' + url + '" title="この写真をコピー" aria-label="この写真をコピー">📋</button>'
+              + '<button type="button" class="dump-content-image-copy-btn input-tab-history-icon-btn" data-i18n-allow="1" data-image-url="' + url + '" title="この写真をコピー" aria-label="この写真をコピー">📋</button>'
               + '</div>';
           }
         );
@@ -47490,6 +47505,9 @@
       if (typeof updateDirectSaveButton === 'function') updateDirectSaveButton();
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
+        window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
+      }
     }
 
     function isEditingInputHistoryEntry(entry) {
@@ -52636,7 +52654,7 @@
         return;
       }
 
-      const nowLabel = new Date().toLocaleString('ja-JP', {
+      const nowLabel = new Date().toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
         year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit'
       });
@@ -52954,7 +52972,7 @@
       let fromInbox = isReviewingInbox;
       let folder = fromInbox ? 'INBOX' : reviewSelectedFolder;
       let file = fromInbox ? '未整理' : reviewSelectedFile;
-      const stamp = new Date().toLocaleString('ja-JP', {
+      const stamp = new Date().toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
         year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit'
       });
@@ -54562,7 +54580,7 @@
       // GAS 側の "yyyy/MM/dd HH:mm" はそのまま表示
       if (/^\d{4}\/\d{2}\/\d{2}/.test(raw)) return raw;
       try {
-        return new Date(raw).toLocaleString('ja-JP', {
+        return new Date(raw).toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',
@@ -58950,7 +58968,7 @@
       }
 
       filtered.forEach((op) => {
-        const timeStr = new Date(op.timestamp).toLocaleString('ja-JP');
+        const timeStr = new Date(op.timestamp).toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP');
         const typeLabel = getOperationTypeLabel(op.type);
         const detailsHtml = formatOperationDetailsHtml(op);
 

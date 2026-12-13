@@ -62,10 +62,16 @@
       .replace(/'/g, '&#039;');
   }
 
+  function tr(text) {
+    return (window.dumpI18n && typeof window.dumpI18n.translateText === 'function')
+      ? window.dumpI18n.translateText(text)
+      : text;
+  }
+
   function setStatus(text, tone = 'normal') {
     const el = document.getElementById('dump-assistant-status');
     if (!el) return;
-    el.textContent = text || '';
+    el.textContent = tr(text || '');
     el.className = 'text-[11px] font-bold min-h-[16px] '
       + (tone === 'error'
         ? 'text-rose-400'
@@ -84,7 +90,7 @@
       el.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/50 bg-indigo-500/20 text-indigo-200';
       el.classList.remove('hidden');
     } else if (engine === 'rules') {
-      el.textContent = fallbackReason ? '⚡ ルール解析 (自動切替)' : '⚡ ルール解析';
+      el.textContent = tr(fallbackReason ? '⚡ ルール解析 (自動切替)' : '⚡ ルール解析');
       el.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-cyan-500/40 bg-cyan-500/15 text-cyan-200';
       el.classList.remove('hidden');
     } else {
@@ -98,16 +104,16 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       btn.disabled = true;
-      btn.textContent = '🎙️ 音声非対応';
-      btn.title = 'このブラウザはWeb音声認識に対応していません';
+      btn.textContent = tr('🎙️ 音声非対応');
+      btn.title = tr('このブラウザはWeb音声認識に対応していません');
       return;
     }
     btn.disabled = false;
     if (state.listening) {
-      btn.textContent = '⏹ 聴き取り停止';
+      btn.textContent = tr('⏹ 聴き取り停止');
       btn.className = 'h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(244,63,94,0.4)]';
     } else {
-      btn.textContent = '🎙️ 音声入力';
+      btn.textContent = tr('🎙️ 音声入力');
       btn.className = 'h-10 px-3.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5';
     }
   }
@@ -118,10 +124,12 @@
     const selectedCount = state.actions.filter((a) => a && a.selected !== false).length;
     btn.disabled = state.busy || selectedCount === 0;
     btn.textContent = state.busy
-      ? '保存中…'
+      ? tr('保存中…')
       : selectedCount > 0
-        ? `💾 選択した ${selectedCount} 件を保存`
-        : '💾 保存する項目がありません';
+        ? ((window.dumpI18n && typeof window.dumpI18n.t === 'function' && window.dumpI18n.getLang() !== 'ja')
+          ? '💾 ' + window.dumpI18n.t('assistant.commitBtn', { n: selectedCount }, `選択した ${selectedCount} 件を保存`)
+          : `💾 選択した ${selectedCount} 件を保存`)
+        : tr('💾 保存する項目がありません');
   }
 
   function stopMic() {
@@ -141,7 +149,7 @@
     }
     stopMic();
     const rec = new SR();
-    rec.lang = 'ja-JP';
+    rec.lang = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
@@ -517,6 +525,7 @@
         },
         body: JSON.stringify({
           text,
+          lang: (window.dumpI18n && typeof window.dumpI18n.getLang === 'function') ? window.dumpI18n.getLang() : 'ja',
           nowIso: new Date().toISOString()
         })
       });
@@ -882,4 +891,10 @@
   window.runDumpTasksBridgeNow = runDumpTasksBridgeNow;
   window.copyDumpAssistantRoutineUrl = copyDumpAssistantRoutineUrl;
   window.copyDumpMcpUrl = copyDumpMcpUrl;
+
+  window.addEventListener('dump:language-changed', () => {
+    updateMicButtonUI();
+    updateCommitButtonUI();
+    if (state.engine) setEngineBadge(state.engine, state.fallbackReason);
+  });
 })();

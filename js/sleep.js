@@ -718,7 +718,7 @@
         ? `<span class="sleep-muted text-[10px] font-bold">途中覚醒 ${rec.awakeMinutes}分</span>`
         : '';
       const memoHtml = rec.memo
-        ? `<p class="sleep-muted text-[11px] mt-1.5 leading-snug break-words">${escapeSleepHtml(rec.memo)}</p>`
+        ? `<p class="sleep-muted text-[11px] mt-1.5 leading-snug break-words" data-no-i18n="1">${escapeSleepHtml(rec.memo)}</p>`
         : '';
 
       return `

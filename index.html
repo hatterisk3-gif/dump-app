@@ -7,6 +7,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>DUMP</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="./js/i18n.js" as="script">
   <link rel="preload" href="./js/dump-auth.js" as="script">
   <link rel="preload" href="./js/dump-boot.js" as="script">
   <link rel="preload" href="./js/app.js" as="script">
@@ -487,7 +488,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v609';
+    window.__DUMP_BUILD__ = 'v610';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -11423,6 +11424,13 @@
   <section id="auth-screen" aria-label="DUMP ログイン" aria-hidden="true" inert
     class="hidden flex min-h-screen items-center justify-center">
     <div class="auth-card w-full max-w-md rounded-3xl p-6 sm:p-7 backdrop-blur-xl space-y-5 my-auto">
+      <div class="flex items-center justify-end -mb-2">
+        <label for="auth-lang-select" class="sr-only">Language</label>
+        <select id="auth-lang-select" aria-label="Language"
+          onchange="window.dumpI18n && window.dumpI18n.setLanguage(this.value)"
+          class="h-8 px-2.5 rounded-xl bg-black/50 border border-cyan-800/60 text-[11px] font-bold text-cyan-100 focus:outline-none focus:border-cyan-400">
+        </select>
+      </div>
       <div class="text-center space-y-1.5">
         <div
           class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-black text-xl shadow-[0_0_24px_rgba(34,211,238,0.2)] mb-1">
@@ -14382,8 +14390,8 @@
                   <span id="settings-account-provider"
                     class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">—</span>
                 </div>
-                <p id="settings-account-email" class="text-[11px] text-slate-400 font-bold truncate"></p>
-                <p id="settings-account-id" class="text-[10px] text-slate-500 font-mono"></p>
+                <p id="settings-account-email" class="text-[11px] text-slate-400 font-bold truncate" data-no-i18n="1"></p>
+                <p id="settings-account-id" class="text-[10px] text-slate-500 font-mono" data-no-i18n="1"></p>
               </div>
             </div>
             <button type="button" onclick="window.dumpAuth && window.dumpAuth.signOut()"
@@ -14398,6 +14406,20 @@
               引き継ぐ
             </button>
           </div>
+        </div>
+
+        <div id="settings-card-language" data-settings-skip-acc="1"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300" data-i18n="lang.cardTitle">表示言語 / Language</h3>
+              <span id="settings-language-status" class="text-[11px] text-slate-400 font-bold" data-no-i18n="1">—</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed" data-i18n="lang.cardDesc">
+            アプリ全体の表示言語を切り替えます。「自動」は端末のブラウザ言語に合わせます。設定はアカウント間で同期されます。
+          </p>
+          <div id="settings-lang-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="表示言語の選択"></div>
         </div>
 
         <div data-settings-skip-acc="1"
@@ -20637,6 +20659,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
+  <script src="./js/i18n.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
   <script src="./js/dump-boot.js" defer></script>
   <script src="./js/app.js" defer></script>

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>利用規約 / Terms of Service — DUMP</title>
+  <title data-legal-key="terms.title">利用規約 / Terms of Service — DUMP</title>
   <meta name="theme-color" content="#0b0e14">
+  <script src="./js/i18n.js" defer></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -28,10 +29,21 @@
     .nav {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 12px;
       font-size: 13px;
       font-weight: 700;
       margin-bottom: 18px;
+    }
+    .lang-sel {
+      margin-left: auto;
+      background: #070a11;
+      color: #e0f2fe;
+      border: 1px solid #243047;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
     }
     .nav a {
       color: #38bdf8;
@@ -90,48 +102,49 @@
 <body>
   <main class="wrap">
     <nav class="nav">
-      <a href="./">← DUMP アプリへ戻る</a>
-      <a href="./privacy.html">プライバシーポリシー (Privacy Policy)</a>
+      <a href="./" data-legal-key="terms.nav.back">← DUMP アプリへ戻る</a>
+      <a href="./privacy.html" data-legal-key="terms.nav.privacy">プライバシーポリシー (Privacy Policy)</a>
+      <select id="standalone-lang-select" class="lang-sel" aria-label="Language" onchange="window.dumpI18n && window.dumpI18n.setLanguage(this.value)"></select>
     </nav>
 
-    <h1>DUMP 利用規約 (Terms of Service)</h1>
-    <div class="meta">最終更新日: 2026年12月12日 / Last Updated: December 12, 2026</div>
+    <h1 data-legal-key="terms.h1">DUMP 利用規約 (Terms of Service)</h1>
+    <div class="meta" data-legal-key="terms.meta">最終更新日: 2026年12月12日 / Last Updated: December 12, 2026</div>
 
-    <p>
+    <p data-legal-key="terms.intro">
       本利用規約（以下「本規約」）は、個人開発者が提供する個人用ライフログ・タスク管理サービス「DUMP」（Webアプリ <code>https://dump-app.pages.dev</code>、リモート MCP サーバー <code>https://dump-media.hatterisk3.workers.dev/mcp</code>、および関連連携機能を含み、以下「本サービス」）の利用条件を定めるものです。ユーザーは、本サービスを利用または OAuth 認可を行うことにより、本規約に同意したものとみなされます。
     </p>
 
-    <h2>1. サービス内容</h2>
-    <p>
+    <h2 data-legal-key="terms.s1.h2">1. サービス内容</h2>
+    <p data-legal-key="terms.s1.p">
       本サービスは、メモ・TODO・チェックリスト・サプリメント摂取・食事および飲料・筋トレ・睡眠記録などを記録・管理し、ユーザーが許可した外部 AI アシスタント（Google Gemini、Google Connected Apps、MCP クライアント、Google Tasks 等）と連携して記録を行える機能を提供します。
     </p>
 
-    <h2>2. アカウント管理および外部連携</h2>
+    <h2 data-legal-key="terms.s2.h2">2. アカウント管理および外部連携</h2>
     <ul>
-      <li>ユーザーは、自身の認証情報（ログイン情報、連携トークン、OAuth 2.1 トークン）を適切に管理し、第三者に共有・譲渡しないものとします。</li>
-      <li>外部アプリ・AI アシスタントとの連携は、ユーザー自身の明示的な認可（OAuth 2.1 承認または連携トークン設定）に基づいて行われます。ユーザーはいつでも連携を解除またはトークンを失効（<code>/oauth/revoke</code> またはアプリ内再発行）できます。</li>
+      <li data-legal-key="terms.s2.li1">ユーザーは、自身の認証情報（ログイン情報、連携トークン、OAuth 2.1 トークン）を適切に管理し、第三者に共有・譲渡しないものとします。</li>
+      <li data-legal-key="terms.s2.li2">外部アプリ・AI アシスタントとの連携は、ユーザー自身の明示的な認可（OAuth 2.1 承認または連携トークン設定）に基づいて行われます。ユーザーはいつでも連携を解除またはトークンを失効（<code>/oauth/revoke</code> またはアプリ内再発行）できます。</li>
     </ul>
 
-    <h2>3. 健康・生活記録に関する免責</h2>
-    <p>
+    <h2 data-legal-key="terms.s3.h2">3. 健康・生活記録に関する免責</h2>
+    <p data-legal-key="terms.s3.p">
       本サービスが扱うサプリメント・食事・運動・睡眠などの記録および AI 解析による自動振り分けは、ユーザー自身の自己管理を支援する参考情報であり、医療行為・診断・治療・専門的助言を提供するものではありません。AI によるテキスト解析結果の正確性・完全性は保証されず、ユーザーは必要に応じて内容を確認・修正するものとします。
     </p>
 
-    <h2>4. 禁止事項</h2>
+    <h2 data-legal-key="terms.s4.h2">4. 禁止事項</h2>
     <ul>
-      <li>法令または公序良俗に反する行為</li>
-      <li>本サービスのサーバー・API・認証機構への不正アクセス、過度な負荷をかける行為、またはリバースエンジニアリング等の妨害行為</li>
-      <li>第三者の権利・プライバシーを侵害する情報の登録または送信</li>
+      <li data-legal-key="terms.s4.li1">法令または公序良俗に反する行為</li>
+      <li data-legal-key="terms.s4.li2">本サービスのサーバー・API・認証機構への不正アクセス、過度な負荷をかける行為、またはリバースエンジニアリング等の妨害行為</li>
+      <li data-legal-key="terms.s4.li3">第三者の権利・プライバシーを侵害する情報の登録または送信</li>
     </ul>
 
-    <h2>5. サービスの変更・停止および免責事項</h2>
+    <h2 data-legal-key="terms.s5.h2">5. サービスの変更・停止および免責事項</h2>
     <ul>
-      <li>運営者は、メンテナンス・仕様変更・外部サービス（Supabase、Cloudflare、Google API 等）の障害その他の理由により、予告なく本サービスの内容を変更・中断・終了できるものとします。</li>
-      <li>本サービスは現状有姿（AS-IS）で提供され、特定目的への適合性、無停止性、データの完全な保全について明示・黙示を問わず保証しません。運営者に故意または重過失がある場合を除き、本サービスの利用または利用不能から生じた損害について責任を負いません。</li>
+      <li data-legal-key="terms.s5.li1">運営者は、メンテナンス・仕様変更・外部サービス（Supabase、Cloudflare、Google API 等）の障害その他の理由により、予告なく本サービスの内容を変更・中断・終了できるものとします。</li>
+      <li data-legal-key="terms.s5.li2">本サービスは現状有姿（AS-IS）で提供され、特定目的への適合性、無停止性、データの完全な保全について明示・黙示を問わず保証しません。運営者に故意または重過失がある場合を除き、本サービスの利用または利用不能から生じた損害について責任を負いません。</li>
     </ul>
 
-    <h2>6. 準拠法およびお問い合わせ</h2>
-    <p>
+    <h2 data-legal-key="terms.s6.h2">6. 準拠法およびお問い合わせ</h2>
+    <p data-legal-key="terms.s6.p">
       本規約は日本法を準拠法とします。本サービスおよび本規約に関するお問い合わせは、開発者リポジトリ（<a href="https://github.com/hatterisk3-gif/dump-app" style="color:#38bdf8;">github.com/hatterisk3-gif/dump-app</a>）またはアプリ内サポート窓口までご連絡ください。
     </p>
 

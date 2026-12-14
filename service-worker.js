@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v620';
+const CACHE_NAME = 'dump-app-v621';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -24,7 +24,7 @@ const ASSETS = [
   './js/supplement.js',
   './js/sleep.js',
   './js/workout.js',
-  './js/checklist.js',
+  './js/housework.js',
   './js/assistant.js'
 ];
 

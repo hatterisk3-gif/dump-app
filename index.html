@@ -15,7 +15,7 @@
   <link rel="preload" href="./js/app.js" as="script">
   <link rel="preload" href="./js/sleep.js" as="script">
   <link rel="preload" href="./js/workout.js" as="script">
-  <link rel="preload" href="./js/checklist.js" as="script">
+  <link rel="preload" href="./js/housework.js" as="script">
   <link rel="preload" href="./js/assistant.js" as="script">
   <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v620';
+    window.__DUMP_BUILD__ = 'v621';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2940,7 +2940,7 @@
     html[data-ui-style="glass"] .settings-acc-item,
     html[data-ui-style="glass"] .sleep-card,
     html[data-ui-style="glass"] .workout-card,
-    html[data-ui-style="glass"] .checklist-card {
+    html[data-ui-style="glass"] .housework-card {
       backdrop-filter: blur(18px) saturate(1.2) !important;
       -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--t-shadow) !important;
@@ -2952,7 +2952,7 @@
     html[data-theme-tone="light"][data-ui-style="glass"] .settings-acc-item,
     html[data-theme-tone="light"][data-ui-style="glass"] .sleep-card,
     html[data-theme-tone="light"][data-ui-style="glass"] .workout-card,
-    html[data-theme-tone="light"][data-ui-style="glass"] .checklist-card {
+    html[data-theme-tone="light"][data-ui-style="glass"] .housework-card {
       background-color: rgba(255, 255, 255, 0.78) !important;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 28px rgba(15, 23, 42, 0.08) !important;
     }
@@ -2974,7 +2974,7 @@
     html[data-ui-style="flat"] .check-block-card,
     html[data-ui-style="flat"] .sleep-card,
     html[data-ui-style="flat"] .workout-card,
-    html[data-ui-style="flat"] .checklist-card {
+    html[data-ui-style="flat"] .housework-card {
       box-shadow: none !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -2996,7 +2996,7 @@
     html[data-ui-style="sharp"] .theme-choice-btn,
     html[data-ui-style="sharp"] .sleep-card,
     html[data-ui-style="sharp"] .workout-card,
-    html[data-ui-style="sharp"] .checklist-card,
+    html[data-ui-style="sharp"] .housework-card,
     html[data-ui-style="sharp"] #screen-style-preview-box {
       border-radius: 0.35rem !important;
     }
@@ -3013,7 +3013,7 @@
     html[data-ui-style="soft"] #blocks-mode.active,
     html[data-ui-style="soft"] .sleep-card,
     html[data-ui-style="soft"] .workout-card,
-    html[data-ui-style="soft"] .checklist-card {
+    html[data-ui-style="soft"] .housework-card {
       border-radius: 1.85rem !important;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16) !important;
     }
@@ -3034,7 +3034,7 @@
     html[data-ui-style="cyber"] #dump-compose-shell,
     html[data-ui-style="cyber"] .sleep-card,
     html[data-ui-style="cyber"] .workout-card,
-    html[data-ui-style="cyber"] .checklist-card {
+    html[data-ui-style="cyber"] .housework-card {
       border-color: var(--t-accent-border) !important;
       box-shadow: 0 0 0 1px var(--t-accent-soft), 0 0 24px var(--t-accent-soft), var(--t-shadow) !important;
     }
@@ -3052,7 +3052,7 @@
     html[data-ui-style="paper"] .settings-acc-item,
     html[data-ui-style="paper"] .sleep-card,
     html[data-ui-style="paper"] .workout-card,
-    html[data-ui-style="paper"] .checklist-card {
+    html[data-ui-style="paper"] .housework-card {
       background-color: var(--t-surface-solid) !important;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 6px 14px rgba(15, 23, 42, 0.09), 0 18px 34px rgba(15, 23, 42, 0.08) !important;
     }
@@ -3078,7 +3078,7 @@
     html.theme-titanium .settings-acc-item,
     html.theme-titanium .sleep-card,
     html.theme-titanium .workout-card,
-    html.theme-titanium .checklist-card,
+    html.theme-titanium .housework-card,
     html.theme-titanium #app-bottom-nav,
     html.theme-titanium #memo-sub-nav,
     html.theme-titanium #health-sub-nav,
@@ -3088,7 +3088,7 @@
     html.theme-chrome .settings-acc-item,
     html.theme-chrome .sleep-card,
     html.theme-chrome .workout-card,
-    html.theme-chrome .checklist-card,
+    html.theme-chrome .housework-card,
     html.theme-chrome #app-bottom-nav,
     html.theme-chrome #memo-sub-nav,
     html.theme-chrome #health-sub-nav {
@@ -3110,7 +3110,7 @@
     html.theme-platinum .settings-acc-item,
     html.theme-platinum .sleep-card,
     html.theme-platinum .workout-card,
-    html.theme-platinum .checklist-card,
+    html.theme-platinum .housework-card,
     html.theme-platinum #app-bottom-nav,
     html.theme-platinum #memo-sub-nav,
     html.theme-platinum #health-sub-nav,
@@ -3120,7 +3120,7 @@
     html.theme-mercury .settings-acc-item,
     html.theme-mercury .sleep-card,
     html.theme-mercury .workout-card,
-    html.theme-mercury .checklist-card,
+    html.theme-mercury .housework-card,
     html.theme-mercury #app-bottom-nav,
     html.theme-mercury #memo-sub-nav,
     html.theme-mercury #health-sub-nav {
@@ -3152,7 +3152,7 @@
     html[data-ui-style="metal"] .settings-acc-item,
     html[data-ui-style="metal"] .sleep-card,
     html[data-ui-style="metal"] .workout-card,
-    html[data-ui-style="metal"] .checklist-card,
+    html[data-ui-style="metal"] .housework-card,
     html[data-ui-style="metal"] #dump-compose-shell {
       border-color: var(--t-border-strong) !important;
       background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(0, 0, 0, 0.22) 100%);
@@ -3168,7 +3168,7 @@
     html[data-theme-tone="light"][data-ui-style="metal"] .settings-acc-item,
     html[data-theme-tone="light"][data-ui-style="metal"] .sleep-card,
     html[data-theme-tone="light"][data-ui-style="metal"] .workout-card,
-    html[data-theme-tone="light"][data-ui-style="metal"] .checklist-card,
+    html[data-theme-tone="light"][data-ui-style="metal"] .housework-card,
     html[data-theme-tone="light"][data-ui-style="metal"] #dump-compose-shell {
       background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(226, 232, 240, 0.26) 48%, rgba(148, 163, 184, 0.22) 100%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.12), var(--t-shadow) !important;
@@ -3187,7 +3187,7 @@
     html[data-frame-style="borderless"] .check-block-card,
     html[data-frame-style="borderless"] .sleep-card,
     html[data-frame-style="borderless"] .workout-card,
-    html[data-frame-style="borderless"] .checklist-card {
+    html[data-frame-style="borderless"] .housework-card {
       border-color: transparent !important;
     }
 
@@ -3202,7 +3202,7 @@
     html[data-frame-style="accent"] #dump-compose-shell,
     html[data-frame-style="accent"] .sleep-card,
     html[data-frame-style="accent"] .workout-card,
-    html[data-frame-style="accent"] .checklist-card {
+    html[data-frame-style="accent"] .housework-card {
       border-color: var(--t-accent) !important;
     }
 
@@ -3221,7 +3221,7 @@
     html[data-frame-style="bold"] .check-block-card,
     html[data-frame-style="bold"] .sleep-card,
     html[data-frame-style="bold"] .workout-card,
-    html[data-frame-style="bold"] .checklist-card {
+    html[data-frame-style="bold"] .housework-card {
       border-width: 2.5px !important;
       border-color: var(--t-border-strong) !important;
     }
@@ -3239,7 +3239,7 @@
     html[data-frame-style="double"] #dump-compose-shell,
     html[data-frame-style="double"] .sleep-card,
     html[data-frame-style="double"] .workout-card,
-    html[data-frame-style="double"] .checklist-card {
+    html[data-frame-style="double"] .housework-card {
       border-width: 3px !important;
       border-style: double !important;
       border-color: var(--t-accent-border) !important;
@@ -9729,51 +9729,35 @@
       color: var(--t-accent-strong);
     }
 
-    /* ===== チェックリストタブ（全6テーマ対応） ===== */
     #blocks-mode.active~#cross-device-sync-btn,
     body:has(#blocks-mode.active) #cross-device-sync-btn {
       display: none !important;
     }
 
-    #checklist-mode.active~#cross-device-sync-btn,
-    body:has(#checklist-mode.active) #cross-device-sync-btn {
+    /* ===== 家事・収支タブ（全6テーマ対応） ===== */
+    #housework-mode.active~#cross-device-sync-btn,
+    body:has(#housework-mode.active) #cross-device-sync-btn {
       display: none !important;
       visibility: hidden !important;
       opacity: 0 !important;
       pointer-events: none !important;
     }
 
-    body:not(:has(#checklist-mode.active)) #modal-checklist-edit,
-    body:not(:has(#checklist-mode.active)) #modal-checklist-item-edit {
+    body:not(:has(#housework-mode.active)) #modal-housework-task,
+    body:not(:has(#housework-mode.active)) #modal-housework-log,
+    body:not(:has(#housework-mode.active)) #modal-housework-expense {
       display: none !important;
       pointer-events: none !important;
     }
 
-    body:has(#modal-checklist-edit:not(.hidden)) #app-bottom-nav,
-    body:has(#modal-checklist-item-edit:not(.hidden)) #app-bottom-nav {
+    body:has(#modal-housework-task:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-housework-log:not(.hidden)) #app-bottom-nav,
+    body:has(#modal-housework-expense:not(.hidden)) #app-bottom-nav {
       display: none !important;
       pointer-events: none !important;
     }
 
-    #checklist-fab-add {
-      display: none !important;
-      position: fixed;
-      z-index: 55;
-      right: 1.25rem;
-      bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-    }
-
-    body:has(#checklist-mode.active):has(#checklist-list-view:not(.hidden)) #checklist-fab-add {
-      display: flex !important;
-    }
-
-    body:has(#modal-checklist-edit:not(.hidden)) #checklist-fab-add,
-    body:has(#modal-checklist-item-edit:not(.hidden)) #checklist-fab-add {
-      display: none !important;
-      pointer-events: none !important;
-    }
-
-    #checklist-mode.active {
+    #housework-mode.active {
       position: fixed;
       left: 0;
       right: 0;
@@ -9793,69 +9777,95 @@
       color: var(--t-text);
     }
 
-    #checklist-mode .checklist-header {
+    #housework-mode .housework-header {
       background: var(--t-nav-bg);
       border-bottom: 1px solid var(--t-border);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
     }
 
-    #checklist-mode .checklist-card,
-    .checklist-card,
-    .checklist-modal-panel {
+    #housework-mode .housework-card,
+    .housework-card,
+    .housework-modal-panel {
       background: var(--t-surface);
       border: 1px solid var(--t-border);
       box-shadow: var(--t-shadow);
       color: var(--t-text);
     }
 
-    #checklist-mode .checklist-subcard,
-    .checklist-subcard {
+    #housework-mode .housework-subcard,
+    .housework-subcard {
       background: var(--t-surface-2);
       border: 1px solid var(--t-border);
       color: var(--t-text);
     }
 
-    #checklist-mode .checklist-muted,
-    .checklist-muted {
+    #housework-mode .housework-muted,
+    .housework-muted {
       color: var(--t-text-muted);
     }
 
-    #checklist-mode .checklist-subtle,
-    .checklist-subtle {
+    #housework-mode .housework-subtle,
+    .housework-subtle {
       color: var(--t-text-subtle);
     }
 
-    .checklist-input {
+    .housework-input {
       background: var(--t-input-bg);
       border: 1px solid var(--t-border-strong);
       color: var(--t-text);
     }
 
-    .checklist-input:focus {
+    .housework-input:focus {
       outline: none;
       border-color: var(--t-accent);
       box-shadow: 0 0 0 2px var(--t-accent-soft);
     }
 
-    .checklist-chip.is-selected {
+    .housework-seg-wrap {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .housework-seg-btn {
+      color: var(--t-text-muted);
+    }
+
+    .housework-seg-btn.is-active {
+      background: var(--t-accent);
+      color: var(--t-accent-contrast, #ffffff) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .housework-chip.is-selected {
       background: var(--t-accent-soft);
       border-color: var(--t-accent);
       color: var(--t-accent-strong);
     }
 
-    .checklist-item-row.is-checked .checklist-item-text {
-      text-decoration: line-through;
-      text-decoration-thickness: 2px;
-      opacity: 0.55;
+    .hw-amount-pos {
+      color: #34d399;
     }
 
-    .checklist-qty-input::-webkit-outer-spin-button,
-    .checklist-qty-input::-webkit-inner-spin-button {
+    .hw-amount-neg {
+      color: #fb7185;
+    }
+
+    html[data-theme-tone="light"] .hw-amount-pos {
+      color: #059669;
+    }
+
+    html[data-theme-tone="light"] .hw-amount-neg {
+      color: #e11d48;
+    }
+
+    .housework-num-input::-webkit-outer-spin-button,
+    .housework-num-input::-webkit-inner-spin-button {
       -webkit-appearance: none;
       margin: 0;
     }
-    .checklist-qty-input {
+
+    .housework-num-input {
       -moz-appearance: textfield;
       appearance: textfield;
     }
@@ -15149,121 +15159,295 @@
       <div id="abstinence-panel-root" class="abstinence-panel-root settings-acc-list space-y-3 hidden"></div>
     </div>
 
-    <!-- ===== チェックリストタブ ===== -->
-    <div id="checklist-mode" class="tab-content">
+    <!-- ===== 家事・収支タブ ===== -->
+    <div id="housework-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24">
-        <!-- 一覧ビュー -->
-        <div id="checklist-list-view" class="flex-1 flex flex-col">
-          <div
-            class="checklist-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div
-                class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-cyan-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-cyan-500/25 text-lg shrink-0">
-                ☑️
-              </div>
-              <div class="min-w-0">
-                <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">チェックリスト</h2>
-                <p id="checklist-sync-status" class="checklist-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
-              </div>
+        <!-- ヘッダー -->
+        <div
+          class="housework-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div
+              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/25 text-lg shrink-0">
+              🧹
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="checklist-sync-btn" onclick="updateDumpToLatest()"
-                title="アプリをリロード" aria-label="アプリをリロード"
-                class="checklist-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
-                <span class="sync-icon leading-none">↻</span>
-              </button>
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">家事・収支</h2>
+              <p id="housework-sync-status" class="housework-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
             </div>
           </div>
-
-          <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
-            <!-- 件数 -->
-            <div class="flex items-center justify-end">
-              <span id="checklist-summary-badge" class="checklist-muted text-[11px] font-bold">0件</span>
-            </div>
-
-            <!-- 検索ボックス -->
-            <div class="relative">
-              <input type="text" id="checklist-search-input" oninput="onChecklistSearchInput(this.value)"
-                placeholder="リスト名・カテゴリ・項目を検索…"
-                class="checklist-input w-full h-10 rounded-2xl pl-3.5 pr-9 text-xs font-bold">
-              <button type="button" id="checklist-search-clear" onclick="clearChecklistSearch()" aria-label="検索をクリア"
-                class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full checklist-subcard text-[11px] font-black flex items-center justify-center active:scale-95">✕</button>
-            </div>
-
-            <!-- カテゴリフィルター -->
-            <div id="checklist-genre-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
-
-            <!-- リスト一覧 -->
-            <div id="checklist-cards-container" class="space-y-3"></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="housework-sync-btn" onclick="updateDumpToLatest()"
+              title="アプリをリロード" aria-label="アプリをリロード"
+              class="housework-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
+              <span class="sync-icon leading-none">↻</span>
+            </button>
+            <button type="button" onclick="openHouseworkTaskModal()"
+              class="housework-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold active:scale-95 transition">
+              ＋ 家事
+            </button>
+            <button type="button" onclick="openHouseworkExpenseModal()"
+              class="h-8 px-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">
+              ＋ 出費
+            </button>
           </div>
         </div>
 
-        <!-- 詳細ビュー -->
-        <div id="checklist-detail-view" class="hidden flex-1 flex flex-col">
-          <div
-            class="checklist-header flex justify-between items-center gap-2 px-3 sm:px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <button type="button" onclick="closeChecklistDetail()"
-                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95 transition">
-                <span>←</span><span>一覧</span>
-              </button>
-              <div class="min-w-0 flex-1">
-                <h2 id="checklist-detail-title" class="text-sm sm:text-base font-black truncate leading-tight">—</h2>
-                <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <span id="checklist-detail-genre-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border"></span>
-                </div>
-              </div>
+        <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-3.5 space-y-3.5">
+          <!-- サブタブ切替（メイン / 家事 / 出費） -->
+          <div class="housework-seg-wrap flex p-1 rounded-2xl text-xs font-black" role="tablist" aria-label="家事タブ表示切替">
+            <button type="button" id="housework-subtab-overview" onclick="setHouseworkSubTab('overview')"
+              aria-selected="true"
+              class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all">📊 メイン</button>
+            <button type="button" id="housework-subtab-chores" onclick="setHouseworkSubTab('chores')"
+              aria-selected="false"
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">🧹 家事</button>
+            <button type="button" id="housework-subtab-expenses" onclick="setHouseworkSubTab('expenses')"
+              aria-selected="false"
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">💸 出費</button>
+          </div>
+
+          <!-- 期間フィルタバー -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold">
+              <button type="button" id="housework-period-all" onclick="setHouseworkPeriod('all')"
+                aria-pressed="true"
+                class="housework-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">全期間</button>
+              <button type="button" id="housework-period-month" onclick="setHouseworkPeriod('month')"
+                aria-pressed="false"
+                class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">月別</button>
+              <button type="button" id="housework-period-week" onclick="setHouseworkPeriod('week')"
+                aria-pressed="false"
+                class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">今週</button>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="openChecklistModal(localStorage.getItem('dump_checklist_active_id_v1') || '')"
-                class="checklist-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold active:scale-95 transition">✏️ 編集</button>
-              <button type="button" onclick="deleteChecklistById()" aria-label="リストを削除"
-                class="h-8 px-2.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[11px] font-black active:scale-95 transition">🗑️</button>
+            <div id="housework-month-nav" class="hidden flex items-center gap-1.5">
+              <button type="button" onclick="shiftHouseworkMonth(-1)" aria-label="前の月"
+                class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">◀</button>
+              <span id="housework-month-label" class="text-xs font-black tabular-nums min-w-[5.2rem] text-center">—</span>
+              <button type="button" id="housework-month-next" onclick="shiftHouseworkMonth(1)" aria-label="次の月"
+                class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">▶</button>
             </div>
           </div>
 
-          <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-3.5">
-            <!-- 進捗＆リセット（1行） -->
-            <section class="checklist-card rounded-2xl px-3.5 py-2.5">
-              <div class="flex items-center gap-2 min-w-0">
-                <span id="checklist-detail-progress-text" class="text-xs font-black tabular-nums shrink-0">0 / 0 完了</span>
-                <div class="flex-1 min-w-[2.5rem] h-1.5 rounded-full checklist-subcard overflow-hidden">
-                  <div id="checklist-detail-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
+          <!-- 直前完了の取り消しバー -->
+          <div id="housework-undo-bar"
+            class="hidden housework-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-emerald-500/40">
+            <span id="housework-undo-text" class="text-xs font-black truncate hw-amount-pos"></span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="undoLastHouseworkCompletion()"
+                class="h-7 px-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95">↺ 取り消す</button>
+              <button type="button" onclick="hideHwUndoBar()" aria-label="閉じる"
+                class="housework-subcard w-7 h-7 rounded-lg text-[11px] font-black flex items-center justify-center">✕</button>
+            </div>
+          </div>
+
+          <!-- ===== 1. メイン画面（収支 & グラフ） ===== -->
+          <div id="housework-panel-overview" class="space-y-4">
+            <!-- 収支ヒーローカード -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+              <div class="text-center space-y-1">
+                <p id="hw-hero-balance-label" class="text-[11px] font-black housework-muted">全期間 の収支（家事総額 − 支出総額）</p>
+                <p id="hw-hero-balance" class="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none mt-1">¥0</p>
+              </div>
+
+              <!-- 家事総額 vs 支出総額 比率バー -->
+              <div class="space-y-1">
+                <div class="w-full h-2.5 rounded-full housework-subcard overflow-hidden flex">
+                  <div id="hw-hero-ratio-earned" class="h-full bg-emerald-400 transition-all duration-300" style="width:0%"></div>
+                  <div id="hw-hero-ratio-spent" class="h-full bg-rose-400 transition-all duration-300" style="width:0%"></div>
                 </div>
-                <button type="button" id="checklist-detail-reset-btn" onclick="resetChecklistChecks()"
-                  class="shrink-0 h-8 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95 transition">↺ リセット</button>
+                <p id="hw-hero-ratio-text" class="text-[10px] housework-muted font-bold text-center tabular-nums"></p>
+              </div>
+
+              <!-- サブ表示：家事総額 & 支出総額 -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="setHouseworkSubTab('chores')"
+                  class="housework-subcard rounded-2xl p-3 text-left hover:border-emerald-500/45 active:scale-[0.98] transition">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] font-black housework-muted">🧹 家事総額</span>
+                    <span id="hw-hero-earned-count" class="text-[10px] font-bold housework-subtle tabular-nums">0回完了</span>
+                  </div>
+                  <p id="hw-hero-earned" class="text-lg sm:text-xl font-black hw-amount-pos tabular-nums mt-1">¥0</p>
+                </button>
+                <button type="button" onclick="setHouseworkSubTab('expenses')"
+                  class="housework-subcard rounded-2xl p-3 text-left hover:border-rose-500/45 active:scale-[0.98] transition">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] font-black housework-muted">💸 支出総額</span>
+                    <span id="hw-hero-spent-count" class="text-[10px] font-bold housework-subtle tabular-nums">0件</span>
+                  </div>
+                  <p id="hw-hero-spent" class="text-lg sm:text-xl font-black hw-amount-neg tabular-nums mt-1">¥0</p>
+                </button>
               </div>
             </section>
 
-            <!-- クイック項目追加 -->
-            <div class="space-y-2">
-              <div class="flex items-center gap-1.5 sm:gap-2">
-                <input type="text" id="checklist-quick-add-input" maxlength="200"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
-                  placeholder="項目を追加（例: 牛乳 ×2）…"
-                  class="checklist-input flex-1 min-w-0 h-11 rounded-2xl px-3.5 text-sm font-bold">
-                <input type="number" id="checklist-quick-add-qty" min="0" max="999" inputmode="numeric"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
-                  placeholder="個数" aria-label="個数"
-                  class="checklist-input checklist-qty-input w-16 sm:w-20 h-11 rounded-2xl px-2 text-center text-xs font-black tabular-nums shrink-0">
-                <button type="button" id="checklist-quick-add-memo-toggle" onclick="toggleChecklistQuickAddMemo()"
-                  title="メモを入力" aria-label="メモを入力" aria-expanded="false"
-                  class="checklist-subcard w-11 h-11 rounded-2xl text-sm flex items-center justify-center shrink-0 active:scale-95 transition">📝</button>
-                <button type="button" onclick="quickAddChecklistItem()"
-                  class="h-11 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
-                  ＋ 追加
+            <!-- グラフカード -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-sm">📈</span>
+                  <h3 class="font-black text-xs sm:text-sm truncate">収支グラフ</h3>
+                </div>
+                <div class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold shrink-0" role="group" aria-label="グラフ種別切替">
+                  <button type="button" id="hw-chart-mode-daily" onclick="setHouseworkChartMode('daily')"
+                    aria-pressed="true"
+                    class="housework-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">日別</button>
+                  <button type="button" id="hw-chart-mode-cumulative" onclick="setHouseworkChartMode('cumulative')"
+                    aria-pressed="false"
+                    class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">累計</button>
+                  <button type="button" id="hw-chart-mode-breakdown" onclick="setHouseworkChartMode('breakdown')"
+                    aria-pressed="false"
+                    class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">内訳</button>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="hw-chart-subtitle" class="housework-muted text-[10px] font-bold">日別の家事・支出と累計収支</span>
+                <div id="hw-chart-range-wrap" class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-bold shrink-0">
+                  <button type="button" id="hw-chart-range-7" onclick="setHouseworkChartRange(7)"
+                    class="housework-seg-btn px-2 py-1 rounded-lg transition-all">7日</button>
+                  <button type="button" id="hw-chart-range-14" onclick="setHouseworkChartRange(14)"
+                    class="housework-seg-btn is-active px-2 py-1 rounded-lg transition-all">14日</button>
+                  <button type="button" id="hw-chart-range-30" onclick="setHouseworkChartRange(30)"
+                    class="housework-seg-btn px-2 py-1 rounded-lg transition-all">30日</button>
+                  <button type="button" id="hw-chart-range-180" onclick="setHouseworkChartRange(180)"
+                    class="housework-seg-btn px-2 py-1 rounded-lg transition-all">6ヶ月</button>
+                </div>
+                <div id="hw-chart-breakdown-wrap" class="hidden housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-bold shrink-0">
+                  <button type="button" id="hw-chart-breakdown-chores" onclick="setHouseworkBreakdownType('chores')"
+                    class="housework-seg-btn is-active px-2.5 py-1 rounded-lg transition-all">家事</button>
+                  <button type="button" id="hw-chart-breakdown-expenses" onclick="setHouseworkBreakdownType('expenses')"
+                    class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">支出</button>
+                </div>
+              </div>
+
+              <div class="relative w-full h-52 sm:h-60">
+                <canvas id="houseworkMainChart"></canvas>
+                <div id="hw-chart-empty"
+                  class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
+                  <span class="text-2xl mb-1 opacity-70">📊</span>
+                  <p class="housework-muted text-xs font-bold">この期間の記録がまだありません</p>
+                </div>
+              </div>
+
+              <div id="hw-breakdown-legend" class="hidden space-y-1.5 pt-2 border-t border-slate-500/20"></div>
+            </section>
+
+            <!-- クイック完了 -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-sm">⚡</span>
+                  <h3 class="text-xs sm:text-sm font-black truncate">クイック家事完了</h3>
+                </div>
+                <button type="button" onclick="setHouseworkSubTab('chores')"
+                  class="text-[11px] font-black text-cyan-400 active:scale-95">すべて見る →</button>
+              </div>
+              <div id="hw-overview-quick-tasks"></div>
+            </section>
+
+            <!-- 最近の動き -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-sm">🕒</span>
+                  <h3 class="text-xs sm:text-sm font-black truncate">最近の動き</h3>
+                </div>
+                <button type="button" onclick="openHouseworkLogModal()"
+                  class="housework-subcard h-7 px-2.5 rounded-lg text-[10px] font-black active:scale-95">＋ 日時指定記録</button>
+              </div>
+              <div id="hw-overview-recent-list" class="space-y-2"></div>
+            </section>
+          </div>
+
+          <!-- ===== 2. 家事タブ ===== -->
+          <div id="housework-panel-chores" class="hidden space-y-4">
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-black housework-muted">🧹 家事総額</p>
+                  <p id="hw-chores-total" class="text-2xl sm:text-3xl font-black hw-amount-pos tabular-nums mt-0.5">¥0</p>
+                </div>
+                <button type="button" onclick="openHouseworkTaskModal()"
+                  class="h-10 px-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
+                  ＋ 家事を登録
                 </button>
               </div>
-              <div id="checklist-quick-add-memo-wrap" class="hidden">
-                <input type="text" id="checklist-quick-add-memo" maxlength="200"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddChecklistItem();}"
-                  placeholder="メモ・確認事項（任意）"
-                  class="checklist-input w-full h-9 rounded-xl px-3 text-xs font-medium">
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-500/15 text-[11px] font-bold">
+                <span id="hw-chores-count-badge" class="housework-muted tabular-nums">全期間 · 0回完了</span>
+                <span class="housework-muted tabular-nums">今日: <strong id="hw-chores-today-total" class="hw-amount-pos">¥0</strong></span>
               </div>
-            </div>
+            </section>
 
-            <!-- チェック項目リスト -->
-            <div id="checklist-detail-items" class="space-y-2"></div>
+            <!-- 登録家事一覧 -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs sm:text-sm font-black">登録済みの家事（タップで完了）</h3>
+                <button type="button" onclick="openHouseworkLogModal()"
+                  class="housework-subcard h-7 px-2.5 rounded-lg text-[10px] font-black active:scale-95">＋ 日時指定</button>
+              </div>
+              <div id="hw-task-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+              <div id="hw-task-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- 家事完了履歴 -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <h3 class="text-xs sm:text-sm font-black">完了履歴</h3>
+              <div id="hw-chore-log-history" class="space-y-3"></div>
+            </section>
+          </div>
+
+          <!-- ===== 3. 出費タブ ===== -->
+          <div id="housework-panel-expenses" class="hidden space-y-4">
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-black housework-muted">💸 支出総額</p>
+                  <p id="hw-expenses-total" class="text-2xl sm:text-3xl font-black hw-amount-neg tabular-nums mt-0.5">¥0</p>
+                </div>
+                <button type="button" onclick="openHouseworkExpenseModal()"
+                  class="housework-subcard h-10 px-3.5 rounded-2xl text-xs font-black active:scale-95 transition shrink-0">
+                  ＋ 詳細登録
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-500/15 text-[11px] font-bold">
+                <span id="hw-expenses-count-badge" class="housework-muted tabular-nums">全期間 · 0件</span>
+                <span class="housework-muted tabular-nums">今日: <strong id="hw-expenses-today-total" class="hw-amount-neg">¥0</strong></span>
+              </div>
+            </section>
+
+            <!-- クイック出費登録フォーム -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <h3 class="text-xs sm:text-sm font-black">出費を登録</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" id="hw-quick-exp-name" maxlength="80"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('hw-quick-exp-amount').focus();}"
+                  placeholder="出費の名前（例: 洗剤、コーヒー）"
+                  class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="hw-quick-exp-amount" min="1" max="9999999" inputmode="numeric"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();submitQuickExpense();}"
+                    placeholder="金額（円）"
+                    class="housework-input housework-num-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-black tabular-nums">
+                  <button type="button" onclick="submitQuickExpense()"
+                    class="h-11 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
+                    ＋ 登録
+                  </button>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="bumpQuickExpenseAmount(100)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">+100</button>
+                <button type="button" onclick="bumpQuickExpenseAmount(500)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">+500</button>
+                <button type="button" onclick="bumpQuickExpenseAmount(1000)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">+1000</button>
+              </div>
+              <div id="hw-quick-exp-categories" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+              <p id="hw-quick-exp-error" class="hidden text-xs font-bold text-rose-400"></p>
+            </section>
+
+            <!-- 支出一覧 -->
+            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <h3 class="text-xs sm:text-sm font-black">出費一覧（タップで編集）</h3>
+              <div id="hw-expense-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+              <div id="hw-expense-list" class="space-y-3"></div>
+            </section>
           </div>
         </div>
       </div>
@@ -20189,13 +20373,6 @@
       </button>
     </div>
   </nav>
-  <!-- チェックリスト作成 FAB -->
-  <button type="button" id="checklist-fab-add" onclick="openChecklistModal()" aria-label="チェックリストを作成"
-    class="w-14 h-14 rounded-full bg-gradient-to-tr from-cyan-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(34,211,238,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
-    style="width: 56px; height: 56px;">
-    <span class="text-3xl font-light leading-none select-none pb-0.5" style="display:inline-block; line-height: 1;">＋</span>
-  </button>
-
   <!-- サプリ・食事用フローティングアクション（スピードダイアル） -->
   <div id="supple-fab-add" class="fixed z-[55]"
     style="display: none; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem;"
@@ -20239,10 +20416,10 @@
         <span class="text-base sm:text-xl">📝</span><span
           class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
-      <button type="button" onclick="switchTab('checklist-mode')" id="tab-checklist-mode"
+      <button type="button" onclick="switchTab('housework-mode')" id="tab-housework-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">☑️</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">チェック</span>
+        <span class="text-base sm:text-xl">🧹</span><span
+          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
       </button>
       <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
@@ -21854,84 +22031,72 @@
     </div>
   </div>
 
-  <!-- ===== ☑️ チェックリスト作成・編集モーダル ===== -->
-  <div id="modal-checklist-edit"
+  <!-- ===== 🧹 家事登録・編集モーダル ===== -->
+  <div id="modal-housework-task"
     class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
     style="z-index: 10010; display: none;">
     <div
-      class="checklist-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      class="housework-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
       <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-lg">☑️</span>
-          <h3 id="checklist-edit-modal-title" class="font-black text-base">チェックリストを作成</h3>
+          <span class="text-lg">🧹</span>
+          <h3 id="hw-task-modal-title" class="font-black text-base">家事を登録</h3>
         </div>
-        <button type="button" onclick="closeChecklistModal()"
-          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+        <button type="button" onclick="closeHouseworkTaskModal()"
+          class="housework-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
-        <input type="hidden" id="checklist-edit-id" value="">
+        <input type="hidden" id="hw-task-edit-id" value="">
 
         <div class="space-y-1.5">
-          <label for="checklist-form-title" class="block text-xs font-black">リスト名</label>
-          <input type="text" id="checklist-form-title" maxlength="80" placeholder="例: いつもの買い物リスト / 旅行の持ち物"
-            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+          <label for="hw-task-form-name" class="block text-xs font-black">家事の名前</label>
+          <input type="text" id="hw-task-form-name" maxlength="60" placeholder="例: 食器洗い / 掃除機かけ"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
         </div>
 
         <div class="space-y-2">
-          <div class="flex items-end justify-between gap-2">
-            <span class="block text-xs font-black">カテゴリ</span>
-            <span class="text-[10px] checklist-muted font-bold">カスタムは ✎ / 🗑 で管理</span>
-          </div>
-          <div id="checklist-form-genre-chips" class="flex flex-wrap gap-1.5"></div>
-          <div class="flex items-center gap-1.5">
-            <input type="text" id="checklist-form-new-genre" maxlength="24"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();addChecklistInlineGenre();}"
-              placeholder="新しいカテゴリを追加…"
-              class="checklist-input flex-1 min-w-0 h-9 rounded-xl px-3 text-xs font-bold">
-            <button type="button" onclick="addChecklistInlineGenre()"
-              class="checklist-subcard h-9 px-3 rounded-xl text-[11px] font-black active:scale-95 transition shrink-0">＋ 追加</button>
-          </div>
-          <p id="checklist-form-genre-error" class="hidden text-xs font-bold text-rose-400"></p>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="block text-xs font-black">項目一覧</span>
-            <button type="button" onclick="addChecklistModalEmptyItem()"
-              class="h-7 px-2.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-[11px] font-black active:scale-95 transition">
-              ＋ 項目を追加
-            </button>
-          </div>
-          <div id="checklist-form-items-list" class="space-y-2"></div>
-        </div>
-
-        <div class="checklist-subcard rounded-2xl p-3 space-y-2">
-          <label for="checklist-form-bulk-items" class="block text-[11px] font-black checklist-muted">まとめて項目を追加（1行につき1項目・「×3」で個数指定可）</label>
-          <textarea id="checklist-form-bulk-items" rows="3"
-            placeholder="牛乳 ×2&#10;卵&#10;食パン"
-            class="checklist-input w-full rounded-xl p-2.5 text-xs font-bold resize-y"></textarea>
-          <div class="flex justify-end">
-            <button type="button" onclick="appendChecklistModalBulkItems()"
-              class="h-8 px-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-[11px] font-black active:scale-95 transition">
-              ＋ リストに追加
-            </button>
+          <label for="hw-task-form-price" class="block text-xs font-black">1回あたりの単価（円）</label>
+          <input type="number" id="hw-task-form-price" min="0" max="9999999" inputmode="numeric" placeholder="200"
+            class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="setHwTaskPricePreset(100)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥100</button>
+            <button type="button" onclick="setHwTaskPricePreset(200)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥200</button>
+            <button type="button" onclick="setHwTaskPricePreset(300)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥300</button>
+            <button type="button" onclick="setHwTaskPricePreset(500)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥500</button>
+            <button type="button" onclick="setHwTaskPricePreset(1000)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥1,000</button>
           </div>
         </div>
 
-        <p id="checklist-form-error" class="hidden text-xs font-bold text-rose-400"></p>
+        <div class="space-y-1.5">
+          <span class="block text-xs font-black">カテゴリ</span>
+          <div id="hw-task-form-category-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-black">アイコン</span>
+          <div id="hw-task-form-emoji-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="hw-task-form-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="hw-task-form-memo" maxlength="120" placeholder="完了基準や補足など"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+        </div>
+
+        <p id="hw-task-form-error" class="hidden text-xs font-bold text-rose-400"></p>
       </div>
 
       <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
-        <button type="button" id="checklist-form-delete-btn" onclick="deleteChecklistFromModal()"
+        <button type="button" id="hw-task-delete-btn" onclick="deleteHouseworkTaskFromModal()"
           class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
           削除
         </button>
         <div class="flex items-center gap-2 ml-auto">
-          <button type="button" onclick="closeChecklistModal()"
-            class="checklist-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
-          <button type="button" onclick="saveChecklistForm()"
-            class="h-10 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white text-xs font-black shadow-md active:scale-95 transition">
+          <button type="button" onclick="closeHouseworkTaskModal()"
+            class="housework-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveHouseworkTaskForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black shadow-md active:scale-95 transition">
             保存する
           </button>
         </div>
@@ -21939,65 +22104,149 @@
     </div>
   </div>
 
-  <!-- ===== ☑️ チェック項目編集モーダル ===== -->
-  <div id="modal-checklist-item-edit"
+  <!-- ===== 🕒 家事完了記録モーダル ===== -->
+  <div id="modal-housework-log"
     class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
-    style="z-index: 10020; display: none;">
+    style="z-index: 10015; display: none;">
     <div
-      class="checklist-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      class="housework-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
       <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-lg">✏️</span>
-          <h3 class="font-black text-base">項目を編集</h3>
+          <span class="text-lg">✅</span>
+          <h3 id="hw-log-modal-title" class="font-black text-base">家事完了を記録</h3>
         </div>
-        <button type="button" onclick="closeChecklistItemEditModal()"
-          class="checklist-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+        <button type="button" onclick="closeHouseworkLogModal()"
+          class="housework-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
-        <input type="hidden" id="checklist-item-edit-list-id" value="">
-        <input type="hidden" id="checklist-item-edit-id" value="">
+        <input type="hidden" id="hw-log-edit-id" value="">
 
         <div class="space-y-1.5">
-          <label for="checklist-item-form-text" class="block text-xs font-black">項目名</label>
-          <input type="text" id="checklist-item-form-text" maxlength="200"
-            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+          <label for="hw-log-form-task" class="block text-xs font-black">家事</label>
+          <select id="hw-log-form-task" onchange="onHwLogTaskSelectChange()"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold"></select>
         </div>
 
         <div class="space-y-1.5">
-          <label for="checklist-item-form-qty" class="block text-xs font-black">個数マスタ（任意）</label>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="adjustChecklistItemFormQty(-1)" aria-label="個数を減らす"
-              class="checklist-subcard w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95 transition">−</button>
-            <input type="number" id="checklist-item-form-qty" min="0" max="999" inputmode="numeric" placeholder="未設定"
-              class="checklist-input checklist-qty-input flex-1 min-w-0 h-11 rounded-xl px-3 text-center text-sm font-black tabular-nums">
-            <button type="button" onclick="adjustChecklistItemFormQty(1)" aria-label="個数を増やす"
-              class="bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95 transition">＋</button>
-            <button type="button" onclick="clearChecklistItemFormQty()"
-              class="checklist-subcard h-11 px-3 rounded-xl text-xs font-bold shrink-0 active:scale-95 transition">クリア</button>
+          <label for="hw-log-form-date" class="block text-xs font-black">日付</label>
+          <input type="date" id="hw-log-form-date"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="hw-log-form-count" class="block text-xs font-black">回数</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="adjustHwLogCount(-1)" aria-label="回数を減らす"
+                class="housework-subcard w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95">−</button>
+              <input type="number" id="hw-log-form-count" min="1" max="99" inputmode="numeric"
+                oninput="updateHwLogSubtotalPreview()"
+                class="housework-input housework-num-input flex-1 min-w-0 h-11 rounded-xl px-2 text-center text-sm font-black tabular-nums">
+              <button type="button" onclick="adjustHwLogCount(1)" aria-label="回数を増やす"
+                class="bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 w-10 h-11 rounded-xl text-base font-black shrink-0 active:scale-95">＋</button>
+            </div>
           </div>
-          <p class="text-[10px] checklist-muted font-bold">設定するとチェック画面で 0/3 のようにカウントできます（空欄または0で通常チェック）</p>
+          <div class="space-y-1.5">
+            <label for="hw-log-form-unit-price" class="block text-xs font-black">単価（円）</label>
+            <input type="number" id="hw-log-form-unit-price" min="0" max="9999999" inputmode="numeric"
+              oninput="updateHwLogSubtotalPreview()"
+              class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
+          </div>
+        </div>
+
+        <div class="housework-subcard rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span class="text-xs font-black housework-muted">合計金額</span>
+          <span id="hw-log-form-subtotal" class="text-lg font-black hw-amount-pos tabular-nums">¥0</span>
         </div>
 
         <div class="space-y-1.5">
-          <label for="checklist-item-form-memo" class="block text-xs font-black">メモ・確認事項（任意）</label>
-          <input type="text" id="checklist-item-form-memo" maxlength="200" placeholder="確認事項やメーカー・補足など"
-            class="checklist-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+          <label for="hw-log-form-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="hw-log-form-memo" maxlength="120" placeholder="補足メモ"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-medium">
         </div>
 
-        <p id="checklist-item-form-error" class="hidden text-xs font-bold text-rose-400"></p>
+        <p id="hw-log-form-error" class="hidden text-xs font-bold text-rose-400"></p>
       </div>
 
       <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
-        <button type="button" onclick="deleteChecklistItemFromModal()"
-          class="h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+        <button type="button" id="hw-log-delete-btn" onclick="deleteHouseworkLogFromModal()"
+          class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
           削除
         </button>
         <div class="flex items-center gap-2 ml-auto">
-          <button type="button" onclick="closeChecklistItemEditModal()"
-            class="checklist-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
-          <button type="button" onclick="saveChecklistItemEditForm()"
-            class="h-10 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition">
+          <button type="button" onclick="closeHouseworkLogModal()"
+            class="housework-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveHouseworkLogForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition">
+            保存する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 💸 出費登録・編集モーダル ===== -->
+  <div id="modal-housework-expense"
+    class="fixed inset-0 hidden bg-black/80 backdrop-blur-sm flex-col justify-start sm:justify-center items-center p-0 sm:p-4 w-full h-full"
+    style="z-index: 10020; display: none;">
+    <div
+      class="housework-modal-panel w-full max-w-md h-full sm:h-auto sm:max-h-[90vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">💸</span>
+          <h3 id="hw-exp-modal-title" class="font-black text-base">出費を登録</h3>
+        </div>
+        <button type="button" onclick="closeHouseworkExpenseModal()"
+          class="housework-subcard w-8 h-8 rounded-full flex items-center justify-center text-sm font-black active:scale-95 transition">✕</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <input type="hidden" id="hw-exp-edit-id" value="">
+
+        <div class="space-y-1.5">
+          <label for="hw-exp-form-name" class="block text-xs font-black">出費の名前</label>
+          <input type="text" id="hw-exp-form-name" maxlength="80" placeholder="例: 食器用洗剤 / コーヒー"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="hw-exp-form-amount" class="block text-xs font-black">金額（円）</label>
+            <input type="number" id="hw-exp-form-amount" min="1" max="9999999" inputmode="numeric" placeholder="500"
+              class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
+          </div>
+          <div class="space-y-1.5">
+            <label for="hw-exp-form-date" class="block text-xs font-black">日付</label>
+            <input type="date" id="hw-exp-form-date"
+              class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-black">カテゴリ</span>
+          <div id="hw-exp-form-category-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="hw-exp-form-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="hw-exp-form-memo" maxlength="120" placeholder="購入場所や補足など"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-medium">
+        </div>
+
+        <p id="hw-exp-form-error" class="hidden text-xs font-bold text-rose-400"></p>
+      </div>
+
+      <div class="px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] border-t border-slate-500/20 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="hw-exp-delete-btn" onclick="deleteHouseworkExpenseFromModal()"
+          class="hidden h-10 px-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-black active:scale-95 transition">
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeHouseworkExpenseModal()"
+            class="housework-subcard h-10 px-4 rounded-xl text-xs font-bold active:scale-95 transition">キャンセル</button>
+          <button type="button" onclick="saveHouseworkExpenseForm()"
+            class="h-10 px-5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white text-xs font-black shadow-md active:scale-95 transition">
             保存する
           </button>
         </div>
@@ -22148,7 +22397,7 @@
   <script src="./js/supplement.js" defer></script>
   <script src="./js/sleep.js" defer></script>
   <script src="./js/workout.js" defer></script>
-  <script src="./js/checklist.js" defer></script>
+  <script src="./js/housework.js" defer></script>
   <script src="./js/assistant.js" defer></script>
 </body>
 

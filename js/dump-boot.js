@@ -1164,8 +1164,8 @@
         await syncWorkoutData({ render: true });
         return;
       }
-      if (tab === 'checklist-mode' && typeof syncChecklistData === 'function') {
-        await syncChecklistData({ render: true });
+      if (tab === 'housework-mode' && typeof syncHouseworkData === 'function') {
+        await syncHouseworkData({ render: true });
       }
     }
 
@@ -1202,8 +1202,8 @@
       if (typeof syncWorkoutData === 'function') {
         tasks.push(syncWorkoutData({ render: tab === 'workout-mode' && !silent }));
       }
-      if (typeof syncChecklistData === 'function') {
-        tasks.push(syncChecklistData({ render: tab === 'checklist-mode' && !silent }));
+      if (typeof syncHouseworkData === 'function') {
+        tasks.push(syncHouseworkData({ render: tab === 'housework-mode' && !silent }));
       }
       if (typeof syncTreeLibrary === 'function') {
         // ツリー編集中／未送信は deep sync で上書きしない

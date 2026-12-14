@@ -30406,6 +30406,13 @@
       if ((workoutActive || hasWorkoutChart) && typeof renderWorkoutChart === 'function' && workoutCanvas) {
         try { renderWorkoutChart(); } catch (_) { }
       }
+      const hwModeEl = document.getElementById('housework-mode');
+      const hwActive = !!(hwModeEl && hwModeEl.classList.contains('active'));
+      const hwCanvas = document.getElementById('houseworkMainChart');
+      const hasHwChart = !!(hwCanvas && typeof Chart !== 'undefined' && typeof Chart.getChart === 'function' && Chart.getChart(hwCanvas));
+      if ((hwActive || hasHwChart) && typeof renderHouseworkChart === 'function' && hwCanvas) {
+        try { renderHouseworkChart(); } catch (_) { }
+      }
     }
     function setColorTheme(theme) {
       const t = normalizeColorTheme(theme);
@@ -31127,7 +31134,7 @@
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
     const HEALTH_SUB_TABS = ['supplement-mode', 'sleep-mode', 'workout-mode'];
-    const MAIN_TAB_IDS = ['fortune-mode', 'checklist-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'settings-mode'];
+    const MAIN_TAB_IDS = ['fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'settings-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -36992,6 +36999,9 @@
       if (RETIRED_MEMO_SUB_TABS.includes(targetTab)) {
         targetTab = targetTab === 'diary-mode' ? 'gantt-mode' : 'input-mode';
       }
+      if (targetTab === 'checklist-mode') {
+        targetTab = 'housework-mode';
+      }
       const mainTab = getMainTabId(targetTab);
 
       // タブ移動時は関連モーダル・FAB・同期ボタンを即座に同期
@@ -37002,7 +37012,7 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (mainTab === 'health-mode' || mainTab === 'checklist-mode') {
+          if (mainTab === 'health-mode' || mainTab === 'housework-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
@@ -37014,8 +37024,8 @@
         if (targetTab !== 'workout-mode' && typeof closeWorkoutAllModals === 'function') {
           closeWorkoutAllModals();
         }
-        if (mainTab !== 'checklist-mode' && typeof closeChecklistAllModals === 'function') {
-          closeChecklistAllModals();
+        if (mainTab !== 'housework-mode' && typeof closeHouseworkAllModals === 'function') {
+          closeHouseworkAllModals();
         }
         if (targetTab !== 'supplement-mode') {
           if (typeof closeSuppleAllModals === 'function') {
@@ -37122,20 +37132,20 @@
           const fm = document.getElementById('fortune-mode');
           if (fm) fm.scrollTop = 0;
         }
-        if (mainTab === 'checklist-mode') {
+        if (mainTab === 'housework-mode') {
           try {
-            if (typeof initChecklistTab === 'function') initChecklistTab();
+            if (typeof initHouseworkTab === 'function') initHouseworkTab();
           } catch (e) {
-            console.error('checklist tab init failed', e);
+            console.error('housework tab init failed', e);
           }
-          const cm = document.getElementById('checklist-mode');
-          if (cm) cm.scrollTop = 0;
+          const hwm = document.getElementById('housework-mode');
+          if (hwm) hwm.scrollTop = 0;
         }
 
-        // ヘルスケア・チェックリストタブ時はくるくるボタン（同期ボタン）を非表示
+        // ヘルスケア・家事タブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'health-mode' || mainTab === 'checklist-mode') {
+          if (mainTab === 'health-mode' || mainTab === 'housework-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
@@ -37257,7 +37267,6 @@
       const review = document.getElementById('review-detail-overlay');
       if (review && !review.classList.contains('hidden')) return 'overlay:review';
       if (typeof checkBlocksExpandState !== 'undefined' && checkBlocksExpandState) return 'overlay:blocks-expand';
-      if (typeof isChecklistDetailOpen === 'function' && isChecklistDetailOpen()) return 'overlay:checklist-detail';
       if (typeof isTreeMemoDrawerOpen === 'function' && isTreeMemoDrawerOpen()) return 'overlay:tree-memo';
       if (typeof isSearchSelectMode !== 'undefined' && isSearchSelectMode) return 'mode:search-select';
       const active = document.querySelector('.tab-content.active');
@@ -37317,14 +37326,19 @@
         if (typeof closeSleepSettingsModal === 'function') closeSleepSettingsModal();
         return true;
       }
-      const clie = document.getElementById('modal-checklist-item-edit');
-      if (clie && !clie.classList.contains('hidden') && clie.style.display !== 'none') {
-        if (typeof closeChecklistItemEditModal === 'function') closeChecklistItemEditModal();
+      const hwe = document.getElementById('modal-housework-expense');
+      if (hwe && !hwe.classList.contains('hidden') && hwe.style.display !== 'none') {
+        if (typeof closeHouseworkExpenseModal === 'function') closeHouseworkExpenseModal();
         return true;
       }
-      const cle = document.getElementById('modal-checklist-edit');
-      if (cle && !cle.classList.contains('hidden') && cle.style.display !== 'none') {
-        if (typeof closeChecklistModal === 'function') closeChecklistModal();
+      const hwl = document.getElementById('modal-housework-log');
+      if (hwl && !hwl.classList.contains('hidden') && hwl.style.display !== 'none') {
+        if (typeof closeHouseworkLogModal === 'function') closeHouseworkLogModal();
+        return true;
+      }
+      const hwt = document.getElementById('modal-housework-task');
+      if (hwt && !hwt.classList.contains('hidden') && hwt.style.display !== 'none') {
+        if (typeof closeHouseworkTaskModal === 'function') closeHouseworkTaskModal();
         return true;
       }
       if (isModalOpenById('input-dup-modal') && typeof closeInputDupModal === 'function') {
@@ -37352,10 +37366,6 @@
       }
       if (typeof checkBlocksExpandState !== 'undefined' && checkBlocksExpandState && typeof closeCheckBlockExpand === 'function') {
         return closeCheckBlockExpand() !== false && !checkBlocksExpandState;
-      }
-      if (typeof isChecklistDetailOpen === 'function' && isChecklistDetailOpen() && typeof closeChecklistDetail === 'function') {
-        closeChecklistDetail();
-        return true;
       }
       if (typeof isTreeMemoDrawerOpen === 'function' && isTreeMemoDrawerOpen() && typeof closeTreeMemoDrawer === 'function') {
         closeTreeMemoDrawer();
@@ -37424,11 +37434,12 @@
       if (slee && !slee.classList.contains('hidden') && slee.style.display !== 'none') return true;
       const sls = document.getElementById('modal-sleep-settings');
       if (sls && !sls.classList.contains('hidden') && sls.style.display !== 'none') return true;
-      const clie = document.getElementById('modal-checklist-item-edit');
-      if (clie && !clie.classList.contains('hidden') && clie.style.display !== 'none') return true;
-      const cle = document.getElementById('modal-checklist-edit');
-      if (cle && !cle.classList.contains('hidden') && cle.style.display !== 'none') return true;
-      if (typeof isChecklistDetailOpen === 'function' && isChecklistDetailOpen()) return true;
+      const hwe = document.getElementById('modal-housework-expense');
+      if (hwe && !hwe.classList.contains('hidden') && hwe.style.display !== 'none') return true;
+      const hwl = document.getElementById('modal-housework-log');
+      if (hwl && !hwl.classList.contains('hidden') && hwl.style.display !== 'none') return true;
+      const hwt = document.getElementById('modal-housework-task');
+      if (hwt && !hwt.classList.contains('hidden') && hwt.style.display !== 'none') return true;
       if (isModalOpenById('input-dup-modal')) return true;
       if (isModalOpenById('abstinence-reset-modal')) return true;
       if (isModalOpenById('move-file-modal')) return true;

@@ -5372,8 +5372,7 @@ function setMealItemSlotKind(index, kind) {
 function addMealItemSlot(focusNew = true) {
   const slots = readMealItemSlots();
   if (slots.length >= MEAL_CONTENT_SLOT_MAX) return -1;
-  const lastKinds = slots.length ? slots[slots.length - 1].kinds : [];
-  slots.push({ text: '', kinds: normalizeMealSlotKinds(lastKinds) });
+  slots.push({ text: '', kinds: [] });
   const nextIndex = slots.length - 1;
   renderMealItemSlots(slots, focusNew ? nextIndex : -1);
   return nextIndex;
@@ -5417,8 +5416,8 @@ function onMealItemSlotKeydown(ev, index) {
       focusMealNoteInput();
       return;
     }
-    const inheritKinds = slots[index] ? slots[index].kinds : [];
-    slots.push({ text: '', kinds: normalizeMealSlotKinds(inheritKinds) });
+    // 改行で増える枠も未選択から開始（直前の種類は引き継がない）
+    slots.push({ text: '', kinds: [] });
     renderMealItemSlots(slots, index + 1);
     return;
   }

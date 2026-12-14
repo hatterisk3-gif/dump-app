@@ -2262,7 +2262,25 @@
     "解析中…": "Analizando…",
     "目標・課題・制約・期限が未設定です": "Aún no se han definido metas, retos, límites ni plazos",
     "設定 → 起動時の演出 から入力できます": "Puedes configurarlos en Ajustes → Animación de inicio",
-    "タップでスキップ": "Toca para omitir"
+    "タップでスキップ": "Toca para omitir",
+    "⚙️ メタル・シルバー系（4種）": "⚙️ Metal y Plata (4)",
+    "金属光沢・高級メタリック": "Brillo metálico · Acabado premium",
+    "メタル・シルバー系画面テーマの選択": "Seleccionar tema metálico o plateado",
+    "チタンダーク": "Titanio Oscuro",
+    "ダークメタル・重厚チタン": "Metal oscuro · Titanio cepillado",
+    "チタンダーク（ダークメタル）": "Titanio Oscuro (Metal Oscuro)",
+    "クロームブラック": "Cromo Negro",
+    "漆黒・鏡面クローム": "Obsidiana · Cromo espejo",
+    "クロームブラック（漆黒クローム）": "Cromo Negro (Cromo Espejo)",
+    "プラチナシルバー": "Plata Platino",
+    "白銀・ヘアライン金属": "Platino · Metal cepillado",
+    "プラチナシルバー（ライトメタル）": "Plata Platino (Metal Claro)",
+    "リキッドシルバー": "Plata Líquida",
+    "鏡面シルバー・青銀": "Plata espejo · Aleación fría",
+    "リキッドシルバー（鏡面シルバー）": "Plata Líquida (Plata Espejo)",
+    "✨ スタイルテーマ（8種）": "✨ Temas de Estilo (8)",
+    "メタル": "Metal",
+    "金属光沢・ヘアライン": "Brillo metálico · Cepillado"
   },
   "patterns": [
     {

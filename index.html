@@ -7,6 +7,8 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>DUMP</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=612">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=612">
   <link rel="preload" href="./js/i18n.js" as="script">
   <link rel="preload" href="./js/dump-auth.js" as="script">
   <link rel="preload" href="./js/dump-boot.js" as="script">
@@ -118,6 +120,26 @@
       background: #ebe7f5;
     }
 
+    html.theme-titanium,
+    html.theme-titanium body {
+      background: #101318;
+    }
+
+    html.theme-chrome,
+    html.theme-chrome body {
+      background: #0a0c10;
+    }
+
+    html.theme-platinum,
+    html.theme-platinum body {
+      background: #d7dde6;
+    }
+
+    html.theme-mercury,
+    html.theme-mercury body {
+      background: #cfd8e6;
+    }
+
     #boot-splash {
       position: fixed;
       inset: -48px;
@@ -195,6 +217,22 @@
 
     html.theme-lavender #boot-splash {
       background: radial-gradient(circle at 50% 42%, #fdfcff 0%, #ebe7f5 72%);
+    }
+
+    html.theme-titanium #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #29313e 0%, #101318 72%);
+    }
+
+    html.theme-chrome #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #262c36 0%, #0a0c10 72%);
+    }
+
+    html.theme-platinum #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #f8fafc 0%, #d7dde6 72%);
+    }
+
+    html.theme-mercury #boot-splash {
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #cfd8e6 72%);
     }
 
     #boot-splash.splash-out {
@@ -321,6 +359,26 @@
       border-color: rgba(167, 139, 250, 0.26);
     }
 
+    html.theme-titanium #auth-screen {
+      background: radial-gradient(circle at 50% 18%, rgba(212, 223, 236, 0.14) 0%, #101318 68%);
+      color: #f3f6fa;
+    }
+
+    html.theme-titanium #auth-screen .auth-card {
+      background: rgba(25, 30, 38, 0.96);
+      border-color: rgba(226, 235, 246, 0.28);
+    }
+
+    html.theme-chrome #auth-screen {
+      background: radial-gradient(circle at 50% 18%, rgba(229, 235, 243, 0.15) 0%, #0a0c10 68%);
+      color: #f8fafc;
+    }
+
+    html.theme-chrome #auth-screen .auth-card {
+      background: rgba(18, 21, 27, 0.97);
+      border-color: rgba(241, 245, 249, 0.30);
+    }
+
     html[data-theme-tone="light"] #auth-screen {
       background: radial-gradient(circle at 50% 18%, var(--t-surface-2, #f3f6fb) 0%, var(--t-bg, #e5ebf3) 68%);
       color: var(--t-text, #0f172a);
@@ -412,6 +470,16 @@
       color: #1c1330;
     }
 
+    html.theme-platinum #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #f8fafc 0%, #d7dde6 68%);
+      color: #111622;
+    }
+
+    html.theme-mercury #auth-screen {
+      background: radial-gradient(circle at 50% 18%, #ffffff 0%, #cfd8e6 68%);
+      color: #0f172a;
+    }
+
     html:not([data-ui-ready="1"]) body > :not(#boot-splash),
     html:not([data-ui-ready="1"]) body > :not(#boot-splash) * {
       animation-play-state: paused !important;
@@ -488,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v610';
+    window.__DUMP_BUILD__ = 'v612';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -540,6 +608,8 @@
         'sunset': { tone: 'dark', meta: '#160f0b' },
         'citrine': { tone: 'dark', meta: '#14120a' },
         'amethyst': { tone: 'dark', meta: '#100d18' },
+        'titanium': { tone: 'dark', meta: '#101318' },
+        'chrome': { tone: 'dark', meta: '#0a0c10' },
         'light': { tone: 'light', meta: '#e5ebf3' },
         'soft-light': { tone: 'light', meta: '#e9dfd0' },
         'sage': { tone: 'light', meta: '#dce8e2' },
@@ -547,7 +617,9 @@
         'sakura': { tone: 'light', meta: '#f3e6ec' },
         'apricot': { tone: 'light', meta: '#f4e8dc' },
         'honey': { tone: 'light', meta: '#f3edd8' },
-        'lavender': { tone: 'light', meta: '#ebe7f5' }
+        'lavender': { tone: 'light', meta: '#ebe7f5' },
+        'platinum': { tone: 'light', meta: '#d7dde6' },
+        'mercury': { tone: 'light', meta: '#cfd8e6' }
       };
       var theme = 'dark';
       try {
@@ -562,7 +634,7 @@
       if (meta) meta.setAttribute('content', info.meta);
     })();
     (function () {
-      var ALLOWED_UI_STYLES = { 'standard': 1, 'glass': 1, 'flat': 1, 'sharp': 1, 'soft': 1, 'cyber': 1, 'paper': 1 };
+      var ALLOWED_UI_STYLES = { 'standard': 1, 'glass': 1, 'flat': 1, 'sharp': 1, 'soft': 1, 'cyber': 1, 'paper': 1, 'metal': 1 };
       var ALLOWED_FRAME_STYLES = { 'standard': 1, 'borderless': 1, 'accent': 1, 'bold': 1, 'double': 1, 'fullbleed': 1 };
       var uiStyle = 'standard';
       var frameStyle = 'standard';
@@ -1436,6 +1508,182 @@
       --t-tree-node-border: rgba(109, 40, 217, 0.36);
       --t-tree-drawer-bg: rgba(253, 252, 255, 0.98);
       --t-tree-card-bg: #f4f1fb;
+    }
+
+    html.theme-titanium {
+      color-scheme: dark;
+      --t-bg: #101318;
+      --t-bg-alt: #171c24;
+      --t-surface: rgba(25, 30, 38, 0.94);
+      --t-surface-solid: #191e26;
+      --t-surface-2: rgba(36, 43, 54, 0.92);
+      --t-surface-3: rgba(49, 58, 72, 0.90);
+      --t-nav-bg: rgba(18, 22, 29, 0.95);
+      --t-input-bg: rgba(16, 20, 26, 0.96);
+      --t-border: rgba(212, 224, 238, 0.20);
+      --t-border-strong: rgba(226, 235, 246, 0.42);
+      --t-text: #f3f6fa;
+      --t-text-muted: #b8c4d4;
+      --t-text-subtle: #8d9bb0;
+      --t-accent: #d4dfec;
+      --t-accent-strong: #f8fafc;
+      --t-accent-contrast: #0f141c;
+      --t-accent-soft: rgba(212, 223, 236, 0.16);
+      --t-accent-border: rgba(226, 235, 246, 0.44);
+      --t-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+      --t-shadow-card: 0 6px 18px rgba(0, 0, 0, 0.34);
+      --t-nav-shadow: 0 -8px 28px rgba(0, 0, 0, 0.44);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #29313e 0%, #101318 72%);
+      --t-loader-bg: rgba(16, 19, 24, 0.95);
+      --t-space-opacity: 0.10;
+      --t-space-filter: saturate(0) contrast(1.12) brightness(0.76);
+      --t-shell-bg: linear-gradient(165deg, #212731 0%, #101318 55%, #0c0e12 100%);
+      --t-wheel-bg: rgba(22, 27, 35, 0.84);
+      --t-wheel-border: rgba(212, 224, 238, 0.28);
+      --t-wheel-hl-bg: rgba(212, 223, 236, 0.16);
+      --t-wheel-hl-border: rgba(226, 235, 246, 0.46);
+      --t-wheel-text: rgba(184, 196, 212, 0.74);
+      --t-wheel-selected: #f8fafc;
+      --t-tree-bg: #101318;
+      --t-tree-stage-grad: linear-gradient(180deg, #171c24, #101318);
+      --t-tree-ruler-bg: rgba(18, 22, 29, 0.97);
+      --t-tree-ruler-text: #f8fafc;
+      --t-tree-node-bg: rgba(25, 30, 38, 0.96);
+      --t-tree-node-border: rgba(226, 235, 246, 0.40);
+      --t-tree-drawer-bg: rgba(22, 27, 35, 0.98);
+      --t-tree-card-bg: rgba(16, 20, 26, 0.92);
+    }
+
+    html.theme-chrome {
+      color-scheme: dark;
+      --t-bg: #0a0c10;
+      --t-bg-alt: #12151c;
+      --t-surface: rgba(18, 21, 27, 0.95);
+      --t-surface-solid: #12151b;
+      --t-surface-2: rgba(29, 34, 43, 0.93);
+      --t-surface-3: rgba(43, 49, 61, 0.90);
+      --t-nav-bg: rgba(12, 14, 19, 0.96);
+      --t-input-bg: rgba(10, 12, 16, 0.97);
+      --t-border: rgba(235, 242, 250, 0.22);
+      --t-border-strong: rgba(248, 250, 252, 0.48);
+      --t-text: #f8fafc;
+      --t-text-muted: #c2cbd8;
+      --t-text-subtle: #8c96a8;
+      --t-accent: #e5ebf3;
+      --t-accent-strong: #ffffff;
+      --t-accent-contrast: #090b0f;
+      --t-accent-soft: rgba(229, 235, 243, 0.16);
+      --t-accent-border: rgba(241, 245, 249, 0.50);
+      --t-shadow: 0 16px 38px rgba(0, 0, 0, 0.56);
+      --t-shadow-card: 0 6px 20px rgba(0, 0, 0, 0.40);
+      --t-nav-shadow: 0 -8px 30px rgba(0, 0, 0, 0.52);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #262c36 0%, #0a0c10 72%);
+      --t-loader-bg: rgba(10, 12, 16, 0.96);
+      --t-space-opacity: 0.10;
+      --t-space-filter: saturate(0) contrast(1.2) brightness(0.72);
+      --t-shell-bg: linear-gradient(165deg, #1b1f28 0%, #0a0c10 55%, #06070a 100%);
+      --t-wheel-bg: rgba(16, 19, 25, 0.86);
+      --t-wheel-border: rgba(235, 242, 250, 0.30);
+      --t-wheel-hl-bg: rgba(229, 235, 243, 0.17);
+      --t-wheel-hl-border: rgba(248, 250, 252, 0.50);
+      --t-wheel-text: rgba(194, 203, 216, 0.74);
+      --t-wheel-selected: #ffffff;
+      --t-tree-bg: #0a0c10;
+      --t-tree-stage-grad: linear-gradient(180deg, #151922, #0a0c10);
+      --t-tree-ruler-bg: rgba(12, 14, 19, 0.98);
+      --t-tree-ruler-text: #ffffff;
+      --t-tree-node-bg: rgba(18, 21, 27, 0.97);
+      --t-tree-node-border: rgba(241, 245, 249, 0.44);
+      --t-tree-drawer-bg: rgba(15, 18, 24, 0.98);
+      --t-tree-card-bg: rgba(12, 14, 19, 0.94);
+    }
+
+    html.theme-platinum {
+      color-scheme: light;
+      --t-bg: #d7dde6;
+      --t-bg-alt: #c5cedb;
+      --t-surface: #eef2f7;
+      --t-surface-solid: #eef2f7;
+      --t-surface-2: #e3e8f0;
+      --t-surface-3: #d3dbe6;
+      --t-nav-bg: rgba(238, 242, 247, 0.95);
+      --t-input-bg: #f8fafc;
+      --t-border: rgba(51, 65, 85, 0.22);
+      --t-border-strong: rgba(51, 65, 85, 0.44);
+      --t-text: #111622;
+      --t-text-muted: #334155;
+      --t-text-subtle: #4b5a70;
+      --t-accent: #334155;
+      --t-accent-strong: #1e293b;
+      --t-accent-contrast: #ffffff;
+      --t-accent-soft: rgba(51, 65, 85, 0.12);
+      --t-accent-border: rgba(51, 65, 85, 0.40);
+      --t-shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+      --t-shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --t-nav-shadow: 0 -8px 24px rgba(15, 23, 42, 0.10);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #f8fafc 0%, #d7dde6 72%);
+      --t-loader-bg: rgba(215, 221, 230, 0.96);
+      --t-space-opacity: 0;
+      --t-space-filter: none;
+      --t-shell-bg: linear-gradient(165deg, #f3f6fa 0%, #d7dde6 55%, #c5cedb 100%);
+      --t-wheel-bg: #e3e8f0;
+      --t-wheel-border: rgba(51, 65, 85, 0.28);
+      --t-wheel-hl-bg: rgba(51, 65, 85, 0.12);
+      --t-wheel-hl-border: rgba(51, 65, 85, 0.44);
+      --t-wheel-text: #334155;
+      --t-wheel-selected: #1e293b;
+      --t-tree-bg: #d7dde6;
+      --t-tree-stage-grad: linear-gradient(180deg, #eef2f7, #ccd5e2);
+      --t-tree-ruler-bg: rgba(238, 242, 247, 0.97);
+      --t-tree-ruler-text: #1e293b;
+      --t-tree-node-bg: #f8fafc;
+      --t-tree-node-border: rgba(51, 65, 85, 0.38);
+      --t-tree-drawer-bg: rgba(238, 242, 247, 0.98);
+      --t-tree-card-bg: #e3e8f0;
+    }
+
+    html.theme-mercury {
+      color-scheme: light;
+      --t-bg: #cfd8e6;
+      --t-bg-alt: #bcc8db;
+      --t-surface: #f2f6fb;
+      --t-surface-solid: #f2f6fb;
+      --t-surface-2: #e4ecf6;
+      --t-surface-3: #d2ddec;
+      --t-nav-bg: rgba(242, 246, 251, 0.95);
+      --t-input-bg: #ffffff;
+      --t-border: rgba(40, 60, 92, 0.22);
+      --t-border-strong: rgba(40, 60, 92, 0.44);
+      --t-text: #0f172a;
+      --t-text-muted: #2c3e5a;
+      --t-text-subtle: #475c7c;
+      --t-accent: #274066;
+      --t-accent-strong: #182b47;
+      --t-accent-contrast: #ffffff;
+      --t-accent-soft: rgba(39, 64, 102, 0.12);
+      --t-accent-border: rgba(39, 64, 102, 0.40);
+      --t-shadow: 0 12px 30px rgba(15, 23, 42, 0.11);
+      --t-shadow-card: 0 3px 10px rgba(15, 23, 42, 0.07);
+      --t-nav-shadow: 0 -8px 26px rgba(15, 23, 42, 0.10);
+      --t-splash-bg: radial-gradient(circle at 50% 42%, #ffffff 0%, #cfd8e6 72%);
+      --t-loader-bg: rgba(207, 216, 230, 0.96);
+      --t-space-opacity: 0;
+      --t-space-filter: none;
+      --t-shell-bg: linear-gradient(165deg, #f8fbff 0%, #cfd8e6 55%, #bcc8db 100%);
+      --t-wheel-bg: #e4ecf6;
+      --t-wheel-border: rgba(40, 60, 92, 0.28);
+      --t-wheel-hl-bg: rgba(39, 64, 102, 0.12);
+      --t-wheel-hl-border: rgba(39, 64, 102, 0.44);
+      --t-wheel-text: #2c3e5a;
+      --t-wheel-selected: #182b47;
+      --t-tree-bg: #cfd8e6;
+      --t-tree-stage-grad: linear-gradient(180deg, #f2f6fb, #c3d0e3);
+      --t-tree-ruler-bg: rgba(242, 246, 251, 0.97);
+      --t-tree-ruler-text: #182b47;
+      --t-tree-node-bg: #ffffff;
+      --t-tree-node-border: rgba(39, 64, 102, 0.38);
+      --t-tree-drawer-bg: rgba(242, 246, 251, 0.98);
+      --t-tree-card-bg: #e4ecf6;
     }
 
     /* ===== 共通構造トークン適用 ===== */
@@ -2390,6 +2638,74 @@
       border-color: rgba(124, 58, 237, 0.45);
     }
 
+    html[data-theme-tone="light"] .abstinence-home-titles {
+      background: var(--t-surface);
+      border-color: var(--t-border-strong);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-titles-head-label,
+    html[data-theme-tone="light"] .abstinence-home-title-name {
+      color: var(--t-text);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-titles-count,
+    html[data-theme-tone="light"] .abstinence-home-title-kicker,
+    html[data-theme-tone="light"] .abstinence-home-title-meta,
+    html[data-theme-tone="light"] .abstinence-home-title-empty,
+    html[data-theme-tone="light"] .abstinence-home-titles-next {
+      color: var(--t-text-muted);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-titles-more {
+      background: var(--t-surface-2);
+      border-color: var(--t-border);
+      color: var(--t-accent-strong);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-card {
+      background: var(--t-surface-2);
+      border-color: var(--t-border);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip {
+      background: #f8fafc;
+      color: #1e293b;
+      border-color: rgba(100, 116, 139, 0.35);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="emerald"] {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="amber"],
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="gold"] {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: rgba(217, 119, 6, 0.45);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="cyan"],
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="sky"],
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="teal"] {
+      background: #ecfeff;
+      color: #155e75;
+      border-color: rgba(8, 145, 178, 0.4);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="violet"] {
+      background: #f5f3ff;
+      color: #5b21b6;
+      border-color: rgba(124, 58, 237, 0.4);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-title-chip[data-tone="rose"] {
+      background: #fff1f2;
+      color: #9f1239;
+      border-color: rgba(225, 29, 72, 0.4);
+    }
+
     html[data-theme-tone="light"] .abstinence-jump {
       background: var(--t-nav-bg);
       border-bottom: 1px solid var(--t-border);
@@ -2705,6 +3021,117 @@
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(15, 23, 42, 0.05) !important;
     }
 
+    /* メタル・シルバー系テーマの金属光沢・ヘアライン表現 */
+    html.theme-titanium body,
+    html.theme-chrome body {
+      background:
+        radial-gradient(circle at 18% 10%, rgba(226, 235, 246, 0.11), transparent 46%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.04) 0%, transparent 48%, rgba(203, 213, 225, 0.05) 100%),
+        var(--t-bg) !important;
+    }
+
+    html.theme-titanium .tab-content,
+    html.theme-titanium #capture-overlay-panel,
+    html.theme-titanium #blocks-mode.active,
+    html.theme-titanium .settings-acc-item,
+    html.theme-titanium .sleep-card,
+    html.theme-titanium .workout-card,
+    html.theme-titanium .checklist-card,
+    html.theme-titanium #app-bottom-nav,
+    html.theme-titanium #memo-sub-nav,
+    html.theme-titanium #health-sub-nav,
+    html.theme-chrome .tab-content,
+    html.theme-chrome #capture-overlay-panel,
+    html.theme-chrome #blocks-mode.active,
+    html.theme-chrome .settings-acc-item,
+    html.theme-chrome .sleep-card,
+    html.theme-chrome .workout-card,
+    html.theme-chrome .checklist-card,
+    html.theme-chrome #app-bottom-nav,
+    html.theme-chrome #memo-sub-nav,
+    html.theme-chrome #health-sub-nav {
+      background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(0, 0, 0, 0.24) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.42), var(--t-shadow) !important;
+    }
+
+    html.theme-platinum body,
+    html.theme-mercury body {
+      background:
+        radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.65), transparent 46%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.45) 0%, transparent 50%, rgba(148, 163, 184, 0.20) 100%),
+        var(--t-bg) !important;
+    }
+
+    html.theme-platinum .tab-content,
+    html.theme-platinum #capture-overlay-panel,
+    html.theme-platinum #blocks-mode.active,
+    html.theme-platinum .settings-acc-item,
+    html.theme-platinum .sleep-card,
+    html.theme-platinum .workout-card,
+    html.theme-platinum .checklist-card,
+    html.theme-platinum #app-bottom-nav,
+    html.theme-platinum #memo-sub-nav,
+    html.theme-platinum #health-sub-nav,
+    html.theme-mercury .tab-content,
+    html.theme-mercury #capture-overlay-panel,
+    html.theme-mercury #blocks-mode.active,
+    html.theme-mercury .settings-acc-item,
+    html.theme-mercury .sleep-card,
+    html.theme-mercury .workout-card,
+    html.theme-mercury .checklist-card,
+    html.theme-mercury #app-bottom-nav,
+    html.theme-mercury #memo-sub-nav,
+    html.theme-mercury #health-sub-nav {
+      background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(226, 232, 240, 0.24) 48%, rgba(148, 163, 184, 0.22) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.10), var(--t-shadow) !important;
+    }
+
+    /* スタイルテーマ：メタル（金属光沢・ヘアライン） */
+    html[data-ui-style="metal"] body {
+      background:
+        radial-gradient(circle at 15% 10%, var(--t-accent-soft), transparent 46%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.05) 0%, transparent 50%, rgba(0, 0, 0, 0.18) 100%),
+        var(--t-bg) !important;
+    }
+
+    html[data-theme-tone="light"][data-ui-style="metal"] body {
+      background:
+        radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.70), transparent 46%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.45) 0%, transparent 50%, rgba(148, 163, 184, 0.18) 100%),
+        var(--t-bg) !important;
+    }
+
+    html[data-ui-style="metal"] .tab-content,
+    html[data-ui-style="metal"] #capture-overlay-panel,
+    html[data-ui-style="metal"] #blocks-mode.active,
+    html[data-ui-style="metal"] #app-bottom-nav,
+    html[data-ui-style="metal"] #memo-sub-nav,
+    html[data-ui-style="metal"] #health-sub-nav,
+    html[data-ui-style="metal"] .settings-acc-item,
+    html[data-ui-style="metal"] .sleep-card,
+    html[data-ui-style="metal"] .workout-card,
+    html[data-ui-style="metal"] .checklist-card,
+    html[data-ui-style="metal"] #dump-compose-shell {
+      border-color: var(--t-border-strong) !important;
+      background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(0, 0, 0, 0.22) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.36), var(--t-shadow) !important;
+    }
+
+    html[data-theme-tone="light"][data-ui-style="metal"] .tab-content,
+    html[data-theme-tone="light"][data-ui-style="metal"] #capture-overlay-panel,
+    html[data-theme-tone="light"][data-ui-style="metal"] #blocks-mode.active,
+    html[data-theme-tone="light"][data-ui-style="metal"] #app-bottom-nav,
+    html[data-theme-tone="light"][data-ui-style="metal"] #memo-sub-nav,
+    html[data-theme-tone="light"][data-ui-style="metal"] #health-sub-nav,
+    html[data-theme-tone="light"][data-ui-style="metal"] .settings-acc-item,
+    html[data-theme-tone="light"][data-ui-style="metal"] .sleep-card,
+    html[data-theme-tone="light"][data-ui-style="metal"] .workout-card,
+    html[data-theme-tone="light"][data-ui-style="metal"] .checklist-card,
+    html[data-theme-tone="light"][data-ui-style="metal"] #dump-compose-shell {
+      background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(226, 232, 240, 0.26) 48%, rgba(148, 163, 184, 0.22) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.12), var(--t-shadow) !important;
+    }
+
     /* 画面の枠の表示 */
     html[data-frame-style="borderless"] .tab-content,
     html[data-frame-style="borderless"] #capture-overlay-panel,
@@ -2881,6 +3308,12 @@
       box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16), 2px 2px 0 var(--t-border);
     }
 
+    .style-mini-preview.is-metal {
+      background: linear-gradient(135deg, #f8fafc 0%, #94a3b8 48%, #475569 100%);
+      border-color: rgba(248, 250, 252, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(0, 0, 0, 0.24);
+    }
+
     .frame-mini-preview {
       width: 2.2rem;
       height: 1.25rem;
@@ -2931,6 +3364,12 @@
     html[data-ui-style="soft"] #screen-style-preview-box,
     html[data-ui-style="soft"] #screen-style-preview-card {
       border-radius: 1.35rem !important;
+    }
+
+    html[data-ui-style="metal"] #screen-style-preview-box,
+    html[data-ui-style="metal"] #screen-style-preview-card {
+      background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.20) 100%) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.28) !important;
     }
 
     html[data-frame-style="borderless"] #screen-style-preview-card {
@@ -10204,6 +10643,175 @@
       word-break: break-word;
     }
 
+    .abstinence-home-titles {
+      width: 100%;
+      max-width: 22rem;
+      padding: 0.72rem 0.78rem;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.86), rgba(2, 6, 23, 0.72));
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .abstinence-home-titles-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .abstinence-home-titles-head-left {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .abstinence-home-titles-head-label {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #fde68a;
+      letter-spacing: 0.04em;
+    }
+
+    .abstinence-home-titles-count {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: rgba(251, 191, 36, 0.82);
+    }
+
+    .abstinence-home-titles-more {
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(120, 53, 15, 0.32);
+      color: #fde68a;
+      font-size: 0.62rem;
+      font-weight: 800;
+      line-height: 1.25;
+      transition: transform 0.15s ease;
+    }
+
+    .abstinence-home-titles-more:active {
+      transform: scale(0.97);
+    }
+
+    .abstinence-home-titles-main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.42rem;
+    }
+
+    .abstinence-home-title-card {
+      padding: 0.5rem 0.55rem;
+      border-radius: 0.68rem;
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      background: rgba(2, 6, 23, 0.55);
+      text-align: left;
+      min-width: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .abstinence-home-title-card:active {
+      transform: scale(0.98);
+    }
+
+    .abstinence-home-title-kicker {
+      display: block;
+      font-size: 0.54rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: rgba(148, 163, 184, 0.9);
+      margin-bottom: 0.14rem;
+    }
+
+    .abstinence-home-title-name {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #f8fafc;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .abstinence-home-title-meta {
+      display: block;
+      font-size: 0.58rem;
+      font-weight: 700;
+      color: rgba(203, 213, 225, 0.75);
+      margin-top: 0.1rem;
+    }
+
+    .abstinence-home-titles-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    .abstinence-home-title-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.18rem 0.48rem;
+      border-radius: 999px;
+      border: 1px solid rgba(100, 116, 139, 0.5);
+      background: rgba(15, 23, 42, 0.8);
+      color: #e2e8f0;
+      font-size: 0.6rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .abstinence-home-title-chip[data-tone="emerald"] {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(6, 78, 59, 0.45);
+      color: #a7f3d0;
+    }
+
+    .abstinence-home-title-chip[data-tone="amber"],
+    .abstinence-home-title-chip[data-tone="gold"] {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(120, 53, 15, 0.42);
+      color: #fde68a;
+    }
+
+    .abstinence-home-title-chip[data-tone="cyan"],
+    .abstinence-home-title-chip[data-tone="sky"],
+    .abstinence-home-title-chip[data-tone="teal"] {
+      border-color: rgba(34, 211, 238, 0.45);
+      background: rgba(8, 51, 68, 0.48);
+      color: #a5f3fc;
+    }
+
+    .abstinence-home-title-chip[data-tone="violet"] {
+      border-color: rgba(167, 139, 250, 0.48);
+      background: rgba(46, 16, 101, 0.48);
+      color: #ddd6fe;
+    }
+
+    .abstinence-home-title-chip[data-tone="rose"] {
+      border-color: rgba(244, 63, 94, 0.48);
+      background: rgba(76, 5, 25, 0.48);
+      color: #fecdd3;
+    }
+
+    .abstinence-home-title-empty {
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: rgba(148, 163, 184, 0.8);
+    }
+
+    .abstinence-home-titles-next {
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: rgba(253, 230, 138, 0.86);
+      line-height: 1.35;
+    }
+
     .abstinence-home-mile {
       margin-top: 0.85rem;
       text-align: left;
@@ -13697,10 +14305,33 @@
                   <span id="abstinence-home-avg" class="abstinence-home-stat-value">—</span>
                 </div>
                 <div class="abstinence-home-stat">
-                  <span class="abstinence-home-stat-label">DNS解除</span>
+                  <span id="abstinence-home-dns-label" class="abstinence-home-stat-label">DNS解除</span>
                   <span id="abstinence-home-dns-left" class="abstinence-home-stat-value">—</span>
                 </div>
               </div>
+              <section id="abstinence-home-titles" class="abstinence-home-titles" aria-label="獲得称号">
+                <div class="abstinence-home-titles-head">
+                  <div class="abstinence-home-titles-head-left">
+                    <span class="abstinence-home-titles-head-label">🏆 称号</span>
+                    <span id="abstinence-home-titles-count" class="abstinence-home-titles-count">獲得 0 / 25</span>
+                  </div>
+                  <button type="button" class="abstinence-home-titles-more" onclick="openAbstinenceTitlesModal()">一覧 ›</button>
+                </div>
+                <div class="abstinence-home-titles-main">
+                  <button type="button" class="abstinence-home-title-card" onclick="openAbstinenceTitlesModal()">
+                    <span class="abstinence-home-title-kicker">累計日数</span>
+                    <span id="abstinence-home-title-total" class="abstinence-home-title-name">🌱 初陣の旅人</span>
+                    <span id="abstinence-home-title-total-meta" class="abstinence-home-title-meta">累計 0日</span>
+                  </button>
+                  <button type="button" class="abstinence-home-title-card" onclick="openAbstinenceTitlesModal()">
+                    <span class="abstinence-home-title-kicker">継続間隔</span>
+                    <span id="abstinence-home-title-interval" class="abstinence-home-title-name">🐣 助走リズム</span>
+                    <span id="abstinence-home-title-interval-meta" class="abstinence-home-title-meta">平均間隔 0日</span>
+                  </button>
+                </div>
+                <div id="abstinence-home-titles-badges" class="abstinence-home-titles-badges"></div>
+                <div id="abstinence-home-titles-next" class="abstinence-home-titles-next">次: 「七日の蓄積」まであと7日（累計7日）</div>
+              </section>
               <div
                 class="abstinence-home-quote bg-slate-900/60 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200/90 font-bold leading-relaxed flex items-start gap-2 shadow-inner w-full max-w-sm">
                 <span class="text-amber-400 text-lg flex-shrink-0">📜</span>
@@ -13726,7 +14357,7 @@
                   data-abstinence-key="dns" aria-pressed="false"
                   onclick="openAbstinenceFeature('dns')">
                   <span class="abstinence-hub-title">DNSロック</span>
-                  <span class="abstinence-hub-desc">成人向けサイトの遮断と解除</span>
+                  <span id="abstinence-home-dns-desc" class="abstinence-hub-desc">成人向けサイトの遮断と解除</span>
                 </button>
               </div>
             </div>
@@ -14801,7 +15432,7 @@
             <span>☀️ ライト系（8種・視認性刷新）</span>
             <span>白ベース・くっきり配色</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-1" role="group" aria-label="ライト系画面テーマの選択">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4" role="group" aria-label="ライト系画面テーマの選択">
             <button type="button" id="theme-btn-light" class="theme-choice-btn" onclick="setColorTheme('light')"
               aria-pressed="false">
               <span class="theme-swatch-row">
@@ -14891,6 +15522,57 @@
               <span class="theme-choice-sub">パープル・薄紫ライト</span>
             </button>
           </div>
+
+          <div class="theme-group-label">
+            <span>⚙️ メタル・シルバー系（4種）</span>
+            <span>金属光沢・高級メタリック</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-1" role="group" aria-label="メタル・シルバー系画面テーマの選択">
+            <button type="button" id="theme-btn-titanium" class="theme-choice-btn" onclick="setColorTheme('titanium')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#2d3644,#101318)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#64748b,#334155)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#f8fafc,#94a3b8)"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">チタンダーク</span>
+              <span class="theme-choice-sub">ダークメタル・重厚チタン</span>
+            </button>
+            <button type="button" id="theme-btn-chrome" class="theme-choice-btn" onclick="setColorTheme('chrome')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#272d38,#0a0c10)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#94a3b8,#1e293b)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#ffffff,#cbd5e1)"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">クロームブラック</span>
+              <span class="theme-choice-sub">漆黒・鏡面クローム</span>
+            </button>
+            <button type="button" id="theme-btn-platinum" class="theme-choice-btn" onclick="setColorTheme('platinum')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#f8fafc,#cbd5e1)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#ffffff,#94a3b8)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#475569,#1e293b)"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">プラチナシルバー</span>
+              <span class="theme-choice-sub">白銀・ヘアライン金属</span>
+            </button>
+            <button type="button" id="theme-btn-mercury" class="theme-choice-btn" onclick="setColorTheme('mercury')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#ffffff,#b8c7dc)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#e2ebf8,#94a3b8)"></span>
+                <span class="theme-swatch-dot" style="background:linear-gradient(135deg,#3b5984,#182b47)"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">リキッドシルバー</span>
+              <span class="theme-choice-sub">鏡面シルバー・青銀</span>
+            </button>
+          </div>
         </div>
 
         <!-- 画面スタイル設定（スタイルテーマ＆画面の枠の表示） -->
@@ -14907,7 +15589,7 @@
           </p>
 
           <div class="theme-group-label">
-            <span>✨ スタイルテーマ（7種）</span>
+            <span>✨ スタイルテーマ（8種）</span>
             <span>質感・角丸・立体感</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4" role="group" aria-label="画面スタイルの選択">
@@ -14973,6 +15655,15 @@
               </span>
               <span class="theme-choice-title">ペーパー</span>
               <span class="theme-choice-sub">カード立体階層</span>
+            </button>
+            <button type="button" id="ui-style-btn-metal" class="theme-choice-btn" onclick="setUiStyle('metal')"
+              aria-pressed="false">
+              <span class="theme-swatch-row">
+                <span class="style-mini-preview is-metal"></span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-choice-title">メタル</span>
+              <span class="theme-choice-sub">金属光沢・ヘアライン</span>
             </button>
           </div>
 
@@ -15614,9 +16305,32 @@
             <p id="abstinence-dns-lock-desc" class="text-[11px] font-bold text-slate-400 leading-relaxed">
               過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong
                 class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Cloudflare Family DNS で成人向けサイトを遮断します。</p>
+            <div id="abstinence-dns-longrun-box"
+              class="rounded-xl border border-violet-800/45 bg-black/30 px-3 py-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-black text-amber-200">🔥 ロングランモード</span>
+                    <span id="abstinence-dns-longrun-state"
+                      class="text-[10px] font-black px-2 py-0.5 rounded-full border border-slate-600/60 bg-slate-900/70 text-slate-300">OFF</span>
+                  </div>
+                  <p class="text-[10px] font-bold text-slate-400 mt-0.5 leading-relaxed">
+                    過去最長日数＋スリップ＋無意識日数まで解除・モード解除不可</p>
+                </div>
+                <button type="button" id="abstinence-dns-longrun-toggle" onclick="toggleAbstinenceDnsLongRunMode()"
+                  aria-pressed="false"
+                  class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-violet-600/60 bg-violet-900/50 hover:bg-violet-800/60 text-violet-100 transition active:scale-95">
+                  ONにする</button>
+              </div>
+              <p id="abstinence-dns-longrun-lock-note"
+                class="hidden text-[10px] font-extrabold text-rose-300 leading-relaxed"></p>
+            </div>
             <div class="flex flex-wrap gap-2 text-[11px] font-bold">
               <span class="px-2.5 py-1 rounded-lg bg-violet-950/40 border border-violet-700/40 text-violet-200">解除目標
-                <span id="abstinence-dns-threshold" class="font-mono text-violet-100">—</span>日超</span>
+                <span id="abstinence-dns-threshold" class="font-mono text-violet-100">—</span><span
+                  id="abstinence-dns-threshold-suffix">日超</span></span>
+              <span id="abstinence-dns-breakdown"
+                class="hidden px-2.5 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50 text-slate-300"></span>
             </div>
             <p id="abstinence-dns-lock-status"
               class="text-[11px] font-extrabold text-violet-200/90 leading-relaxed"></p>
@@ -19010,21 +19724,11 @@
           <input type="hidden" id="supple-selected-id" value="" />
         </div>
 
-        <!-- 3. タイミング / メモ -->
+        <!-- 3. メモ（任意） -->
         <div>
-          <label class="block text-xs font-bold text-cyan-200 mb-1.5">🕒 摂取タイミング / メモ（任意）</label>
-          <div class="flex gap-2">
-            <select id="supple-input-timing"
-              class="px-3 py-2 rounded-xl bg-black/40 border border-cyan-800/60 text-xs font-bold text-cyan-100 focus:outline-hidden focus:border-cyan-400">
-              <option value="朝">朝食後</option>
-              <option value="昼">昼食後</option>
-              <option value="夜" selected>夕食後 / 就寝前</option>
-              <option value="運動前後">運動前後</option>
-              <option value="随時">随時</option>
-            </select>
-            <input type="text" id="supple-input-note" placeholder="例: 食後、多めの水で"
-              class="flex-1 px-3.5 py-2 rounded-xl bg-black/40 border border-cyan-800/60 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-cyan-400" />
-          </div>
+          <label for="supple-input-note" class="block text-xs font-bold text-cyan-200 mb-1.5">📝 メモ（任意）</label>
+          <input type="text" id="supple-input-note" placeholder="例: 食後、多めの水で"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-cyan-800/60 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-cyan-400" />
         </div>
 
       </div>
@@ -19593,6 +20297,24 @@
         <button type="button" onclick="confirmAbstinenceDnsUnlock()"
           class="h-12 rounded-xl bg-gradient-to-r from-violet-700 to-indigo-700 border border-violet-500/40 text-white font-extrabold hover:from-violet-600 hover:to-indigo-600 transition">解除する</button>
       </div>
+    </div>
+  </div>
+  <div id="abstinence-titles-modal" role="dialog" aria-modal="true" aria-labelledby="abstinence-titles-modal-title"
+    aria-hidden="true" inert
+    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[86] flex items-center justify-center p-4 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">
+    <div id="abstinence-titles-dialog" tabindex="-1"
+      class="bg-[#0b1021] border border-amber-600/45 w-11/12 max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-[0_0_40px_rgba(245,158,11,0.18)]">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="min-w-0">
+          <h3 id="abstinence-titles-modal-title" class="text-amber-100 font-black text-base">🏆 禁欲称号一覧</h3>
+          <p id="abstinence-titles-modal-summary" class="text-[11px] font-bold text-amber-300/85 mt-0.5">—</p>
+        </div>
+        <button type="button" onclick="closeAbstinenceTitlesModal()" aria-label="称号一覧を閉じる"
+          class="w-9 h-9 shrink-0 rounded-full border border-amber-700/60 bg-black/30 text-amber-200 hover:text-white hover:border-amber-500 transition text-lg font-black">×</button>
+      </div>
+      <div id="abstinence-titles-modal-body" class="space-y-4 mt-3"></div>
+      <button type="button" onclick="closeAbstinenceTitlesModal()"
+        class="w-full h-11 mt-4 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-200 font-extrabold hover:border-slate-500 transition">閉じる</button>
     </div>
   </div>
   <div id="abstinence-slip-modal" role="dialog" aria-modal="true" aria-labelledby="abstinence-slip-title"

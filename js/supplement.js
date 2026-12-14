@@ -3201,11 +3201,10 @@ function recordSuppleIntakeFromHistorySelection() {
   const uniqueCount = packed.items.length;
   suppleIntakeConfirmAddOpen = false;
   syncSuppleIntakeConfirmAddToggleUI();
-  suppleIntakeConfirmTiming = guessSuppleTimingByHour(new Date().getHours()) || packed.timing || '随時';
   suppleIntakeConfirmPicks = packed.items.map((it) => ({ id: it.suppleId, qty: 1 }));
   const whenEl = document.getElementById('supple-intake-confirm-when');
   const subEl = document.getElementById('supple-intake-confirm-subtitle');
-  if (whenEl) whenEl.textContent = today.replace(/(\d{4})-(\d{2})-(\d{2})/, '$2/$3') + ' ' + nowTime + '（' + (suppleIntakeConfirmTiming || '随時') + '）';
+  if (whenEl) whenEl.textContent = today.replace(/(\d{4})-(\d{2})-(\d{2})/, '$2/$3') + ' ' + nowTime;
   renderSuppleIntakeConfirmList();
   if (subEl) {
     subEl.textContent = selectedCount > uniqueCount
@@ -3223,7 +3222,6 @@ function submitSuppleIntakeConfirm() {
   }
   const today = getSuppleTodayStr(0);
   const nowTime = getSuppleNowTimeStr();
-  const timing = normalizeSuppleTimingOption(suppleIntakeConfirmTiming) || '随時';
   const now = Date.now();
   let stockUpdated = false;
   picks.forEach((p, i) => {
@@ -3234,7 +3232,7 @@ function submitSuppleIntakeConfirm() {
       time: nowTime,
       suppleId: p.id,
       qty,
-      timing,
+      timing: '',
       note: '',
       createdAt: new Date().toISOString()
     });
@@ -3705,11 +3703,9 @@ function openSuppleIntakeModal(opts = {}) {
 
   const dateEl = document.getElementById('supple-input-date');
   const timeEl = document.getElementById('supple-input-time');
-  const timingEl = document.getElementById('supple-input-timing');
   const noteEl = document.getElementById('supple-input-note');
   if (dateEl) dateEl.value = getSuppleTodayStr(0);
   if (timeEl) timeEl.value = getSuppleNowTimeStr();
-  if (timingEl) timingEl.value = guessSuppleTimingByHour(new Date().getHours());
   if (noteEl) noteEl.value = '';
 
   const preselectId = opts && opts.preselectId ? String(opts.preselectId) : '';
@@ -3744,12 +3740,10 @@ function openSuppleEditModal(intakeId, ev) {
 
   const dateEl = document.getElementById('supple-input-date');
   const timeEl = document.getElementById('supple-input-time');
-  const timingEl = document.getElementById('supple-input-timing');
   const noteEl = document.getElementById('supple-input-note');
 
   if (dateEl) dateEl.value = item.date;
   if (timeEl) timeEl.value = intakeTimeOf(item) || getSuppleNowTimeStr();
-  if (timingEl) timingEl.value = item.timing || '夜';
   if (noteEl) noteEl.value = item.note || '';
 
   suppleIntakePicks = [{ id: item.suppleId, qty: intakeQtyOf(item) }];
@@ -3829,7 +3823,6 @@ function submitSuppleIntake() {
   const date = document.getElementById('supple-input-date').value;
   const timeEl = document.getElementById('supple-input-time');
   const time = normalizeSuppleTime(timeEl && timeEl.value) || getSuppleNowTimeStr();
-  const timing = document.getElementById('supple-input-timing').value;
   const note = document.getElementById('supple-input-note').value.trim();
   const picks = currentSuppleIntakePicks();
 
@@ -3849,7 +3842,7 @@ function submitSuppleIntake() {
       suppleIntakes[idx].time = time;
       suppleIntakes[idx].suppleId = first.id;
       suppleIntakes[idx].qty = first.qty;
-      suppleIntakes[idx].timing = timing;
+      suppleIntakes[idx].timing = '';
       suppleIntakes[idx].note = note;
       suppleIntakes[idx].updatedAt = new Date().toISOString();
       if (adjustSuppleStock(first.id, -first.qty)) stockUpdated = true;
@@ -3862,7 +3855,7 @@ function submitSuppleIntake() {
         time: time,
         suppleId: p.id,
         qty: p.qty,
-        timing: timing,
+        timing: '',
         note: note,
         createdAt: new Date().toISOString()
       });
@@ -3877,7 +3870,7 @@ function submitSuppleIntake() {
         time: time,
         suppleId: p.id,
         qty: p.qty,
-        timing: timing,
+        timing: '',
         note: note,
         createdAt: new Date().toISOString()
       });

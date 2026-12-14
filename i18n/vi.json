@@ -2262,7 +2262,25 @@
     "解析中…": "Đang phân tích…",
     "目標・課題・制約・期限が未設定です": "Chưa thiết lập mục tiêu, vấn đề, ràng buộc hoặc thời hạn",
     "設定 → 起動時の演出 から入力できます": "Có thể nhập từ Cài đặt → Hiệu ứng khi khởi động",
-    "タップでスキップ": "Chạm để bỏ qua"
+    "タップでスキップ": "Chạm để bỏ qua",
+    "⚙️ メタル・シルバー系（4種）": "⚙️ Kim loại & Bạc (4)",
+    "金属光沢・高級メタリック": "Ánh kim · Hoàn thiện cao cấp",
+    "メタル・シルバー系画面テーマの選択": "Chọn giao diện kim loại & bạc",
+    "チタンダーク": "Titan Tối",
+    "ダークメタル・重厚チタン": "Kim loại tối · Titan xước",
+    "チタンダーク（ダークメタル）": "Titan Tối (Kim loại tối)",
+    "クロームブラック": "Crôm Đen",
+    "漆黒・鏡面クローム": "Đen tuyền · Crôm gương",
+    "クロームブラック（漆黒クローム）": "Crôm Đen (Crôm gương)",
+    "プラチナシルバー": "Bạc Bạch Kim",
+    "白銀・ヘアライン金属": "Bạch kim · Kim loại xước",
+    "プラチナシルバー（ライトメタル）": "Bạc Bạch Kim (Kim loại sáng)",
+    "リキッドシルバー": "Bạc Lỏng",
+    "鏡面シルバー・青銀": "Bạc gương · Ánh bạc lạnh",
+    "リキッドシルバー（鏡面シルバー）": "Bạc Lỏng (Bạc gương)",
+    "✨ スタイルテーマ（8種）": "✨ Giao diện kiểu dáng (8)",
+    "メタル": "Kim loại",
+    "金属光沢・ヘアライン": "Ánh kim · Vân xước"
   },
   "patterns": [
     {

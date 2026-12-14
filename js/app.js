@@ -22263,12 +22263,28 @@
 
       if (typeof getAbstinenceDnsUnlockInfo === 'function' && dnsLeftEl) {
         const unlock = getAbstinenceDnsUnlockInfo(abstSnap.days);
+        const dnsLabelEl = document.getElementById('abstinence-home-dns-label');
+        const dnsDescEl = document.getElementById('abstinence-home-dns-desc');
+        if (dnsLabelEl) {
+          dnsLabelEl.textContent = unlock.longRunMode ? 'DNSロングラン' : 'DNS解除';
+        }
+        if (dnsDescEl) {
+          if (unlock.longRunMode) {
+            dnsDescEl.textContent = unlock.hasGoal && unlock.thresholdDays != null
+              ? `🔥 ロングランON · 目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達`
+              : '🔥 ロングランON · 履歴1回以上で目標設定';
+          } else {
+            dnsDescEl.textContent = '成人向けサイトの遮断と解除';
+          }
+        }
         if (!unlock.hasGoal || unlock.thresholdDays == null) {
           dnsLeftEl.textContent = '条件未設定';
         } else if (unlock.canUnlock) {
           dnsLeftEl.textContent = '解除可';
         } else {
-          const left = Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
+          const left = unlock.remainingDays != null
+            ? unlock.remainingDays
+            : Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
           dnsLeftEl.textContent = `あと${left}日`;
         }
       }
@@ -22304,6 +22320,9 @@
       }
       if (typeof paintAbstinenceMilestone === 'function') {
         paintAbstinenceMilestone(abstSnap.days, 'abstinence-home-mile-text', 'abstinence-home-mile-pct', 'abstinence-home-mile-bar');
+      }
+      if (typeof renderAbstinenceHomeTitles === 'function') {
+        renderAbstinenceHomeTitles(abstSnap.days);
       }
 
       const quoteEl = document.getElementById('abstinence-quote-text');
@@ -26234,11 +26253,21 @@
     const ABSTINENCE_DNS_ANDROID_HOST = 'family.cloudflare-dns.com';
     const ABSTINENCE_DNS_IOS_PROFILE = './tools/DumpDns-Family-iOS.mobileconfig';
 
+    function getAbstinenceCurrentDays() {
+      try {
+        if (typeof getAbstinenceStartDate === 'function' && typeof getTimerSnapshot === 'function') {
+          return Math.max(0, Number(getTimerSnapshot(getAbstinenceStartDate(), ABSTINENCE_RANKS).days) || 0);
+        }
+      } catch (_) { }
+      return Math.max(0, Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0);
+    }
+
     function emptyAbstinenceDnsLockState() {
       return {
         helperPreferred: true,
         osLocked: false,
         unlockedConfirmed: false,
+        longRunMode: false,
         lastPromptThreshold: null,
         dismissPromptUntilDays: null,
         lockPlatform: '',
@@ -26255,6 +26284,7 @@
           helperPreferred: raw.helperPreferred !== false,
           osLocked: !!raw.osLocked,
           unlockedConfirmed: !!raw.unlockedConfirmed,
+          longRunMode: !!raw.longRunMode,
           lastPromptThreshold: raw.lastPromptThreshold == null ? null : Number(raw.lastPromptThreshold),
           dismissPromptUntilDays: raw.dismissPromptUntilDays == null ? null : Number(raw.dismissPromptUntilDays),
           lockPlatform: raw.lockPlatform ? String(raw.lockPlatform) : '',
@@ -26301,16 +26331,39 @@
     function getAbstinenceDnsUnlockInfo(currentDays) {
       const days = Math.max(0, Number(currentDays) || 0);
       const info = getAbstinenceChallengeInfo(days);
-      // 過去の完了チャレンジの最長（表示用。現在進行中は含めない）
+      const state = getAbstinenceDnsLockState();
+      const longRunMode = !!state.longRunMode;
+      // 過去の完了チャレンジの最長（現在進行中は含めない）
       const bestDays = info.resetCount ? Math.max(0, Number(info.pastBestDays) || 0) : null;
       const avgDays = info.resetCount ? Number(info.avgDays) || 0 : null;
-      const hasGoal = avgDays != null;
-      const baseDays = hasGoal ? avgDays : null;
       const slipPen = getAbstinenceDnsSlipPenaltyDays();
-      // 平均日数＋1日、さらに今回チャレンジのスリップ・無意識イベント1回ごとに＋1日
-      const thresholdDays = hasGoal ? (baseDays + 1 + slipPen.total) : null;
-      const canUnlock = hasGoal && days > thresholdDays;
-      const basis = hasGoal ? '平均' : null;
+      let hasGoal = false;
+      let baseDays = null;
+      let thresholdDays = null;
+      let canUnlock = false;
+      let remainingDays = null;
+      let basis = null;
+      let thresholdSuffix = '日超';
+      if (longRunMode) {
+        hasGoal = bestDays != null;
+        baseDays = hasGoal ? bestDays : null;
+        // ロングランモード: 過去最長日数 + 今回チャレンジのスリップ回数 + 無意識イベント回数（最低1日）
+        thresholdDays = hasGoal ? Math.max(1, baseDays + slipPen.total) : null;
+        canUnlock = hasGoal && days >= thresholdDays;
+        remainingDays = hasGoal ? Math.max(0, Math.ceil(thresholdDays - days)) : null;
+        basis = hasGoal ? '最長' : null;
+        thresholdSuffix = '日到達';
+      } else {
+        hasGoal = avgDays != null;
+        baseDays = hasGoal ? avgDays : null;
+        // 通常モード: 平均日数＋1日、さらに今回チャレンジのスリップ・無意識イベント1回ごとに＋1日
+        thresholdDays = hasGoal ? (baseDays + 1 + slipPen.total) : null;
+        canUnlock = hasGoal && days > thresholdDays;
+        remainingDays = hasGoal ? (canUnlock ? 0 : Math.max(0, Math.ceil(thresholdDays - days + 1e-9))) : null;
+        basis = hasGoal ? '平均' : null;
+        thresholdSuffix = '日超';
+      }
+      const isLongRunLocked = !!(longRunMode && state.osLocked && !state.unlockedConfirmed && hasGoal && !canUnlock);
       return {
         currentDays: days,
         bestDays,
@@ -26324,12 +26377,25 @@
         hasGoal,
         canUnlock,
         basis,
+        longRunMode,
+        remainingDays,
+        thresholdSuffix,
+        isLongRunLocked,
         resetCount: info.resetCount
       };
     }
 
     function formatAbstinenceDnsBasisLabel(unlock) {
       if (!unlock || !unlock.basis) return '';
+      if (unlock.longRunMode) {
+        const base = Number(unlock.baseDays) || 0;
+        const slipPen = Number(unlock.slipPenaltyDays) || 0;
+        if (base === 0 && slipPen === 0) return '最長0日（最低1日）';
+        const parts = [`最長${formatAbstinenceDnsThreshold(base)}日`];
+        if ((Number(unlock.viewSlipCount) || 0) > 0) parts.push(`スリップ${unlock.viewSlipCount}日`);
+        if ((Number(unlock.wetSlipCount) || 0) > 0) parts.push(`無意識${unlock.wetSlipCount}日`);
+        return parts.join('＋');
+      }
       const slip = Number(unlock.slipPenaltyDays) || 0;
       if (slip > 0) {
         return unlock.basis + '＋1＋スリップ' + slip + '回';
@@ -26341,6 +26407,44 @@
       if (v == null || !Number.isFinite(v)) return '—';
       const rounded = Math.round(v * 10) / 10;
       return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    }
+
+    function toggleAbstinenceDnsLongRunMode() {
+      const days = getAbstinenceCurrentDays();
+      const state = getAbstinenceDnsLockState();
+      const unlock = getAbstinenceDnsUnlockInfo(days);
+      if (state.longRunMode) {
+        if (unlock.isLongRunLocked) {
+          alert(`ロングランモードでロック中のため、目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達）まで通常モードへ戻せません。`);
+          return;
+        }
+        saveAbstinenceDnsLockState({
+          longRunMode: false,
+          dismissPromptUntilDays: null,
+          lastPromptThreshold: null
+        });
+      } else {
+        const info = getAbstinenceChallengeInfo(days);
+        const slipPen = getAbstinenceDnsSlipPenaltyDays();
+        const previewThreshold = info.resetCount
+          ? Math.max(1, Math.max(0, Number(info.pastBestDays) || 0) + slipPen.total)
+          : null;
+        if (state.osLocked && !state.unlockedConfirmed) {
+          const goalLabel = previewThreshold != null
+            ? `${formatAbstinenceDnsThreshold(previewThreshold)}日到達`
+            : '過去最長＋スリップ＋無意識日数到達';
+          if (!confirm(`DNSロングランモードをONにしますか？\n\n現在ロック中のため、解除目標が「最長＋スリップ＋無意識（${goalLabel}）」に引き上げられ、達成するまで解除もOFFもできなくなります。`)) {
+            return;
+          }
+        }
+        saveAbstinenceDnsLockState({
+          longRunMode: true,
+          dismissPromptUntilDays: null,
+          lastPromptThreshold: null
+        });
+      }
+      renderAbstinenceDnsLockPanel(days);
+      if (typeof renderAbstinenceHome === 'function') renderAbstinenceHome();
     }
 
     function renderAbstinenceDnsLockPanel(currentDays) {
@@ -26360,6 +26464,9 @@
       if (iosEl) iosEl.classList.toggle('hidden', kind !== 'ios');
       if (andEl) andEl.classList.toggle('hidden', kind !== 'android');
 
+      const unlock = getAbstinenceDnsUnlockInfo(currentDays);
+      const state = getAbstinenceDnsLockState();
+
       const titleEl = document.getElementById('abstinence-dns-lock-title');
       const descEl = document.getElementById('abstinence-dns-lock-desc');
       if (titleEl) {
@@ -26370,16 +26477,29 @@
             : 'スマホ DNSロック（Android）';
       }
       if (descEl) {
-        descEl.innerHTML = kind === 'windows'
-          ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
-          : kind === 'ios'
-            ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
-            : '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
+        if (unlock.longRunMode) {
+          const platformTail = kind === 'windows'
+            ? 'Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
+            : kind === 'ios'
+              ? 'Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
+              : 'Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
+          descEl.innerHTML = `<strong class="text-amber-300">ロングランモードON</strong>：過去チャレンジの<strong class="text-amber-200">最長日数</strong>に、今回の<strong class="text-rose-200">スリップ日数＋無意識日数</strong>を足した日数に到達するまで解除できません（ロック中は通常モードに戻せません）。${platformTail}`;
+        } else {
+          descEl.innerHTML = kind === 'windows'
+            ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
+            : kind === 'ios'
+              ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
+              : '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
+        }
       }
 
-      const unlock = getAbstinenceDnsUnlockInfo(currentDays);
-      const state = getAbstinenceDnsLockState();
       const thEl = document.getElementById('abstinence-dns-threshold');
+      const thSuffixEl = document.getElementById('abstinence-dns-threshold-suffix');
+      const breakdownEl = document.getElementById('abstinence-dns-breakdown');
+      const longRunBoxEl = document.getElementById('abstinence-dns-longrun-box');
+      const longRunStateEl = document.getElementById('abstinence-dns-longrun-state');
+      const longRunToggleEl = document.getElementById('abstinence-dns-longrun-toggle');
+      const longRunLockNoteEl = document.getElementById('abstinence-dns-longrun-lock-note');
       const statusEl = document.getElementById('abstinence-dns-lock-status');
       const badgeEl = document.getElementById('abstinence-dns-lock-badge');
       const unlockBtns = [
@@ -26388,14 +26508,67 @@
         document.getElementById('abstinence-dns-unlock-btn-android')
       ];
       if (thEl) thEl.textContent = formatAbstinenceDnsThreshold(unlock.thresholdDays);
+      if (thSuffixEl) thSuffixEl.textContent = unlock.thresholdSuffix;
+      if (breakdownEl) {
+        if (unlock.hasGoal) {
+          breakdownEl.textContent = `内訳: ${formatAbstinenceDnsBasisLabel(unlock)}`;
+          breakdownEl.classList.remove('hidden');
+        } else {
+          breakdownEl.textContent = '';
+          breakdownEl.classList.add('hidden');
+        }
+      }
+      if (longRunBoxEl) {
+        longRunBoxEl.className = unlock.longRunMode
+          ? 'rounded-xl border border-amber-500/50 bg-amber-950/25 px-3 py-2.5 space-y-1.5'
+          : 'rounded-xl border border-violet-800/45 bg-black/30 px-3 py-2.5 space-y-1.5';
+      }
+      if (longRunStateEl) {
+        longRunStateEl.textContent = unlock.longRunMode ? 'ON' : 'OFF';
+        longRunStateEl.className = unlock.longRunMode
+          ? 'text-[10px] font-black px-2 py-0.5 rounded-full border border-amber-400/50 bg-amber-500/20 text-amber-200'
+          : 'text-[10px] font-black px-2 py-0.5 rounded-full border border-slate-600/60 bg-slate-900/70 text-slate-300';
+      }
+      if (longRunToggleEl) {
+        longRunToggleEl.setAttribute('aria-pressed', String(unlock.longRunMode));
+        longRunToggleEl.disabled = unlock.isLongRunLocked;
+        if (unlock.isLongRunLocked) {
+          longRunToggleEl.textContent = '🔒 ロック中';
+          longRunToggleEl.className = 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-rose-700/50 bg-rose-950/50 text-rose-200 opacity-70 cursor-not-allowed';
+        } else if (unlock.longRunMode) {
+          longRunToggleEl.textContent = 'OFFにする';
+          longRunToggleEl.className = 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-amber-500/50 bg-amber-900/50 hover:bg-amber-800/60 text-amber-100 transition active:scale-95';
+        } else {
+          longRunToggleEl.textContent = 'ONにする';
+          longRunToggleEl.className = 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-violet-600/60 bg-violet-900/50 hover:bg-violet-800/60 text-violet-100 transition active:scale-95';
+        }
+      }
+      if (longRunLockNoteEl) {
+        if (unlock.isLongRunLocked) {
+          longRunLockNoteEl.textContent = `🔒 ロングランロック中：目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達まで解除・モード切替はできません（あと${unlock.remainingDays}日）`;
+          longRunLockNoteEl.classList.remove('hidden');
+        } else {
+          longRunLockNoteEl.textContent = '';
+          longRunLockNoteEl.classList.add('hidden');
+        }
+      }
 
-      let badge = '未ロック';
-      let badgeClass = 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-600/50 bg-slate-900/50 text-slate-300';
+      let badge = unlock.longRunMode ? 'ロングラン待機' : '未ロック';
+      let badgeClass = unlock.longRunMode
+        ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-amber-600/50 bg-amber-950/40 text-amber-200'
+        : 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-600/50 bg-slate-900/50 text-slate-300';
       if (state.osLocked && !state.unlockedConfirmed) {
-        badge = unlock.canUnlock ? '解除可能' : 'ロック中';
-        badgeClass = unlock.canUnlock
-          ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-600/50 bg-emerald-950/40 text-emerald-200'
-          : 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200';
+        if (unlock.longRunMode) {
+          badge = unlock.canUnlock ? '🔥 ロングラン解除可' : '🔥 ロングランロック中';
+          badgeClass = unlock.canUnlock
+            ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-600/50 bg-emerald-950/40 text-emerald-200'
+            : 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-rose-600/60 bg-rose-950/50 text-rose-200';
+        } else {
+          badge = unlock.canUnlock ? '解除可能' : 'ロック中';
+          badgeClass = unlock.canUnlock
+            ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-600/50 bg-emerald-950/40 text-emerald-200'
+            : 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-violet-700/50 bg-violet-950/40 text-violet-200';
+        }
       } else if (state.unlockedConfirmed) {
         badge = '解除済み';
         badgeClass = 'text-[10px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-700/40 bg-emerald-950/30 text-emerald-300';
@@ -26411,24 +26584,29 @@
           ? ` · スリップ${unlock.viewSlipCount}・無意識${unlock.wetSlipCount}`
           : '';
         if (!unlock.hasGoal) {
+          const basisWord = unlock.longRunMode ? '最長日数' : '平均日数';
           statusEl.textContent = kind === 'windows'
-            ? 'リセット履歴が1回以上あると、平均日数から解除目標が決まります。いまは手動でロックのみ可能です。'
-            : 'リセット履歴が1回以上あると、平均日数から解除目標が決まります。いまは手動設定＋「ロックした（記録）」のみ可能です。';
+            ? `リセット履歴が1回以上あると、${basisWord}から解除目標が決まります。いまは手動でロックのみ可能です。`
+            : `リセット履歴が1回以上あると、${basisWord}から解除目標が決まります。いまは手動設定＋「ロックした（記録）」のみ可能です。`;
         } else if (state.osLocked && !state.unlockedConfirmed) {
-          const left = Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
+          const left = unlock.remainingDays != null
+            ? unlock.remainingDays
+            : Math.max(0, Math.ceil(unlock.thresholdDays - unlock.currentDays + 1e-9));
+          const thStr = formatAbstinenceDnsThreshold(unlock.thresholdDays);
           if (unlock.canUnlock) {
-            statusEl.textContent = `いま ${unlock.currentDays}日 · 目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（根拠: ${basisLabel}${slipNote}）を達成。解除できます。`;
-          } else if (left <= 1) {
-            statusEl.textContent = `いま ${unlock.currentDays}日 · あとわずかで解除目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超 / ${basisLabel}${slipNote}）です。`;
+            statusEl.textContent = `いま ${unlock.currentDays}日 · 目標 ${thStr}${unlock.thresholdSuffix}（根拠: ${basisLabel}${slipNote}）を達成。解除できます。`;
+          } else if (left <= 1 && !unlock.longRunMode) {
+            statusEl.textContent = `いま ${unlock.currentDays}日 · あとわずかで解除目標（${thStr}${unlock.thresholdSuffix} / ${basisLabel}${slipNote}）です。`;
           } else {
-            statusEl.textContent = `いま ${unlock.currentDays}日 · 解除まであと約${left}日（目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超 / ${basisLabel}${slipNote}）。`;
+            statusEl.textContent = `いま ${unlock.currentDays}日 · 解除まであと${left}日（目標 ${thStr}${unlock.thresholdSuffix} / ${basisLabel}${slipNote}）。`;
           }
         } else if (state.unlockedConfirmed) {
           statusEl.textContent = 'DNSロックは解除済みです。リセット後に再ロックできます。';
         } else {
+          const thStr = formatAbstinenceDnsThreshold(unlock.thresholdDays);
           statusEl.textContent = kind === 'windows'
-            ? `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日＋1${slipNote}）。ロックボタンで有効化。`
-            : `解除目標は ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日＋1${slipNote}）。設定後に「ロックした（記録）」を押してください。`;
+            ? `解除目標は ${thStr}${unlock.thresholdSuffix}（${basisLabel}${slipNote}）。ロックボタンで有効化。`
+            : `解除目標は ${thStr}${unlock.thresholdSuffix}（${basisLabel}${slipNote}）。設定後に「ロックした（記録）」を押してください。`;
         }
       }
       const canClickUnlock = !!(state.osLocked && !state.unlockedConfirmed && unlock.canUnlock);
@@ -26454,9 +26632,7 @@
       const dialog = document.getElementById('abstinence-dns-unlock-dialog');
       const body = document.getElementById('abstinence-dns-unlock-body');
       if (!modal) return;
-      const unlock = unlockInfo || getAbstinenceDnsUnlockInfo(
-        Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-      );
+      const unlock = unlockInfo || getAbstinenceDnsUnlockInfo(getAbstinenceCurrentDays());
       const kind = getAbstinenceDnsClientKind();
       const state = getAbstinenceDnsLockState();
       const platform = state.lockPlatform || kind;
@@ -26468,7 +26644,9 @@
         } else if (platform === 'android') {
           how = '設定 → ネットワーク → プライベート DNS を「自動」に戻してください。戻したら下の「解除する」を押します。';
         }
-        body.textContent = `いま ${unlock.currentDays}日です。解除目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（${formatAbstinenceDnsBasisLabel(unlock)} · 平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日）を超えました。${how}`;
+        body.textContent = unlock.longRunMode
+          ? `いま ${unlock.currentDays}日です。ロングラン解除目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日（${formatAbstinenceDnsBasisLabel(unlock)}）に到達しました。${how}`
+          : `いま ${unlock.currentDays}日です。解除目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超（${formatAbstinenceDnsBasisLabel(unlock)} · 平均 ${formatAbstinenceDnsThreshold(unlock.avgDays)}日）を超えました。${how}`;
       }
       saveAbstinenceDnsLockState({ lastPromptThreshold: unlock.thresholdDays });
       modal.removeAttribute('inert');
@@ -26493,7 +26671,7 @@
     function closeAbstinenceDnsUnlockModal(opts) {
       const modal = document.getElementById('abstinence-dns-unlock-modal');
       if (!modal || modal.getAttribute('aria-hidden') === 'true') return;
-      const days = Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0;
+      const days = getAbstinenceCurrentDays();
       if (!(opts && opts.skipDismiss)) {
         // 「まだ続ける」→ 今日の日数のうちは再表示しない（翌日以降また確認）
         saveAbstinenceDnsLockState({ dismissPromptUntilDays: days });
@@ -26510,7 +26688,7 @@
     }
 
     function requestAbstinenceDnsUnlock() {
-      const days = Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0;
+      const days = getAbstinenceCurrentDays();
       const unlock = getAbstinenceDnsUnlockInfo(days);
       const state = getAbstinenceDnsLockState();
       if (!(state.osLocked && !state.unlockedConfirmed)) {
@@ -26518,7 +26696,11 @@
         return;
       }
       if (!unlock.canUnlock) {
-        alert(`まだ解除目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超）に達していません。`);
+        if (unlock.longRunMode) {
+          alert(`ロングランモードの解除目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達 / ${formatAbstinenceDnsBasisLabel(unlock)}）に達していません。あと${unlock.remainingDays}日です。`);
+        } else {
+          alert(`まだ解除目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日超）に達していません。`);
+        }
         return;
       }
       openAbstinenceDnsUnlockModal(unlock);
@@ -26533,27 +26715,23 @@
         dismissPromptUntilDays: null
       });
       closeAbstinenceDnsUnlockModal({ skipDismiss: true });
+      const days = getAbstinenceCurrentDays();
       if (kind === 'windows') {
         runAbstinenceDnsHelper('unlock');
       } else if (kind === 'ios') {
         try {
           alert('アプリ側の記録は解除しました。\n\nまだプロファイルが残っている場合:\n設定 → 一般 → VPNとデバイス管理 →「DUMP Family DNS」を削除してください。');
         } catch (_) { }
-        renderAbstinenceDnsLockPanel(
-          Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-        );
+        renderAbstinenceDnsLockPanel(days);
       } else if (kind === 'android') {
         try {
           alert('アプリ側の記録は解除しました。\n\nまだプライベート DNS が有効な場合:\n設定 → ネットワークとインターネット → プライベート DNS →「自動」に戻してください。');
         } catch (_) { }
-        renderAbstinenceDnsLockPanel(
-          Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-        );
+        renderAbstinenceDnsLockPanel(days);
       } else {
-        renderAbstinenceDnsLockPanel(
-          Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-        );
+        renderAbstinenceDnsLockPanel(days);
       }
+      if (typeof renderAbstinenceHome === 'function') renderAbstinenceHome();
     }
 
     function markAbstinenceDnsMobileLocked(platform) {
@@ -26570,11 +26748,10 @@
         lastPromptThreshold: null,
         lockPlatform: kind
       });
-      renderAbstinenceDnsLockPanel(
-        Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-      );
+      renderAbstinenceDnsLockPanel(getAbstinenceCurrentDays());
+      if (typeof renderAbstinenceHome === 'function') renderAbstinenceHome();
       try {
-        alert('ロック中として記録しました。解除目標の日数を超えると解除確認が出ます。');
+        alert('ロック中として記録しました。解除目標に達すると解除確認が出ます。');
       } catch (_) { }
     }
 
@@ -26663,9 +26840,8 @@
         document.body.appendChild(iframe);
         setTimeout(() => { try { iframe.remove(); } catch (_) { } }, 1500);
       } catch (_) { }
-      renderAbstinenceDnsLockPanel(
-        Number((document.getElementById('abstinence-counter-days') || {}).textContent) || 0
-      );
+      renderAbstinenceDnsLockPanel(getAbstinenceCurrentDays());
+      if (typeof renderAbstinenceHome === 'function') renderAbstinenceHome();
       const tip = act === 'lock'
         ? 'UAC（ユーザーアカウント制御）で「はい」を押してください。\n\n反応がない／サイトがまだ見れる場合:\n1) %LOCALAPPDATA%\\DUMP\\DumpDns-Lock.cmd を実行\n2) Chrome/Edge の「セキュア DNS」をオフ\n（ブラウザの DoH が ON だと OS の DNS ロックを迂回します）'
         : 'UAC で「はい」を押すと DNS が元に戻ります。';
@@ -26707,6 +26883,398 @@
           ? 'Install-DumpDnsHelper.cmd と DumpDnsHelper.ps1 を同じフォルダに保存しました。\n\n★ Install-DumpDnsHelper.cmd をダブルクリックしてください。\n（.ps1 を開くとメモ帳になります）'
           : (nameMap[act] + ' を保存しました。ダブルクリックで実行できます。\n同じフォルダに DumpDnsHelper.ps1 も置いてください。')
       );
+    }
+
+    const ABSTINENCE_TOTAL_DAY_TITLES = [
+      { id: 'tot-0', minDays: 0, icon: '🌱', name: '初陣の旅人', tone: 'slate', cond: '禁欲の歩みを開始' },
+      { id: 'tot-7', minDays: 7, icon: '🕯️', name: '七日の蓄積', tone: 'sky', cond: '累計継続 7日以上' },
+      { id: 'tot-14', minDays: 14, icon: '🪵', name: '鍛錬の礎', tone: 'cyan', cond: '累計継続 14日以上' },
+      { id: 'tot-30', minDays: 30, icon: '🥉', name: '三十日の歩み', tone: 'emerald', cond: '累計継続 30日以上' },
+      { id: 'tot-60', minDays: 60, icon: '🥈', name: '鉄心の積み上げ', tone: 'teal', cond: '累計継続 60日以上' },
+      { id: 'tot-100', minDays: 100, icon: '🥇', name: '百日行者', tone: 'amber', cond: '累計継続 100日以上' },
+      { id: 'tot-180', minDays: 180, icon: '💠', name: '半年積徳', tone: 'violet', cond: '累計継続 180日以上' },
+      { id: 'tot-365', minDays: 365, icon: '👑', name: '一年踏破の賢者', tone: 'gold', cond: '累計継続 365日以上' },
+      { id: 'tot-730', minDays: 730, icon: '🌌', name: '永劫の自制者', tone: 'rose', cond: '累計継続 730日以上' }
+    ];
+
+    const ABSTINENCE_INTERVAL_TITLES = [
+      { id: 'int-0', minAvg: 0, icon: '🐣', name: '助走リズム', tone: 'slate', cond: '継続間隔を計測中（平均3日未満）' },
+      { id: 'int-3', minAvg: 3, icon: '🚶', name: '三日越えの歩幅', tone: 'sky', cond: '平均継続間隔 3日以上' },
+      { id: 'int-5', minAvg: 5, icon: '🏃', name: '五日巡航', tone: 'cyan', cond: '平均継続間隔 5日以上' },
+      { id: 'int-7', minAvg: 7, icon: '🧭', name: '週越えの航海士', tone: 'emerald', cond: '平均継続間隔 7日以上' },
+      { id: 'int-14', minAvg: 14, icon: '🛡️', name: '隔週の守護者', tone: 'teal', cond: '平均継続間隔 14日以上' },
+      { id: 'int-21', minAvg: 21, icon: '⚡', name: '習慣圏の覇者', tone: 'amber', cond: '平均継続間隔 21日以上' },
+      { id: 'int-30', minAvg: 30, icon: '🏛️', name: '月間制覇の柱', tone: 'violet', cond: '平均継続間隔 30日以上' },
+      { id: 'int-60', minAvg: 60, icon: '🌟', name: '常在不動', tone: 'gold', cond: '平均継続間隔 60日以上' }
+    ];
+
+    const ABSTINENCE_SPECIAL_TITLES = [
+      { id: 'growing', icon: '📈', name: '間隔伸長', tone: 'emerald', cond: '直近の継続間隔が以前より伸長' },
+      { id: 'consec-3d', icon: '🔁', name: '安定三連星', tone: 'cyan', cond: '直近3回連続で3日以上の間隔を維持' },
+      { id: 'consec-7d', icon: '⚔️', name: '週連続の猛者', tone: 'violet', cond: '直近3回連続で7日以上の間隔を維持' },
+      { id: 'updating-best', icon: '🏔️', name: '自己ベスト更新中', tone: 'gold', cond: '過去の最長記録を上回って継続中' },
+      { id: 'calm-month', icon: '🧘', name: '静穏の月', tone: 'teal', cond: '直近30日のリセット1回以下（累計14日以上）' },
+      { id: 'high-winrate', icon: '✨', name: '高勝率の自制', tone: 'amber', cond: '勝率80%以上（累計14日以上）' },
+      { id: 'clean-14', icon: '💎', name: '完全潔白', tone: 'sky', cond: '閲覧クリーン14日以上を継続中' },
+      { id: 'resilient', icon: '🔥', name: '不屈の再起', tone: 'rose', cond: '3回以上の挑戦を重ねて累計30日以上に到達' },
+      { id: 'best-30', icon: '🏆', name: '月間到達者', tone: 'gold', cond: '自己ベスト30日以上を達成' },
+      { id: 'longrun-clear', icon: '🔒', name: 'ロングラン踏破', tone: 'amber', cond: 'DNSロングランモードの目標日数を達成' }
+    ];
+
+    const ABSTINENCE_TITLE_TONE_META = {
+      slate: { card: 'border-slate-700/60 bg-slate-900/50 text-slate-200', badge: 'border-slate-600/50 bg-slate-800/70 text-slate-200' },
+      sky: { card: 'border-sky-700/55 bg-sky-950/35 text-sky-100', badge: 'border-sky-500/45 bg-sky-900/50 text-sky-200' },
+      cyan: { card: 'border-cyan-700/55 bg-cyan-950/35 text-cyan-100', badge: 'border-cyan-500/45 bg-cyan-900/50 text-cyan-200' },
+      emerald: { card: 'border-emerald-700/55 bg-emerald-950/35 text-emerald-100', badge: 'border-emerald-500/45 bg-emerald-900/50 text-emerald-200' },
+      teal: { card: 'border-teal-700/55 bg-teal-950/35 text-teal-100', badge: 'border-teal-500/45 bg-teal-900/50 text-teal-200' },
+      amber: { card: 'border-amber-600/55 bg-amber-950/35 text-amber-100', badge: 'border-amber-500/45 bg-amber-900/50 text-amber-200' },
+      violet: { card: 'border-violet-600/55 bg-violet-950/35 text-violet-100', badge: 'border-violet-500/45 bg-violet-900/50 text-violet-200' },
+      gold: { card: 'border-yellow-500/60 bg-yellow-950/30 text-yellow-100', badge: 'border-yellow-400/55 bg-yellow-900/50 text-yellow-200' },
+      rose: { card: 'border-rose-600/55 bg-rose-950/35 text-rose-100', badge: 'border-rose-500/45 bg-rose-900/50 text-rose-200' }
+    };
+
+    function getAbstinenceTitleSummary(currentDays) {
+      const days = Math.max(0, Number(currentDays) || 0);
+      const info = typeof getAbstinenceChallengeInfo === 'function'
+        ? getAbstinenceChallengeInfo(days)
+        : { challengeNo: 1, resetCount: 0, bestDays: days, pastBestDays: 0, avgDays: days, history: [] };
+      const wld = typeof getAbstinenceWldRecord === 'function'
+        ? getAbstinenceWldRecord(days)
+        : { winDays: days, drawDays: 0, lossDays: 0, streakDays: days, winratePct: days > 0 ? 100 : null };
+      const slips = typeof getAbstinenceSlips === 'function' ? getAbstinenceSlips() : [];
+      const clean = typeof getAbstinenceViewCleanSnapshot === 'function'
+        ? getAbstinenceViewCleanSnapshot(slips)
+        : { days };
+      const dnsUnlock = typeof getAbstinenceDnsUnlockInfo === 'function'
+        ? getAbstinenceDnsUnlockInfo(days)
+        : { longRunMode: false, hasGoal: false, canUnlock: false };
+
+      const totalDays = Math.max(0, Number(wld.streakDays) || 0);
+      const pastDaysList = (info.history || []).map((s) => Math.max(0, Number(s.days) || 0));
+      const effectiveAvgInterval = info.resetCount > 0
+        ? Math.max(Number(info.avgDays) || 0, totalDays / (info.resetCount + 1))
+        : days;
+      const bestDays = Math.max(Number(info.bestDays) || 0, Number(info.pastBestDays) || 0, days);
+
+      const recentConsecutiveCount = (minDays) => {
+        const evalRuns = days >= minDays ? [days, ...pastDaysList] : pastDaysList;
+        let cnt = 0;
+        for (let i = 0; i < evalRuns.length; i++) {
+          if (evalRuns[i] >= minDays) cnt++;
+          else break;
+        }
+        return cnt;
+      };
+      const consec3d = recentConsecutiveCount(3);
+      const consec7d = recentConsecutiveCount(7);
+
+      let isIntervalGrowing = false;
+      if (pastDaysList.length >= 4) {
+        const recent3Avg = pastDaysList.slice(0, 3).reduce((s, d) => s + d, 0) / 3;
+        const olderArr = pastDaysList.slice(3);
+        const olderAvg = olderArr.reduce((s, d) => s + d, 0) / olderArr.length;
+        if (recent3Avg >= olderAvg * 1.2 && (recent3Avg - olderAvg) >= 1.5) {
+          isIntervalGrowing = true;
+        }
+      }
+      if (!isIntervalGrowing && info.resetCount >= 1) {
+        const pastAvg = Number(info.avgDays) || 0;
+        if (days >= pastAvg * 1.3 && (days - pastAvg) >= 3) {
+          isIntervalGrowing = true;
+        }
+      }
+
+      const nowMs = Date.now();
+      const DAY_MS = 86400000;
+      const resetsLast30d = (info.history || []).filter((r) => {
+        const t = Date.parse(r && r.resetAt);
+        return Number.isFinite(t) && (nowMs - t) <= 30 * DAY_MS;
+      }).length;
+
+      const totalCatalog = ABSTINENCE_TOTAL_DAY_TITLES.map((t) => {
+        const unlocked = totalDays >= t.minDays;
+        const progress = t.minDays > 0 ? Math.min(100, Math.round((totalDays / t.minDays) * 100)) : 100;
+        return { ...t, unlocked, progress };
+      });
+      let currentTotalTitle = totalCatalog[0];
+      let nextTotalTitle = null;
+      for (let i = totalCatalog.length - 1; i >= 0; i--) {
+        if (totalCatalog[i].unlocked) {
+          currentTotalTitle = totalCatalog[i];
+          nextTotalTitle = totalCatalog[i + 1] || null;
+          break;
+        }
+      }
+
+      const intervalCatalog = ABSTINENCE_INTERVAL_TITLES.map((t) => {
+        const unlocked = effectiveAvgInterval >= t.minAvg;
+        const progress = t.minAvg > 0 ? Math.min(100, Math.round((effectiveAvgInterval / t.minAvg) * 100)) : 100;
+        return { ...t, unlocked, progress };
+      });
+      let currentIntervalTitle = intervalCatalog[0];
+      let nextIntervalTitle = null;
+      for (let i = intervalCatalog.length - 1; i >= 0; i--) {
+        if (intervalCatalog[i].unlocked) {
+          currentIntervalTitle = intervalCatalog[i];
+          nextIntervalTitle = intervalCatalog[i + 1] || null;
+          break;
+        }
+      }
+
+      const specialChecks = {
+        growing: {
+          unlocked: isIntervalGrowing,
+          detail: isIntervalGrowing ? '継続リズムが上昇中' : '直近間隔の伸長で獲得'
+        },
+        'consec-3d': {
+          unlocked: consec3d >= 3,
+          detail: `現在 ${Math.min(3, consec3d)} / 3回連続（3日以上）`
+        },
+        'consec-7d': {
+          unlocked: consec7d >= 3,
+          detail: `現在 ${Math.min(3, consec7d)} / 3回連続（7日以上）`
+        },
+        'updating-best': {
+          unlocked: info.resetCount > 0 && days > Number(info.pastBestDays || 0),
+          detail: info.resetCount > 0 ? `過去最長 ${info.pastBestDays}日 vs 今回 ${days}日` : 'リセット履歴1回以上で判定'
+        },
+        'calm-month': {
+          unlocked: totalDays >= 14 && resetsLast30d <= 1,
+          detail: `30日リセット ${resetsLast30d}回 · 累計 ${totalDays}日`
+        },
+        'high-winrate': {
+          unlocked: totalDays >= 14 && wld.winratePct != null && wld.winratePct >= 80,
+          detail: wld.winratePct != null ? `現在勝率 ${wld.winratePct}% · 累計 ${totalDays}日` : '累計14日以上で判定'
+        },
+        'clean-14': {
+          unlocked: (Number(clean.days) || 0) >= 14,
+          detail: `閲覧クリーン ${Number(clean.days) || 0} / 14日`
+        },
+        resilient: {
+          unlocked: info.challengeNo >= 3 && totalDays >= 30,
+          detail: `挑戦 ${info.challengeNo}回目 · 累計 ${totalDays} / 30日`
+        },
+        'best-30': {
+          unlocked: bestDays >= 30,
+          detail: `自己ベスト ${bestDays} / 30日`
+        },
+        'longrun-clear': {
+          unlocked: !!(dnsUnlock.longRunMode && dnsUnlock.hasGoal && dnsUnlock.canUnlock),
+          detail: dnsUnlock.longRunMode
+            ? (dnsUnlock.hasGoal ? `現在 ${days} / ${formatAbstinenceDnsThreshold(dnsUnlock.thresholdDays)}日` : '履歴1回以上で目標設定')
+            : 'DNSロングランモードで判定'
+        }
+      };
+
+      const specialCatalog = ABSTINENCE_SPECIAL_TITLES.map((t) => {
+        const st = specialChecks[t.id] || { unlocked: false, detail: '' };
+        return { ...t, unlocked: !!st.unlocked, detail: st.detail };
+      });
+      const earnedSpecialTitles = specialCatalog.filter((t) => t.unlocked);
+
+      const totalMilestoneUnlocked = totalCatalog.filter((t) => t.minDays > 0 && t.unlocked).length;
+      const totalMilestoneCount = totalCatalog.filter((t) => t.minDays > 0).length;
+      const intervalMilestoneUnlocked = intervalCatalog.filter((t) => t.minAvg > 0 && t.unlocked).length;
+      const intervalMilestoneCount = intervalCatalog.filter((t) => t.minAvg > 0).length;
+
+      const unlockedCount = totalMilestoneUnlocked + intervalMilestoneUnlocked + earnedSpecialTitles.length;
+      const totalCount = totalMilestoneCount + intervalMilestoneCount + specialCatalog.length;
+
+      let nextHint = 'すべての段階称号を達成！';
+      const remTotalDays = nextTotalTitle ? Math.max(1, nextTotalTitle.minDays - totalDays) : Infinity;
+      const remAvgDiff = nextIntervalTitle ? Math.max(0.1, nextIntervalTitle.minAvg - effectiveAvgInterval) : Infinity;
+      if (nextTotalTitle && (!nextIntervalTitle || remTotalDays <= remAvgDiff * 2)) {
+        nextHint = `次: 「${nextTotalTitle.name}」まであと${remTotalDays}日（累計${nextTotalTitle.minDays}日）`;
+      } else if (nextIntervalTitle) {
+        const diffLabel = typeof formatAbstinenceResetAverage === 'function'
+          ? formatAbstinenceResetAverage(remAvgDiff)
+          : (Math.round(remAvgDiff * 10) / 10).toFixed(1);
+        nextHint = `次: 「${nextIntervalTitle.name}」まで平均+${diffLabel}日（平均${nextIntervalTitle.minAvg}日）`;
+      }
+
+      return {
+        days,
+        totalDays,
+        effectiveAvgInterval,
+        bestDays,
+        resetCount: info.resetCount,
+        challengeNo: info.challengeNo,
+        consec3d,
+        consec7d,
+        resetsLast30d,
+        winratePct: wld.winratePct,
+        cleanDays: Number(clean.days) || 0,
+        currentTotalTitle,
+        nextTotalTitle,
+        currentIntervalTitle,
+        nextIntervalTitle,
+        totalCatalog,
+        intervalCatalog,
+        specialCatalog,
+        earnedSpecialTitles,
+        unlockedCount,
+        totalCount,
+        nextHint
+      };
+    }
+
+    function renderAbstinenceHomeTitles(currentDays) {
+      const box = document.getElementById('abstinence-home-titles');
+      if (!box) return;
+      const sum = getAbstinenceTitleSummary(currentDays);
+
+      const countEl = document.getElementById('abstinence-home-titles-count');
+      const totEl = document.getElementById('abstinence-home-title-total');
+      const totMetaEl = document.getElementById('abstinence-home-title-total-meta');
+      const intEl = document.getElementById('abstinence-home-title-interval');
+      const intMetaEl = document.getElementById('abstinence-home-title-interval-meta');
+      const badgesEl = document.getElementById('abstinence-home-titles-badges');
+      const nextEl = document.getElementById('abstinence-home-titles-next');
+
+      if (countEl) countEl.textContent = `獲得 ${sum.unlockedCount} / ${sum.totalCount}`;
+      if (totEl) totEl.textContent = `${sum.currentTotalTitle.icon} ${sum.currentTotalTitle.name}`;
+      if (totMetaEl) totMetaEl.textContent = `累計 ${sum.totalDays}日`;
+
+      const avgLabel = typeof formatAbstinenceResetAverage === 'function'
+        ? formatAbstinenceResetAverage(sum.effectiveAvgInterval)
+        : (Math.round(sum.effectiveAvgInterval * 10) / 10).toFixed(1);
+      if (intEl) intEl.textContent = `${sum.currentIntervalTitle.icon} ${sum.currentIntervalTitle.name}`;
+      if (intMetaEl) intMetaEl.textContent = `平均間隔 ${avgLabel}日`;
+
+      if (badgesEl) {
+        const esc = typeof escapeHtmlText === 'function' ? escapeHtmlText : (s) => String(s);
+        if (sum.earnedSpecialTitles.length) {
+          badgesEl.innerHTML = sum.earnedSpecialTitles.map((t) =>
+            `<span class="abstinence-home-title-chip" data-tone="${esc(t.tone)}" title="${esc(t.cond)}">${esc(t.icon)} ${esc(t.name)}</span>`
+          ).join('');
+        } else {
+          badgesEl.innerHTML = '<span class="abstinence-home-title-empty">継続や間隔を伸ばすと特性称号が解放されます</span>';
+        }
+      }
+      if (nextEl) nextEl.textContent = sum.nextHint;
+    }
+
+    let abstinenceTitlesReturnFocus = null;
+
+    function openAbstinenceTitlesModal() {
+      const modal = document.getElementById('abstinence-titles-modal');
+      const dialog = document.getElementById('abstinence-titles-dialog');
+      const summaryEl = document.getElementById('abstinence-titles-modal-summary');
+      const bodyEl = document.getElementById('abstinence-titles-modal-body');
+      if (!modal || !bodyEl) return;
+
+      abstinenceTitlesReturnFocus = document.activeElement;
+      const sum = getAbstinenceTitleSummary(getAbstinenceCurrentDays());
+      const avgLabel = typeof formatAbstinenceResetAverage === 'function'
+        ? formatAbstinenceResetAverage(sum.effectiveAvgInterval)
+        : (Math.round(sum.effectiveAvgInterval * 10) / 10).toFixed(1);
+      const esc = typeof escapeHtmlText === 'function' ? escapeHtmlText : (s) => String(s);
+
+      if (summaryEl) {
+        summaryEl.textContent = `獲得 ${sum.unlockedCount} / ${sum.totalCount} · 累計 ${sum.totalDays}日 · 平均間隔 ${avgLabel}日`;
+      }
+
+      const renderTierList = (heading, items, currentId, metricLabel) => {
+        const rows = items.map((t) => {
+          const isCurrent = t.id === currentId;
+          const toneMeta = ABSTINENCE_TITLE_TONE_META[t.tone] || ABSTINENCE_TITLE_TONE_META.slate;
+          const boxClass = t.unlocked
+            ? `rounded-xl border ${toneMeta.card} px-3 py-2.5 space-y-1.5`
+            : 'rounded-xl border border-slate-800/70 bg-slate-950/50 px-3 py-2.5 space-y-1.5 opacity-65';
+          const statusTag = isCurrent
+            ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black border border-amber-400/50 bg-amber-500/20 text-amber-200">装備中</span>'
+            : (t.unlocked
+              ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black border border-emerald-500/45 bg-emerald-950/50 text-emerald-300">獲得済</span>'
+              : `<span class="px-2 py-0.5 rounded-full text-[9px] font-black border border-slate-700 bg-slate-900 text-slate-400">${t.progress}%</span>`);
+          const barClass = t.unlocked ? 'bg-gradient-to-r from-amber-400 to-emerald-400' : 'bg-slate-600';
+          return `<div class="${boxClass}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-black truncate">${esc(t.icon)} ${esc(t.name)}</div>
+              ${statusTag}
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
+              <span>${esc(t.cond)}</span>
+              <span class="font-mono shrink-0">${esc(metricLabel(t))}</span>
+            </div>
+            <div class="h-1 rounded-full bg-black/45 overflow-hidden">
+              <div class="h-full ${barClass}" style="width:${t.progress}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+        return `<section class="space-y-2">
+          <h4 class="text-xs font-black text-amber-200 tracking-wider">${esc(heading)}</h4>
+          <div class="space-y-1.5">${rows}</div>
+        </section>`;
+      };
+
+      const specialRows = sum.specialCatalog.map((t) => {
+        const toneMeta = ABSTINENCE_TITLE_TONE_META[t.tone] || ABSTINENCE_TITLE_TONE_META.slate;
+        const boxClass = t.unlocked
+          ? `rounded-xl border ${toneMeta.card} px-3 py-2.5 space-y-1`
+          : 'rounded-xl border border-slate-800/70 bg-slate-950/50 px-3 py-2.5 space-y-1 opacity-65';
+        const statusTag = t.unlocked
+          ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black border border-emerald-500/45 bg-emerald-950/50 text-emerald-300">獲得済</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[9px] font-black border border-slate-700 bg-slate-900 text-slate-400">未獲得</span>';
+        return `<div class="${boxClass}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-black truncate">${esc(t.icon)} ${esc(t.name)}</div>
+            ${statusTag}
+          </div>
+          <div class="text-[10px] font-bold text-slate-300/90">${esc(t.cond)}</div>
+          <div class="text-[10px] font-bold text-slate-400 font-mono">${esc(t.detail)}</div>
+        </div>`;
+      }).join('');
+
+      bodyEl.innerHTML = [
+        renderTierList(
+          '累計日数の称号（これまでの合計）',
+          sum.totalCatalog,
+          sum.currentTotalTitle.id,
+          (t) => `${Math.min(sum.totalDays, t.minDays)} / ${t.minDays}日`
+        ),
+        renderTierList(
+          '継続間隔の称号（平均間隔）',
+          sum.intervalCatalog,
+          sum.currentIntervalTitle.id,
+          (t) => t.minAvg > 0 ? `${avgLabel} / ${t.minAvg}日` : '初期'
+        ),
+        `<section class="space-y-2">
+          <h4 class="text-xs font-black text-amber-200 tracking-wider">特性・継続リズムの称号</h4>
+          <div class="space-y-1.5">${specialRows}</div>
+        </section>`
+      ].join('');
+
+      modal.removeAttribute('inert');
+      modal.setAttribute('aria-hidden', 'false');
+      modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.classList.add('opacity-100', 'scale-100');
+      requestAnimationFrame(() => { if (dialog) dialog.focus(); });
+      if (modal.dataset.ready !== '1') {
+        modal.dataset.ready = '1';
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) closeAbstinenceTitlesModal();
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') {
+            event.preventDefault();
+            closeAbstinenceTitlesModal();
+          }
+        });
+      }
+    }
+
+    function closeAbstinenceTitlesModal(restoreFocus = true) {
+      const modal = document.getElementById('abstinence-titles-modal');
+      if (!modal || modal.getAttribute('aria-hidden') === 'true') return;
+      modal.classList.remove('opacity-100', 'scale-100');
+      modal.classList.add('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('inert', '');
+      const returnTo = abstinenceTitlesReturnFocus;
+      abstinenceTitlesReturnFocus = null;
+      if (restoreFocus && returnTo && typeof returnTo.focus === 'function' && document.contains(returnTo)) {
+        try { returnTo.focus(); } catch (_) { }
+      }
     }
 
     function emptyAbstinenceParamResidual() {
@@ -29778,6 +30346,30 @@
         tone: 'light',
         metaColor: '#ebe7f5',
         statusClass: 'text-[11px] text-violet-700 font-bold'
+      },
+      titanium: {
+        label: 'チタンダーク（ダークメタル）',
+        tone: 'dark',
+        metaColor: '#101318',
+        statusClass: 'text-[11px] text-slate-200 font-bold'
+      },
+      chrome: {
+        label: 'クロームブラック（漆黒クローム）',
+        tone: 'dark',
+        metaColor: '#0a0c10',
+        statusClass: 'text-[11px] text-zinc-200 font-bold'
+      },
+      platinum: {
+        label: 'プラチナシルバー（ライトメタル）',
+        tone: 'light',
+        metaColor: '#d7dde6',
+        statusClass: 'text-[11px] text-slate-700 font-bold'
+      },
+      mercury: {
+        label: 'リキッドシルバー（鏡面シルバー）',
+        tone: 'light',
+        metaColor: '#cfd8e6',
+        statusClass: 'text-[11px] text-slate-800 font-bold'
       }
     };
     const COLOR_THEME_IDS = Object.keys(COLOR_THEME_META);
@@ -29862,7 +30454,8 @@
       sharp: { label: 'シャープ' },
       soft: { label: 'ピルソフト' },
       cyber: { label: 'サイバー' },
-      paper: { label: 'ペーパー' }
+      paper: { label: 'ペーパー' },
+      metal: { label: 'メタル' }
     };
     const UI_STYLE_IDS = Object.keys(UI_STYLE_META);
 

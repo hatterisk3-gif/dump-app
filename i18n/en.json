@@ -2262,7 +2262,25 @@
     "解析中…": "Parsing…",
     "目標・課題・制約・期限が未設定です": "Goal, challenge, constraint, and deadline are not set",
     "設定 → 起動時の演出 から入力できます": "Set them in Settings → Startup Effect",
-    "タップでスキップ": "Tap to skip"
+    "タップでスキップ": "Tap to skip",
+    "⚙️ メタル・シルバー系（4種）": "⚙️ Metal & Silver (4)",
+    "金属光沢・高級メタリック": "Metallic sheen · Luxury finish",
+    "メタル・シルバー系画面テーマの選択": "Select Metal & Silver Theme",
+    "チタンダーク": "Titanium Dark",
+    "ダークメタル・重厚チタン": "Dark metal · Brushed titanium",
+    "チタンダーク（ダークメタル）": "Titanium Dark (Dark Metal)",
+    "クロームブラック": "Chrome Black",
+    "漆黒・鏡面クローム": "Obsidian · Mirror chrome",
+    "クロームブラック（漆黒クローム）": "Chrome Black (Mirror Chrome)",
+    "プラチナシルバー": "Platinum Silver",
+    "白銀・ヘアライン金属": "Platinum · Brushed hairline",
+    "プラチナシルバー（ライトメタル）": "Platinum Silver (Light Metal)",
+    "リキッドシルバー": "Liquid Silver",
+    "鏡面シルバー・青銀": "Mirror silver · Cool alloy",
+    "リキッドシルバー（鏡面シルバー）": "Liquid Silver (Mirror Silver)",
+    "✨ スタイルテーマ（8種）": "✨ Style Themes (8)",
+    "メタル": "Metal",
+    "金属光沢・ヘアライン": "Metallic sheen · Hairline"
   },
   "patterns": [
     {

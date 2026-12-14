@@ -252,27 +252,18 @@
           <input type="hidden" id="selected-supple-id" value="" />
         </div>
 
-        <!-- 3. メモ / 時間（任意） -->
+        <!-- 3. メモ（任意） -->
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+          <label for="intake-note" class="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
             <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
-            摂取タイミング / メモ（任意）
+            メモ（任意）
           </label>
-          <div class="flex gap-2">
-            <select id="intake-timing" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30">
-              <option value="朝">朝食後</option>
-              <option value="昼">昼食後</option>
-              <option value="夜" selected>夕食後 / 就寝前</option>
-              <option value="運動前後">運動前後</option>
-              <option value="随時">随時</option>
-            </select>
-            <input
-              type="text"
-              id="intake-note"
-              placeholder="例: 1錠、多めの水で"
-              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30"
-            />
-          </div>
+          <input
+            type="text"
+            id="intake-note"
+            placeholder="例: 1錠、多めの水で"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30"
+          />
         </div>
 
       </div>
@@ -1222,7 +1213,6 @@
     function submitIntake() {
       const date = document.getElementById('intake-date').value;
       const suppleId = document.getElementById('selected-supple-id').value;
-      const timing = document.getElementById('intake-timing').value;
       const note = document.getElementById('intake-note').value.trim();
 
       if (!date) {
@@ -1238,7 +1228,7 @@
         id: 'intake_' + Date.now(),
         date: date,
         suppleId: suppleId,
-        timing: timing,
+        timing: '',
         note: note,
         createdAt: new Date().toISOString()
       };

@@ -2262,7 +2262,25 @@
     "解析中…": "Menghuraikan…",
     "目標・課題・制約・期限が未設定です": "Sasaran, cabaran, kekangan dan tarikh akhir belum ditetapkan",
     "設定 → 起動時の演出 から入力できます": "Anda boleh memasukkannya di Tetapan → Animasi Permulaan",
-    "タップでスキップ": "Ketik untuk langkau"
+    "タップでスキップ": "Ketik untuk langkau",
+    "⚙️ メタル・シルバー系（4種）": "⚙️ Metal & Perak (4)",
+    "金属光沢・高級メタリック": "Kilauan logam · Kemasan mewah",
+    "メタル・シルバー系画面テーマの選択": "Pilih Tema Metal & Perak",
+    "チタンダーク": "Titanium Gelap",
+    "ダークメタル・重厚チタン": "Logam gelap · Titanium berus",
+    "チタンダーク（ダークメタル）": "Titanium Gelap (Logam Gelap)",
+    "クロームブラック": "Krom Hitam",
+    "漆黒・鏡面クローム": "Hitam pekat · Krom cermin",
+    "クロームブラック（漆黒クローム）": "Krom Hitam (Krom Cermin)",
+    "プラチナシルバー": "Perak Platinum",
+    "白銀・ヘアライン金属": "Platinum · Logam hairline",
+    "プラチナシルバー（ライトメタル）": "Perak Platinum (Logam Cerah)",
+    "リキッドシルバー": "Perak Cecair",
+    "鏡面シルバー・青銀": "Perak cermin · Perak kebiruan",
+    "リキッドシルバー（鏡面シルバー）": "Perak Cecair (Perak Cermin)",
+    "✨ スタイルテーマ（8種）": "✨ Tema Gaya (8)",
+    "メタル": "Metal",
+    "金属光沢・ヘアライン": "Kilauan logam · Hairline"
   },
   "patterns": [
     {

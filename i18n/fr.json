@@ -2262,7 +2262,25 @@
     "解析中…": "Analyse…",
     "目標・課題・制約・期限が未設定です": "Objectifs, défis, contraintes et échéances non définis",
     "設定 → 起動時の演出 から入力できます": "Vous pouvez les saisir dans Paramètres → Animation de démarrage",
-    "タップでスキップ": "Toucher pour passer"
+    "タップでスキップ": "Toucher pour passer",
+    "⚙️ メタル・シルバー系（4種）": "⚙️ Métal & Argent (4)",
+    "金属光沢・高級メタリック": "Éclat métallique · Finition luxe",
+    "メタル・シルバー系画面テーマの選択": "Sélectionner un thème métal ou argent",
+    "チタンダーク": "Titane Sombre",
+    "ダークメタル・重厚チタン": "Métal sombre · Titane brossé",
+    "チタンダーク（ダークメタル）": "Titane Sombre (Métal Sombre)",
+    "クロームブラック": "Chrome Noir",
+    "漆黒・鏡面クローム": "Obsidienne · Chrome miroir",
+    "クロームブラック（漆黒クローム）": "Chrome Noir (Chrome Miroir)",
+    "プラチナシルバー": "Argent Platine",
+    "白銀・ヘアライン金属": "Platine · Métal brossé",
+    "プラチナシルバー（ライトメタル）": "Argent Platine (Métal Clair)",
+    "リキッドシルバー": "Argent Liquide",
+    "鏡面シルバー・青銀": "Argent miroir · Alliage froid",
+    "リキッドシルバー（鏡面シルバー）": "Argent Liquide (Argent Miroir)",
+    "✨ スタイルテーマ（8種）": "✨ Styles d'interface (8)",
+    "メタル": "Métal",
+    "金属光沢・ヘアライン": "Éclat métallique · Brossé"
   },
   "patterns": [
     {

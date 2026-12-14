@@ -24704,9 +24704,6 @@
       if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
       if (typeof window.refreshDumpAssistantSettingsCard === 'function') window.refreshDumpAssistantSettingsCard();
       if (window.dumpI18n && typeof window.dumpI18n.syncSelectorUIs === 'function') window.dumpI18n.syncSelectorUIs();
-
-      initAbstinenceHub();
-      initFortuneHub();
     }
     function saveKeepDirectDestination() {
       const keepDirect = document.getElementById('keep-direct-destination').checked;
@@ -30392,7 +30389,7 @@
       const t = normalizeColorTheme(theme);
       const info = COLOR_THEME_META[t];
       const status = document.getElementById('color-theme-status');
-      if (status) {
+      if (status && (status.textContent !== info.label || status.className !== info.statusClass)) {
         status.textContent = info.label;
         status.className = info.statusClass;
       }
@@ -30400,18 +30397,28 @@
         const btn = document.getElementById('theme-btn-' + id);
         if (!btn) continue;
         const active = t === id;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const expectedPressed = active ? 'true' : 'false';
+        if (btn.classList.contains('is-active') !== active) {
+          btn.classList.toggle('is-active', active);
+        }
+        if (btn.getAttribute('aria-pressed') !== expectedPressed) {
+          btn.setAttribute('aria-pressed', expectedPressed);
+        }
       }
     }
     function applyColorTheme(theme) {
       const t = normalizeColorTheme(theme);
       const info = COLOR_THEME_META[t];
-      for (const id of COLOR_THEME_IDS) {
-        document.documentElement.classList.toggle('theme-' + id, t === id);
+      const root = document.documentElement;
+      if (root.dataset.theme === t && root.dataset.themeTone === info.tone && root.classList.contains('theme-' + t)) {
+        updateColorThemeUI(t);
+        return;
       }
-      document.documentElement.dataset.theme = t;
-      document.documentElement.dataset.themeTone = info.tone;
+      for (const id of COLOR_THEME_IDS) {
+        root.classList.toggle('theme-' + id, t === id);
+      }
+      root.dataset.theme = t;
+      root.dataset.themeTone = info.tone;
       const meta = document.getElementById('meta-theme-color')
         || document.querySelector('meta[name="theme-color"]');
       if (meta) {
@@ -30518,7 +30525,9 @@
     }
     function applyUiStyle(styleId) {
       const s = normalizeUiStyle(styleId);
-      document.documentElement.dataset.uiStyle = s;
+      if (document.documentElement.dataset.uiStyle !== s) {
+        document.documentElement.dataset.uiStyle = s;
+      }
       updateScreenStyleUI();
     }
     function setUiStyle(styleId) {
@@ -30529,7 +30538,9 @@
     }
     function applyFrameStyle(frameId) {
       const f = normalizeFrameStyle(frameId);
-      document.documentElement.dataset.frameStyle = f;
+      if (document.documentElement.dataset.frameStyle !== f) {
+        document.documentElement.dataset.frameStyle = f;
+      }
       updateScreenStyleUI();
     }
     function setFrameStyle(frameId) {
@@ -30645,7 +30656,9 @@
     function applyAppFont(fontId, opts) {
       opts = opts || {};
       const id = normalizeAppFont(fontId);
-      document.documentElement.dataset.appFont = id;
+      if (document.documentElement.dataset.appFont !== id) {
+        document.documentElement.dataset.appFont = id;
+      }
       ensureAppFontStylesheet(id, opts.immediateCss !== false);
       updateAppFontUI(id);
     }
@@ -37127,7 +37140,7 @@
         activeTab.setAttribute('aria-current', 'page');
       }
       if (mainTab !== 'memo-mode') {
-        if (mainTab === 'settings-mode' || mainTab === 'fortune-mode' || mainTab === 'abstinence-mode') {
+        if (mainTab === 'settings-mode') {
           loadSettings();
         }
         if (mainTab === 'abstinence-mode') {
@@ -37137,6 +37150,8 @@
           if (am) am.scrollTop = 0;
         }
         if (mainTab === 'fortune-mode') {
+          if (typeof initBirthPartControls === 'function') initBirthPartControls();
+          if (typeof loadProfileBirthInput === 'function') loadProfileBirthInput();
           if (typeof initMainTabLayout === 'function') initMainTabLayout();
           if (typeof initFortuneHub === 'function') initFortuneHub();
           const fm = document.getElementById('fortune-mode');
@@ -37519,9 +37534,27 @@
       const SCREEN_ARM_PX = 28;
       const SCREEN_COMMIT_PX = 108;
       let tracking = null;
+      let activeMoveBound = false;
+
+      const attachMoveListeners = () => {
+        if (activeMoveBound) return;
+        activeMoveBound = true;
+        document.addEventListener('pointermove', onMove, { capture: true, passive: false });
+        document.addEventListener('pointerup', onUp, { capture: true, passive: true });
+        document.addEventListener('pointercancel', onUp, { capture: true, passive: true });
+      };
+
+      const detachMoveListeners = () => {
+        if (!activeMoveBound) return;
+        activeMoveBound = false;
+        document.removeEventListener('pointermove', onMove, true);
+        document.removeEventListener('pointerup', onUp, true);
+        document.removeEventListener('pointercancel', onUp, true);
+      };
 
       const clearTracking = () => {
         tracking = null;
+        detachMoveListeners();
         const hint = document.getElementById('app-back-gesture-hint');
         if (hint) {
           hint.classList.remove('is-on');
@@ -37537,16 +37570,17 @@
         if (typeof treeDrag !== 'undefined' && treeDrag) return;
         if (typeof treePinch !== 'undefined' && treePinch) return;
         const fromEdge = e.clientX <= EDGE_PX;
-        if (!fromEdge && isAppBackSwipeExcludedTarget(e.target)) return;
-        // 戻れる先が無いときは、端以外のスワイプを始めない（誤反応防止）
+        // 戻れる先が無いときは、端以外のスワイプを始めない（誤反応防止・リフロー回避）
         if (!fromEdge && !canAppGoBackNow()) return;
         tracking = {
           id: e.pointerId,
           x0: e.clientX,
           y0: e.clientY,
+          target: e.target,
           fromEdge,
           armed: false
         };
+        attachMoveListeners();
       };
 
       const onMove = (e) => {
@@ -37559,6 +37593,10 @@
           // 右方向の水平スワイプだけ。縦スクロール優先なら解除
           const verticalBias = tracking.fromEdge ? 0.95 : 0.65;
           if (dx < armPx || Math.abs(dy) > Math.abs(dx) * verticalBias) {
+            clearTracking();
+            return;
+          }
+          if (!tracking.fromEdge && isAppBackSwipeExcludedTarget(tracking.target)) {
             clearTracking();
             return;
           }
@@ -37586,9 +37624,6 @@
       };
 
       document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
-      document.addEventListener('pointermove', onMove, { capture: true, passive: false });
-      document.addEventListener('pointerup', onUp, { capture: true, passive: true });
-      document.addEventListener('pointercancel', onUp, { capture: true, passive: true });
     }
 
     function bindAppBrowserBack() {
@@ -43772,6 +43807,7 @@
         : document.getElementById('input-content');
       if (!ta) return;
       const token = ++inputCaretRevealToken;
+      let cachedLineHeight = 0;
       const apply = () => {
         if (token !== inputCaretRevealToken || !ta.isConnected) return;
         const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : 0;
@@ -43780,17 +43816,20 @@
           if (ta.scrollTop !== 0) ta.scrollTop = 0;
           return;
         }
-        const style = getComputedStyle(ta);
-        const parsed = parseFloat(style.lineHeight);
-        const lineHeight = Number.isFinite(parsed) && parsed > 0 ? parsed : 24;
+        if (!cachedLineHeight) {
+          const style = getComputedStyle(ta);
+          const parsed = parseFloat(style.lineHeight);
+          cachedLineHeight = Number.isFinite(parsed) && parsed > 0 ? parsed : 24;
+        }
         const caretLine = String(ta.value || '').slice(0, end).split('\n').length - 1;
-        const caretTop = Math.max(0, caretLine * lineHeight);
-        const caretBottom = caretTop + lineHeight;
+        const caretTop = Math.max(0, caretLine * cachedLineHeight);
+        const caretBottom = caretTop + cachedLineHeight;
         const viewBottom = ta.scrollTop + Math.max(0, ta.clientHeight - 6);
         if (caretTop < ta.scrollTop) ta.scrollTop = caretTop;
         else if (caretBottom > viewBottom) ta.scrollTop = Math.max(0, caretBottom - ta.clientHeight + 6);
       };
       apply();
+      if (!ta.value && ta.scrollTop === 0) return;
       requestAnimationFrame(apply);
       [80, 240, 520, 900, 1400].forEach((ms) => setTimeout(apply, ms));
     }
@@ -46690,6 +46729,20 @@
       body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed dump-memo-font';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(body, rawContent);
       else body.textContent = rawContent;
+      const main = document.createElement('div');
+      main.className = 'check-block-card-main';
+      const timeText = entry && entry.timestamp
+        ? (typeof formatInputHistoryTime === 'function'
+          ? formatInputHistoryTime(entry.timestamp)
+          : String(entry.timestamp))
+        : '';
+      if (timeText) {
+        const time = document.createElement('div');
+        time.className = 'check-block-card-time';
+        time.textContent = timeText;
+        main.appendChild(time);
+      }
+      main.appendChild(body);
       const actions = document.createElement('div');
       actions.className = 'check-block-actions';
       actions.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -46724,7 +46777,7 @@
       });
 
       actions.appendChild(moreBtn);
-      card.appendChild(body);
+      card.appendChild(main);
       card.appendChild(actions);
       bindCheckBlockDrag(card, entry);
       card.addEventListener('click', (e) => {
@@ -46770,30 +46823,39 @@
     }
 
     let checkBlockScrollLockBound = false;
-    function ensureCheckBlockScrollLockListeners() {
+    function onCheckBlockWindowTouchMove(ev) {
+      if (!checkBlockDrag || !checkBlockDrag.started) return;
+      if (ev.cancelable) ev.preventDefault();
+      const t = ev.touches && ev.touches[0];
+      if (t) {
+        checkBlockDrag.lastX = t.clientX;
+        checkBlockDrag.lastY = t.clientY;
+        moveCheckBlockDrag({
+          clientX: t.clientX,
+          clientY: t.clientY,
+          preventDefault: () => {}
+        });
+      }
+    }
+    function onCheckBlockWindowWheel(ev) {
+      if (!checkBlockDrag || !checkBlockDrag.started) return;
+      if (ev.cancelable) ev.preventDefault();
+    }
+    function attachCheckBlockScrollLockListeners() {
       if (checkBlockScrollLockBound) return;
       checkBlockScrollLockBound = true;
-      window.addEventListener('touchmove', (ev) => {
-        if (!checkBlockDrag || !checkBlockDrag.started) return;
-        if (ev.cancelable) ev.preventDefault();
-        const t = ev.touches && ev.touches[0];
-        if (t) {
-          checkBlockDrag.lastX = t.clientX;
-          checkBlockDrag.lastY = t.clientY;
-          moveCheckBlockDrag({
-            clientX: t.clientX,
-            clientY: t.clientY,
-            preventDefault: () => {}
-          });
-        }
-      }, { capture: true, passive: false });
-      window.addEventListener('wheel', (ev) => {
-        if (!checkBlockDrag || !checkBlockDrag.started) return;
-        if (ev.cancelable) ev.preventDefault();
-      }, { capture: true, passive: false });
+      window.addEventListener('touchmove', onCheckBlockWindowTouchMove, { capture: true, passive: false });
+      window.addEventListener('wheel', onCheckBlockWindowWheel, { capture: true, passive: false });
+    }
+    function detachCheckBlockScrollLockListeners() {
+      if (!checkBlockScrollLockBound) return;
+      checkBlockScrollLockBound = false;
+      window.removeEventListener('touchmove', onCheckBlockWindowTouchMove, true);
+      window.removeEventListener('wheel', onCheckBlockWindowWheel, true);
     }
 
     function cancelCheckBlockDrag() {
+      detachCheckBlockScrollLockListeners();
       if (!checkBlockDrag) return;
       const drag = checkBlockDrag;
       checkBlockDrag = null;
@@ -46828,7 +46890,7 @@
 
     function startCheckBlockDrag(e) {
       if (!checkBlockDrag || checkBlockDrag.started) return;
-      ensureCheckBlockScrollLockListeners();
+      attachCheckBlockScrollLockListeners();
       const drag = checkBlockDrag;
       drag.started = true;
       if (drag.timer) {
@@ -46879,7 +46941,6 @@
     }
 
     function bindCheckBlockDrag(card, entry) {
-      ensureCheckBlockScrollLockListeners();
       card.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (e.target && e.target.closest && e.target.closest('.dump-content-image-copy-btn, .dump-content-image-link')) return;
@@ -49843,26 +49904,36 @@
         : (ganttFormatShortMd(startStr) + ' 〜 ' + ganttFormatShortMd(endStr));
     }
 
-    function ensureGanttBarScrollLockListeners() {
+    function onGanttBarWindowTouchMove(ev) {
+      if (!ganttBarDrag || !ganttBarDrag.started) return;
+      if (ev.cancelable) ev.preventDefault();
+      const t = ev.touches && ev.touches[0];
+      if (t) {
+        ganttBarDrag.lastX = t.clientX;
+        ganttBarDrag.lastY = t.clientY;
+        updateGanttBarDrag(t.clientX);
+      }
+    }
+    function onGanttBarWindowWheel(ev) {
+      if (!ganttBarDrag || !ganttBarDrag.started) return;
+      if (ev.cancelable) ev.preventDefault();
+    }
+    function onGanttBarWindowBlur() {
+      if (ganttBarDrag) cancelGanttBarDrag();
+    }
+    function attachGanttBarScrollLockListeners() {
       if (ganttBarScrollLockBound) return;
       ganttBarScrollLockBound = true;
-      window.addEventListener('touchmove', (ev) => {
-        if (!ganttBarDrag || !ganttBarDrag.started) return;
-        if (ev.cancelable) ev.preventDefault();
-        const t = ev.touches && ev.touches[0];
-        if (t) {
-          ganttBarDrag.lastX = t.clientX;
-          ganttBarDrag.lastY = t.clientY;
-          updateGanttBarDrag(t.clientX);
-        }
-      }, { capture: true, passive: false });
-      window.addEventListener('wheel', (ev) => {
-        if (!ganttBarDrag || !ganttBarDrag.started) return;
-        if (ev.cancelable) ev.preventDefault();
-      }, { capture: true, passive: false });
-      window.addEventListener('blur', () => {
-        if (ganttBarDrag) cancelGanttBarDrag();
-      });
+      window.addEventListener('touchmove', onGanttBarWindowTouchMove, { capture: true, passive: false });
+      window.addEventListener('wheel', onGanttBarWindowWheel, { capture: true, passive: false });
+      window.addEventListener('blur', onGanttBarWindowBlur);
+    }
+    function detachGanttBarScrollLockListeners() {
+      if (!ganttBarScrollLockBound) return;
+      ganttBarScrollLockBound = false;
+      window.removeEventListener('touchmove', onGanttBarWindowTouchMove, true);
+      window.removeEventListener('wheel', onGanttBarWindowWheel, true);
+      window.removeEventListener('blur', onGanttBarWindowBlur);
     }
 
     function positionGanttDragTooltip(drag, text) {
@@ -49877,6 +49948,7 @@
     }
 
     function cleanupGanttBarDragState(drag) {
+      detachGanttBarScrollLockListeners();
       if (!drag) return;
       if (drag.timer) {
         clearTimeout(drag.timer);
@@ -49910,7 +49982,7 @@
 
     function startGanttBarDrag(drag) {
       if (ganttBarDrag !== drag || drag.started || drag.scrolling) return;
-      ensureGanttBarScrollLockListeners();
+      attachGanttBarScrollLockListeners();
       drag.started = true;
       drag.timer = null;
       drag.startX = drag.lastX;

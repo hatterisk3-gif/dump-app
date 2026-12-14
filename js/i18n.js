@@ -100,7 +100,8 @@
   let isApplying = false;
   let mutationTimer = null;
   const pendingRoots = new Set();
-  let observerStarted = false;
+  let domObserver = null;
+  let observerActive = false;
   let aiFlushTimer = null;
   let aiInFlight = 0;
 
@@ -846,35 +847,59 @@
     });
   }
 
-  function startObserver() {
-    if (observerStarted || typeof MutationObserver === 'undefined' || !document.documentElement) return;
-    observerStarted = true;
-    const obs = new MutationObserver((mutations) => {
-      if (isApplying) return;
-      if (currentLang === 'ja') return;
-      for (let i = 0; i < mutations.length; i++) {
-        const m = mutations[i];
-        if (m.type === 'childList') {
-          m.addedNodes.forEach((n) => {
-            if (n.nodeType === 1 || n.nodeType === 3) pendingRoots.add(n);
-          });
-        } else if (m.type === 'characterData') {
-          if (m.target && m.target.nodeType === 3) pendingRoots.add(m.target);
-        } else if (m.type === 'attributes') {
-          if (m.target && m.target.nodeType === 1) pendingRoots.add(m.target);
+  function syncObserverState() {
+    if (typeof MutationObserver === 'undefined' || !document.documentElement) return;
+    if (currentLang === 'ja') {
+      if (observerActive && domObserver) {
+        domObserver.disconnect();
+        observerActive = false;
+      }
+      pendingRoots.clear();
+      if (mutationTimer !== null) {
+        if (typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(mutationTimer);
+        } else {
+          clearTimeout(mutationTimer);
         }
+        mutationTimer = null;
       }
-      if (pendingRoots.size > 0) {
-        scheduleMutationFlush();
-      }
-    });
-    obs.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: TRANSLATABLE_ATTRS
-    });
+      return;
+    }
+    if (!domObserver) {
+      domObserver = new MutationObserver((mutations) => {
+        if (isApplying) return;
+        if (currentLang === 'ja') return;
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === 'childList') {
+            m.addedNodes.forEach((n) => {
+              if (n.nodeType === 1 || n.nodeType === 3) pendingRoots.add(n);
+            });
+          } else if (m.type === 'characterData') {
+            if (m.target && m.target.nodeType === 3) pendingRoots.add(m.target);
+          } else if (m.type === 'attributes') {
+            if (m.target && m.target.nodeType === 1) pendingRoots.add(m.target);
+          }
+        }
+        if (pendingRoots.size > 0) {
+          scheduleMutationFlush();
+        }
+      });
+    }
+    if (!observerActive) {
+      domObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: TRANSLATABLE_ATTRS
+      });
+      observerActive = true;
+    }
+  }
+
+  function startObserver() {
+    syncObserverState();
   }
 
   function populateSelectOptions(sel) {
@@ -1011,6 +1036,7 @@
     }
 
     syncSelectorUIs();
+    syncObserverState();
     updateAiIndicator();
 
     if (!options.fromSync && !options.silentSync && typeof window.touchAppPrefKey === 'function') {

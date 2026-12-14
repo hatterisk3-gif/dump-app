@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v612';
+    window.__DUMP_BUILD__ = 'v615';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4105,6 +4105,13 @@
       filter: brightness(1.08);
     }
 
+    /* レーンボタンはどのテーマでも文字を白に統一（ライトテーマ等の text-white 上書きを無効化） */
+    html:root .dump-lane-btn.dump-lane-btn,
+    html:root .dump-lane-btn.dump-lane-btn::after,
+    html:root .dump-lane-btn.dump-lane-btn * {
+      color: #ffffff !important;
+    }
+
     .dump-lane-btn.dump-lane-extra[data-lane-tone="emerald"] {
       background: linear-gradient(90deg, #059669, #0f766e);
       border-color: rgba(52, 211, 153, 0.4);
@@ -5538,6 +5545,26 @@
       flex-shrink: 0;
     }
 
+    .check-block-card-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .check-block-card-time {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      margin-bottom: 0.25rem;
+      color: rgba(226, 232, 240, 0.62);
+      font-variant-numeric: tabular-nums;
+    }
+
+    html[data-theme-tone="light"] #check-blocks-list .check-block-card .check-block-card-time {
+      color: var(--t-text) !important;
+      opacity: 0.6;
+    }
+
     .check-block-card-body {
       flex: 1 1 auto;
       min-width: 0;
@@ -6880,9 +6907,49 @@
       display: none !important;
     }
 
-    .pause-animations *,
-    .pause-animations::before,
-    .pause-animations::after {
+    :where(button, a, [role="button"], summary) {
+      touch-action: manipulation;
+    }
+
+    #global-loader,
+    #move-file-modal,
+    #dump-image-modal,
+    #input-dup-modal,
+    #abstinence-reset-modal,
+    #abstinence-reset-summary-modal,
+    #abstinence-dns-unlock-modal,
+    #abstinence-titles-modal,
+    #abstinence-slip-modal,
+    #abstinence-wet-modal,
+    #profile-add-modal,
+    #legacy-claim-modal {
+      transition-property: opacity, transform, visibility !important;
+    }
+
+    #global-loader.opacity-0.pointer-events-none,
+    #move-file-modal.opacity-0.pointer-events-none,
+    #dump-image-modal.opacity-0.pointer-events-none,
+    #input-dup-modal.opacity-0.pointer-events-none,
+    #abstinence-reset-modal.opacity-0.pointer-events-none,
+    #abstinence-reset-summary-modal.opacity-0.pointer-events-none,
+    #abstinence-dns-unlock-modal.opacity-0.pointer-events-none,
+    #abstinence-titles-modal.opacity-0.pointer-events-none,
+    #abstinence-slip-modal.opacity-0.pointer-events-none,
+    #abstinence-wet-modal.opacity-0.pointer-events-none,
+    #profile-add-modal.opacity-0.pointer-events-none,
+    #legacy-claim-modal.opacity-0.pointer-events-none {
+      visibility: hidden;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      transition-delay: 0s, 0s, 220ms;
+    }
+
+    #global-loader.opacity-0.pointer-events-none * {
+      animation-play-state: paused !important;
+    }
+
+    .pause-animations #space-background *,
+    .pause-animations #input-mode * {
       animation-play-state: paused !important;
     }
 
@@ -12842,13 +12909,23 @@
   <!-- GLOBAL SPACE BACKGROUND -->
   <div id="space-background" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
     <style>
-      @keyframes drift {
+      @keyframes drift-stars-1 {
         0% {
-          background-position: 0px 0px;
+          transform: translate3d(0, 0, 0);
         }
 
         100% {
-          background-position: 1000px 1000px;
+          transform: translate3d(250px, 250px, 0);
+        }
+      }
+
+      @keyframes drift-stars-2 {
+        0% {
+          transform: translate3d(0, 0, 0);
+        }
+
+        100% {
+          transform: translate3d(200px, 200px, 0);
         }
       }
 
@@ -12969,23 +13046,33 @@
       }
 
       .stars-bg-1 {
+        top: -250px;
+        left: -250px;
+        right: 0;
+        bottom: 0;
         background-image:
           radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent),
           radial-gradient(2px 2px at 40% 70%, #d8b4fe, transparent),
           radial-gradient(2.5px 2.5px at 60% 10%, #67e8f9, transparent),
           radial-gradient(3px 3px at 90% 80%, #a5b4fc, transparent);
         background-size: 250px 250px;
-        animation: drift 150s linear infinite, twinkle 4s ease-in-out infinite;
+        will-change: transform, opacity;
+        animation: drift-stars-1 37.5s linear infinite, twinkle 4s ease-in-out infinite;
       }
 
       .stars-bg-2 {
+        top: -200px;
+        left: -200px;
+        right: 0;
+        bottom: 0;
         background-image:
           radial-gradient(1.5px 1.5px at 80% 40%, #fff, transparent),
           radial-gradient(2px 2px at 10% 60%, #67e8f9, transparent),
           radial-gradient(2.5px 2.5px at 30% 90%, #fff, transparent),
           radial-gradient(2px 2px at 70% 20%, #d8b4fe, transparent);
         background-size: 200px 200px;
-        animation: drift 100s linear infinite reverse, twinkle 5s ease-in-out infinite 2s;
+        will-change: transform, opacity;
+        animation: drift-stars-2 20s linear infinite reverse, twinkle 5s ease-in-out infinite 2s;
       }
 
       .spacetime-tunnel {
@@ -13026,8 +13113,8 @@
         border-color: rgba(168, 85, 247, 0.6);
       }
     </style>
-    <div class="absolute inset-0 stars-bg-1 opacity-60"></div>
-    <div class="absolute inset-0 stars-bg-2 opacity-40"></div>
+    <div class="absolute stars-bg-1 opacity-60"></div>
+    <div class="absolute stars-bg-2 opacity-40"></div>
 
     <!-- Nebulas -->
     <div id="input-nebulas" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-70">

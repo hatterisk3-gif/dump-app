@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v615';
+    window.__DUMP_BUILD__ = 'v616';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -3596,7 +3596,7 @@
       background: transparent !important;
       box-shadow: none !important;
       border-radius: 0.55rem;
-      min-height: 120px;
+      min-height: 68px;
     }
 
     #dump-compose-images {
@@ -3898,7 +3898,7 @@
     @media (max-width: 640px) {
       #capture-overlay:not(.is-keyboard-open) #input-content {
         min-height: 72px !important;
-        max-height: min(22vh, 140px) !important;
+        max-height: min(22vh, 88px) !important;
       }
     }
 
@@ -13201,9 +13201,9 @@
           <div id="capture-scroll-body" class="flex-1 min-h-0 flex flex-col overflow-hidden">
             <div id="capture-compose" class="shrink-0">
               <div id="dump-compose-shell">
-                <textarea id="input-content" rows="6"
-                  class="w-full p-2.5 sm:p-3 text-cyan-50 focus:outline-none placeholder-cyan-700 dump-memo-font text-base sm:text-lg block leading-relaxed resize-y min-h-[140px] sm:min-h-[220px] max-h-[38vh] sm:max-h-[50vh] select-text"
-                  placeholder="文字を書きながら、写真やJSONも同じ欄に足せます...&#13;&#10;- Tabでインデント / Shift+Tabで戻す&#13;&#10;- 写真・JSONは貼付け・ドロップ・＋&#13;&#10;&#13;&#10;（空行で分割されます）"
+                <textarea id="input-content" rows="4"
+                  class="w-full p-2.5 sm:p-3 text-cyan-50 focus:outline-none placeholder-cyan-700 dump-memo-font text-base sm:text-lg block leading-relaxed resize-y min-h-[88px] sm:min-h-[168px] max-h-[38vh] sm:max-h-[50vh] select-text"
+                  placeholder="文字を書きながら、写真やJSONも同じ欄に足せます...&#13;&#10;- Tabでインデント / Shift+Tabで戻す&#13;&#10;- 写真・JSONは貼付け・ドロップ・＋"
                   autocomplete="off" spellcheck="true"></textarea>
                 <div id="dump-compose-images" aria-label="添付写真"></div>
                 <div id="dump-compose-toolbar">
@@ -13340,9 +13340,6 @@
         <div class="grid grid-cols-1 gap-3">
           <button onclick="moveItem()"
             class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.98] text-white font-extrabold h-16 rounded-xl transition duration-150 text-lg shadow-[0_0_20px_rgba(16,185,129,0.3)] border border-emerald-400/20">この場所へ移動して次へ</button>
-          <button onclick="openSplitOrganize()"
-            class="w-full bg-indigo-950/50 hover:bg-indigo-900/60 active:scale-[0.98] text-indigo-300 font-bold h-12 rounded-xl transition duration-150 text-sm border border-indigo-700/50 shadow-sm">✂️
-            空行で分割して、それぞれ仕分け</button>
           <button onclick="discardInboxItem()"
             class="w-full bg-rose-950/40 hover:bg-rose-900/60 active:scale-[0.98] text-rose-400 font-bold h-12 rounded-xl transition duration-150 text-sm border border-rose-800/50 shadow-sm">🗑️
             この情報を破棄（削除）</button>
@@ -13350,24 +13347,6 @@
       </div>
       <div id="organize-empty" class="hidden text-center py-16 text-cyan-400/80 font-bold text-base">
         <span class="text-4xl block mb-3 drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]">🎉</span> すべての情報が整理されました！
-      </div>
-    </div>
-    <div id="split-organize-overlay" class="hidden fixed inset-0 z-[70] bg-[#02040a]/95 backdrop-blur-xl flex flex-col">
-      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-cyan-900/60 bg-[#0b1021]/90">
-        <div>
-          <h2 class="text-base font-black text-cyan-50">✂️ 分割して仕分け</h2>
-          <p class="text-[11px] text-cyan-400/80 mt-0.5">各段落の保存先ファイルを選択してください</p>
-        </div>
-        <button onclick="closeSplitOrganize()"
-          class="w-10 h-10 rounded-full border border-cyan-800/50 text-cyan-300 bg-white/5 hover:bg-white/10 text-lg font-black">✕</button>
-      </div>
-      <div id="split-organize-list" class="flex-1 overflow-y-auto p-4 space-y-4 w-full max-w-3xl mx-auto"></div>
-      <div
-        class="grid grid-cols-3 gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-cyan-900/60 bg-[#0b1021]/95">
-        <button onclick="closeSplitOrganize()"
-          class="bg-slate-800/80 border border-slate-700 text-slate-300 font-bold h-14 rounded-xl">キャンセル</button>
-        <button id="split-save-btn" onclick="saveSplitOrganize()"
-          class="col-span-2 bg-gradient-to-r from-cyan-600 to-indigo-700 border border-cyan-500/40 text-white font-black h-14 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.25)]">すべて保存して次へ</button>
       </div>
     </div>
     <div id="confirm-mode" class="tab-content hidden" aria-hidden="true" data-retired-tab="confirm">
@@ -13398,7 +13377,7 @@
           <label class="block text-base font-extrabold text-cyan-300 mb-2 drop-shadow-sm">➕ このファイルに直に情報を追加</label>
           <textarea id="review-add-content" rows="8"
             class="w-full p-4 sm:p-5 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl dump-memo-font text-base sm:text-lg leading-relaxed focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 resize-y min-h-[200px] max-h-[45vh]"
-            placeholder="追加内容を入力...&#10;&#10;（空行で複数件に分割されます）"></textarea>
+            placeholder="追加内容を入力..."></textarea>
           <button onclick="submitReviewAdd()"
             class="w-full mt-3 bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white font-extrabold h-14 rounded-xl text-base transition shadow-[0_0_15px_rgba(34,211,238,0.2)] border border-cyan-500/30">このファイルへ直接追加保存</button>
         </div>
@@ -15389,21 +15368,6 @@
             <h3 class="text-base font-extrabold text-cyan-300">フォルダと100%一致するINBOXを自動削除</h3>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="setting-auto-purge-inbox-exact" class="sr-only peer" onchange="saveSettings()">
-              <div
-                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h3 class="text-base font-extrabold text-cyan-300">空行で情報を分割</h3>
-              <span id="blank-line-split-status" class="text-[11px] text-slate-400 font-bold">ON</span>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="setting-blank-line-split" class="sr-only peer" onchange="saveSettings()">
               <div
                 class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
               </div>

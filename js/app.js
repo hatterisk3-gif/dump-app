@@ -24359,7 +24359,6 @@
       setting_frame_style: 'standard',
       setting_lightweight_mode: 'false',
       setting_prevent_duplicates: 'true',
-      setting_blank_line_split: 'true',
       dump_boot_splash_style: 'cyber-ring',
       setting_dump_lane_sparkle_style: 'starlight',
       dump_boot_mission_goal: '',
@@ -24383,7 +24382,7 @@
       if (key === 'setting_ui_style') return normalizeUiStyle(value);
       if (key === 'setting_frame_style') return normalizeFrameStyle(value);
       if (key === 'setting_lightweight_mode') return value === 'true' ? 'true' : 'false';
-      if (key === 'setting_prevent_duplicates' || key === 'setting_blank_line_split') {
+      if (key === 'setting_prevent_duplicates') {
         return value === 'false' ? 'false' : 'true';
       }
       if (key === 'dump_boot_splash_style') {
@@ -24470,10 +24469,6 @@
     function applySyncedAppPrefsToUi() {
       const preventEl = document.getElementById('setting-prevent-duplicates');
       if (preventEl) preventEl.checked = readLocalAppPref('setting_prevent_duplicates') !== 'false';
-      const blank = readLocalAppPref('setting_blank_line_split') !== 'false';
-      const blankEl = document.getElementById('setting-blank-line-split');
-      if (blankEl) blankEl.checked = blank;
-      if (typeof updateBlankLineSplitUI === 'function') updateBlankLineSplitUI(blank);
       const light = readLocalAppPref('setting_lightweight_mode') === 'true';
       const lightEl = document.getElementById('setting-lightweight-mode');
       if (lightEl) lightEl.checked = light;
@@ -24672,10 +24667,6 @@
       const autoPurgeInboxExact = localStorage.getItem('setting_auto_purge_inbox_exact') !== 'false';
       const autoPurgeEl = document.getElementById('setting-auto-purge-inbox-exact');
       if (autoPurgeEl) autoPurgeEl.checked = autoPurgeInboxExact;
-      const blankLineSplit = isBlankLineSplitEnabled();
-      const blankLineSplitEl = document.getElementById('setting-blank-line-split');
-      if (blankLineSplitEl) blankLineSplitEl.checked = blankLineSplit;
-      updateBlankLineSplitUI(blankLineSplit);
       const skipInputTop = isSkipInputTopEnabled();
       const skipInputTopEl = document.getElementById('setting-skip-input-top');
       if (skipInputTopEl) skipInputTopEl.checked = skipInputTop;
@@ -24733,9 +24724,6 @@
       }
       updateDirectSaveButton();
     }
-    function isBlankLineSplitEnabled() {
-      return localStorage.getItem('setting_blank_line_split') !== 'false';
-    }
     function isSkipInputTopEnabled() {
       return true;
     }
@@ -24771,38 +24759,8 @@
         .replace(/\r\n/g, '\n')
         .replace(/\r/g, '\n')
         .replace(/\u2028|\u2029/g, '\n');
-      if (!text.trim()) return [];
-      if (!isBlankLineSplitEnabled()) {
-        const single = text.trim();
-        return single ? [single] : [];
-      }
-      // 空行（空白だけの行を含む）が1行以上あれば、そこで別々の情報に分ける
-      return text
-        .split(/\n(?:[ \t\u3000\u00a0]*\n)+/)
-        .map((c) => c.trim())
-        .filter((c) => c);
-    }
-    function updateBlankLineSplitUI(enabled) {
-      const on = enabled == null ? isBlankLineSplitEnabled() : !!enabled;
-      const status = document.getElementById('blank-line-split-status');
-      if (status) {
-        status.textContent = on ? 'ON' : 'OFF';
-        status.className = on
-          ? 'text-[11px] text-emerald-400 font-bold'
-          : 'text-[11px] text-slate-400 font-bold';
-      }
-      const inputEl = document.getElementById('input-content');
-      if (inputEl) {
-        inputEl.placeholder = on
-          ? '文字を書きながら、写真も同じ欄に足せます...\n- Tabでインデント / Shift+Tabで戻す\n- 写真は貼付け・ドロップ・📷\n\n（空行で分割されます）'
-          : '文字を書きながら、写真も同じ欄に足せます...\n- Tabでインデント / Shift+Tabで戻す\n- 写真は貼付け・ドロップ・📷\n\n（空行でも1件のまま保存されます）';
-      }
-      const reviewAddEl = document.getElementById('review-add-content');
-      if (reviewAddEl) {
-        reviewAddEl.placeholder = on
-          ? '追加内容を入力...\n\n（空行で複数件に分割されます）'
-          : '追加内容を入力...\n\n（空行でも1件のまま保存されます）';
-      }
+      const single = text.trim();
+      return single ? [single] : [];
     }
     async function purgeInboxExactDuplicatesIfEnabled() {
       if (!isAutoPurgeInboxExactEnabled()) return { count: 0 };
@@ -24818,8 +24776,6 @@
       const preventDuplicates = document.getElementById('setting-prevent-duplicates').checked;
       const autoPurgeEl = document.getElementById('setting-auto-purge-inbox-exact');
       const autoPurgeInboxExact = autoPurgeEl ? autoPurgeEl.checked : true;
-      const blankLineSplitEl = document.getElementById('setting-blank-line-split');
-      const blankLineSplit = blankLineSplitEl ? blankLineSplitEl.checked : true;
       const skipInputTopEl = document.getElementById('setting-skip-input-top');
       const skipInputTop = skipInputTopEl ? skipInputTopEl.checked : false;
       const lightweightMode = document.getElementById('setting-lightweight-mode').checked;
@@ -24829,13 +24785,10 @@
       localStorage.setItem('setting_prevent_duplicates', preventDuplicates ? 'true' : 'false');
       localStorage.setItem('setting_direct_destination_enabled', directDestEnabled ? 'true' : 'false');
       localStorage.setItem('setting_auto_purge_inbox_exact', autoPurgeInboxExact ? 'true' : 'false');
-      localStorage.setItem('setting_blank_line_split', blankLineSplit ? 'true' : 'false');
       localStorage.setItem('setting_skip_input_top', skipInputTop ? 'true' : 'false');
       localStorage.setItem('setting_lightweight_mode', lightweightMode ? 'true' : 'false');
       touchAppPrefKey('setting_prevent_duplicates');
-      touchAppPrefKey('setting_blank_line_split');
       touchAppPrefKey('setting_lightweight_mode');
-      updateBlankLineSplitUI(blankLineSplit);
       updateSkipInputTopUI(skipInputTop);
       applyLightweightMode(lightweightMode);
       toggleDirectDestinationUI();
@@ -52130,149 +52083,6 @@
           });
         }
       });
-    }
-    function openSplitOrganize() {
-      const content = document.getElementById('current-content').value;
-      const chunks = content.split(/\n\s*\n/).map(chunk => chunk.trim()).filter(Boolean);
-      if (chunks.length < 2) {
-        alert("空行で区切られた情報が2件以上ありません。\n情報と情報の間に空行を入れてください。");
-        return;
-      }
-      const overlay = document.getElementById('split-organize-overlay');
-      // main の z-10 スタッキングコンテキスト内だと下部ナビ(z-50)に隠れるため body 直下へ移動
-      if (overlay.parentElement !== document.body) {
-        document.body.appendChild(overlay);
-      }
-      const list = document.getElementById('split-organize-list');
-      list.innerHTML = '';
-      const folders = sortNames(Object.keys(configData));
-      chunks.forEach((chunk, index) => {
-        const card = document.createElement('div');
-        card.className = 'split-organize-item bg-[#0b1021]/90 border border-cyan-900/60 rounded-2xl p-4 shadow-lg';
-        const header = document.createElement('div');
-        header.className = 'text-xs font-black text-cyan-400 mb-2';
-        header.textContent = `情報 ${index + 1} / ${chunks.length}`;
-        const textarea = document.createElement('textarea');
-        textarea.className = 'split-content w-full min-h-[110px] p-3 bg-black/40 border border-cyan-800/60 text-cyan-50 rounded-xl dump-memo-font text-sm leading-relaxed resize-y focus:outline-none focus:border-cyan-400';
-        textarea.value = chunk;
-        const selects = document.createElement('div');
-        selects.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3';
-        const folderSelect = document.createElement('select');
-        folderSelect.className = 'split-folder w-full h-12 px-3 bg-black/40 border border-cyan-800/60 rounded-xl text-cyan-50 font-bold focus:outline-none focus:border-cyan-400';
-        const folderPlaceholder = document.createElement('option');
-        folderPlaceholder.value = '';
-        folderPlaceholder.textContent = 'フォルダを選択';
-        folderSelect.appendChild(folderPlaceholder);
-        folders.forEach(folder => {
-          const option = document.createElement('option');
-          option.value = folder;
-          option.textContent = folder;
-          folderSelect.appendChild(option);
-        });
-        const fileSelect = document.createElement('select');
-        fileSelect.className = 'split-file w-full h-12 px-3 bg-black/40 border border-cyan-800/60 rounded-xl text-cyan-50 font-bold focus:outline-none focus:border-cyan-400';
-        fileSelect.disabled = true;
-        const filePlaceholder = document.createElement('option');
-        filePlaceholder.value = '';
-        filePlaceholder.textContent = '先にフォルダを選択';
-        fileSelect.appendChild(filePlaceholder);
-        folderSelect.addEventListener('change', () => {
-          fileSelect.innerHTML = '';
-          const placeholder = document.createElement('option');
-          placeholder.value = '';
-          placeholder.textContent = 'ファイルを選択';
-          fileSelect.appendChild(placeholder);
-          sortNames(configData[folderSelect.value] || []).forEach(file => {
-            const option = document.createElement('option');
-            option.value = file;
-            option.textContent = file;
-            fileSelect.appendChild(option);
-          });
-          fileSelect.disabled = !folderSelect.value;
-        });
-        selects.appendChild(folderSelect);
-        selects.appendChild(fileSelect);
-        card.appendChild(header);
-        card.appendChild(textarea);
-        card.appendChild(selects);
-        list.appendChild(card);
-      });
-      overlay.classList.remove('hidden');
-      document.documentElement.classList.add('review-detail-open');
-      document.body.style.overflow = 'hidden';
-    }
-    function closeSplitOrganize() {
-      document.getElementById('split-organize-overlay').classList.add('hidden');
-      document.body.style.overflow = '';
-    }
-    async function saveSplitOrganize() {
-      const id = document.getElementById('current-id').value;
-      if (!id) return;
-      const cards = Array.from(document.querySelectorAll('.split-organize-item'));
-      const items = [];
-      for (let i = 0; i < cards.length; i++) {
-        const content = cards[i].querySelector('.split-content').value.trim();
-        const folder = cards[i].querySelector('.split-folder').value;
-        const file = cards[i].querySelector('.split-file').value;
-        if (!content) {
-          alert(`情報 ${i + 1} の内容が空です。`);
-          return;
-        }
-        if (!folder || !file) {
-          alert(`情報 ${i + 1} の保存先を選択してください。`);
-          cards[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
-          return;
-        }
-        items.push({ folder, file, content });
-      }
-      const button = document.getElementById('split-save-btn');
-      button.disabled = true;
-      button.textContent = '保存中...';
-      try {
-        const finishOperation = organizeSourceType === 'inbox'
-          ? { action: 'moveInboxItem', id, folder: '🗑️ ゴミ箱', file: '削除履歴' }
-          : { action: 'deleteDataRecord', id };
-        const response = await callBatch([
-          { action: 'addManyDataRecords', items },
-          finishOperation
-        ]);
-        if (response.error || (response.results || []).some(result => result && result.error)) {
-          throw new Error('分割保存に失敗しました');
-        }
-        closeSplitOrganize();
-        if (organizeSourceType === 'inbox') {
-          const idx = organizeInboxItems.findIndex(i => String(i.id) === String(id));
-          if (idx >= 0) organizeInboxItems.splice(idx, 1);
-          bumpBadgeOptimistic(-1);
-          if (organizeInboxItems.length > 0) {
-            renderOrganizer({
-              config: configData,
-              count: organizeInboxItems.length,
-              nextItem: organizeInboxItems[0]
-            });
-          } else {
-            renderOrganizer({ config: configData, count: 0 });
-          }
-          updateBadge();
-        } else {
-          organizeCustomItems = await callAPI('getFolderFileItems', {
-            folder: organizeSourceType,
-            file: '未整理'
-          }) || [];
-          organizeCustomIndex = 0;
-          renderOrganizer({
-            config: configData,
-            count: organizeCustomItems.length,
-            nextItem: organizeCustomItems[0] || null
-          });
-        }
-      } catch (error) {
-        console.error('Split organize error:', error);
-        alert("分割保存に失敗しました。もう一度お試しください。");
-      } finally {
-        button.disabled = false;
-        button.textContent = 'すべて保存して次へ';
-      }
     }
     async function moveItem() {
       const id = document.getElementById('current-id').value;

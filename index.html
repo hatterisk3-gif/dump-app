@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 
 <head>
@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v619';
+    window.__DUMP_BUILD__ = 'v620';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2801,6 +2801,53 @@
 
     html[data-theme-tone="light"] .abstinence-home-record-label {
       color: rgba(190, 18, 60, 0.72) !important;
+    }
+
+    /* ライトテーマ: 禁欲日数の数字は白抜きグラデだと背景に溶けるため濃色に */
+    html[data-theme-tone="light"] .abstinence-day-glyphs {
+      --abs-d1: #be123c;
+      --abs-d2: #e11d48;
+      filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)) drop-shadow(0 0 6px var(--abs-glow, rgba(225, 29, 72, 0.25)));
+    }
+
+    html[data-theme-tone="light"] .abstinence-day-glyphs .abs-day-digit {
+      background-image: linear-gradient(105deg,
+          var(--abs-d1) 0%,
+          var(--abs-d2) 50%,
+          var(--abs-d1) 100%);
+    }
+
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="1"] { --abs-d1: #c2410c; --abs-d2: #e11d48; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="2"] { --abs-d1: #b45309; --abs-d2: #ea580c; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="3"] { --abs-d1: #b45309; --abs-d2: #d97706; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="4"] { --abs-d1: #92400e; --abs-d2: #d97706; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="5"] { --abs-d1: #854d0e; --abs-d2: #ca8a04; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="6"] { --abs-d1: #6b21a8; --abs-d2: #c026d3; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="7"] { --abs-d1: #0e7490; --abs-d2: #a21caf; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="8"] { --abs-d1: #92400e; --abs-d2: #b45309; }
+    html[data-theme-tone="light"] .abstinence-day-glyphs[data-tier="9"] { --abs-d1: #78350f; --abs-d2: #b45309; }
+
+    /* ライトテーマ: 「記録と詳細」「DNSロック」ボタンの視認性 */
+    html[data-theme-tone="light"] .abstinence-hub-abstinence {
+      background: linear-gradient(145deg, #ecfeff, var(--t-surface));
+      color: #155e75;
+      border-color: rgba(8, 145, 178, 0.6);
+    }
+
+    html[data-theme-tone="light"] .abstinence-hub-btn .abstinence-hub-desc {
+      opacity: 1;
+      font-weight: 800;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-dns {
+      color: #4c1d95;
+      border-color: rgba(109, 40, 217, 0.6);
+    }
+
+    html[data-theme-tone="light"] .abstinence-hub-desc.is-longrun {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: rgba(180, 83, 9, 0.6);
     }
 
     /* ===== 道標ハブカード ===== */
@@ -11637,6 +11684,17 @@
       border-color: rgba(34, 211, 238, 0.4);
       background: linear-gradient(145deg, rgba(14, 116, 144, 0.38), rgba(15, 23, 42, 0.88));
       color: #a5f3fc;
+    }
+
+    .abstinence-hub-desc.is-longrun {
+      align-self: flex-start;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 191, 36, 0.6);
+      background: rgba(120, 53, 15, 0.55);
+      color: #fde68a;
+      opacity: 1;
+      font-weight: 800;
     }
 
     .abstinence-feature-back {

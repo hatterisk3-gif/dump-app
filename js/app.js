@@ -22276,6 +22276,7 @@
           dnsLabelEl.textContent = unlock.longRunMode ? 'DNSロングラン' : 'DNS解除';
         }
         if (dnsDescEl) {
+          dnsDescEl.classList.toggle('is-longrun', !!unlock.longRunMode);
           if (unlock.longRunMode) {
             dnsDescEl.textContent = unlock.hasGoal && unlock.thresholdDays != null
               ? `🔥 ロングランON · 目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達`

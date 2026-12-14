@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v616';
+    window.__DUMP_BUILD__ = 'v617';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13465,6 +13465,9 @@
         <button onclick="showSimilarItems()"
           class="text-xs text-amber-300 font-bold hover:text-amber-200 bg-amber-950/40 px-4 py-2 rounded-lg border border-amber-800/50 shadow-sm transition active:scale-95 flex items-center gap-1.5">🔍
           類似検索</button>
+        <button type="button" onclick="openCleanupCandidatesMode()" id="search-cleanup-toggle-btn"
+          class="text-xs text-emerald-300 font-bold hover:text-emerald-200 bg-emerald-950/40 px-4 py-2 rounded-lg border border-emerald-800/50 shadow-sm transition active:scale-95 flex items-center gap-1.5">🧹
+          削除候補</button>
         <button onclick="showOperationHistory()"
           class="text-xs text-indigo-300 font-bold hover:text-indigo-200 bg-indigo-950/40 px-4 py-2 rounded-lg border border-indigo-800/50 shadow-sm transition active:scale-95 flex items-center gap-1.5">🔄
           操作履歴</button>
@@ -13479,6 +13482,62 @@
         <input type="range" id="similar-threshold-slider" min="1" max="99" value="62"
           class="w-full h-2 rounded-full appearance-none cursor-pointer bg-amber-950/80 accent-amber-400">
         <p class="text-[10px] text-slate-500 font-bold leading-relaxed">1〜99% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
+      </div>
+      <div id="cleanup-candidates-panel"
+        class="hidden mb-4 rounded-2xl border border-emerald-800/50 bg-emerald-950/15 px-3.5 py-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="text-xs font-black text-emerald-200 tracking-wide">🧹 不要メモの削除候補</span>
+            <span id="cleanup-engine-badge"
+              class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200">⚡ ルール判定</span>
+          </div>
+          <button type="button" id="cleanup-rescan-btn" onclick="runCleanupCandidateScan({ forceRefresh: true })"
+            class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-emerald-700/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 transition active:scale-95">🔄 再スキャン</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="判定ロジック">
+          <span class="text-[10px] font-bold text-slate-400 mr-1">ロジック:</span>
+          <button type="button" data-cleanup-mode="hybrid" onclick="setCleanupCandidateMode('hybrid')"
+            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-500 bg-emerald-900/60 text-emerald-100 transition active:scale-95">✨ ハイブリッド</button>
+          <button type="button" data-cleanup-mode="rules" onclick="setCleanupCandidateMode('rules')"
+            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">⚡ ルールのみ</button>
+          <button type="button" data-cleanup-mode="ai" onclick="setCleanupCandidateMode('ai')"
+            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">🤖 AI重視</button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="スキャン範囲">
+            <span class="text-[10px] font-bold text-slate-400 mr-1">対象:</span>
+            <button type="button" data-cleanup-scope="all" onclick="setCleanupCandidateScope('all')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-cyan-500 bg-cyan-900/60 text-cyan-100 transition active:scale-95">すべて</button>
+            <button type="button" data-cleanup-scope="inbox" onclick="setCleanupCandidateScope('inbox')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOXのみ</button>
+            <button type="button" data-cleanup-scope="folders" onclick="setCleanupCandidateScope('folders')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダのみ</button>
+          </div>
+          <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
+            <span>放置基準:</span>
+            <select id="cleanup-stale-days" onchange="setCleanupStaleDays(this.value)"
+              class="bg-black/50 border border-emerald-800/60 rounded-lg px-2 py-1 text-[11px] font-bold text-emerald-100 focus:outline-none focus:border-emerald-400">
+              <option value="14">14日以上</option>
+              <option value="30" selected>30日以上</option>
+              <option value="60">60日以上</option>
+              <option value="90">90日以上</option>
+            </select>
+          </label>
+        </div>
+        <div id="cleanup-summary-note" class="text-[11px] font-bold text-slate-400 leading-relaxed">
+          ⭐ お気に入り登録済みは自動で保護されます。
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button type="button" id="cleanup-subtab-candidates" onclick="setCleanupSubTab('candidates')"
+            class="text-xs font-black py-2 px-3 rounded-xl border border-emerald-400 bg-emerald-900/50 text-emerald-100 transition active:scale-95">🧹 削除候補 (<span id="cleanup-candidates-count">0</span>)</button>
+          <button type="button" id="cleanup-subtab-trash" onclick="setCleanupSubTab('trash_list')"
+            class="text-xs font-black py-2 px-3 rounded-xl border border-rose-800/60 bg-rose-950/30 text-rose-300 transition active:scale-95">🗑️ 削除リスト (<span id="cleanup-delete-list-count">0</span>)</button>
+        </div>
+        <div id="cleanup-kept-bar" class="hidden flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400 pt-1 border-t border-emerald-900/40">
+          <span>そのまま: <span id="cleanup-kept-count">0</span>件（今回のリストから除外中）</span>
+          <button type="button" onclick="restoreCleanupKeptItems()"
+            class="text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-extrabold">↩️ そのままを候補へ戻す</button>
+        </div>
       </div>
       <div id="search-results" class="space-y-4 max-h-[60vh] overflow-y-auto pr-1 pb-24"></div>
     </div>

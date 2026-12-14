@@ -1445,6 +1445,155 @@ async function handleAssistantCommit(request, url) {
   return jsonResponse(rpcRes.data, rpcRes.status);
 }
 
+const CLEANUP_ALLOWED_CATEGORIES = new Set(["expired", "temporary", "duplicate", "fragment", "done", "noise"]);
+
+async function analyzeCleanupCandidatesWithGemini(items, jstNow, env, lang) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key" };
+  const models = getGeminiModelChain(env);
+  const userLang = String(lang || "ja").trim() || "ja";
+  const todayStr = jstNow?.date || new Date().toISOString().slice(0, 10);
+
+  const sanitized = items.map((it) => ({
+    id: String(it.id || "").trim(),
+    folder: String(it.folder || "").slice(0, 60),
+    file: String(it.file || "").slice(0, 60),
+    timestamp: String(it.timestamp || "").slice(0, 32),
+    isInbox: Boolean(it.isInbox),
+    content: String(it.content || "").slice(0, 300),
+    ruleReasons: Array.isArray(it.ruleReasons)
+      ? it.ruleReasons.map((r) => String(r || "").slice(0, 40)).filter(Boolean).slice(0, 3)
+      : []
+  })).filter((it) => it.id && it.content);
+
+  if (!sanitized.length) {
+    return { ok: true, candidates: [], model: null };
+  }
+
+  const allowedIds = new Set(sanitized.map((it) => it.id));
+  const systemPrompt = [
+    "あなたは個人メモアプリ「DUMP」の不要メモ整理アシスタントです。",
+    `今日の日付 (JST): ${todayStr}（UI言語: ${userLang}）`,
+    "入力されたメモ一覧から「もう役目を終えた・削除候補になり得るメモ」のみを慎重に選んでください。",
+    "",
+    "削除候補になり得るメモの例:",
+    "- expired: 過去の単発の買い物メモ・用事・待ち合わせ・期限切れリマインダー",
+    "- temporary: 一時的な認証コード・数値・説明のない古いURLや一時メモ",
+    "- duplicate: 他のメモと重複・統合済みとみられる内容",
+    "- fragment: テスト入力・意味の薄い断片・記号のみ・入力ミス",
+    "- done: 「済」「完了」「買った」など既に終わった単発タスク",
+    "- noise: 使い捨ての殴り書きや継続価値の低いノイズメモ",
+    "",
+    "保守的な保護ルール（重要）:",
+    "- 継続価値のある知識メモ・手順・レシピ・設定情報・日記や振り返り・長期計画・アカウントやID/パスワード関連・判断に迷うものは候補に入れないでください。",
+    "- 入力に存在する id のみを使い、不要候補がなければ空配列 {\"candidates\":[]} を返してください。",
+    "",
+    "出力フォーマット (JSON のみ):",
+    "{\"candidates\":[{\"id\":\"<入力ID>\",\"score\":55〜100の整数,\"category\":\"expired|temporary|duplicate|fragment|done|noise\",\"reason\":\"25文字以内の簡潔な日本語理由\"}]}"
+  ].join("\n");
+
+  let lastReason = "gemini_failed";
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: JSON.stringify({ items: sanitized }) }] }],
+          generationConfig: {
+            temperature: 0.15,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+      if (!res.ok) {
+        lastReason = `${model}:http_${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawText);
+      const rawCandidates = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.candidates) ? parsed.candidates : null);
+      if (!rawCandidates) {
+        lastReason = `${model}:bad_format`;
+        continue;
+      }
+      const seenIds = new Set();
+      const candidates = [];
+      for (const entry of rawCandidates) {
+        if (!entry || typeof entry !== "object") continue;
+        const id = String(entry.id || "").trim();
+        if (!id || !allowedIds.has(id) || seenIds.has(id)) continue;
+        const rawScore = Number(entry.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const score = Math.max(1, Math.min(100, Math.round(rawScore)));
+        if (score < 55) continue;
+        seenIds.add(id);
+        const cat = String(entry.category || "").trim();
+        const category = CLEANUP_ALLOWED_CATEGORIES.has(cat) ? cat : "temporary";
+        const reason = String(entry.reason || "AIが不要候補と判定").trim().slice(0, 60) || "AIが不要候補と判定";
+        candidates.push({ id, score, category, reason });
+      }
+      return { ok: true, candidates, model };
+    } catch (err) {
+      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { ok: false, reason: lastReason };
+}
+
+async function handleCleanupSuggest(request, env) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+  const rawItems = Array.isArray(body?.items) ? body.items : null;
+  if (!rawItems) {
+    return jsonResponse({ ok: false, error: "invalid_items" }, 400);
+  }
+  const batch = rawItems.slice(0, 80);
+  if (!batch.length) {
+    return jsonResponse({ ok: true, engine: "rules_fallback", model: null, fallbackReason: "empty_items", suggestions: [] });
+  }
+  const jstNow = getJstNowParts(body?.nowIso);
+  const reqLang = String(body?.lang || "ja").trim() || "ja";
+  if (!String(env?.GEMINI_API_KEY || "").trim()) {
+    return jsonResponse({ ok: true, engine: "rules_fallback", model: null, fallbackReason: "no_api_key", suggestions: [] });
+  }
+  const gem = await analyzeCleanupCandidatesWithGemini(batch, jstNow, env, reqLang);
+  if (!gem.ok) {
+    return jsonResponse({
+      ok: true,
+      engine: "rules_fallback",
+      model: null,
+      fallbackReason: gem.reason || "gemini_failed",
+      suggestions: []
+    });
+  }
+  return jsonResponse({
+    ok: true,
+    engine: "gemini",
+    model: gem.model || null,
+    fallbackReason: null,
+    suggestions: gem.candidates || []
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1532,6 +1681,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/i18n/translate") {
       return handleI18nTranslate(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/cleanup/suggest") {
+      return handleCleanupSuggest(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

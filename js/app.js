@@ -551,8 +551,15 @@
 
     function updateSimilarSearchPanelVisibility() {
       const panel = document.getElementById('similar-search-panel');
-      if (!panel) return;
-      panel.classList.toggle('hidden', currentSearchTabMode !== 'similar');
+      if (panel) panel.classList.toggle('hidden', currentSearchTabMode !== 'similar');
+      const cleanupPanel = document.getElementById('cleanup-candidates-panel');
+      if (cleanupPanel) cleanupPanel.classList.toggle('hidden', currentSearchTabMode !== 'cleanup');
+      const cleanupBtn = document.getElementById('search-cleanup-toggle-btn');
+      if (cleanupBtn) {
+        cleanupBtn.classList.toggle('ring-2', currentSearchTabMode === 'cleanup');
+        cleanupBtn.classList.toggle('ring-emerald-400/70', currentSearchTabMode === 'cleanup');
+        cleanupBtn.classList.toggle('bg-emerald-900/60', currentSearchTabMode === 'cleanup');
+      }
     }
 
     function bindSimilarThresholdControls() {
@@ -59358,6 +59365,989 @@
           if (isInbox) bumpBadgeOptimistic(1);
           alert('削除の同期に失敗しました。画面を更新して確認してください。');
           showSimilarItems();
+        }
+      });
+    }
+
+    // ---------- 検索タブ: 不要メモの削除候補＆仕分け ----------
+    const CLEANUP_MODE_STORAGE_KEY = 'dump_cleanup_mode';
+    const CLEANUP_SCOPE_STORAGE_KEY = 'dump_cleanup_scope';
+    const CLEANUP_STALE_DAYS_STORAGE_KEY = 'dump_cleanup_stale_days';
+
+    const cleanupCandidateState = {
+      mode: localStorage.getItem(CLEANUP_MODE_STORAGE_KEY) || 'hybrid',
+      scope: localStorage.getItem(CLEANUP_SCOPE_STORAGE_KEY) || 'all',
+      staleDays: Number(localStorage.getItem(CLEANUP_STALE_DAYS_STORAGE_KEY)) || 30,
+      subTab: 'candidates',
+      scanToken: 0,
+      allScannedCount: 0,
+      protectedFavCount: 0,
+      candidates: [],
+      deleteQueue: [],
+      keptKeys: new Set(),
+      engine: 'rules',
+      model: null,
+      fallbackReason: null,
+      aiBusy: false,
+      aiProgressText: '',
+      lastTimingLabel: '',
+      hasScanned: false,
+      isScanning: false,
+      lastError: ''
+    };
+
+    function cleanupItemKey(item) {
+      if (!item || item.id == null || item.id === '') return '';
+      if (typeof isTempId === 'function' && isTempId(item.id)) return '';
+      const idStr = String(item.id);
+      if (idStr.startsWith('local-') || idStr.startsWith('mig-')) return '';
+      const kind = isSearchInboxItem(item) ? 'inbox' : 'data';
+      return `${kind}:${idStr}`;
+    }
+
+    function cleanupStripTextForRules(rawContent) {
+      const stripped = typeof stripDumpImageTokens === 'function'
+        ? stripDumpImageTokens(rawContent)
+        : String(rawContent || '');
+      return String(stripped || '')
+        .replace(/https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\/[A-Za-z0-9._/-]+/g, '')
+        .replace(/https:\/\/drive\.google\.com\/[^\s]+/g, '')
+        .replace(/📷/g, '')
+        .trim();
+    }
+
+    function cleanupExtractPlainNoUrls(text) {
+      return String(text || '').replace(/https?:\/\/[^\s]+/g, '').trim();
+    }
+
+    function cleanupItemAgeDays(item, nowMs) {
+      const ts = getSearchTimestampMs(item);
+      if (!ts || ts <= 0 || ts > nowMs + 86400000) return 0;
+      return Math.max(0, Math.floor((nowMs - ts) / 86400000));
+    }
+
+    function cleanupPickPreferredDuplicateItem(list) {
+      if (!Array.isArray(list) || !list.length) return null;
+      return list.slice().sort((a, b) => {
+        const aInbox = isSearchInboxItem(a) ? 1 : 0;
+        const bInbox = isSearchInboxItem(b) ? 1 : 0;
+        if (aInbox !== bInbox) return aInbox - bInbox;
+        const aLen = String((a && a.content) || '').length;
+        const bLen = String((b && b.content) || '').length;
+        if (aLen !== bLen) return bLen - aLen;
+        return getSearchTimestampMs(b) - getSearchTimestampMs(a);
+      })[0];
+    }
+
+    function cleanupHasPastDateReference(text, ageDays, nowMs) {
+      const s = String(text || '');
+      const fullMatches = s.match(/\b(20\d{2})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/g);
+      if (fullMatches && fullMatches.length) {
+        for (const m of fullMatches) {
+          const parts = m.match(/(20\d{2})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+          if (!parts) continue;
+          const dt = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])).getTime();
+          if (Number.isFinite(dt) && (nowMs - dt) >= 30 * 86400000) return true;
+        }
+      }
+      if (ageDays >= 45 && /(?:^|\s)\d{1,2}[\/月]\d{1,2}(?:日)?(?:\s|$|[（(])/.test(s)) {
+        return true;
+      }
+      return false;
+    }
+
+    async function evaluateCleanupRules(eligibleItems, options = {}) {
+      const staleDays = Math.max(7, Number(options.staleDays) || 30);
+      const isAlive = typeof options.isAlive === 'function' ? options.isAlive : () => true;
+      const nowMs = Date.now();
+      const entryMap = new Map();
+
+      const addReason = (item, delta, tag, text) => {
+        const key = cleanupItemKey(item);
+        if (!key) return;
+        let rec = entryMap.get(key);
+        if (!rec) {
+          rec = {
+            key,
+            item,
+            score: 0,
+            reasons: [],
+            reasonTags: new Set(),
+            aiCategory: ''
+          };
+          entryMap.set(key, rec);
+        }
+        if (!rec.reasonTags.has(tag)) {
+          rec.reasonTags.add(tag);
+          rec.reasons.push({ source: 'rule', tag, text });
+          rec.score = Math.min(100, rec.score + delta);
+        }
+      };
+
+      // 1. 完全重複チェック
+      const exactGroups = new Map();
+      eligibleItems.forEach((item) => {
+        const ck = typeof dumpContentKey === 'function'
+          ? dumpContentKey(item.content)
+          : String(item.content || '').trim();
+        if (!ck) return;
+        let arr = exactGroups.get(ck);
+        if (!arr) {
+          arr = [];
+          exactGroups.set(ck, arr);
+        }
+        arr.push(item);
+      });
+      exactGroups.forEach((group) => {
+        if (group.length < 2) return;
+        const keep = cleanupPickPreferredDuplicateItem(group);
+        const keepKey = keep ? cleanupItemKey(keep) : '';
+        group.forEach((item) => {
+          const k = cleanupItemKey(item);
+          if (k && k !== keepKey) {
+            addReason(item, 75, '重複', '同じ内容のメモが他にあります');
+          }
+        });
+      });
+
+      if (!isAlive()) return null;
+
+      // 2. 高類似重複チェック（一致率 85% 以上）
+      if (eligibleItems.length >= 2 && typeof buildSimilarityIndex === 'function'
+        && typeof buildBigramPostings === 'function' && typeof buildSimilarItemGroups === 'function') {
+        const simIndex = buildSimilarityIndex(eligibleItems);
+        const simPostings = buildBigramPostings(simIndex);
+        const simGroups = await buildSimilarItemGroups(simIndex, simPostings, 0.85, isAlive);
+        if (!simGroups || !isAlive()) return null;
+        simGroups.forEach((group) => {
+          if (!Array.isArray(group) || group.length < 2) return;
+          const keep = cleanupPickPreferredDuplicateItem(group);
+          const keepKey = keep ? cleanupItemKey(keep) : '';
+          group.forEach((item) => {
+            const k = cleanupItemKey(item);
+            if (!k || k === keepKey) return;
+            const existing = entryMap.get(k);
+            if (existing && existing.reasonTags.has('重複')) return;
+            addReason(item, 55, '類似重複', '内容がほぼ同じメモがあります');
+          });
+        });
+      }
+
+      if (!isAlive()) return null;
+
+      // 3. 個別ルール判定
+      const testRe = /^(test|テスト|てすと|aaa+|ああ+|いい+|うう+|メモ|memo|あ|い|う|え|お|仮|temp|tmp|削除|del|\.+|ー+|！+|？+|w+|草)$/i;
+      const doneRe = /(?:完了|済み|済$|done|終わっ|終了|解決済|対応済|買った|購入済|キャンセル済|不要)/i;
+      const tempRe = /(?:買い物|買う|スーパー|コンビニ|今日|明日|明後日|今週|今月|締切|予約|待ち合わせ|連絡する|返信|振り込み|支払|ゴミ出し|洗濯|持ち物|認証コード)/;
+      const urlOnlyRe = /^https?:\/\/[^\s]+$/i;
+      const codeOnlyRe = /^[A-Za-z0-9\-_]{4,14}$/;
+
+      eligibleItems.forEach((item) => {
+        const raw = String(item.content || '');
+        const hasMedia = typeof dumpContentHasMedia === 'function' ? dumpContentHasMedia(raw) : false;
+        const plain = cleanupStripTextForRules(raw);
+        const noUrl = cleanupExtractPlainNoUrls(plain);
+        const ageDays = cleanupItemAgeDays(item, nowMs);
+        const isInbox = isSearchInboxItem(item);
+
+        if (!hasMedia) {
+          const compact = noUrl.replace(/\s+/g, '');
+          if (testRe.test(compact)) {
+            addReason(item, 80, 'テスト・断片', 'テスト入力や仮メモの可能性があります');
+          } else if (plain && !urlOnlyRe.test(plain)) {
+            const strippedSymbols = compact.replace(/[\p{P}\p{S}]/gu, '');
+            if (!strippedSymbols && compact.length > 0) {
+              addReason(item, 75, '記号のみ', '記号や絵文字のみのメモです');
+            } else if (compact.length > 0 && compact.length <= 4 && !/^\d+$/.test(compact)) {
+              addReason(item, 55, '極短メモ', `文字数が極端に少ないメモです（${compact.length}文字）`);
+            }
+          }
+
+          if (compact && codeOnlyRe.test(compact) && /\d/.test(compact) && !urlOnlyRe.test(plain)) {
+            addReason(item, 55, '一時コード', '一時的な番号・コードの可能性があります');
+          }
+
+          if (urlOnlyRe.test(plain) && ageDays >= staleDays) {
+            addReason(item, 50, '古いURLのみ', `説明のない古いURLメモです（${ageDays}日前）`);
+          }
+        }
+
+        if (plain.length > 0 && plain.length <= 120) {
+          if (doneRe.test(plain)) {
+            addReason(item, 60, '完了済み', '完了・対応済みの表現が含まれます');
+          } else if (/(?:\[x\]|☑|✅)/i.test(plain) && !/(?:\[\s\]|☐)/.test(plain)) {
+            addReason(item, 65, '全て完了', 'チェック項目がすべて完了しています');
+          }
+        }
+
+        if (plain.length > 0 && tempRe.test(plain) && ageDays >= Math.max(14, staleDays)) {
+          addReason(item, 60, '期限切れ一時メモ', `${ageDays}日前の一時的なメモ・予定の可能性があります`);
+        } else if (plain.length > 0 && cleanupHasPastDateReference(plain, ageDays, nowMs)) {
+          addReason(item, 45, '過去日付', '過去の日付を含む古いメモです');
+        }
+
+        if (isInbox && ageDays >= staleDays * 2) {
+          addReason(item, 45, '長期未整理', `INBOXに${ageDays}日間残っている古いメモです`);
+        } else if (isInbox && !hasMedia && plain.length > 0 && plain.length <= 80 && ageDays >= staleDays) {
+          addReason(item, 45, '長期未整理', `INBOXに${ageDays}日間未整理のまま残っています`);
+        }
+      });
+
+      const list = [];
+      entryMap.forEach((rec) => {
+        if (rec.score >= 45) list.push(rec);
+      });
+      list.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return getSearchTimestampMs(a.item) - getSearchTimestampMs(b.item);
+      });
+      return list;
+    }
+
+    async function getCleanupAuthToken() {
+      if (window.dumpAuth) {
+        if (typeof window.dumpAuth.getAccessToken === 'function') {
+          try {
+            const tok = await window.dumpAuth.getAccessToken();
+            if (tok) return tok;
+          } catch (_) { }
+        }
+        if (typeof window.dumpAuth.getAccessTokenSync === 'function') {
+          const tok = window.dumpAuth.getAccessTokenSync();
+          if (tok) return tok;
+        }
+      }
+      return '';
+    }
+
+    function selectItemsForCleanupAi(eligibleItems, ruleMap, mode) {
+      const chosen = [];
+      const seen = new Set();
+      const maxTotal = mode === 'ai' ? 180 : 120;
+      const nowMs = Date.now();
+
+      const pushItem = (item) => {
+        if (chosen.length >= maxTotal) return;
+        const key = cleanupItemKey(item);
+        if (!key || seen.has(key)) return;
+        if (cleanupCandidateState.keptKeys.has(key)) return;
+        if (cleanupCandidateState.deleteQueue.some((d) => d.key === key)) return;
+        const plain = cleanupStripTextForRules(item.content);
+        if (!plain) return;
+        seen.add(key);
+        chosen.push(item);
+      };
+
+      if (mode !== 'ai') {
+        ruleMap.forEach((rec) => pushItem(rec.item));
+      }
+
+      const sortedPool = eligibleItems.slice().sort((a, b) => {
+        const aInbox = isSearchInboxItem(a) ? 0 : 1;
+        const bInbox = isSearchInboxItem(b) ? 0 : 1;
+        if (aInbox !== bInbox) return aInbox - bInbox;
+        return getSearchTimestampMs(a) - getSearchTimestampMs(b);
+      });
+
+      sortedPool.forEach((item) => {
+        if (chosen.length >= maxTotal) return;
+        const ageDays = cleanupItemAgeDays(item, nowMs);
+        const plainLen = cleanupStripTextForRules(item.content).length;
+        if (mode === 'ai' || isSearchInboxItem(item) || ageDays >= 7 || plainLen <= 160) {
+          pushItem(item);
+        }
+      });
+      sortedPool.forEach((item) => pushItem(item));
+      return chosen;
+    }
+
+    async function runCleanupAiEnrichment(eligibleItems, ruleCandidates, mode, token) {
+      const alive = () => token === cleanupCandidateState.scanToken && currentSearchTabMode === 'cleanup';
+      const jwt = await getCleanupAuthToken();
+      if (!alive()) return;
+
+      if (!jwt || typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+        cleanupCandidateState.aiBusy = false;
+        cleanupCandidateState.engine = 'rules_fallback';
+        cleanupCandidateState.fallbackReason = 'no_auth';
+        cleanupCandidateState.aiProgressText = '';
+        updateCleanupPanelControlsUI();
+        renderCleanupCandidatesView();
+        return;
+      }
+
+      const ruleMap = new Map(ruleCandidates.map((r) => [r.key, r]));
+      const aiTargets = selectItemsForCleanupAi(eligibleItems, ruleMap, mode);
+      if (!aiTargets.length) {
+        cleanupCandidateState.aiBusy = false;
+        cleanupCandidateState.engine = 'rules';
+        cleanupCandidateState.aiProgressText = '';
+        updateCleanupPanelControlsUI();
+        renderCleanupCandidatesView();
+        return;
+      }
+
+      const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+      const batches = chunkArray(aiTargets, 60);
+      const lang = (window.dumpI18n && typeof window.dumpI18n.getLang === 'function')
+        ? window.dumpI18n.getLang()
+        : 'ja';
+      const itemByKey = new Map(eligibleItems.map((it) => [cleanupItemKey(it), it]));
+      const aiSuggestions = new Map();
+      let aiSucceededBatches = 0;
+      let usedModel = null;
+      let lastFallbackReason = null;
+
+      for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+        if (!alive()) return;
+        cleanupCandidateState.aiProgressText = `✨ AI解析中 (${bIdx + 1}/${batches.length})...`;
+        updateCleanupPanelControlsUI();
+
+        const payloadItems = batches[bIdx].map((it) => {
+          const key = cleanupItemKey(it);
+          const ruleRec = ruleMap.get(key);
+          return {
+            id: key,
+            folder: String(it.folder || ''),
+            file: String(it.file || ''),
+            timestamp: String(it.timestamp || ''),
+            isInbox: isSearchInboxItem(it),
+            content: cleanupStripTextForRules(it.content).slice(0, 300),
+            ruleReasons: ruleRec ? ruleRec.reasons.map((r) => r.text).slice(0, 3) : []
+          };
+        });
+
+        try {
+          const res = await fetch(`${workerBase}/cleanup/suggest`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${jwt}`
+            },
+            body: JSON.stringify({
+              items: payloadItems,
+              lang,
+              nowIso: new Date().toISOString()
+            })
+          });
+          if (!alive()) return;
+          if (!res.ok) {
+            lastFallbackReason = `http_${res.status}`;
+            continue;
+          }
+          const data = await res.json();
+          if (data && data.ok && data.engine === 'gemini') {
+            aiSucceededBatches++;
+            if (data.model) usedModel = data.model;
+            (data.suggestions || []).forEach((s) => {
+              if (!s || !s.id) return;
+              aiSuggestions.set(String(s.id), s);
+            });
+          } else {
+            lastFallbackReason = (data && data.fallbackReason) || 'gemini_unavailable';
+          }
+        } catch (err) {
+          lastFallbackReason = 'network_error';
+        }
+      }
+
+      if (!alive()) return;
+      cleanupCandidateState.aiBusy = false;
+      cleanupCandidateState.aiProgressText = '';
+
+      if (aiSucceededBatches === 0) {
+        cleanupCandidateState.engine = 'rules_fallback';
+        cleanupCandidateState.model = null;
+        cleanupCandidateState.fallbackReason = lastFallbackReason || 'ai_failed';
+        updateCleanupPanelControlsUI();
+        renderCleanupCandidatesView();
+        return;
+      }
+
+      cleanupCandidateState.engine = 'gemini';
+      cleanupCandidateState.model = usedModel;
+      cleanupCandidateState.fallbackReason = null;
+
+      const merged = [];
+      const mergedKeys = new Set();
+      const queuedKeys = new Set(cleanupCandidateState.deleteQueue.map((d) => d.key));
+
+      if (mode === 'hybrid') {
+        ruleCandidates.forEach((rec) => {
+          if (queuedKeys.has(rec.key)) return;
+          const aiHit = aiSuggestions.get(rec.key);
+          if (aiHit) {
+            const reasons = [{ source: 'ai', tag: 'AI判定', text: aiHit.reason }].concat(rec.reasons);
+            merged.push({
+              key: rec.key,
+              item: rec.item,
+              score: Math.min(100, Math.max(rec.score, aiHit.score) + 10),
+              reasons,
+              aiCategory: aiHit.category || ''
+            });
+          } else {
+            merged.push(rec);
+          }
+          mergedKeys.add(rec.key);
+        });
+      }
+
+      aiSuggestions.forEach((aiHit, key) => {
+        if (mergedKeys.has(key) || queuedKeys.has(key)) return;
+        const item = itemByKey.get(key);
+        if (!item) return;
+        const ruleRec = ruleMap.get(key);
+        const reasons = [{ source: 'ai', tag: 'AI判定', text: aiHit.reason }]
+          .concat(ruleRec ? ruleRec.reasons : []);
+        const score = ruleRec
+          ? Math.min(100, Math.max(ruleRec.score, aiHit.score) + 10)
+          : aiHit.score;
+        merged.push({
+          key,
+          item,
+          score,
+          reasons,
+          aiCategory: aiHit.category || ''
+        });
+        mergedKeys.add(key);
+      });
+
+      merged.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return getSearchTimestampMs(a.item) - getSearchTimestampMs(b.item);
+      });
+
+      cleanupCandidateState.candidates = merged;
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function updateCleanupPanelControlsUI() {
+      const mode = cleanupCandidateState.mode;
+      const scope = cleanupCandidateState.scope;
+      document.querySelectorAll('.cleanup-mode-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-cleanup-mode') === mode;
+        btn.className = active
+          ? 'cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-400 bg-emerald-900/60 text-emerald-100 transition active:scale-95'
+          : 'cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+      });
+      document.querySelectorAll('.cleanup-scope-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-cleanup-scope') === scope;
+        btn.className = active
+          ? 'cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-cyan-400 bg-cyan-900/60 text-cyan-100 transition active:scale-95'
+          : 'cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+      });
+      const staleSel = document.getElementById('cleanup-stale-days');
+      if (staleSel) staleSel.value = String(cleanupCandidateState.staleDays);
+
+      const badge = document.getElementById('cleanup-engine-badge');
+      if (badge) {
+        if (cleanupCandidateState.aiBusy) {
+          badge.textContent = cleanupCandidateState.aiProgressText || '✨ AI解析中...';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/60 bg-indigo-500/20 text-indigo-200 animate-pulse';
+        } else if (cleanupCandidateState.engine === 'gemini' && mode !== 'rules') {
+          badge.textContent = mode === 'ai' ? '🤖 Gemini AI' : '✨ ハイブリッド (AI)';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/50 bg-indigo-500/20 text-indigo-200';
+        } else if (cleanupCandidateState.engine === 'rules_fallback' && mode !== 'rules') {
+          badge.textContent = '⚡ ルール判定 (AI自動切替)';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200';
+        } else {
+          badge.textContent = '⚡ ルール判定';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+        }
+      }
+
+      const visibleCandidates = getVisibleCleanupCandidates();
+      const candCountEl = document.getElementById('cleanup-candidates-count');
+      if (candCountEl) candCountEl.textContent = String(visibleCandidates.length);
+      const delCountEl = document.getElementById('cleanup-delete-list-count');
+      if (delCountEl) delCountEl.textContent = String(cleanupCandidateState.deleteQueue.length);
+
+      const candTab = document.getElementById('cleanup-subtab-candidates');
+      const trashTab = document.getElementById('cleanup-subtab-trash');
+      const isCandTab = cleanupCandidateState.subTab !== 'trash_list';
+      if (candTab) {
+        candTab.className = isCandTab
+          ? 'text-xs font-black py-2 px-3 rounded-xl border border-emerald-400 bg-emerald-900/55 text-emerald-100 transition active:scale-95'
+          : 'text-xs font-black py-2 px-3 rounded-xl border border-emerald-900/50 bg-black/30 text-emerald-400/80 hover:text-emerald-200 transition active:scale-95';
+      }
+      if (trashTab) {
+        trashTab.className = !isCandTab
+          ? 'text-xs font-black py-2 px-3 rounded-xl border border-rose-400 bg-rose-900/55 text-rose-100 transition active:scale-95'
+          : 'text-xs font-black py-2 px-3 rounded-xl border border-rose-900/50 bg-black/30 text-rose-300/80 hover:text-rose-200 transition active:scale-95';
+      }
+
+      const keptBar = document.getElementById('cleanup-kept-bar');
+      const keptCount = document.getElementById('cleanup-kept-count');
+      if (keptCount) keptCount.textContent = String(cleanupCandidateState.keptKeys.size);
+      if (keptBar) keptBar.classList.toggle('hidden', cleanupCandidateState.keptKeys.size === 0);
+
+      const summary = document.getElementById('cleanup-summary-note');
+      if (summary) {
+        if (cleanupCandidateState.hasScanned) {
+          const timing = cleanupCandidateState.lastTimingLabel ? ` · ${cleanupCandidateState.lastTimingLabel}` : '';
+          summary.textContent = `対象 ${cleanupCandidateState.allScannedCount}件 · ⭐ お気に入り ${cleanupCandidateState.protectedFavCount}件は自動保護${timing}`;
+        } else {
+          summary.textContent = '⭐ お気に入り登録済みは自動で保護されます。';
+        }
+      }
+    }
+
+    function getVisibleCleanupCandidates() {
+      const queuedKeys = new Set(cleanupCandidateState.deleteQueue.map((d) => d.key));
+      return cleanupCandidateState.candidates.filter((c) => !queuedKeys.has(c.key) && !cleanupCandidateState.keptKeys.has(c.key));
+    }
+
+    async function runCleanupCandidateScan(options = {}) {
+      currentSearchTabMode = 'cleanup';
+      updateSimilarSearchPanelVisibility();
+      if (isSearchSelectMode) toggleSearchSelectMode(false);
+
+      const forceRefresh = !!(options && options.forceRefresh);
+      const token = ++cleanupCandidateState.scanToken;
+      const alive = () => token === cleanupCandidateState.scanToken && currentSearchTabMode === 'cleanup';
+
+      cleanupCandidateState.isScanning = true;
+      cleanupCandidateState.aiBusy = false;
+      cleanupCandidateState.aiProgressText = '';
+      cleanupCandidateState.lastError = '';
+      cleanupCandidateState.keptKeys = new Set();
+      updateCleanupPanelControlsUI();
+
+      const resultsContainer = document.getElementById('search-results');
+      if (resultsContainer) {
+        resultsContainer.innerHTML = '<div class="text-center text-emerald-300 py-8 font-bold text-sm flex items-center justify-center gap-2"><span class="animate-spin text-lg">⏳</span><span>不要メモの候補をスキャン中...</span></div>';
+      }
+
+      try {
+        const startMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const allItems = await collectAllStoredItems(forceRefresh);
+        if (!alive()) return;
+        if (!allItems || allItems.error) {
+          cleanupCandidateState.isScanning = false;
+          cleanupCandidateState.lastError = 'データの取得に失敗しました。同期後にもう一度お試しください。';
+          renderCleanupCandidatesView();
+          return;
+        }
+
+        const favLookup = typeof buildInputTabFavLookup === 'function'
+          ? buildInputTabFavLookup()
+          : { ids: new Set(), contentKeys: new Set() };
+        const scope = cleanupCandidateState.scope;
+        const queuedKeys = new Set(cleanupCandidateState.deleteQueue.map((d) => d.key));
+        let protectedFavCount = 0;
+
+        const eligibleItems = [];
+        allItems.forEach((item) => {
+          if (!item || (typeof isNonUserDumpItem === 'function' && isNonUserDumpItem(item))) return;
+          const key = cleanupItemKey(item);
+          if (!key) return;
+          const isInbox = isSearchInboxItem(item);
+          if (scope === 'inbox' && !isInbox) return;
+          if (scope === 'folders' && isInbox) return;
+          if (typeof searchItemFavorited === 'function' && searchItemFavorited(item, favLookup)) {
+            protectedFavCount++;
+            return;
+          }
+          if (queuedKeys.has(key)) return;
+          eligibleItems.push(item);
+        });
+
+        const ruleResult = await evaluateCleanupRules(eligibleItems, {
+          staleDays: cleanupCandidateState.staleDays,
+          isAlive: alive
+        });
+        if (!ruleResult || !alive()) return;
+
+        const elapsedMs = Math.max(0, ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - startMs);
+        cleanupCandidateState.allScannedCount = eligibleItems.length;
+        cleanupCandidateState.protectedFavCount = protectedFavCount;
+        cleanupCandidateState.candidates = ruleResult;
+        cleanupCandidateState.hasScanned = true;
+        cleanupCandidateState.isScanning = false;
+        cleanupCandidateState.engine = 'rules';
+        cleanupCandidateState.model = null;
+        cleanupCandidateState.fallbackReason = null;
+        cleanupCandidateState.lastTimingLabel = typeof formatDupCheckTiming === 'function'
+          ? formatDupCheckTiming(elapsedMs)
+          : `${Math.round(elapsedMs)}ms`;
+
+        const mode = cleanupCandidateState.mode;
+        if ((mode === 'hybrid' || mode === 'ai') && eligibleItems.length > 0) {
+          cleanupCandidateState.aiBusy = true;
+          cleanupCandidateState.aiProgressText = '✨ AI解析を準備中...';
+        }
+        updateCleanupPanelControlsUI();
+        renderCleanupCandidatesView();
+
+        if (cleanupCandidateState.aiBusy) {
+          runCleanupAiEnrichment(eligibleItems, ruleResult, mode, token);
+        }
+      } catch (err) {
+        console.error('Cleanup scan failed', err);
+        if (alive()) {
+          cleanupCandidateState.isScanning = false;
+          cleanupCandidateState.aiBusy = false;
+          cleanupCandidateState.lastError = '削除候補の解析中にエラーが発生しました。';
+          updateCleanupPanelControlsUI();
+          renderCleanupCandidatesView();
+        }
+      }
+    }
+
+    function openCleanupCandidatesMode() {
+      currentSearchTabMode = 'cleanup';
+      updateSimilarSearchPanelVisibility();
+      if (isSearchSelectMode) toggleSearchSelectMode(false);
+      updateCleanupPanelControlsUI();
+      if (!cleanupCandidateState.hasScanned && !cleanupCandidateState.isScanning) {
+        runCleanupCandidateScan({ forceRefresh: false });
+      } else {
+        renderCleanupCandidatesView();
+      }
+    }
+
+    function setCleanupCandidateMode(mode) {
+      if (!['hybrid', 'rules', 'ai'].includes(mode)) return;
+      if (cleanupCandidateState.mode === mode) return;
+      cleanupCandidateState.mode = mode;
+      localStorage.setItem(CLEANUP_MODE_STORAGE_KEY, mode);
+      runCleanupCandidateScan({ forceRefresh: false });
+    }
+
+    function setCleanupCandidateScope(scope) {
+      if (!['all', 'inbox', 'folders'].includes(scope)) return;
+      if (cleanupCandidateState.scope === scope) return;
+      cleanupCandidateState.scope = scope;
+      localStorage.setItem(CLEANUP_SCOPE_STORAGE_KEY, scope);
+      runCleanupCandidateScan({ forceRefresh: false });
+    }
+
+    function setCleanupStaleDays(days) {
+      const n = Number(days);
+      if (!Number.isFinite(n) || n < 7) return;
+      cleanupCandidateState.staleDays = n;
+      localStorage.setItem(CLEANUP_STALE_DAYS_STORAGE_KEY, String(n));
+      runCleanupCandidateScan({ forceRefresh: false });
+    }
+
+    function setCleanupSubTab(subTab) {
+      cleanupCandidateState.subTab = subTab === 'trash_list' ? 'trash_list' : 'candidates';
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function stageCleanupCandidateToDeleteList(key) {
+      const entry = cleanupCandidateState.candidates.find((c) => c.key === key);
+      if (!entry) return;
+      if (!cleanupCandidateState.deleteQueue.some((d) => d.key === key)) {
+        cleanupCandidateState.deleteQueue.unshift({
+          key: entry.key,
+          item: entry.item,
+          score: entry.score,
+          reasons: entry.reasons
+        });
+      }
+      cleanupCandidateState.keptKeys.delete(key);
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function keepCleanupCandidate(key) {
+      if (!key) return;
+      cleanupCandidateState.keptKeys.add(key);
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function restoreCleanupKeptItems() {
+      cleanupCandidateState.keptKeys.clear();
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function unstageCleanupDeleteItem(key) {
+      cleanupCandidateState.deleteQueue = cleanupCandidateState.deleteQueue.filter((d) => d.key !== key);
+      cleanupCandidateState.keptKeys.delete(key);
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function clearCleanupDeleteList() {
+      if (!cleanupCandidateState.deleteQueue.length) return;
+      cleanupCandidateState.deleteQueue = [];
+      cleanupCandidateState.subTab = 'candidates';
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+    }
+
+    function openCleanupCandidateLocation(key) {
+      const entry = cleanupCandidateState.candidates.find((c) => c.key === key)
+        || cleanupCandidateState.deleteQueue.find((d) => d.key === key);
+      if (!entry || !entry.item) return;
+      openSearchResultLocationItem(entry.item, { openDetail: true, instant: true });
+    }
+
+    function buildCleanupCardElement(entry, mode) {
+      const item = entry.item;
+      const nowMs = Date.now();
+      const ageDays = cleanupItemAgeDays(item, nowMs);
+      const isTrashTab = mode === 'trash_list';
+
+      const card = document.createElement('div');
+      card.className = isTrashTab
+        ? 'p-4 border-2 border-rose-800/60 bg-rose-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-2.5'
+        : 'p-4 border-2 border-emerald-900/45 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2.5';
+
+      const header = document.createElement('div');
+      header.className = 'flex justify-between items-start gap-2';
+
+      const badges = document.createElement('div');
+      badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+
+      const folderBadge = document.createElement('span');
+      folderBadge.className = 'px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded-md text-[11px] border border-cyan-800/50';
+      folderBadge.textContent = item.folder || (isSearchInboxItem(item) ? '📥 INBOX' : '');
+      badges.appendChild(folderBadge);
+
+      const fileBadge = document.createElement('span');
+      fileBadge.className = 'px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded-md text-[11px] border border-indigo-800/50';
+      fileBadge.textContent = item.file || '未整理';
+      badges.appendChild(fileBadge);
+
+      const scoreBadge = document.createElement('span');
+      const highRisk = entry.score >= 75;
+      scoreBadge.className = highRisk
+        ? 'px-2 py-0.5 bg-rose-950/80 text-rose-200 font-extrabold rounded-md text-[11px] border border-rose-600/50'
+        : 'px-2 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[11px] border border-amber-600/50';
+      scoreBadge.textContent = `不要度 ${entry.score}%`;
+      badges.appendChild(scoreBadge);
+
+      const metaRight = document.createElement('div');
+      metaRight.className = 'text-[11px] text-cyan-500/80 font-mono flex-shrink-0 text-right';
+      metaRight.textContent = ageDays > 0 ? `${ageDays}日前 · ${item.timestamp || ''}` : (item.timestamp || '');
+
+      header.appendChild(badges);
+      header.appendChild(metaRight);
+      card.appendChild(header);
+
+      if (Array.isArray(entry.reasons) && entry.reasons.length) {
+        const reasonsWrap = document.createElement('div');
+        reasonsWrap.className = 'flex flex-wrap gap-1.5';
+        entry.reasons.forEach((r) => {
+          const chip = document.createElement('span');
+          chip.className = r.source === 'ai'
+            ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-950/70 text-indigo-200 border border-indigo-500/45'
+            : 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-950/50 text-amber-200 border border-amber-700/45';
+          chip.textContent = `${r.source === 'ai' ? '✨ ' : '⚡ '}${r.text}`;
+          reasonsWrap.appendChild(chip);
+        });
+        card.appendChild(reasonsWrap);
+      }
+
+      const contentEl = document.createElement('div');
+      contentEl.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-3 rounded-xl border border-cyan-900/30 max-h-44 overflow-y-auto';
+      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
+      else contentEl.textContent = item.content || '';
+      card.appendChild(contentEl);
+
+      const actions = document.createElement('div');
+      if (isTrashTab) {
+        actions.className = 'grid grid-cols-2 gap-2 pt-0.5';
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'py-2 px-3 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition active:scale-95';
+        restoreBtn.textContent = '↩️ 候補へ戻す';
+        restoreBtn.onclick = () => unstageCleanupDeleteItem(entry.key);
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'py-2 px-3 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-extrabold transition active:scale-95';
+        openBtn.textContent = '🔎 開いて確認';
+        openBtn.onclick = () => openCleanupCandidateLocation(entry.key);
+
+        actions.appendChild(restoreBtn);
+        actions.appendChild(openBtn);
+      } else {
+        actions.className = 'grid grid-cols-3 gap-2 pt-0.5';
+        const toTrashBtn = document.createElement('button');
+        toTrashBtn.type = 'button';
+        toTrashBtn.className = 'py-2 px-2.5 rounded-xl border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-xs font-black transition active:scale-95';
+        toTrashBtn.textContent = '🗑️ 削除リストへ';
+        toTrashBtn.onclick = () => stageCleanupCandidateToDeleteList(entry.key);
+
+        const keepBtn = document.createElement('button');
+        keepBtn.type = 'button';
+        keepBtn.className = 'py-2 px-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 text-xs font-black transition active:scale-95';
+        keepBtn.textContent = '✅ そのまま';
+        keepBtn.onclick = () => keepCleanupCandidate(entry.key);
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'py-2 px-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-extrabold transition active:scale-95';
+        openBtn.textContent = '開く';
+        openBtn.onclick = () => openCleanupCandidateLocation(entry.key);
+
+        actions.appendChild(toTrashBtn);
+        actions.appendChild(keepBtn);
+        actions.appendChild(openBtn);
+      }
+      card.appendChild(actions);
+      return card;
+    }
+
+    function renderCleanupCandidatesView() {
+      const resultsContainer = document.getElementById('search-results');
+      if (!resultsContainer) return;
+      updateCleanupPanelControlsUI();
+      resultsContainer.innerHTML = '';
+
+      if (cleanupCandidateState.lastError) {
+        const errEl = document.createElement('div');
+        errEl.className = 'text-center text-rose-400 py-6 font-bold text-sm';
+        errEl.textContent = cleanupCandidateState.lastError;
+        resultsContainer.appendChild(errEl);
+        return;
+      }
+
+      if (cleanupCandidateState.subTab === 'trash_list') {
+        const queue = cleanupCandidateState.deleteQueue;
+        if (!queue.length) {
+          resultsContainer.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-2xl border-2 border-dashed border-rose-900/40 bg-rose-950/10 space-y-3">
+              <div class="text-sm font-extrabold text-rose-200">削除リストは空です</div>
+              <div class="text-xs font-bold text-slate-400">「🧹 削除候補」で「🗑️ 削除リストへ」を選ぶとここに溜まります。</div>
+              <button type="button" onclick="setCleanupSubTab('candidates')"
+                class="text-xs font-black px-4 py-2 rounded-xl border border-emerald-500/60 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/60 transition active:scale-95">🧹 削除候補を見る</button>
+            </div>`;
+          return;
+        }
+
+        const actionBar = document.createElement('div');
+        actionBar.className = 'sticky top-0 z-10 mb-3 p-3 rounded-2xl border border-rose-500/50 bg-[#120912]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-lg';
+        actionBar.innerHTML = `
+          <span class="text-xs font-black text-rose-200">🗑️ 削除リスト: ${queue.length}件</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="clearCleanupDeleteList()"
+              class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95">↩️ すべて候補へ戻す</button>
+            <button type="button" onclick="commitCleanupDeleteList()"
+              class="text-xs font-black px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_0_15px_rgba(244,63,94,0.35)] transition active:scale-95">🗑️ ${queue.length}件をまとめてゴミ箱へ</button>
+          </div>`;
+        resultsContainer.appendChild(actionBar);
+
+        const frag = document.createDocumentFragment();
+        queue.forEach((entry) => frag.appendChild(buildCleanupCardElement(entry, 'trash_list')));
+        resultsContainer.appendChild(frag);
+        return;
+      }
+
+      const visible = getVisibleCleanupCandidates();
+      if (!visible.length) {
+        const hasQueued = cleanupCandidateState.deleteQueue.length > 0;
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'text-center py-8 px-4 rounded-2xl border border-emerald-800/40 bg-emerald-950/15 space-y-3';
+        if (hasQueued) {
+          emptyBox.innerHTML = `
+            <div class="text-sm font-extrabold text-emerald-300">✨ すべての削除候補を仕分けました！</div>
+            <div class="text-xs font-bold text-slate-300">削除リストに ${cleanupCandidateState.deleteQueue.length}件 入っています。</div>
+            <button type="button" onclick="setCleanupSubTab('trash_list')"
+              class="text-xs font-black px-4 py-2.5 rounded-xl border border-rose-500/60 bg-rose-950/70 hover:bg-rose-900/70 text-rose-100 transition active:scale-95">🗑️ 削除リストを確認してゴミ箱へ</button>`;
+        } else {
+          emptyBox.innerHTML = `
+            <div class="text-sm font-extrabold text-emerald-300">✨ 削除候補は見つかりませんでした</div>
+            <div class="text-xs font-bold text-slate-400">放置基準の日数を短くするか、対象範囲・ロジックを切り替えて再スキャンできます。</div>`;
+        }
+        resultsContainer.appendChild(emptyBox);
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      visible.forEach((entry) => frag.appendChild(buildCleanupCardElement(entry, 'candidates')));
+      resultsContainer.appendChild(frag);
+    }
+
+    async function commitCleanupDeleteList() {
+      const queueSnapshot = cleanupCandidateState.deleteQueue.slice();
+      if (!queueSnapshot.length) return;
+      const items = queueSnapshot.map((e) => e.item).filter((it) => it && it.id != null);
+      if (!items.length) return;
+      if (!confirm(`削除リストの ${items.length} 件を「🗑️ ゴミ箱 / 削除履歴」へ移動しますか？\n（※操作履歴から元に戻せます）`)) return;
+
+      items.forEach((item) => unshieldDumpContentFromTrash(item && item.content));
+      const removeIds = new Set(items.map((i) => String(i.id)));
+      const deletedContents = items.map((i) => i.content).filter(Boolean);
+      const inboxCount = items.filter((i) => isSearchInboxItem(i)).length;
+
+      const candidatesSnapshot = cleanupCandidateState.candidates.slice();
+      const historySnapshot = getLocalInputHistory();
+      const historyViewSnapshot = Array.isArray(inputHistoryView) ? inputHistoryView.slice() : [];
+
+      cleanupCandidateState.deleteQueue = [];
+      cleanupCandidateState.candidates = cleanupCandidateState.candidates.filter((c) => !removeIds.has(String(c.item && c.item.id)));
+      cleanupCandidateState.subTab = 'candidates';
+
+      deletedContents.forEach((c) => suppressReplacedHistoryContent(c));
+      dropInputHistoryEntries((e) => deletedContents.some((c) => dumpContentEquals(e.content, c)));
+      if (inboxCount > 0 && typeof bumpBadgeOptimistic === 'function') {
+        bumpBadgeOptimistic(-inboxCount);
+      }
+
+      updateCleanupPanelControlsUI();
+      renderCleanupCandidatesView();
+
+      const resultsContainer = document.getElementById('search-results');
+      const syncNote = document.createElement('div');
+      syncNote.id = 'cleanup-delete-sync-note';
+      syncNote.className = 'text-center text-cyan-400 text-xs font-bold py-2';
+      syncNote.textContent = `🗑️ ${items.length}件をゴミ箱へ移動中...`;
+      if (resultsContainer) resultsContainer.prepend(syncNote);
+
+      const deleteLogId = logOperation('DELETE', `削除候補リストから ${items.length}件を削除`, {
+        oldFolder: items[0] && items[0].folder,
+        oldFile: items[0] && items[0].file,
+        newFolder: '🗑️ ゴミ箱',
+        newFile: '削除履歴',
+        contents: deletedContents
+      });
+
+      runInBackground(async () => {
+        const liveItems = items.filter((item) => item && !isDumpContentShieldedFromTrash(item.content));
+        if (liveItems.length) {
+          const inboxMoves = [];
+          const dataMoves = [];
+          liveItems.forEach((item) => {
+            const move = { id: String(item.id), folder: '🗑️ ゴミ箱', file: '削除履歴' };
+            if (isSearchInboxItem(item)) inboxMoves.push(move);
+            else dataMoves.push(move);
+          });
+          await syncBulkTrashMoves(inboxMoves, dataMoves, { silent: true });
+          for (const content of deletedContents) {
+            if (isDumpContentShieldedFromTrash(content)) continue;
+            try { await removeInputHistoryByContent(content); } catch (e) { console.warn(e); }
+          }
+        }
+        updateBadge();
+        invalidateStoredItemsCache({ ids: items.map((i) => i && i.id), contents: deletedContents });
+        const note = document.getElementById('cleanup-delete-sync-note');
+        if (note) note.remove();
+      }, {
+        onError: (err) => {
+          rollbackLoggedOperation(deleteLogId);
+          cleanupCandidateState.deleteQueue = queueSnapshot;
+          cleanupCandidateState.candidates = candidatesSnapshot;
+          cleanupCandidateState.subTab = 'trash_list';
+          cacheLocalInputHistory(historySnapshot);
+          inputHistoryView = historyViewSnapshot;
+          unsuppressReplacedHistoryContents(deletedContents);
+          if (inboxCount > 0 && typeof bumpBadgeOptimistic === 'function') {
+            bumpBadgeOptimistic(inboxCount);
+          }
+          updateCleanupPanelControlsUI();
+          renderCleanupCandidatesView();
+          const note = document.getElementById('cleanup-delete-sync-note');
+          if (note) note.remove();
+          const reason = err && err.message ? String(err.message) : '通信エラー';
+          alert(`削除リストのゴミ箱移動に失敗しました（${reason}）。リストを復元しました。`);
         }
       });
     }

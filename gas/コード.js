@@ -2159,6 +2159,8 @@ const DUMP_SHOPPING_PROP_LAST_STATUS = 'DUMP_SHOPPING_LAST_STATUS';
 const DUMP_SHOPPING_PROP_LOGS = 'DUMP_SHOPPING_RECENT_LOGS';
 const DUMP_SHOPPING_PROP_FORWARD_SENDERS = 'DUMP_SHOPPING_FORWARD_SENDERS';
 const DUMP_SHOPPING_PROP_GMAIL_LABEL = 'DUMP_SHOPPING_GMAIL_LABEL';
+const DUMP_SHOPPING_PROP_PARSER_VER = 'DUMP_SHOPPING_PARSER_VER';
+const DUMP_SHOPPING_PARSER_VERSION = '2';
 const DUMP_SHOPPING_DEFAULT_LOOKBACK_DAYS = 14;
 const DUMP_SHOPPING_MAX_PROCESSED_KEYS = 180;
 
@@ -2302,13 +2304,18 @@ function normalizeShoppingEmailText_(str) {
 
 function decodeHtmlEntitiesBasic_(str) {
   return String(str || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&yen;|&#165;|&#x00A5;/gi, '¥')
+    .replace(/&yen;|&#165;|&#x0*A5;/gi, '¥')
+    .replace(/&#x([0-9a-f]+);/gi, function (_, hex) {
+      const code = parseInt(hex, 16);
+      return (code >= 32 && code <= 65535) ? String.fromCharCode(code) : '';
+    })
     .replace(/&#(\d+);/g, function (_, n) {
       const code = parseInt(n, 10);
       return (code >= 32 && code <= 65535) ? String.fromCharCode(code) : '';
@@ -2320,25 +2327,33 @@ function extractEmailBodyText_(msg) {
   try {
     plain = String(msg.getPlainBody() || '');
   } catch (_) { }
-  if (plain.trim().length >= 40) {
-    return normalizeShoppingEmailText_(plain);
+  const plainNorm = normalizeShoppingEmailText_(plain);
+  const yenSigRe = /(?:¥|JPY|\d\s*円)/i;
+  if (plainNorm.trim().length >= 40 && yenSigRe.test(plainNorm)) {
+    return plainNorm;
   }
   let html = '';
   try {
     html = String(msg.getBody() || '');
   } catch (_) { }
-  if (!html) return normalizeShoppingEmailText_(plain);
+  if (!html) return plainNorm;
   const stripped = html
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h[1-6])\b[^>]*>/gi, '\n')
     .replace(/<td\b[^>]*>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
-    ;
+    .replace(/<[^>]+>/g, '');
   const decoded = decodeHtmlEntitiesBasic_(stripped)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n');
-  return normalizeShoppingEmailText_(decoded.trim() || plain);
+  const htmlNorm = normalizeShoppingEmailText_(decoded)
+    .replace(/¥\s*\n+\s*([\d,]+)/g, '¥$1')
+    .replace(/¥[ \t]+([\d,]+)/g, '¥$1')
+    .trim();
+  if (htmlNorm && (yenSigRe.test(htmlNorm) || htmlNorm.length > plainNorm.trim().length)) {
+    return htmlNorm;
+  }
+  return plainNorm || htmlNorm;
 }
 
 function parseYenDigits_(raw) {
@@ -2471,7 +2486,7 @@ function detectShoppingSourceKind_(fromAddr, subject, body) {
   }
 
   const hasAmazonBrand = /amazon\.co\.jp|amazonデジタル注文|kindle/.test(combined);
-  const hasAmazonOrder = /ご注文|注文確認|注文の確認|注文番号|order confirmation/.test(combined);
+  const hasAmazonOrder = /ご注文|注文済み|注文確認|注文の確認|注文番号|order confirmation/.test(combined);
   if (hasAmazonBrand && hasAmazonOrder) {
     return 'amazon';
   }
@@ -2485,6 +2500,55 @@ function detectShoppingSourceKind_(fromAddr, subject, body) {
   return '';
 }
 
+function extractAmazonOrderSection_(text) {
+  const src = String(text || '');
+  const cutoffMatch = src.match(/(?:もう一度買う|おすすめ商品|こちらもおすすめ|閲覧履歴に基づくおすすめ|Buy it again|Customers who bought)/i);
+  if (cutoffMatch && cutoffMatch.index > 0) {
+    return src.slice(0, cutoffMatch.index);
+  }
+  return src;
+}
+
+function extractAmazonOrderItemsTotal_(orderSection) {
+  const src = String(orderSection || '');
+  const totalStop = src.match(/^[ \t]*(?:合計|注文の?合計|合計金額|ご請求額|お支払い合計|Grand Total|Order Total)\b/im);
+  const itemsArea = (totalStop && totalStop.index > 0) ? src.slice(0, totalStop.index) : src;
+  const lines = itemsArea.split('\n');
+  const usedPriceLines = {};
+  let sum = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    const qtyMatch = line.match(/(?:数量|Qty)\s*[:：]?\s*(\d+)/i);
+    if (!qtyMatch) continue;
+    const qty = Math.max(1, Math.min(99, parseInt(qtyMatch[1], 10) || 1));
+
+    const offsets = [0, 1, 2, 3, -1];
+    for (let k = 0; k < offsets.length; k++) {
+      const idx = i + offsets[k];
+      if (idx < 0 || idx >= lines.length || usedPriceLines[idx]) continue;
+      let candidateLine = lines[idx].trim();
+      if (!candidateLine) continue;
+      if (offsets[k] === 0) {
+        candidateLine = candidateLine.slice(qtyMatch.index + qtyMatch[0].length);
+      }
+      if (isDiscountLinePrefix_(candidateLine)) continue;
+      if (/(?:配送料|手数料|請求|支払|合計|ポイント|ギフト券)/.test(candidateLine)) continue;
+      const pm = candidateLine.match(/(?:価格\s*[:：]?\s*|^\s*)(?:JPY|¥)\s*([\d,]+)\s*円?(?:\s|$)/i);
+      if (pm) {
+        const unitPrice = parseYenDigits_(pm[1]);
+        if (unitPrice > 0) {
+          usedPriceLines[idx] = true;
+          sum += unitPrice * qty;
+          break;
+        }
+      }
+    }
+  }
+
+  return (sum > 0 && sum <= 9999999) ? sum : 0;
+}
+
 function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
   const subj = stripForwardSubjectPrefix_(subject || '');
   const text = cleanForwardedBody_(body || '');
@@ -2492,7 +2556,7 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
   if (excludeRe.test(subj)) {
     return { ignore: true };
   }
-  const includeRe = /ご注文|注文確認|注文の確認|デジタル注文|Kindle|Order Confirmation|Your Amazon\.co\.jp order/i;
+  const includeRe = /ご注文|注文済み|注文確認|注文の確認|デジタル注文|Kindle|Ordered:|Order Confirmation|Your Amazon\.co\.jp order/i;
   if (!includeRe.test(subj)) {
     return { ignore: true };
   }
@@ -2513,7 +2577,13 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
   if (subjQuote && subjQuote[1]) {
     const candidate = cleanOrderItemName_(subjQuote[1]);
     if (candidate && !/^amazon/i.test(candidate) && !/注文/.test(candidate)) {
-      itemName = candidate;
+      const moreMatch = subj.match(/とさらに(\d+)点の商品/);
+      if (moreMatch) {
+        const suffix = ' 他' + moreMatch[1] + '点';
+        itemName = candidate.slice(0, Math.max(10, 80 - suffix.length)) + suffix;
+      } else {
+        itemName = candidate;
+      }
     }
   }
   if (!itemName) {
@@ -2555,22 +2625,36 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
   }
   if (!itemName) itemName = 'Amazon購入';
 
-  // 金額抽出（商品代金優先・ポイント値引き前）
+  // 金額抽出（商品代金優先・ポイント値引き前。「もう一度買う」以降のおすすめは除外）
+  const orderSection = extractAmazonOrderSection_(text);
   let amount = 0;
-  const hitPrimary = extractPositiveYenByPatterns_(text, [
+  const hitSubtotal = extractPositiveYenByPatterns_(orderSection, [
     /(?:商品の?小計|商品小計|商品合計|商品代金)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i,
-    /(?:Item\(?s\)?\s*Subtotal)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i,
-    /(?:注文の?合計|注文合計|合計金額)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i,
-    /(?:^|\n)[ \t]*小計\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i
+    /(?:Item\(?s\)?\s*Subtotal)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i
   ], false);
 
-  if (hitPrimary) {
-    amount = hitPrimary.amount;
+  if (hitSubtotal) {
+    amount = hitSubtotal.amount;
+  }
+
+  if (amount <= 0) {
+    amount = extractAmazonOrderItemsTotal_(orderSection);
+  }
+
+  if (amount <= 0) {
+    const hitOrderTotal = extractPositiveYenByPatterns_(orderSection, [
+      /(?:注文の?合計|注文合計|合計金額)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i,
+      /(?:^|\n)[ \t]*小計\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i,
+      /(?:^|\n)[ \t]*合計\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i
+    ], false);
+    if (hitOrderTotal) {
+      amount = hitOrderTotal.amount;
+    }
   }
 
   if (amount <= 0) {
     // 商品明細行の価格合計（割引・ポイント・配送料・合計行を除く）
-    const lines = text.split('\n');
+    const lines = orderSection.split('\n');
     let lineSum = 0;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
@@ -2589,7 +2673,7 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
   }
 
   if (amount <= 0) {
-    const hitFallback = extractPositiveYenByPatterns_(text, [
+    const hitFallback = extractPositiveYenByPatterns_(orderSection, [
       /(?:ご請求額|お支払い合計|Grand Total|Order Total|Total)\s*[:：]?\s*(?:JPY|¥)?\s*([\d,]+)\s*円?/i
     ], false);
     if (hitFallback) amount = hitFallback.amount;
@@ -2878,7 +2962,15 @@ function pollShoppingOrderEmails() {
       return { ok: false, authRequired: true, error: access.error, importedCount: 0, skippedNoAmountCount: 0, duplicateCount: 0, failedCount: 0 };
     }
 
-    const processedList = getProcessedShoppingKeys_();
+    let processedList = getProcessedShoppingKeys_();
+    const savedParserVer = String(props.getProperty(DUMP_SHOPPING_PROP_PARSER_VER) || '');
+    if (savedParserVer !== DUMP_SHOPPING_PARSER_VERSION) {
+      processedList = processedList.filter(function (k) {
+        const s = String(k || '');
+        return s.indexOf('msg:') !== 0 && s.indexOf('amazon:msg:') !== 0 && s.indexOf('rakuten:msg:') !== 0;
+      });
+      props.setProperty(DUMP_SHOPPING_PROP_PARSER_VER, DUMP_SHOPPING_PARSER_VERSION);
+    }
     const processedSet = {};
     for (let i = 0; i < processedList.length; i++) {
       processedSet[processedList[i]] = true;
@@ -2905,7 +2997,7 @@ function pollShoppingOrderEmails() {
     if (cfg.forwardSenders.length > 0) {
       queries.push({
         hintKind: '',
-        query: 'from:(' + cfg.forwardSenders.join(' OR ') + ') ("Amazon.co.jp" OR "amazon.co.jp" OR "楽天市場" OR "楽天ブックス" OR "注文内容ご確認" OR "ご注文") newer_than:' + cfg.lookbackDays + 'd'
+        query: 'from:(' + cfg.forwardSenders.join(' OR ') + ') ("Amazon.co.jp" OR "amazon.co.jp" OR "楽天市場" OR "楽天ブックス" OR "注文内容ご確認" OR "ご注文" OR "注文済み") newer_than:' + cfg.lookbackDays + 'd'
       });
     }
     if (cfg.gmailLabel) {

@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v624';
+    window.__DUMP_BUILD__ = 'v625';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9851,12 +9851,20 @@
       color: #fb7185;
     }
 
+    .hw-amount-pending {
+      color: #fbbf24;
+    }
+
     html[data-theme-tone="light"] .hw-amount-pos {
       color: #059669;
     }
 
     html[data-theme-tone="light"] .hw-amount-neg {
       color: #e11d48;
+    }
+
+    html[data-theme-tone="light"] .hw-amount-pending {
+      color: #d97706;
     }
 
     .housework-num-input::-webkit-outer-spin-button,
@@ -15685,7 +15693,10 @@
               class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all">📊 メイン</button>
             <button type="button" id="housework-subtab-chores" onclick="setHouseworkSubTab('chores')"
               aria-selected="false"
-              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">🧹 家事</button>
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1">
+              <span>🧹 家事</span>
+              <span id="hw-chores-pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 border border-amber-500/45 text-[10px] font-black leading-none tabular-nums">0</span>
+            </button>
             <button type="button" id="housework-subtab-expenses" onclick="setHouseworkSubTab('expenses')"
               aria-selected="false"
               class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">💸 出費</button>
@@ -15749,9 +15760,10 @@
                   class="housework-subcard rounded-2xl p-3 text-left hover:border-emerald-500/45 active:scale-[0.98] transition">
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-[11px] font-black housework-muted">🧹 家事総額</span>
-                    <span id="hw-hero-earned-count" class="text-[10px] font-bold housework-subtle tabular-nums">0回完了</span>
+                    <span id="hw-hero-earned-count" class="text-[10px] font-bold housework-subtle tabular-nums">0回承認済</span>
                   </div>
                   <p id="hw-hero-earned" class="text-lg sm:text-xl font-black hw-amount-pos tabular-nums mt-1">¥0</p>
+                  <p id="hw-hero-pending-pill" class="hidden text-[10px] font-black hw-amount-pending tabular-nums mt-0.5"></p>
                 </button>
                 <button type="button" onclick="setHouseworkSubTab('expenses')"
                   class="housework-subcard rounded-2xl p-3 text-left hover:border-rose-500/45 active:scale-[0.98] transition">
@@ -15761,6 +15773,21 @@
                   </div>
                   <p id="hw-hero-spent" class="text-lg sm:text-xl font-black hw-amount-neg tabular-nums mt-1">¥0</p>
                 </button>
+              </div>
+            </section>
+
+            <!-- 未承認バナー -->
+            <section id="hw-overview-pending-banner"
+              class="hidden housework-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-amber-500/40">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="text-base shrink-0">⏳</span>
+                <p id="hw-overview-pending-text" class="text-xs font-black hw-amount-pending truncate"></p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openPendingChoresReview()"
+                  class="housework-subcard h-8 px-2.5 rounded-xl text-[11px] font-black active:scale-95 transition">確認する</button>
+                <button type="button" onclick="approveAllPendingHouseworkLogs()"
+                  class="h-8 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition">✓ 一括承認</button>
               </div>
             </section>
 
@@ -15848,7 +15875,7 @@
             <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <p class="text-[11px] font-black housework-muted">🧹 家事総額</p>
+                  <p class="text-[11px] font-black housework-muted">🧹 家事総額（承認済み）</p>
                   <p id="hw-chores-total" class="text-2xl sm:text-3xl font-black hw-amount-pos tabular-nums mt-0.5">¥0</p>
                 </div>
                 <button type="button" onclick="openHouseworkTaskModal()"
@@ -15856,9 +15883,19 @@
                   ＋ 家事を登録
                 </button>
               </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="housework-subcard rounded-2xl px-3 py-2">
+                  <p class="text-[10px] font-black housework-muted">✅ 承認済み</p>
+                  <p id="hw-chores-approved-sub" class="text-xs font-black hw-amount-pos tabular-nums mt-0.5">¥0 · 0回</p>
+                </div>
+                <div class="housework-subcard rounded-2xl px-3 py-2">
+                  <p class="text-[10px] font-black housework-muted">⏳ 未承認</p>
+                  <p id="hw-chores-pending-sub" class="text-xs font-black hw-amount-pending tabular-nums mt-0.5">¥0 · 0回</p>
+                </div>
+              </div>
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-500/15 text-[11px] font-bold">
-                <span id="hw-chores-count-badge" class="housework-muted tabular-nums">全期間 · 0回完了</span>
-                <span class="housework-muted tabular-nums">今日: <strong id="hw-chores-today-total" class="hw-amount-pos">¥0</strong></span>
+                <span id="hw-chores-count-badge" class="housework-muted tabular-nums">全期間 · 承認済 0回</span>
+                <span class="housework-muted tabular-nums">今日（承認済）: <strong id="hw-chores-today-total" class="hw-amount-pos">¥0</strong></span>
               </div>
             </section>
 
@@ -15873,10 +15910,41 @@
               <div id="hw-task-list" class="space-y-2.5"></div>
             </section>
 
-            <!-- 家事完了履歴 -->
-            <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
-              <h3 class="text-xs sm:text-sm font-black">完了履歴</h3>
-              <div id="hw-chore-log-history" class="space-y-3"></div>
+            <!-- 完了履歴 表示フィルタ -->
+            <div class="housework-seg-wrap flex p-1 rounded-2xl text-[11px] font-black" role="group" aria-label="完了履歴の承認状態フィルタ">
+              <button type="button" id="hw-log-filter-split" onclick="setHouseworkLogViewFilter('split')"
+                aria-pressed="true"
+                class="housework-seg-btn is-active flex-1 py-1.5 rounded-xl transition-all">すべて (0)</button>
+              <button type="button" id="hw-log-filter-pending" onclick="setHouseworkLogViewFilter('pending')"
+                aria-pressed="false"
+                class="housework-seg-btn flex-1 py-1.5 rounded-xl transition-all">⏳ 未承認 (0)</button>
+              <button type="button" id="hw-log-filter-approved" onclick="setHouseworkLogViewFilter('approved')"
+                aria-pressed="false"
+                class="housework-seg-btn flex-1 py-1.5 rounded-xl transition-all">✅ 承認済 (0)</button>
+            </div>
+
+            <!-- 未承認セクション -->
+            <section id="hw-pending-section" class="housework-card rounded-3xl p-4 sm:p-5 space-y-3 border-amber-500/35">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <h3 class="text-xs sm:text-sm font-black hw-amount-pending">⏳ 未承認</h3>
+                  <span id="hw-pending-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +¥0</span>
+                </div>
+                <button type="button" id="hw-approve-all-btn" onclick="approveAllPendingHouseworkLogs()"
+                  class="hidden h-8 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition">
+                  ✓ すべて承認
+                </button>
+              </div>
+              <div id="hw-chore-log-pending-list" class="space-y-3"></div>
+            </section>
+
+            <!-- 承認済みセクション -->
+            <section id="hw-approved-section" class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 class="text-xs sm:text-sm font-black hw-amount-pos">✅ 承認済み</h3>
+                <span id="hw-approved-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +¥0</span>
+              </div>
+              <div id="hw-chore-log-approved-list" class="space-y-3"></div>
             </section>
           </div>
 
@@ -22745,6 +22813,18 @@
         <div class="housework-subcard rounded-2xl px-4 py-3 flex items-center justify-between">
           <span class="text-xs font-black housework-muted">合計金額</span>
           <span id="hw-log-form-subtotal" class="text-lg font-black hw-amount-pos tabular-nums">¥0</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-black">承認ステータス</span>
+          <div class="housework-seg-wrap flex p-1 rounded-xl text-xs font-black" role="group" aria-label="承認ステータス">
+            <button type="button" id="hw-log-status-pending" onclick="setHwLogModalApproved(false)"
+              aria-pressed="true"
+              class="housework-seg-btn is-active flex-1 py-2 rounded-lg transition-all">⏳ 未承認</button>
+            <button type="button" id="hw-log-status-approved" onclick="setHwLogModalApproved(true)"
+              aria-pressed="false"
+              class="housework-seg-btn flex-1 py-2 rounded-lg transition-all">✅ 承認済み</button>
+          </div>
         </div>
 
         <div class="space-y-1.5">

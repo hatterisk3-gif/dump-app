@@ -9,6 +9,7 @@
   const HW_PERIOD_KEY = 'dump_housework_period_v1';
   const HW_CHART_MODE_KEY = 'dump_housework_chart_mode_v1';
   const HW_CHART_RANGE_KEY = 'dump_housework_chart_range_v1';
+  const HW_LOG_FILTER_KEY = 'dump_housework_log_filter_v1';
   const HW_CLOUD_FOLDER = '__SYSTEM__';
   const HW_CLOUD_FILE = 'housework_data';
 
@@ -59,6 +60,7 @@
   let hwMonthOffset = 0; // 0 = 今月, -1 = 先月
   let hwChoreCategoryFilter = 'すべて';
   let hwExpenseCategoryFilter = 'すべて';
+  let hwLogViewFilter = 'split'; // 'split' | 'pending' | 'approved'
   let hwChartMode = 'daily'; // 'daily' | 'cumulative' | 'breakdown'
   let hwChartRange = 14; // 7 | 14 | 30 | 180
   let hwBreakdownType = 'chores'; // 'chores' | 'expenses'
@@ -72,6 +74,7 @@
   let hwTaskModalEmoji = '🧹';
   let hwQuickExpCategory = '日用品';
   let hwExpModalCategory = '日用品';
+  let hwLogModalApproved = false;
 
   // Amazon・楽天 自動取得 UI 状態
   let hwShoppingPanelOpen = false;
@@ -87,6 +90,8 @@
     if (savedChartMode === 'daily' || savedChartMode === 'cumulative' || savedChartMode === 'breakdown') hwChartMode = savedChartMode;
     const savedRange = parseInt(localStorage.getItem(HW_CHART_RANGE_KEY) || '14', 10);
     if (savedRange === 7 || savedRange === 14 || savedRange === 30 || savedRange === 180) hwChartRange = savedRange;
+    const savedLogFilter = localStorage.getItem(HW_LOG_FILTER_KEY);
+    if (savedLogFilter === 'split' || savedLogFilter === 'pending' || savedLogFilter === 'approved') hwLogViewFilter = savedLogFilter;
   } catch (_) { }
 
   function escapeHouseworkHtml(str) {
@@ -208,6 +213,9 @@
     const count = normalizePosInt(raw.count, 1, 99);
     const amount = raw.amount != null ? normalizeNonNegInt(raw.amount) : unitPrice * count;
     const nowIso = new Date().toISOString();
+    // 既存の未設定ログ（旧データ）は後方互換のため承認済みとして扱う
+    const approved = raw.approved === undefined ? true : !!raw.approved;
+    const approvedAt = approved ? String(raw.approvedAt || '') : '';
     return {
       id: String(raw.id || genHwId('hwl')),
       taskId: String(raw.taskId || ''),
@@ -219,6 +227,8 @@
       amount,
       date: normalizeDateStr(raw.date),
       memo: String(raw.memo || '').trim().slice(0, 120),
+      approved,
+      approvedAt,
       createdAt: raw.createdAt || nowIso
     };
   }
@@ -547,20 +557,30 @@
   function getPeriodFilteredData() {
     const info = getActivePeriodInfo();
     const logs = hwLogs.filter((l) => matchesPeriodDate(l.date, info));
+    const approvedLogs = logs.filter((l) => !!l.approved);
+    const pendingLogs = logs.filter((l) => !l.approved);
     const expenses = hwExpenses.filter((e) => matchesPeriodDate(e.date, info));
-    const houseworkTotal = logs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+    const houseworkTotal = approvedLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+    const pendingHouseworkTotal = pendingLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
     const expenseTotal = expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-    const choreCount = logs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+    const choreCount = approvedLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+    const pendingChoreCount = pendingLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+    const pendingLogCount = pendingLogs.length;
     const expenseCount = expenses.length;
     const balance = houseworkTotal - expenseTotal;
     return {
       info,
       logs,
+      approvedLogs,
+      pendingLogs,
       expenses,
       houseworkTotal,
+      pendingHouseworkTotal,
       expenseTotal,
       balance,
       choreCount,
+      pendingChoreCount,
+      pendingLogCount,
       expenseCount
     };
   }
@@ -599,6 +619,26 @@
   function setHouseworkExpenseCategoryFilter(cat) {
     hwExpenseCategoryFilter = String(cat || 'すべて');
     renderHouseworkExpensesView();
+  }
+
+  function setHouseworkLogViewFilter(mode) {
+    hwLogViewFilter = (mode === 'pending' || mode === 'approved') ? mode : 'split';
+    try { localStorage.setItem(HW_LOG_FILTER_KEY, hwLogViewFilter); } catch (_) { }
+    renderHouseworkChoresView();
+  }
+
+  function openPendingChoresReview() {
+    hwSubTab = 'chores';
+    try { localStorage.setItem(HW_SUBTAB_KEY, hwSubTab); } catch (_) { }
+    if (hwLogViewFilter === 'approved') {
+      hwLogViewFilter = 'split';
+      try { localStorage.setItem(HW_LOG_FILTER_KEY, hwLogViewFilter); } catch (_) { }
+    }
+    renderHouseworkAll();
+    const el = document.getElementById('hw-pending-section');
+    if (el && typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) { el.scrollIntoView(); }
+    }
   }
 
   // ==========================================
@@ -653,6 +693,8 @@
       amount: task.unitPrice,
       date: getTodayDateStr(),
       memo: '',
+      approved: false,
+      approvedAt: '',
       createdAt: new Date().toISOString()
     });
     if (!log) return;
@@ -660,9 +702,53 @@
     hwLogs = sortByDateDesc(hwLogs);
     saveHouseworkToLocal();
     renderHouseworkAll();
-    const msg = task.emoji + ' ' + task.name + ' 完了！ +' + formatYen(log.amount);
+    const msg = task.emoji + ' ' + task.name + ' 完了（未承認） +' + formatYen(log.amount);
     showHwUndoBar(log.id, msg);
     notifyHouseworkToast(msg);
+  }
+
+  function approveHouseworkLog(logId) {
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const log = hwLogs.find((l) => l.id === logId);
+    if (!log || log.approved) return;
+    log.approved = true;
+    log.approvedAt = new Date().toISOString();
+    if (hwLastUndoLogId === log.id) hideHwUndoBar();
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    notifyHouseworkToast('✅ 「' + log.taskName + '」を承認しました (+' + formatYen(log.amount) + ')');
+  }
+
+  function unapproveHouseworkLog(logId) {
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const log = hwLogs.find((l) => l.id === logId);
+    if (!log || !log.approved) return;
+    log.approved = false;
+    log.approvedAt = '';
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    notifyHouseworkToast('⏳ 「' + log.taskName + '」を未承認に戻しました');
+  }
+
+  function approveAllPendingHouseworkLogs() {
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const data = getPeriodFilteredData();
+    const targets = data.pendingLogs;
+    if (!targets.length) {
+      notifyHouseworkToast('未承認の家事はありません');
+      return;
+    }
+    const msg = data.info.label + 'の未承認 ' + targets.length + '件（+' + formatYen(data.pendingHouseworkTotal) + '）をすべて承認しますか？';
+    if (!confirm(msg)) return;
+    const nowIso = new Date().toISOString();
+    targets.forEach((l) => {
+      l.approved = true;
+      l.approvedAt = nowIso;
+    });
+    hideHwUndoBar();
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    notifyHouseworkToast('✅ ' + targets.length + '件（+' + formatYen(data.pendingHouseworkTotal) + '）を一括承認しました');
   }
 
   function addStarterHouseworkTasks() {
@@ -825,7 +911,7 @@
         buckets.push(obj);
         bucketMap.set(key, obj);
       }
-      hwLogs.forEach((l) => {
+      hwLogs.filter((l) => l.approved).forEach((l) => {
         const b = bucketMap.get(String(l.date || '').slice(0, 7));
         if (b) b.earned += (Number(l.amount) || 0);
       });
@@ -846,7 +932,7 @@
         buckets.push(obj);
         bucketMap.set(key, obj);
       }
-      hwLogs.forEach((l) => {
+      hwLogs.filter((l) => l.approved).forEach((l) => {
         const b = bucketMap.get(l.date);
         if (b) b.earned += (Number(l.amount) || 0);
       });
@@ -888,7 +974,7 @@
         entry.count += 1;
       });
     } else {
-      data.logs.forEach((l) => {
+      data.approvedLogs.forEach((l) => {
         const meta = getChoreCatMeta(l.category);
         if (!map.has(l.category)) {
           map.set(l.category, { label: l.category, emoji: meta.emoji, color: meta.color, total: 0, count: 0 });
@@ -1250,6 +1336,13 @@
       }
       if (panel) panel.classList.toggle('hidden', !isActive);
     });
+    const data = getPeriodFilteredData();
+    const pendingBadge = document.getElementById('hw-chores-pending-badge');
+    if (pendingBadge) {
+      const cnt = data.pendingLogCount;
+      pendingBadge.textContent = String(cnt);
+      pendingBadge.classList.toggle('hidden', cnt <= 0);
+    }
   }
 
   function renderHouseworkOverview() {
@@ -1259,6 +1352,9 @@
     const balEl = document.getElementById('hw-hero-balance');
     const earnedEl = document.getElementById('hw-hero-earned');
     const earnedCntEl = document.getElementById('hw-hero-earned-count');
+    const pendingPillEl = document.getElementById('hw-hero-pending-pill');
+    const pendingBanner = document.getElementById('hw-overview-pending-banner');
+    const pendingBannerText = document.getElementById('hw-overview-pending-text');
     const spentEl = document.getElementById('hw-hero-spent');
     const spentCntEl = document.getElementById('hw-hero-spent-count');
     const ratioEarned = document.getElementById('hw-hero-ratio-earned');
@@ -1272,7 +1368,26 @@
         + (data.balance > 0 ? 'hw-amount-pos' : data.balance < 0 ? 'hw-amount-neg' : '');
     }
     if (earnedEl) earnedEl.textContent = formatYen(data.houseworkTotal);
-    if (earnedCntEl) earnedCntEl.textContent = data.choreCount + '回完了';
+    if (earnedCntEl) earnedCntEl.textContent = data.choreCount + '回承認済';
+    if (pendingPillEl) {
+      if (data.pendingChoreCount > 0) {
+        pendingPillEl.textContent = '⏳ 未承認 ' + data.pendingChoreCount + '回 (+' + formatYen(data.pendingHouseworkTotal) + ')';
+        pendingPillEl.classList.remove('hidden');
+      } else {
+        pendingPillEl.textContent = '';
+        pendingPillEl.classList.add('hidden');
+      }
+    }
+    if (pendingBanner) {
+      if (data.pendingLogCount > 0) {
+        if (pendingBannerText) {
+          pendingBannerText.textContent = '承認待ちの家事 ' + data.pendingLogCount + '件（+' + formatYen(data.pendingHouseworkTotal) + '）';
+        }
+        pendingBanner.classList.remove('hidden');
+      } else {
+        pendingBanner.classList.add('hidden');
+      }
+    }
     if (spentEl) spentEl.textContent = formatYen(data.expenseTotal);
     if (spentCntEl) spentCntEl.textContent = data.expenseCount + '件';
 
@@ -1335,7 +1450,8 @@
           title: l.taskName + (l.count > 1 ? (' ×' + l.count) : ''),
           category: l.category,
           amount: l.amount,
-          memo: l.memo
+          memo: l.memo,
+          approved: !!l.approved
         });
       });
       data.expenses.forEach((e) => {
@@ -1365,46 +1481,112 @@
         recentWrap.innerHTML = slice.map((item) => {
           const safeId = safeAttr(item.id);
           const isLog = item.kind === 'log';
+          const isPending = isLog && !item.approved;
           const handler = isLog
             ? ('openHouseworkLogModal(\'' + safeId + '\')')
             : ('openHouseworkExpenseModal(\'' + safeId + '\')');
-          return '<button type="button" onclick="' + handler + '" '
-            + 'class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition">'
-            + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
-            + '<span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 '
-            + (isLog ? 'bg-emerald-500/15 border border-emerald-500/30' : 'bg-rose-500/15 border border-rose-500/30') + '">'
+          const statusPill = isLog
+            ? (isPending
+              ? '<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[9px] font-black">未承認</span>'
+              : '<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[9px] font-black">承認済</span>')
+            : '';
+          const iconBoxCls = isLog
+            ? (isPending ? 'bg-amber-500/15 border border-amber-500/35' : 'bg-emerald-500/15 border border-emerald-500/30')
+            : 'bg-rose-500/15 border border-rose-500/30';
+          const amtCls = isLog ? (isPending ? 'hw-amount-pending' : 'hw-amount-pos') : 'hw-amount-neg';
+          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">'
+            + '<button type="button" onclick="' + handler + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
+            + '<span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 ' + iconBoxCls + '">'
             + escapeHouseworkHtml(item.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
+            + '<div class="flex items-center gap-1.5 min-w-0">'
             + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(item.title) + '</p>'
+            + statusPill
+            + '</div>'
             + '<p class="text-[10px] housework-muted font-bold truncate">'
             + escapeHouseworkHtml(formatDateHeading(item.date)) + ' · ' + escapeHouseworkHtml(item.category)
             + (item.memo ? (' · ' + escapeHouseworkHtml(item.memo)) : '')
             + '</p>'
             + '</div>'
-            + '</div>'
-            + '<span class="text-xs sm:text-sm font-black tabular-nums shrink-0 '
-            + (isLog ? 'hw-amount-pos' : 'hw-amount-neg') + '">'
+            + '</button>'
+            + '<div class="flex items-center gap-1.5 shrink-0">'
+            + '<span class="text-xs sm:text-sm font-black tabular-nums ' + amtCls + '">'
             + (isLog ? '+' : '-') + formatYen(item.amount)
             + '</span>'
-            + '</button>';
+            + (isPending
+              ? '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+                + 'class="h-7 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/45 text-emerald-400 text-[10px] font-black active:scale-95 transition">✓ 承認</button>'
+              : '')
+            + '</div>'
+            + '</div>';
         }).join('');
       }
     }
+  }
+
+  function renderChoreLogGroupList(logs, isPending) {
+    if (!logs.length) {
+      return '<div class="housework-subcard rounded-2xl p-4 text-center text-xs housework-muted font-bold">'
+        + (isPending ? '未承認の家事はありません ✓' : '承認済みの家事履歴はありません')
+        + '</div>';
+    }
+    const grouped = new Map();
+    logs.slice(0, 60).forEach((l) => {
+      if (!grouped.has(l.date)) grouped.set(l.date, []);
+      grouped.get(l.date).push(l);
+    });
+    return Array.from(grouped.entries()).map(([dateStr, items]) => {
+      const daySum = items.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+      return '<div class="space-y-1.5">'
+        + '<div class="flex items-center justify-between px-1">'
+        + '<span class="text-[11px] font-black housework-muted">' + escapeHouseworkHtml(formatDateHeading(dateStr)) + '</span>'
+        + '<span class="text-[11px] font-black tabular-nums ' + (isPending ? 'hw-amount-pending' : 'hw-amount-pos') + '">+' + formatYen(daySum) + '</span>'
+        + '</div>'
+        + items.map((l) => {
+          const safeId = safeAttr(l.id);
+          const actionBtn = isPending
+            ? '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+              + 'class="h-8 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition shrink-0">✓ 承認</button>'
+            : '<button type="button" onclick="unapproveHouseworkLog(\'' + safeId + '\')" title="未承認へ戻す" aria-label="未承認へ戻す" '
+              + 'class="housework-card h-7 px-2 rounded-lg text-[10px] font-bold housework-muted active:scale-95 transition shrink-0">戻す</button>';
+          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 '
+            + (isPending ? 'border-amber-500/35' : '') + '">'
+            + '<button type="button" onclick="openHouseworkLogModal(\'' + safeId + '\')" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
+            + '<span class="text-base shrink-0">' + escapeHouseworkHtml(l.emoji) + '</span>'
+            + '<div class="min-w-0 flex-1">'
+            + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(l.taskName) + (l.count > 1 ? (' ×' + l.count) : '') + '</p>'
+            + '<p class="text-[10px] housework-muted font-bold truncate">'
+            + formatYen(l.unitPrice) + ' × ' + l.count + '回' + (l.memo ? (' · ' + escapeHouseworkHtml(l.memo)) : '')
+            + '</p>'
+            + '</div>'
+            + '</button>'
+            + '<div class="flex items-center gap-1.5 shrink-0">'
+            + '<span class="text-xs font-black tabular-nums ' + (isPending ? 'hw-amount-pending' : 'hw-amount-pos') + '">+' + formatYen(l.amount) + '</span>'
+            + actionBtn
+            + '</div>'
+            + '</div>';
+        }).join('')
+        + '</div>';
+    }).join('');
   }
 
   function renderHouseworkChoresView() {
     const data = getPeriodFilteredData();
     const todayStr = getTodayDateStr();
     const todayTotal = hwLogs
-      .filter((l) => l.date === todayStr)
+      .filter((l) => l.date === todayStr && l.approved)
       .reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
 
     const totalEl = document.getElementById('hw-chores-total');
     const countBadge = document.getElementById('hw-chores-count-badge');
     const todayEl = document.getElementById('hw-chores-today-total');
+    const approvedSubEl = document.getElementById('hw-chores-approved-sub');
+    const pendingSubEl = document.getElementById('hw-chores-pending-sub');
     if (totalEl) totalEl.textContent = formatYen(data.houseworkTotal);
-    if (countBadge) countBadge.textContent = data.info.label + ' · ' + data.choreCount + '回完了';
+    if (countBadge) countBadge.textContent = data.info.label + ' · 承認済 ' + data.choreCount + '回';
     if (todayEl) todayEl.textContent = formatYen(todayTotal);
+    if (approvedSubEl) approvedSubEl.textContent = formatYen(data.houseworkTotal) + ' · ' + data.choreCount + '回';
+    if (pendingSubEl) pendingSubEl.textContent = formatYen(data.pendingHouseworkTotal) + ' · ' + data.pendingChoreCount + '回';
 
     // カテゴリフィルター
     const catWrap = document.getElementById('hw-task-category-filters');
@@ -1450,9 +1632,11 @@
         listWrap.innerHTML = filteredTasks.map((t) => {
           const meta = getChoreCatMeta(t.category);
           const safeId = safeAttr(t.id);
-          const periodLogs = data.logs.filter((l) => l.taskId === t.id);
-          const periodSum = periodLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-          const periodCount = periodLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+          const approvedTaskLogs = data.approvedLogs.filter((l) => l.taskId === t.id);
+          const pendingTaskLogs = data.pendingLogs.filter((l) => l.taskId === t.id);
+          const periodSum = approvedTaskLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+          const periodCount = approvedTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+          const pendingCount = pendingTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
           return '<div class="housework-subcard rounded-2xl p-3 space-y-2.5">'
             + '<div class="flex items-start justify-between gap-2">'
             + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
@@ -1463,6 +1647,9 @@
             + '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ' + meta.badge + '">'
             + escapeHouseworkHtml(t.category) + '</span>'
             + '<span class="text-[11px] font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
+            + (pendingCount > 0
+              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
+              : '')
             + '</div>'
             + '<h4 class="text-sm font-black mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
             + (t.memo ? '<p class="text-[10px] housework-muted font-bold truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
@@ -1477,7 +1664,7 @@
             + '</div>'
             + '<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-500/15">'
             + '<span class="text-[11px] housework-muted font-bold tabular-nums">'
-            + escapeHouseworkHtml(data.info.label) + ': ' + periodCount + '回 / <strong class="hw-amount-pos">' + formatYen(periodSum) + '</strong></span>'
+            + escapeHouseworkHtml(data.info.label) + ': 承認済 ' + periodCount + '回 / <strong class="hw-amount-pos">' + formatYen(periodSum) + '</strong></span>'
             + '<button type="button" onclick="completeHouseworkTask(\'' + safeId + '\')" '
             + 'class="h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1">'
             + '<span>✓ 完了</span><span class="tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
@@ -1487,44 +1674,43 @@
       }
     }
 
-    // 完了履歴
-    const histWrap = document.getElementById('hw-chore-log-history');
-    if (histWrap) {
-      if (!data.logs.length) {
-        histWrap.innerHTML = '<div class="housework-subcard rounded-2xl p-4 text-center text-xs housework-muted font-bold">この期間の家事完了履歴はありません</div>';
-      } else {
-        const grouped = new Map();
-        data.logs.slice(0, 60).forEach((l) => {
-          if (!grouped.has(l.date)) grouped.set(l.date, []);
-          grouped.get(l.date).push(l);
-        });
-        histWrap.innerHTML = Array.from(grouped.entries()).map(([dateStr, items]) => {
-          const daySum = items.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
-          return '<div class="space-y-1.5">'
-            + '<div class="flex items-center justify-between px-1">'
-            + '<span class="text-[11px] font-black housework-muted">' + escapeHouseworkHtml(formatDateHeading(dateStr)) + '</span>'
-            + '<span class="text-[11px] font-black hw-amount-pos tabular-nums">+' + formatYen(daySum) + '</span>'
-            + '</div>'
-            + items.map((l) => {
-              const safeId = safeAttr(l.id);
-              return '<button type="button" onclick="openHouseworkLogModal(\'' + safeId + '\')" '
-                + 'class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-left active:scale-[0.99] transition">'
-                + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
-                + '<span class="text-base shrink-0">' + escapeHouseworkHtml(l.emoji) + '</span>'
-                + '<div class="min-w-0 flex-1">'
-                + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(l.taskName) + (l.count > 1 ? (' ×' + l.count) : '') + '</p>'
-                + '<p class="text-[10px] housework-muted font-bold truncate">'
-                + formatYen(l.unitPrice) + ' × ' + l.count + '回' + (l.memo ? (' · ' + escapeHouseworkHtml(l.memo)) : '')
-                + '</p>'
-                + '</div>'
-                + '</div>'
-                + '<span class="text-xs font-black hw-amount-pos tabular-nums shrink-0">+' + formatYen(l.amount) + '</span>'
-                + '</button>';
-            }).join('')
-            + '</div>';
-        }).join('');
-      }
+    // 履歴フィルタボタン更新
+    const btnSplit = document.getElementById('hw-log-filter-split');
+    const btnPending = document.getElementById('hw-log-filter-pending');
+    const btnApproved = document.getElementById('hw-log-filter-approved');
+    if (btnSplit) {
+      btnSplit.textContent = 'すべて (' + data.logs.length + ')';
+      btnSplit.classList.toggle('is-active', hwLogViewFilter === 'split');
+      btnSplit.setAttribute('aria-pressed', hwLogViewFilter === 'split' ? 'true' : 'false');
     }
+    if (btnPending) {
+      btnPending.textContent = '⏳ 未承認 (' + data.pendingLogs.length + ')';
+      btnPending.classList.toggle('is-active', hwLogViewFilter === 'pending');
+      btnPending.setAttribute('aria-pressed', hwLogViewFilter === 'pending' ? 'true' : 'false');
+    }
+    if (btnApproved) {
+      btnApproved.textContent = '✅ 承認済 (' + data.approvedLogs.length + ')';
+      btnApproved.classList.toggle('is-active', hwLogViewFilter === 'approved');
+      btnApproved.setAttribute('aria-pressed', hwLogViewFilter === 'approved' ? 'true' : 'false');
+    }
+
+    const pendingSec = document.getElementById('hw-pending-section');
+    const approvedSec = document.getElementById('hw-approved-section');
+    if (pendingSec) pendingSec.classList.toggle('hidden', hwLogViewFilter === 'approved');
+    if (approvedSec) approvedSec.classList.toggle('hidden', hwLogViewFilter === 'pending');
+
+    const pendingSummaryEl = document.getElementById('hw-pending-section-summary');
+    const approveAllBtn = document.getElementById('hw-approve-all-btn');
+    const approvedSummaryEl = document.getElementById('hw-approved-section-summary');
+    if (pendingSummaryEl) pendingSummaryEl.textContent = data.pendingLogs.length + '件 · +' + formatYen(data.pendingHouseworkTotal);
+    if (approveAllBtn) approveAllBtn.classList.toggle('hidden', data.pendingLogs.length === 0);
+    if (approvedSummaryEl) approvedSummaryEl.textContent = data.approvedLogs.length + '件 · +' + formatYen(data.houseworkTotal);
+
+    const pendingListEl = document.getElementById('hw-chore-log-pending-list');
+    if (pendingListEl) pendingListEl.innerHTML = renderChoreLogGroupList(data.pendingLogs, true);
+
+    const approvedListEl = document.getElementById('hw-chore-log-approved-list');
+    if (approvedListEl) approvedListEl.innerHTML = renderChoreLogGroupList(data.approvedLogs, false);
   }
 
   function renderQuickExpenseCategories() {
@@ -1843,6 +2029,24 @@
     updateHwLogSubtotalPreview();
   }
 
+  function syncHwLogModalStatusUI() {
+    const btnPending = document.getElementById('hw-log-status-pending');
+    const btnApproved = document.getElementById('hw-log-status-approved');
+    if (btnPending) {
+      btnPending.classList.toggle('is-active', !hwLogModalApproved);
+      btnPending.setAttribute('aria-pressed', !hwLogModalApproved ? 'true' : 'false');
+    }
+    if (btnApproved) {
+      btnApproved.classList.toggle('is-active', hwLogModalApproved);
+      btnApproved.setAttribute('aria-pressed', hwLogModalApproved ? 'true' : 'false');
+    }
+  }
+
+  function setHwLogModalApproved(approved) {
+    hwLogModalApproved = !!approved;
+    syncHwLogModalStatusUI();
+  }
+
   function openHouseworkLogModal(editLogId, preselectTaskId) {
     const modal = document.getElementById('modal-housework-log');
     if (!modal) return;
@@ -1885,6 +2089,7 @@
       if (countEl) countEl.value = String(existing.count);
       if (priceEl) priceEl.value = String(existing.unitPrice);
       if (memoEl) memoEl.value = existing.memo || '';
+      hwLogModalApproved = !!existing.approved;
       if (delBtn) delBtn.classList.remove('hidden');
     } else {
       if (titleEl) titleEl.textContent = '家事完了を記録';
@@ -1895,9 +2100,11 @@
       if (countEl) countEl.value = '1';
       if (priceEl) priceEl.value = targetTask ? String(targetTask.unitPrice) : '0';
       if (memoEl) memoEl.value = '';
+      hwLogModalApproved = false;
       if (delBtn) delBtn.classList.add('hidden');
     }
 
+    syncHwLogModalStatusUI();
     updateHwLogSubtotalPreview();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -1942,6 +2149,7 @@
     const date = normalizeDateStr(dateVal);
 
     if (existing) {
+      const wasApproved = !!existing.approved;
       if (pickedTask) {
         existing.taskId = pickedTask.id;
         existing.taskName = pickedTask.name;
@@ -1953,7 +2161,12 @@
       existing.amount = amount;
       existing.date = date;
       existing.memo = memo.slice(0, 120);
+      existing.approved = !!hwLogModalApproved;
+      existing.approvedAt = existing.approved
+        ? (wasApproved && existing.approvedAt ? existing.approvedAt : new Date().toISOString())
+        : '';
     } else {
+      const nowIso = new Date().toISOString();
       const created = normalizeLog({
         id: genHwId('hwl'),
         taskId: pickedTask.id,
@@ -1965,7 +2178,9 @@
         amount,
         date,
         memo,
-        createdAt: new Date().toISOString()
+        approved: !!hwLogModalApproved,
+        approvedAt: hwLogModalApproved ? nowIso : '',
+        createdAt: nowIso
       });
       if (created) hwLogs.unshift(created);
     }
@@ -2345,7 +2560,12 @@
   window.shiftHouseworkMonth = shiftHouseworkMonth;
   window.setHouseworkChoreCategoryFilter = setHouseworkChoreCategoryFilter;
   window.setHouseworkExpenseCategoryFilter = setHouseworkExpenseCategoryFilter;
+  window.setHouseworkLogViewFilter = setHouseworkLogViewFilter;
+  window.openPendingChoresReview = openPendingChoresReview;
   window.completeHouseworkTask = completeHouseworkTask;
+  window.approveHouseworkLog = approveHouseworkLog;
+  window.unapproveHouseworkLog = unapproveHouseworkLog;
+  window.approveAllPendingHouseworkLogs = approveAllPendingHouseworkLogs;
   window.undoLastHouseworkCompletion = undoLastHouseworkCompletion;
   window.hideHwUndoBar = hideHwUndoBar;
   window.addStarterHouseworkTasks = addStarterHouseworkTasks;
@@ -2367,6 +2587,7 @@
   window.onHwLogTaskSelectChange = onHwLogTaskSelectChange;
   window.adjustHwLogCount = adjustHwLogCount;
   window.updateHwLogSubtotalPreview = updateHwLogSubtotalPreview;
+  window.setHwLogModalApproved = setHwLogModalApproved;
   window.saveHouseworkLogForm = saveHouseworkLogForm;
   window.deleteHouseworkLogFromModal = deleteHouseworkLogFromModal;
   window.openHouseworkExpenseModal = openHouseworkExpenseModal;

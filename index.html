@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v623';
+    window.__DUMP_BUILD__ = 'v624';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -15949,7 +15949,7 @@
 
               <div id="hw-shopping-sync-body" class="hidden space-y-3 pt-2 border-t border-slate-500/15">
                 <p class="text-[11px] housework-muted font-bold leading-relaxed">
-                  Gmail に届く Amazon・楽天市場の注文確認メールを1時間おきに自動解析し、<strong>商品代金（ポイント値引き前）</strong>を出費へ自動登録します（注文番号で重複防止）。
+                  Gmail に届く（または Yahoo!メール等から自動転送された）Amazon・楽天市場の注文確認メールを1時間おきに自動解析し、<strong>商品代金（ポイント値引き前）</strong>を出費へ自動登録します（注文番号で重複防止）。
                 </p>
 
                 <div id="hw-shopping-auth-banner" class="hidden rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3 space-y-1.5">
@@ -15984,6 +15984,30 @@
                     </select>
                   </label>
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="block text-[10px] font-bold housework-muted space-y-1">
+                    <span>転送元メールアドレス（Yahoo!メール等 · 複数可・改行/カンマ区切り）</span>
+                    <textarea id="hw-shopping-forward-senders" rows="2"
+                      placeholder="例: xxx@yahoo.co.jp&#10;sub@icloud.com"
+                      class="housework-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold leading-snug resize-y"></textarea>
+                  </label>
+                  <label class="block text-[10px] font-bold housework-muted space-y-1">
+                    <span>対象 Gmail ラベル（任意・空欄で全体検索）</span>
+                    <input type="text" id="hw-shopping-gmail-label" maxlength="50"
+                      placeholder="例: DUMP-支出"
+                      class="housework-input w-full h-9 rounded-xl px-2.5 text-xs font-bold">
+                  </label>
+                </div>
+
+                <details class="housework-subcard rounded-2xl px-3 py-2 text-[10px] housework-muted font-bold">
+                  <summary class="cursor-pointer select-none font-extrabold">📖 Yahoo!メール等からの自動転送設定ガイド</summary>
+                  <div class="mt-1.5 space-y-1 leading-relaxed">
+                    <p>1. Yahoo!メールの設定 →「自動転送・メール転送」で、この Gmail アドレスを転送先に設定します（Amazon・楽天メールだけのフィルター転送も可）。</p>
+                    <p>2. 上の「転送元メールアドレス」に Yahoo!メールのアドレスを入力し、「⚡ 自動取得を有効化 / 更新」を押します。</p>
+                    <p class="text-amber-300/90">※ Yahoo!メールは仕様上、自動転送と他社メールアプリでの IMAP/POP 受信を併用できません（Yahoo!メール公式アプリ・ブラウザ版での利用時は問題ありません）。</p>
+                  </div>
+                </details>
 
                 <div class="flex flex-wrap gap-2">
                   <button type="button" id="hw-shopping-enable-btn" onclick="configureShoppingEmailSync(true)"

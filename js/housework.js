@@ -2161,6 +2161,8 @@
     const amazonCb = document.getElementById('hw-shopping-enable-amazon');
     const rakutenCb = document.getElementById('hw-shopping-enable-rakuten');
     const daysSel = document.getElementById('hw-shopping-lookback-days');
+    const forwardEl = document.getElementById('hw-shopping-forward-senders');
+    const labelEl = document.getElementById('hw-shopping-gmail-label');
     const disableBtn = document.getElementById('hw-shopping-disable-btn');
     const lastSyncEl = document.getElementById('hw-shopping-last-sync');
     const logsEl = document.getElementById('hw-shopping-recent-logs');
@@ -2176,6 +2178,12 @@
     if (amazonCb) amazonCb.checked = data.enableAmazon !== false;
     if (rakutenCb) rakutenCb.checked = data.enableRakuten !== false;
     if (daysSel && data.lookbackDays) daysSel.value = String(data.lookbackDays);
+    if (forwardEl && document.activeElement !== forwardEl) {
+      forwardEl.value = Array.isArray(data.forwardSenders) ? data.forwardSenders.join('\n') : '';
+    }
+    if (labelEl && document.activeElement !== labelEl) {
+      labelEl.value = data.gmailLabel || '';
+    }
     if (authBanner) authBanner.classList.toggle('hidden', !data.authRequired);
     if (disableBtn) disableBtn.classList.toggle('hidden', !data.triggerActive);
 
@@ -2196,6 +2204,10 @@
       const parts = [];
       if (data.lastSyncAt) parts.push('最終確認: ' + data.lastSyncAt);
       if (data.lastStatus) parts.push(data.lastStatus);
+      if (Array.isArray(data.forwardSenders) && data.forwardSenders.length) {
+        parts.push('転送元 ' + data.forwardSenders.length + '件');
+      }
+      if (data.gmailLabel) parts.push('ラベル: ' + data.gmailLabel);
       lastSyncEl.textContent = parts.join(' · ') || '「自動取得を有効化」を押すと1時間おきに自動同期します';
     }
 
@@ -2246,10 +2258,16 @@
     const amazonCb = document.getElementById('hw-shopping-enable-amazon');
     const rakutenCb = document.getElementById('hw-shopping-enable-rakuten');
     const daysSel = document.getElementById('hw-shopping-lookback-days');
+    const forwardEl = document.getElementById('hw-shopping-forward-senders');
+    const labelEl = document.getElementById('hw-shopping-gmail-label');
 
     const enableAmazon = amazonCb ? amazonCb.checked : true;
     const enableRakuten = rakutenCb ? rakutenCb.checked : true;
     const lookbackDays = parseInt((daysSel && daysSel.value) || '14', 10) || 14;
+    const forwardSenders = forwardEl
+      ? String(forwardEl.value || '').split(/[\s,、;]+/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const gmailLabel = labelEl ? String(labelEl.value || '').trim() : '';
 
     if (enableBtn) enableBtn.disabled = true;
     if (disableBtn) disableBtn.disabled = true;
@@ -2268,7 +2286,9 @@
         token,
         enableAmazon,
         enableRakuten,
-        lookbackDays
+        lookbackDays,
+        forwardSenders,
+        gmailLabel
       }, { silent: true });
       if (!res || !res.ok) {
         if (typeof showToast === 'function') showToast('設定に失敗しました: ' + ((res && res.error) || 'unknown'));

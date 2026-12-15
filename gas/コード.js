@@ -2157,8 +2157,34 @@ const DUMP_SHOPPING_PROP_PROCESSED = 'DUMP_SHOPPING_PROCESSED_KEYS';
 const DUMP_SHOPPING_PROP_LAST_SYNC = 'DUMP_SHOPPING_LAST_SYNC_AT';
 const DUMP_SHOPPING_PROP_LAST_STATUS = 'DUMP_SHOPPING_LAST_STATUS';
 const DUMP_SHOPPING_PROP_LOGS = 'DUMP_SHOPPING_RECENT_LOGS';
+const DUMP_SHOPPING_PROP_FORWARD_SENDERS = 'DUMP_SHOPPING_FORWARD_SENDERS';
+const DUMP_SHOPPING_PROP_GMAIL_LABEL = 'DUMP_SHOPPING_GMAIL_LABEL';
 const DUMP_SHOPPING_DEFAULT_LOOKBACK_DAYS = 14;
 const DUMP_SHOPPING_MAX_PROCESSED_KEYS = 180;
+
+function normalizeForwardSenders_(raw) {
+  let parts = [];
+  if (Array.isArray(raw)) {
+    parts = raw;
+  } else if (raw != null) {
+    parts = String(raw).split(/[\s,、;]+/);
+  }
+  const out = [];
+  const seen = {};
+  const emailRe = /^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/;
+  for (let i = 0; i < parts.length; i++) {
+    const addr = String(parts[i] || '').trim().toLowerCase();
+    if (!addr || addr.length > 120 || !emailRe.test(addr) || seen[addr]) continue;
+    seen[addr] = true;
+    out.push(addr);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+function normalizeGmailLabel_(raw) {
+  return String(raw || '').replace(/[\r\n"]/g, '').trim().slice(0, 50);
+}
 
 function getShoppingEmailConfig_() {
   const props = PropertiesService.getScriptProperties();
@@ -2174,6 +2200,14 @@ function getShoppingEmailConfig_() {
   const lookbackDays = (isFinite(lookbackRaw) && lookbackRaw >= 7 && lookbackRaw <= 60)
     ? lookbackRaw
     : DUMP_SHOPPING_DEFAULT_LOOKBACK_DAYS;
+  let forwardSenders = [];
+  try {
+    const rawSenders = props.getProperty(DUMP_SHOPPING_PROP_FORWARD_SENDERS);
+    forwardSenders = rawSenders ? normalizeForwardSenders_(JSON.parse(rawSenders)) : [];
+  } catch (_) {
+    forwardSenders = [];
+  }
+  const gmailLabel = normalizeGmailLabel_(props.getProperty(DUMP_SHOPPING_PROP_GMAIL_LABEL) || '');
   const lastSyncAt = String(props.getProperty(DUMP_SHOPPING_PROP_LAST_SYNC) || '');
   const lastStatus = String(props.getProperty(DUMP_SHOPPING_PROP_LAST_STATUS) || '');
   let recentLogs = [];
@@ -2188,6 +2222,8 @@ function getShoppingEmailConfig_() {
     enableAmazon,
     enableRakuten,
     lookbackDays,
+    forwardSenders,
+    gmailLabel,
     lastSyncAt,
     lastStatus,
     recentLogs
@@ -2361,13 +2397,13 @@ function inferExpenseCategoryFromItem_(name, shopName) {
   if (/(サプリ|プロテイン|ビタミン|ミネラル|亜鉛|マグネシウム|クレアチン|医薬品|薬|目薬|湿布|コンタクト|歯ブラシ|歯磨き|デンタル|ドラッグ)/.test(text)) {
     return '医療・健康';
   }
-  if (/(水|お茶|コーヒー|紅茶|飲料|食品|米|パン|麺|パスタ|菓子|チョコ|ナッツ|プロテインバー|冷凍|肉|魚|野菜|果物|醤油|味噌|オイル|調味料|グルメ|お酒|ビール)/.test(text)) {
+  if (/(水|お茶|生茶|緑茶|麦茶|烏龍茶|ほうじ茶|コーヒー|紅茶|飲料|ドリンク|ペットボトル|食品|食料|米|パン|麺|パスタ|菓子|チョコ|ナッツ|プロテインバー|冷凍|肉|魚|野菜|果物|醤油|味噌|オイル|調味料|グルメ|お酒|ビール|\d+\s*ml)/.test(text)) {
     return '食費';
   }
   if (/(洗剤|柔軟剤|シャンプー|リンス|ボディソープ|石鹸|ティッシュ|トイレットペーパー|タオル|ゴミ袋|スポンジ|ラップ|電池|電球|掃除|洗濯|消臭|日用品|マスク|オムツ)/.test(text)) {
     return '日用品';
   }
-  if (/(ゲーム|switch|ps5|playstation|本|書籍|ブック|小説|雑誌|コミック|漫画|マンガ|kindle|dvd|blu-ray|cd|音楽|映画|アニメ|フィギュア|プラモデル|おもちゃ|キャンプ|アウトドア|ブックス)/.test(text)) {
+  if (/(ゲーム|switch|ps5|playstation|単行本|文庫本|参考書|教科書|絵本|書籍|ブック|小説|雑誌|コミック|漫画|マンガ|kindle|dvd|blu-ray|cd|音楽|映画|アニメ|フィギュア|プラモデル|おもちゃ|キャンプ|アウトドア|ブックス)/.test(text)) {
     return '趣味・娯楽';
   }
   if (/(suica|pasmo|etc|切符|乗車券|特急券|航空券|新幹線|電車|バス|交通)/.test(text)) {
@@ -2392,9 +2428,66 @@ function extractOrderDateYmd_(text, fallbackDate, patterns) {
   return formatJstYmd_(fallbackDate);
 }
 
+function stripForwardSubjectPrefix_(subject) {
+  let s = normalizeShoppingEmailText_(subject || '').trim();
+  s = s.replace(/^(?:(?:fwd?|re|転送|返信)\s*[:：]\s*)+/i, '').trim();
+  return s;
+}
+
+function cleanForwardedBody_(text) {
+  const normalized = normalizeShoppingEmailText_(text || '');
+  return normalized
+    .split('\n')
+    .map(function (line) {
+      return line.replace(/^[ \t]*(?:>[ \t]*)+/, '');
+    })
+    .join('\n');
+}
+
+function isForwardHeaderLine_(line) {
+  const s = String(line || '').trim();
+  if (!s) return false;
+  if (/^(?:from|to|cc|bcc|date|subject|sent|reply-to|差出人|送信者|宛先|日時|送信日時|件名|forwarded message|original message|転送されたメッセージ)\s*[:：]?/i.test(s)) {
+    return true;
+  }
+  if (/^-{3,}.*(?:forwarded|original message|転送)/i.test(s)) return true;
+  return false;
+}
+
+function detectShoppingSourceKind_(fromAddr, subject, body) {
+  const from = normalizeShoppingEmailText_(fromAddr || '').toLowerCase();
+  const subj = stripForwardSubjectPrefix_(subject || '');
+  const bodyClean = cleanForwardedBody_(body || '');
+  const combined = (subj + '\n' + bodyClean).toLowerCase();
+
+  if (from.indexOf('amazon.co.jp') >= 0) return 'amazon';
+  if (from.indexOf('rakuten.co.jp') >= 0) return 'rakuten';
+
+  if (/(?:auto-confirm|order-update|digital-no-reply)@amazon\.co\.jp/.test(combined)) {
+    return 'amazon';
+  }
+  if (/(?:order|books)@(?:books\.)?rakuten\.co\.jp/.test(combined)) {
+    return 'rakuten';
+  }
+
+  const hasAmazonBrand = /amazon\.co\.jp|amazonデジタル注文|kindle/.test(combined);
+  const hasAmazonOrder = /ご注文|注文確認|注文の確認|注文番号|order confirmation/.test(combined);
+  if (hasAmazonBrand && hasAmazonOrder) {
+    return 'amazon';
+  }
+
+  const hasRakutenBrand = /楽天市場|楽天ブックス|rakuten\.co\.jp/.test(combined);
+  const hasRakutenOrder = /注文内容ご確認|受注番号|注文確認|ご注文ありがとう/.test(combined);
+  if (hasRakutenBrand && hasRakutenOrder) {
+    return 'rakuten';
+  }
+
+  return '';
+}
+
 function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
-  const subj = normalizeShoppingEmailText_(subject || '');
-  const text = normalizeShoppingEmailText_(body || '');
+  const subj = stripForwardSubjectPrefix_(subject || '');
+  const text = cleanForwardedBody_(body || '');
   const excludeRe = /発送|配達|お届け予定|配送状況|キャンセル|返金|返品|支払い方法の確認|問題が発生|定期おトク便のご案内|shipped|delivered|cancel|refund/i;
   if (excludeRe.test(subj)) {
     return { ignore: true };
@@ -2427,11 +2520,11 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
     const lines = text.split('\n').map(function (l) { return l.trim(); });
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
-      if (!l) continue;
+      if (!l || isForwardHeaderLine_(l)) continue;
       if (/^(?:注文内容|ご注文商品|注文商品|商品の明細)/.test(l)) {
         for (let j = i + 1; j < Math.min(lines.length, i + 8); j++) {
           const next = lines[j];
-          if (!next || /^[-=＝＿_]+$/.test(next)) continue;
+          if (!next || /^[-=＝＿_]+$/.test(next) || isForwardHeaderLine_(next)) continue;
           if (/^(?:注文番号|お届け|配送|数量|販売|価格|小計|合計)/.test(next)) continue;
           const cleaned = cleanOrderItemName_(next);
           if (cleaned && cleaned.length >= 2) {
@@ -2451,6 +2544,7 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
     const lines = text.split('\n').map(function (l) { return l.trim(); });
     for (let i = 1; i < lines.length; i++) {
       if (/^(?:販売|出荷元|数量)\s*[:：]/.test(lines[i])) {
+        if (isForwardHeaderLine_(lines[i - 1])) continue;
         const prev = cleanOrderItemName_(lines[i - 1]);
         if (prev && prev.length >= 3 && !/^(?:注文|お届け|住所|支払い|小計|合計|¥)/.test(prev)) {
           itemName = prev;
@@ -2527,8 +2621,8 @@ function parseAmazonOrderEmail_(subject, body, msgDate, msgId) {
 }
 
 function parseRakutenOrderEmail_(subject, body, msgDate, msgId) {
-  const subj = normalizeShoppingEmailText_(subject || '');
-  const text = normalizeShoppingEmailText_(body || '');
+  const subj = stripForwardSubjectPrefix_(subject || '');
+  const text = cleanForwardedBody_(body || '');
   const excludeRe = /発送|配送|お届け|キャンセル|返品|返金|ポイント付与|ポイント獲得|レビュー|メルマガ|お知らせ|shipped|cancel|refund/i;
   if (excludeRe.test(subj)) {
     return { ignore: true };
@@ -2558,10 +2652,11 @@ function parseRakutenOrderEmail_(subject, body, msgDate, msgId) {
   const lines = text.split('\n').map(function (l) { return l.trim(); });
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    if (isForwardHeaderLine_(l)) continue;
     if (/^(?:\[商品\]|■注文商品|■商品明細)/.test(l)) {
       for (let j = i + 1; j < Math.min(lines.length, i + 8); j++) {
         const next = lines[j];
-        if (!next || /^[=\-＊*■□]+$/.test(next)) continue;
+        if (!next || /^[=\-＊*■□]+$/.test(next) || isForwardHeaderLine_(next)) continue;
         if (/^(?:価格|単価|数量|小計|商品番号|オプション|\[)/.test(next)) break;
         const cleaned = cleanOrderItemName_(next);
         if (cleaned) {
@@ -2713,6 +2808,8 @@ function getShoppingEmailSyncStatus() {
     enableAmazon: cfg.enableAmazon,
     enableRakuten: cfg.enableRakuten,
     lookbackDays: cfg.lookbackDays,
+    forwardSenders: cfg.forwardSenders,
+    gmailLabel: cfg.gmailLabel,
     authRequired: access.authRequired,
     authError: access.error,
     lastSyncAt: cfg.lastSyncAt,
@@ -2732,6 +2829,8 @@ function configureShoppingEmailSync(params) {
   const enableRakuten = p.enableRakuten === false || p.enableRakuten === 'false' || p.enableRakuten === '0' ? false : true;
   const rawDays = parseInt(p.lookbackDays != null ? p.lookbackDays : cfg.lookbackDays, 10);
   const lookbackDays = (isFinite(rawDays) && rawDays >= 7 && rawDays <= 60) ? rawDays : cfg.lookbackDays;
+  const forwardSenders = p.forwardSenders !== undefined ? normalizeForwardSenders_(p.forwardSenders) : cfg.forwardSenders;
+  const gmailLabel = p.gmailLabel !== undefined ? normalizeGmailLabel_(p.gmailLabel) : cfg.gmailLabel;
 
   let activeToken = cfg.token;
   if (incomingToken) {
@@ -2749,6 +2848,8 @@ function configureShoppingEmailSync(params) {
   props.setProperty(DUMP_SHOPPING_PROP_AMAZON, enableAmazon ? '1' : '0');
   props.setProperty(DUMP_SHOPPING_PROP_RAKUTEN, enableRakuten ? '1' : '0');
   props.setProperty(DUMP_SHOPPING_PROP_LOOKBACK_DAYS, String(lookbackDays));
+  props.setProperty(DUMP_SHOPPING_PROP_FORWARD_SENDERS, JSON.stringify(forwardSenders));
+  props.setProperty(DUMP_SHOPPING_PROP_GMAIL_LABEL, gmailLabel);
 
   ensureShoppingEmailTrigger_(enabled);
   props.setProperty(DUMP_SHOPPING_PROP_LAST_STATUS, enabled ? '有効化しました（1時間おきに自動確認）' : '自動取得を停止しました');
@@ -2785,37 +2886,65 @@ function pollShoppingOrderEmails() {
 
     const candidates = [];
     const seenBatchKeys = {};
+    const seenMsgIds = {};
     let skippedNoAmountCount = 0;
 
-    const sources = [];
+    const queries = [];
     if (cfg.enableAmazon) {
-      sources.push({
-        kind: 'amazon',
-        query: 'from:(auto-confirm@amazon.co.jp OR order-update@amazon.co.jp OR digital-no-reply@amazon.co.jp) newer_than:' + cfg.lookbackDays + 'd'
+      queries.push({
+        hintKind: 'amazon',
+        query: '((from:(auto-confirm@amazon.co.jp OR order-update@amazon.co.jp OR digital-no-reply@amazon.co.jp)) OR ("auto-confirm@amazon.co.jp" OR "order-update@amazon.co.jp" OR "digital-no-reply@amazon.co.jp")) newer_than:' + cfg.lookbackDays + 'd'
       });
     }
     if (cfg.enableRakuten) {
-      sources.push({
-        kind: 'rakuten',
-        query: 'from:(order@rakuten.co.jp OR order@books.rakuten.co.jp OR books@rakuten.co.jp) newer_than:' + cfg.lookbackDays + 'd'
+      queries.push({
+        hintKind: 'rakuten',
+        query: '((from:(order@rakuten.co.jp OR order@books.rakuten.co.jp OR books@rakuten.co.jp)) OR ("order@rakuten.co.jp" OR "order@books.rakuten.co.jp" OR "books@rakuten.co.jp")) newer_than:' + cfg.lookbackDays + 'd'
+      });
+    }
+    if (cfg.forwardSenders.length > 0) {
+      queries.push({
+        hintKind: '',
+        query: 'from:(' + cfg.forwardSenders.join(' OR ') + ') ("Amazon.co.jp" OR "amazon.co.jp" OR "楽天市場" OR "楽天ブックス" OR "注文内容ご確認" OR "ご注文") newer_than:' + cfg.lookbackDays + 'd'
+      });
+    }
+    if (cfg.gmailLabel) {
+      queries.push({
+        hintKind: '',
+        query: 'label:"' + cfg.gmailLabel + '" newer_than:' + cfg.lookbackDays + 'd'
       });
     }
 
-    for (let s = 0; s < sources.length; s++) {
-      const src = sources[s];
-      const threads = GmailApp.search(src.query, 0, 30);
+    for (let s = 0; s < queries.length; s++) {
+      const q = queries[s];
+      const threads = GmailApp.search(q.query, 0, 30);
       for (let t = 0; t < threads.length; t++) {
         const msgs = threads[t].getMessages();
         for (let m = 0; m < msgs.length; m++) {
           const msg = msgs[m];
           const msgId = String(msg.getId() || '');
-          const msgKey = src.kind + ':msg:' + msgId;
-          if (processedSet[msgKey]) continue;
+          if (!msgId || seenMsgIds[msgId]) continue;
+          seenMsgIds[msgId] = true;
 
+          const msgKey = 'msg:' + msgId;
+          if (processedSet[msgKey] || processedSet['amazon:msg:' + msgId] || processedSet['rakuten:msg:' + msgId]) continue;
+
+          const fromAddr = String(msg.getFrom() || '');
           const subject = String(msg.getSubject() || '');
           const body = extractEmailBodyText_(msg);
+          const kind = detectShoppingSourceKind_(fromAddr, subject, body) || q.hintKind;
+
+          if (!kind) {
+            processedSet[msgKey] = true;
+            processedList.push(msgKey);
+            continue;
+          }
+          if ((kind === 'amazon' && !cfg.enableAmazon) || (kind === 'rakuten' && !cfg.enableRakuten)) {
+            continue;
+          }
+
           const msgDate = msg.getDate();
-          const parsed = src.kind === 'amazon'
+          const parsed = kind === 'amazon'
             ? parseAmazonOrderEmail_(subject, body, msgDate, msgId)
             : parseRakutenOrderEmail_(subject, body, msgDate, msgId);
 

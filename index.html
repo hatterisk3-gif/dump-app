@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v622';
+    window.__DUMP_BUILD__ = 'v623';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -15925,6 +15925,84 @@
               </div>
               <div id="hw-quick-exp-categories" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
               <p id="hw-quick-exp-error" class="hidden text-xs font-bold text-rose-400"></p>
+            </section>
+
+            <!-- Amazon・楽天 Gmail 自動取得カード -->
+            <section id="hw-shopping-sync-card" class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-sm font-black">📦 Amazon・楽天 自動取得</span>
+                  <span id="hw-shopping-status-badge"
+                    class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-slate-500/40 bg-slate-500/15 housework-muted shrink-0">確認中…</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="hw-shopping-quick-sync-btn" onclick="runShoppingEmailSyncNow()"
+                    class="housework-subcard h-8 px-2.5 rounded-xl text-[11px] font-black active:scale-95 transition">
+                    🔄 今すぐ取得
+                  </button>
+                  <button type="button" id="hw-shopping-toggle-btn" onclick="toggleShoppingEmailSyncPanel()"
+                    class="housework-subcard h-8 px-2.5 rounded-xl text-[11px] font-black active:scale-95 transition">
+                    設定 ▾
+                  </button>
+                </div>
+              </div>
+
+              <div id="hw-shopping-sync-body" class="hidden space-y-3 pt-2 border-t border-slate-500/15">
+                <p class="text-[11px] housework-muted font-bold leading-relaxed">
+                  Gmail に届く Amazon・楽天市場の注文確認メールを1時間おきに自動解析し、<strong>商品代金（ポイント値引き前）</strong>を出費へ自動登録します（注文番号で重複防止）。
+                </p>
+
+                <div id="hw-shopping-auth-banner" class="hidden rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3 space-y-1.5">
+                  <div class="text-[11px] font-extrabold text-amber-300">⚠️ 初回のみ Gmail の読み取り許可が必要です</div>
+                  <p class="text-[10px] housework-muted font-bold leading-relaxed">
+                    下のリンクから Apps Script エディタを開き、上部の関数欄で <code class="px-1 py-0.5 rounded bg-black/30">setupShoppingEmailSync</code> を選んで「実行」→ Googleアカウントで権限を許可してください。
+                  </p>
+                  <a id="hw-shopping-editor-link"
+                    href="https://script.google.com/home/projects/18LfPuKqF7xKt_ab8uP6dEpdg9hKK9tLimh_jYrgVvfTnDOrau5xcvfRV/edit"
+                    target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center h-8 px-3 rounded-xl border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[11px] font-extrabold active:scale-95 transition">
+                    🔐 Apps Script を開いて初回許可する
+                  </a>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                  <label class="flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
+                    <input id="hw-shopping-enable-amazon" type="checkbox" checked class="w-4 h-4 rounded accent-amber-500">
+                    <span>Amazon を取得</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
+                    <input id="hw-shopping-enable-rakuten" type="checkbox" checked class="w-4 h-4 rounded accent-rose-500">
+                    <span>楽天市場を取得</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-[11px] font-bold housework-muted">
+                    <span class="shrink-0">検索範囲:</span>
+                    <select id="hw-shopping-lookback-days" class="housework-input flex-1 h-8 px-2 rounded-lg text-xs font-bold">
+                      <option value="7">直近 7日</option>
+                      <option value="14" selected>直近 14日</option>
+                      <option value="30">直近 30日</option>
+                      <option value="60">直近 60日</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="hw-shopping-enable-btn" onclick="configureShoppingEmailSync(true)"
+                    class="flex-1 min-w-[140px] h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold active:scale-95 transition">
+                    ⚡ 自動取得を有効化 / 更新
+                  </button>
+                  <button type="button" id="hw-shopping-sync-btn" onclick="runShoppingEmailSyncNow()"
+                    class="housework-subcard h-9 px-3 rounded-xl text-[11px] font-extrabold active:scale-95 transition">
+                    🔄 今すぐ取得
+                  </button>
+                  <button type="button" id="hw-shopping-disable-btn" onclick="configureShoppingEmailSync(false)"
+                    class="hidden h-9 px-3 rounded-xl border border-rose-500/40 bg-rose-500/15 text-rose-300 text-[11px] font-extrabold active:scale-95 transition">
+                    ⏹ 停止
+                  </button>
+                </div>
+
+                <div id="hw-shopping-last-sync" class="text-[10px] font-bold housework-muted"></div>
+                <div id="hw-shopping-recent-logs" class="space-y-1.5"></div>
+              </div>
             </section>
 
             <!-- 支出一覧 -->

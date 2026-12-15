@@ -3079,6 +3079,20 @@ declare
   v_workout_exercises jsonb := '[]'::jsonb;
   v_workout_logs jsonb := '[]'::jsonb;
 
+  -- __SYSTEM__/housework_data state
+  v_hw_loaded boolean := false;
+  v_hw_dirty boolean := false;
+  v_hw_row_id text;
+  v_hw_snap jsonb := '{}'::jsonb;
+  v_hw_tasks jsonb := '[]'::jsonb;
+  v_hw_logs jsonb := '[]'::jsonb;
+  v_hw_expenses jsonb := '[]'::jsonb;
+  v_exp_amount int;
+  v_exp_cat text;
+  v_exp_source text;
+  v_exp_source_key text;
+  v_exp_exists boolean;
+
   -- scratch variables
   v_date text;
   v_time text;
@@ -3708,6 +3722,102 @@ begin
         v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', true, 'mode', 'record', 'id', v_sleep_rec.id));
       end if;
 
+    elsif v_type = 'expense' then
+      if not v_hw_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_hw_row_id, v_hw_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'housework_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_hw_tasks := case when jsonb_typeof(v_hw_snap->'tasks') = 'array' then v_hw_snap->'tasks' else '[]'::jsonb end;
+        v_hw_logs := case when jsonb_typeof(v_hw_snap->'logs') = 'array' then v_hw_snap->'logs' else '[]'::jsonb end;
+        v_hw_expenses := case when jsonb_typeof(v_hw_snap->'expenses') = 'array' then v_hw_snap->'expenses' else '[]'::jsonb end;
+        v_hw_loaded := true;
+      end if;
+
+      v_name := left(public.js_trim(coalesce(v_act->>'name', '')), 80);
+      if v_name = '' then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'expense', 'ok', false, 'error', 'missing_expense_name'));
+        continue;
+      end if;
+
+      v_exp_amount := case
+        when public.js_trim(coalesce(v_act->>'amount', '')) ~ '^\d+$'
+          then greatest(0, least(9999999, (public.js_trim(v_act->>'amount'))::int))
+        else 0
+      end;
+      if v_exp_amount <= 0 then
+        v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'expense', 'ok', false, 'error', 'invalid_expense_amount'));
+        continue;
+      end if;
+
+      v_exp_cat := public.js_trim(coalesce(v_act->>'category', 'その他'));
+      if v_exp_cat not in ('日用品', '食費', '趣味・娯楽', '交通', '医療・健康', 'その他') then
+        v_exp_cat := 'その他';
+      end if;
+
+      v_date := case
+        when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date')
+        else v_today_jst
+      end;
+      v_note := left(public.js_trim(coalesce(v_act->>'memo', v_act->>'note', '')), 120);
+      v_exp_source := lower(public.js_trim(coalesce(v_act->>'source', '')));
+      if v_exp_source not in ('amazon', 'rakuten') then
+        v_exp_source := '';
+      end if;
+      v_exp_source_key := left(public.js_trim(coalesce(v_act->>'sourceKey', '')), 120);
+
+      v_exp_exists := false;
+      if v_exp_source_key <> '' then
+        select exists(
+          select 1
+          from jsonb_array_elements(v_hw_expenses) as elem
+          where coalesce(elem->>'sourceKey', '') = v_exp_source_key
+        ) into v_exp_exists;
+      end if;
+
+      if v_exp_exists then
+        v_results := v_results || jsonb_build_array(
+          jsonb_build_object(
+            'index', v_idx,
+            'type', 'expense',
+            'ok', true,
+            'skipped', true,
+            'reason', 'duplicate',
+            'sourceKey', v_exp_source_key
+          )
+        );
+        continue;
+      end if;
+
+      v_hw_expenses := jsonb_build_array(
+        jsonb_build_object(
+          'id', 'hwe_' || v_now_ms::text || '_' || v_idx::text,
+          'name', v_name,
+          'amount', v_exp_amount,
+          'category', v_exp_cat,
+          'date', v_date,
+          'memo', v_note,
+          'source', v_exp_source,
+          'sourceKey', v_exp_source_key,
+          'createdAt', v_now_iso
+        )
+      ) || v_hw_expenses;
+
+      v_hw_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(
+        jsonb_build_object(
+          'index', v_idx,
+          'type', 'expense',
+          'ok', true,
+          'name', v_name,
+          'amount', v_exp_amount,
+          'sourceKey', v_exp_source_key
+        )
+      );
+
     else
       v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', v_type, 'ok', false, 'error', 'unknown_action_type'));
     end if;
@@ -3792,6 +3902,33 @@ begin
     else
       insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
       values (gen_random_uuid()::text, v_uid, clock_timestamp(), '__SYSTEM__', 'workout_data', v_payload_text, false);
+    end if;
+  end if;
+
+  if v_hw_dirty then
+    v_prev_ts := public.parse_timestamptz_safe(v_hw_snap->>'updatedAt');
+    v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
+    v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+    v_payload_text := jsonb_build_object(
+      'v', 1,
+      'updatedAt', v_next_iso,
+      'tasks', v_hw_tasks,
+      'logs', v_hw_logs,
+      'expenses', v_hw_expenses
+    )::text;
+
+    insert into public.config_records (user_id, folder, file, is_deleted)
+    values (v_uid, '__SYSTEM__', 'housework_data', false)
+    on conflict (user_id, folder, file) do update set is_deleted = false;
+
+    if v_hw_row_id is not null then
+      update public.data_records
+      set created_at = clock_timestamp(),
+          content = v_payload_text
+      where id = v_hw_row_id and user_id = v_uid and not is_deleted;
+    else
+      insert into public.data_records (id, user_id, created_at, folder, file, content, is_deleted)
+      values (gen_random_uuid()::text, v_uid, clock_timestamp(), '__SYSTEM__', 'housework_data', v_payload_text, false);
     end if;
   end if;
 

@@ -73,6 +73,10 @@
   let hwQuickExpCategory = '日用品';
   let hwExpModalCategory = '日用品';
 
+  // Amazon・楽天 自動取得 UI 状態
+  let hwShoppingPanelOpen = false;
+  let hwShoppingLastFetchedAt = 0;
+
   try {
     hwDirty = localStorage.getItem(HW_DIRTY_KEY) === '1';
     const savedSub = localStorage.getItem(HW_SUBTAB_KEY);
@@ -227,7 +231,10 @@
     if (amount <= 0) return null;
     const category = HW_EXPENSE_CATEGORIES.some((c) => c.name === raw.category) ? raw.category : 'その他';
     const nowIso = new Date().toISOString();
-    return {
+    const rawSource = String(raw.source || '').trim().toLowerCase();
+    const source = (rawSource === 'amazon' || rawSource === 'rakuten') ? rawSource : '';
+    const sourceKey = String(raw.sourceKey || '').trim().slice(0, 120);
+    const item = {
       id: String(raw.id || genHwId('hwe')),
       name: name.slice(0, 80),
       amount,
@@ -236,6 +243,9 @@
       memo: String(raw.memo || '').trim().slice(0, 120),
       createdAt: raw.createdAt || nowIso
     };
+    if (source) item.source = source;
+    if (sourceKey) item.sourceKey = sourceKey;
+    return item;
   }
 
   function sortByDateDesc(list) {
@@ -562,6 +572,9 @@
     hwSubTab = (tab === 'chores' || tab === 'expenses') ? tab : 'overview';
     try { localStorage.setItem(HW_SUBTAB_KEY, hwSubTab); } catch (_) { }
     renderHouseworkAll();
+    if (hwSubTab === 'expenses') {
+      refreshShoppingEmailSyncStatus(false);
+    }
     const modeEl = document.getElementById('housework-mode');
     if (modeEl) modeEl.scrollTop = 0;
   }
@@ -1587,13 +1600,21 @@
             + items.map((e) => {
               const meta = getExpenseCatMeta(e.category);
               const safeId = safeAttr(e.id);
+              const sourceBadge = e.source === 'amazon'
+                ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35 text-[9px] font-black">Amazon</span>'
+                : (e.source === 'rakuten'
+                  ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/35 text-[9px] font-black">楽天</span>'
+                  : '');
               return '<button type="button" onclick="openHouseworkExpenseModal(\'' + safeId + '\')" '
                 + 'class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-left active:scale-[0.99] transition">'
                 + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
                 + '<span class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-base shrink-0">'
                 + meta.emoji + '</span>'
                 + '<div class="min-w-0 flex-1">'
+                + '<div class="flex items-center gap-1.5 min-w-0">'
                 + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(e.name) + '</p>'
+                + sourceBadge
+                + '</div>'
                 + '<p class="text-[10px] housework-muted font-bold truncate">'
                 + escapeHouseworkHtml(e.category) + (e.memo ? (' · ' + escapeHouseworkHtml(e.memo)) : '')
                 + '</p>'
@@ -1625,6 +1646,9 @@
     if (!hwLoaded) loadHouseworkFromLocal();
     renderHouseworkAll();
     syncHouseworkData({ render: true });
+    if (hwSubTab === 'expenses') {
+      refreshShoppingEmailSyncStatus(false);
+    }
   }
 
   // ==========================================
@@ -2112,6 +2136,185 @@
     closeHouseworkExpenseModal();
   }
 
+  // ==========================================
+  // Amazon・楽天 Gmail 自動取得 UI & 連携
+  // ==========================================
+  function syncShoppingPanelVisibility() {
+    const bodyEl = document.getElementById('hw-shopping-sync-body');
+    const toggleBtn = document.getElementById('hw-shopping-toggle-btn');
+    if (bodyEl) bodyEl.classList.toggle('hidden', !hwShoppingPanelOpen);
+    if (toggleBtn) toggleBtn.textContent = hwShoppingPanelOpen ? '閉じる ▴' : '設定 ▾';
+  }
+
+  function toggleShoppingEmailSyncPanel() {
+    hwShoppingPanelOpen = !hwShoppingPanelOpen;
+    syncShoppingPanelVisibility();
+    if (hwShoppingPanelOpen) {
+      refreshShoppingEmailSyncStatus(false);
+    }
+  }
+
+  function renderShoppingEmailSyncUI(data) {
+    const badge = document.getElementById('hw-shopping-status-badge');
+    const authBanner = document.getElementById('hw-shopping-auth-banner');
+    const editorLink = document.getElementById('hw-shopping-editor-link');
+    const amazonCb = document.getElementById('hw-shopping-enable-amazon');
+    const rakutenCb = document.getElementById('hw-shopping-enable-rakuten');
+    const daysSel = document.getElementById('hw-shopping-lookback-days');
+    const disableBtn = document.getElementById('hw-shopping-disable-btn');
+    const lastSyncEl = document.getElementById('hw-shopping-last-sync');
+    const logsEl = document.getElementById('hw-shopping-recent-logs');
+    if (!badge) return;
+
+    if (!data || !data.ok) {
+      badge.textContent = '取得エラー';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-rose-500/45 bg-rose-950/40 text-rose-200 shrink-0';
+      return;
+    }
+
+    if (editorLink && data.scriptEditorUrl) editorLink.href = data.scriptEditorUrl;
+    if (amazonCb) amazonCb.checked = data.enableAmazon !== false;
+    if (rakutenCb) rakutenCb.checked = data.enableRakuten !== false;
+    if (daysSel && data.lookbackDays) daysSel.value = String(data.lookbackDays);
+    if (authBanner) authBanner.classList.toggle('hidden', !data.authRequired);
+    if (disableBtn) disableBtn.classList.toggle('hidden', !data.triggerActive);
+
+    if (data.authRequired) {
+      badge.textContent = '初回権限許可が必要';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-amber-500/50 bg-amber-950/50 text-amber-200 shrink-0';
+      hwShoppingPanelOpen = true;
+      syncShoppingPanelVisibility();
+    } else if (data.triggerActive && data.tokenConfigured) {
+      badge.textContent = '稼働中（1時間おき）';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-950/50 text-emerald-200 shrink-0';
+    } else {
+      badge.textContent = '未有効化';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-slate-500/40 bg-slate-500/15 housework-muted shrink-0';
+    }
+
+    if (lastSyncEl) {
+      const parts = [];
+      if (data.lastSyncAt) parts.push('最終確認: ' + data.lastSyncAt);
+      if (data.lastStatus) parts.push(data.lastStatus);
+      lastSyncEl.textContent = parts.join(' · ') || '「自動取得を有効化」を押すと1時間おきに自動同期します';
+    }
+
+    if (logsEl) {
+      const logs = Array.isArray(data.recentLogs) ? data.recentLogs : [];
+      if (!logs.length) {
+        logsEl.innerHTML = '';
+      } else {
+        logsEl.innerHTML = logs.slice(0, 5).map((l) => {
+          const srcLabel = l.source === 'amazon' ? 'Amazon' : (l.source === 'rakuten' ? '楽天' : '購入');
+          const amtText = l.status === 'imported'
+            ? ('-' + formatYen(l.amount))
+            : escapeHouseworkHtml(l.reason || 'スキップ');
+          const amtCls = l.status === 'imported' ? 'text-emerald-300' : 'text-amber-300';
+          return '<div class="housework-subcard rounded-xl px-2.5 py-1.5 text-[10px] flex items-center justify-between gap-2">'
+            + '<div class="min-w-0 flex-1">'
+            + '<span class="font-black">' + escapeHouseworkHtml(srcLabel) + '</span>'
+            + '<span class="housework-muted font-bold"> · ' + escapeHouseworkHtml(l.date || l.at || '') + '</span>'
+            + '<div class="font-bold truncate">' + escapeHouseworkHtml(l.name || '') + '</div>'
+            + '</div>'
+            + '<span class="font-black tabular-nums shrink-0 ' + amtCls + '">' + amtText + '</span>'
+            + '</div>';
+        }).join('');
+      }
+    }
+  }
+
+  async function refreshShoppingEmailSyncStatus(force = false) {
+    if (typeof callAPI !== 'function') return null;
+    const now = Date.now();
+    if (!force && hwShoppingLastFetchedAt && (now - hwShoppingLastFetchedAt) < 60000) {
+      return null;
+    }
+    hwShoppingLastFetchedAt = now;
+    try {
+      const res = await callAPI('getShoppingEmailSyncStatus', {}, { silent: true });
+      renderShoppingEmailSyncUI(res);
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function configureShoppingEmailSync(enabled) {
+    if (typeof callAPI !== 'function') return;
+    const enableBtn = document.getElementById('hw-shopping-enable-btn');
+    const disableBtn = document.getElementById('hw-shopping-disable-btn');
+    const amazonCb = document.getElementById('hw-shopping-enable-amazon');
+    const rakutenCb = document.getElementById('hw-shopping-enable-rakuten');
+    const daysSel = document.getElementById('hw-shopping-lookback-days');
+
+    const enableAmazon = amazonCb ? amazonCb.checked : true;
+    const enableRakuten = rakutenCb ? rakutenCb.checked : true;
+    const lookbackDays = parseInt((daysSel && daysSel.value) || '14', 10) || 14;
+
+    if (enableBtn) enableBtn.disabled = true;
+    if (disableBtn) disableBtn.disabled = true;
+    try {
+      let token = '';
+      if (enabled) {
+        const sleepStateRes = await callAPI('getSleepState', {}, { silent: true });
+        token = String((sleepStateRes && sleepStateRes.settings && sleepStateRes.settings.webhookToken) || '').trim();
+        if (!token) {
+          if (typeof showToast === 'function') showToast('連携トークンの取得に失敗しました');
+          return;
+        }
+      }
+      const res = await callAPI('configureShoppingEmailSync', {
+        enabled: !!enabled,
+        token,
+        enableAmazon,
+        enableRakuten,
+        lookbackDays
+      }, { silent: true });
+      if (!res || !res.ok) {
+        if (typeof showToast === 'function') showToast('設定に失敗しました: ' + ((res && res.error) || 'unknown'));
+        return;
+      }
+      renderShoppingEmailSyncUI(res);
+      if (typeof showToast === 'function') {
+        showToast(enabled ? 'Amazon・楽天の自動取得を有効化しました' : 'Amazon・楽天の自動取得を停止しました');
+      }
+    } finally {
+      if (enableBtn) enableBtn.disabled = false;
+      if (disableBtn) disableBtn.disabled = false;
+    }
+  }
+
+  async function runShoppingEmailSyncNow() {
+    if (typeof callAPI !== 'function') return;
+    const quickBtn = document.getElementById('hw-shopping-quick-sync-btn');
+    const syncBtn = document.getElementById('hw-shopping-sync-btn');
+    if (quickBtn) quickBtn.disabled = true;
+    if (syncBtn) syncBtn.disabled = true;
+    try {
+      const res = await callAPI('runShoppingEmailSyncNow', {}, { silent: true });
+      renderShoppingEmailSyncUI(res);
+      const imported = Number(res && res.importedCount) || 0;
+      const skippedNoAmt = Number(res && res.skippedNoAmountCount) || 0;
+      if (imported > 0) {
+        await syncHouseworkData({ render: true });
+        notifyHouseworkToast('Amazon・楽天から ' + imported + '件を取り込みました');
+      } else if (res && res.authRequired) {
+        hwShoppingPanelOpen = true;
+        syncShoppingPanelVisibility();
+        if (typeof showToast === 'function') showToast('初回のみ Apps Script 側で Gmail 権限を許可してください');
+      } else if (res && res.runError) {
+        if (typeof showToast === 'function') showToast('取得エラー: ' + res.runError);
+      } else if (skippedNoAmt > 0) {
+        if (typeof showToast === 'function') showToast('金額記載なしのメール ' + skippedNoAmt + '件をスキップしました');
+      } else {
+        if (typeof showToast === 'function') showToast('新しい注文メールはありませんでした');
+      }
+    } finally {
+      if (quickBtn) quickBtn.disabled = false;
+      if (syncBtn) syncBtn.disabled = false;
+    }
+  }
+
   // Expose public handlers on window
   window.initHouseworkTab = initHouseworkTab;
   window.syncHouseworkData = syncHouseworkData;
@@ -2152,4 +2355,8 @@
   window.saveHouseworkExpenseForm = saveHouseworkExpenseForm;
   window.deleteHouseworkExpenseFromModal = deleteHouseworkExpenseFromModal;
   window.closeHouseworkAllModals = closeHouseworkAllModals;
+  window.toggleShoppingEmailSyncPanel = toggleShoppingEmailSyncPanel;
+  window.refreshShoppingEmailSyncStatus = refreshShoppingEmailSyncStatus;
+  window.configureShoppingEmailSync = configureShoppingEmailSync;
+  window.runShoppingEmailSyncNow = runShoppingEmailSyncNow;
 })();

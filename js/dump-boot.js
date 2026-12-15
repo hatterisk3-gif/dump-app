@@ -80,7 +80,10 @@
       'fetchJanImage',
       'getAssistantTasksBridgeStatus',
       'configureAssistantTasksBridge',
-      'runAssistantTasksBridgeNow'
+      'runAssistantTasksBridgeNow',
+      'getShoppingEmailSyncStatus',
+      'configureShoppingEmailSync',
+      'runShoppingEmailSyncNow'
     ]);
     const SUPABASE_SWEEP_TABLES_BY_ACTION = {
       moveInboxItem: ['inbox'],

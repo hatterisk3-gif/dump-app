@@ -5066,6 +5066,7 @@ function onMealTimeInputChange() {
 function onMealDateOrTimeChange() {
   onMealTimeInputChange();
   syncMealTimeSpanUi();
+  renderMealRecentChips();
 }
 
 // 開始時刻を手動指定したか（true の間は終了時刻を動かしても開始を前回の食事へ戻さない）
@@ -5229,8 +5230,15 @@ function syncMealTimeSpanUi(opts) {
 }
 
 const MEAL_CONTENT_SLOT_MAX = 20;
+const MEAL_RECENT_CHIP_LIMIT = 12;
+const MEAL_TIME_RECOMMEND_SIGMA_MIN = 90;
+const MEAL_TIME_RECOMMEND_NEAR_WINDOW_MIN = 120;
+const MEAL_TIME_RECOMMEND_HALF_LIFE_DAYS = 30;
+const MEAL_TIME_RECOMMEND_RECENCY_FLOOR = 0.15;
+const MEAL_TIME_RECOMMEND_MIN_SCORE = 0.12;
 var mealItemActiveSlotIndex = 0;
 var mealRecentItemPresets = [];
+var mealRecentChipMode = 'time';
 var mealItemSlotComposing = false;
 var mealItemSlotCompositionEndedAt = 0;
 
@@ -5511,37 +5519,216 @@ function resolveMealHistoryTargetIndex(slots, activeIndex) {
   return target;
 }
 
+function parseSuppleTimeToMinutes(timeStr) {
+  const norm = normalizeSuppleTime(timeStr);
+  if (!norm) return NaN;
+  const parts = norm.split(':');
+  return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+}
+
+function circularMinutesDiff(minA, minB) {
+  if (!Number.isFinite(minA) || !Number.isFinite(minB)) return NaN;
+  const d = ((minA - minB) % 1440 + 1440) % 1440;
+  return d > 720 ? 1440 - d : d;
+}
+
+function mealCircularDistanceToTargetMinutes(meal, targetMin) {
+  if (!Number.isFinite(targetMin)) return NaN;
+  const endTime = intakeTimeOf(meal);
+  const endMin = parseSuppleTimeToMinutes(endTime);
+  if (!Number.isFinite(endMin)) return NaN;
+  const startTime = mealTimeStartOf(meal);
+  if (startTime) {
+    const startMin = parseSuppleTimeToMinutes(startTime);
+    const startMs = parseSuppleEventTimestampMs(mealDateStartOf(meal), startTime);
+    const endMs = parseSuppleEventTimestampMs(meal && meal.date, endTime);
+    if (Number.isFinite(startMin) && Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+      const durMin = (endMs - startMs) / 60000;
+      if (durMin <= 720) {
+        const offset = ((targetMin - startMin) % 1440 + 1440) % 1440;
+        if (offset <= durMin) return 0;
+        return Math.min(circularMinutesDiff(targetMin, startMin), circularMinutesDiff(targetMin, endMin));
+      }
+    }
+  }
+  return circularMinutesDiff(targetMin, endMin);
+}
+
+function getMealModalTargetTimeStr() {
+  return normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
+}
+
+function buildMealRecentItemPresets(meals, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const mode = options.mode === 'recent' ? 'recent' : 'time';
+  const targetTime = normalizeSuppleTime(options.targetTime) || getSuppleNowTimeStr();
+  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const limit = Math.max(1, parseInt(options.limit, 10) || MEAL_RECENT_CHIP_LIMIT);
+  const list = Array.isArray(meals) ? meals : [];
+  const kindMaster = buildMealItemKindMasterFromMeals(list);
+  const targetMin = parseSuppleTimeToMinutes(targetTime);
+  const stats = new Map();
+
+  for (const m of list) {
+    if (!m) continue;
+    const sortKey = suppleIntakeSortKey(m);
+    let eventMs = parseSuppleEventTimestampMs(m.date, intakeTimeOf(m) || '12:00');
+    if (!Number.isFinite(eventMs) && m.createdAt) {
+      const parsed = Date.parse(m.createdAt);
+      if (Number.isFinite(parsed)) eventMs = parsed;
+    }
+    const daysAgo = Number.isFinite(eventMs) ? Math.max(0, (nowMs - eventMs) / 86400000) : NaN;
+    const recencyWeight = Number.isFinite(daysAgo)
+      ? (MEAL_TIME_RECOMMEND_RECENCY_FLOOR + (1 - MEAL_TIME_RECOMMEND_RECENCY_FLOOR) * Math.pow(0.5, daysAgo / MEAL_TIME_RECOMMEND_HALF_LIFE_DAYS))
+      : 0.5;
+    const diffMin = Number.isFinite(targetMin) ? mealCircularDistanceToTargetMinutes(m, targetMin) : NaN;
+    const timeWeight = Number.isFinite(diffMin)
+      ? Math.exp(-0.5 * Math.pow(diffMin / MEAL_TIME_RECOMMEND_SIGMA_MIN, 2))
+      : 0;
+
+    const mealSeen = new Map();
+    const collectParts = (parts, fallbackKind) => {
+      for (const part of parts) {
+        const text = String(part || '').trim();
+        const key = mealItemNameKey(text);
+        if (!text || !key || mealSeen.has(key)) continue;
+        mealSeen.set(key, { text, fallbackKind });
+      }
+    };
+    collectParts(mealFoodItemsOf(m), 'food');
+    collectParts(mealDrinkItemsOf(m), 'drink');
+    collectParts(mealDessertItemsOf(m), 'dessert');
+
+    mealSeen.forEach(({ text, fallbackKind }, key) => {
+      let entry = stats.get(key);
+      if (!entry) {
+        const kinds = kindMaster.has(key) ? kindMaster.get(key) : [fallbackKind];
+        entry = {
+          key,
+          text,
+          kinds: normalizeMealItemKinds(kinds),
+          latestSortKey: '',
+          totalCount: 0,
+          nearCount: 0,
+          timeScore: 0,
+          recentScore: 0
+        };
+        stats.set(key, entry);
+      }
+      entry.totalCount += 1;
+      entry.recentScore += recencyWeight;
+      entry.timeScore += timeWeight * recencyWeight;
+      if (Number.isFinite(diffMin) && diffMin <= MEAL_TIME_RECOMMEND_NEAR_WINDOW_MIN) {
+        entry.nearCount += 1;
+      }
+      if (!entry.latestSortKey || sortKey > entry.latestSortKey) {
+        entry.latestSortKey = sortKey;
+        entry.text = text;
+      }
+    });
+  }
+
+  const compareRecentDesc = (a, b) => (a.latestSortKey < b.latestSortKey ? 1 : a.latestSortKey > b.latestSortKey ? -1 : 0);
+  const allEntries = Array.from(stats.values());
+
+  if (mode === 'recent' || !Number.isFinite(targetMin)) {
+    allEntries.sort(compareRecentDesc);
+    const presets = allEntries.slice(0, limit).map((e) => ({
+      text: e.text,
+      kinds: e.kinds,
+      nearCount: e.nearCount,
+      totalCount: e.totalCount,
+      timeScore: e.timeScore,
+      matchedTime: false
+    }));
+    return { presets, matchedCount: 0, mode: 'recent', targetTime };
+  }
+
+  const timeMatched = [];
+  const fallbackRecent = [];
+  for (const e of allEntries) {
+    if (e.nearCount > 0 || e.timeScore >= MEAL_TIME_RECOMMEND_MIN_SCORE) {
+      timeMatched.push(e);
+    } else {
+      fallbackRecent.push(e);
+    }
+  }
+
+  timeMatched.sort((a, b) => {
+    const scoreDiff = b.timeScore - a.timeScore;
+    if (Math.abs(scoreDiff) > 1e-9) return scoreDiff;
+    if (b.nearCount !== a.nearCount) return b.nearCount - a.nearCount;
+    const recentDiff = b.recentScore - a.recentScore;
+    if (Math.abs(recentDiff) > 1e-9) return recentDiff;
+    return compareRecentDesc(a, b);
+  });
+  fallbackRecent.sort(compareRecentDesc);
+
+  const presets = timeMatched.slice(0, limit).map((e) => ({
+    text: e.text,
+    kinds: e.kinds,
+    nearCount: e.nearCount,
+    totalCount: e.totalCount,
+    timeScore: e.timeScore,
+    matchedTime: true
+  }));
+  const matchedCount = presets.length;
+  if (presets.length < limit) {
+    for (const e of fallbackRecent.slice(0, limit - presets.length)) {
+      presets.push({
+        text: e.text,
+        kinds: e.kinds,
+        nearCount: e.nearCount,
+        totalCount: e.totalCount,
+        timeScore: e.timeScore,
+        matchedTime: false
+      });
+    }
+  }
+  return { presets, matchedCount, mode: 'time', targetTime };
+}
+
+function setMealRecentChipMode(mode) {
+  mealRecentChipMode = (mode === 'recent') ? 'recent' : 'time';
+  renderMealRecentChips();
+}
+
 function renderMealRecentChips() {
   const wrap = document.getElementById('meal-recent-wrap');
   const chips = document.getElementById('meal-recent-chips');
   if (!wrap || !chips) return;
-  const kindMaster = buildMealItemKindMasterFromMeals(suppleMeals);
-  const sorted = [...suppleMeals].sort((a, b) => {
-    const ka = suppleIntakeSortKey(a);
-    const kb = suppleIntakeSortKey(b);
-    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  const result = buildMealRecentItemPresets(suppleMeals, {
+    mode: mealRecentChipMode,
+    targetTime: getMealModalTargetTimeStr(),
+    nowMs: Date.now(),
+    limit: MEAL_RECENT_CHIP_LIMIT
   });
-  const seen = new Set();
-  const presets = [];
-  for (const m of sorted) {
-    const pushParts = (parts, fallbackKind) => {
-      for (const part of parts) {
-        const text = String(part || '').trim();
-        const key = mealItemNameKey(text);
-        if (!text || !key || seen.has(key)) continue;
-        seen.add(key);
-        const kinds = kindMaster.has(key) ? kindMaster.get(key) : [fallbackKind];
-        presets.push({ text, kinds: normalizeMealItemKinds(kinds) });
-        if (presets.length >= 12) return true;
-      }
-      return false;
-    };
-    // マスタ化後は food/drink/dessert どれから拾っても同一名称は1回だけ
-    if (pushParts(mealFoodItemsOf(m), 'food')) break;
-    if (pushParts(mealDrinkItemsOf(m), 'drink')) break;
-    if (pushParts(mealDessertItemsOf(m), 'dessert')) break;
-  }
+  const presets = result.presets;
   mealRecentItemPresets = presets;
+
+  const labelEl = document.getElementById('meal-recent-label');
+  if (labelEl) {
+    if (mealRecentChipMode === 'time' && result.matchedCount > 0) {
+      labelEl.textContent = result.targetTime + '頃によく食べる項目（空いている枠へ）';
+    } else if (mealRecentChipMode === 'time') {
+      labelEl.textContent = result.targetTime + '頃の履歴がないため最近の項目を表示';
+    } else {
+      labelEl.textContent = '最近の項目から入力（空いている枠へ）';
+    }
+  }
+
+  const timeBtn = document.getElementById('meal-recent-mode-time');
+  const recentBtn = document.getElementById('meal-recent-mode-recent');
+  const activeCls = 'px-2 py-0.5 text-[10px] font-extrabold bg-amber-600/85 text-white transition';
+  const inactiveCls = 'px-2 py-0.5 text-[10px] font-bold bg-black/30 text-slate-400 hover:text-slate-200 transition';
+  if (timeBtn) {
+    timeBtn.className = (mealRecentChipMode === 'time' ? activeCls : inactiveCls) + ' border-r border-slate-700/60';
+    timeBtn.setAttribute('aria-pressed', mealRecentChipMode === 'time' ? 'true' : 'false');
+  }
+  if (recentBtn) {
+    recentBtn.className = mealRecentChipMode === 'recent' ? activeCls : inactiveCls;
+    recentBtn.setAttribute('aria-pressed', mealRecentChipMode === 'recent' ? 'true' : 'false');
+  }
 
   if (!presets.length) {
     wrap.classList.add('hidden');
@@ -5551,15 +5738,25 @@ function renderMealRecentChips() {
   wrap.classList.remove('hidden');
   chips.innerHTML = presets.map((preset, idx) => {
     const kind = normalizeMealItemKinds(preset.kinds)[0];
-    const cls = kind === 'drink'
+    const colorCls = kind === 'drink'
       ? 'bg-sky-950/70 hover:bg-sky-900/80 border-sky-600/55 text-sky-50'
       : (kind === 'dessert'
         ? 'bg-pink-950/70 hover:bg-pink-900/80 border-pink-600/55 text-pink-50'
         : 'bg-amber-950/70 hover:bg-amber-900/80 border-amber-700/55 text-amber-50');
+    const dimCls = (mealRecentChipMode === 'time' && !preset.matchedTime) ? ' opacity-75 hover:opacity-100' : '';
+    const countBadge = (mealRecentChipMode === 'time' && preset.matchedTime && preset.nearCount >= 2)
+      ? '<span class="opacity-65 text-[10px] shrink-0">×' + preset.nearCount + '</span>'
+      : '';
+    const titleText = (mealRecentChipMode === 'time' && preset.matchedTime)
+      ? (result.targetTime + '頃の記録 ' + preset.nearCount + '回（全体 ' + preset.totalCount + '回）')
+      : ((mealRecentChipMode === 'time')
+        ? ('最近の記録から補完（全体 ' + preset.totalCount + '回）')
+        : ('最近の記録（全体 ' + preset.totalCount + '回）'));
     return (
-      '<button type="button" onclick="applyRecentMealItem(' + idx + ')"'
-      + ' class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold max-w-[12rem] truncate active:scale-95 transition ' + cls + '">'
-      + escapeHtml(preset.text)
+      '<button type="button" onclick="applyRecentMealItem(' + idx + ')" title="' + escapeHtml(titleText) + '"'
+      + ' class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold max-w-[12rem] active:scale-95 transition ' + colorCls + dimCls + '">'
+      + '<span class="truncate">' + escapeHtml(preset.text) + '</span>'
+      + countBadge
       + '</button>'
     );
   }).join('');
@@ -5830,6 +6027,7 @@ function openMealModal(opts) {
   renderMealItemSlots(buildMealItemSlotsFromParts(foodItems, drinkItems, dessertItems));
   if (noteEl) noteEl.value = '';
   clearMealPhoto();
+  mealRecentChipMode = 'time';
   renderMealRecentChips();
   showSuppleSheetModal('modal-supple-meal');
 }
@@ -5880,6 +6078,7 @@ function openMealEditModal(mealId, ev) {
   if (noteEl) noteEl.value = editMeal.note || meal.note || '';
   clearMealPhoto();
   if (meal.photo) applyMealPhotoDataUrl(meal.photo, '');
+  mealRecentChipMode = 'time';
   renderMealRecentChips();
   showSuppleSheetModal('modal-supple-meal');
 }

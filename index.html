@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v628';
+    window.__DUMP_BUILD__ = 'v630';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -17373,7 +17373,7 @@
                   class="housework-subcard h-7 px-2.5 rounded-lg text-[10px] font-black active:scale-95">＋ 日時指定</button>
               </div>
               <div id="hw-task-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
-              <div id="hw-task-list" class="space-y-2.5"></div>
+              <div id="hw-task-list" class="space-y-2"></div>
             </section>
 
             <!-- 完了履歴 表示フィルタ -->
@@ -22886,7 +22886,7 @@
           </div>
           <div>
             <label id="meal-time-field-label" class="block text-xs font-bold text-amber-200 mb-1.5">🕐 時刻</label>
-            <input type="time" id="meal-input-time" onchange="onMealDateOrTimeChange()"
+            <input type="time" id="meal-input-time" onchange="onMealDateOrTimeChange()" oninput="renderMealRecentChips()"
               class="w-full px-3 py-2.5 rounded-2xl bg-black/40 border border-amber-800/60 text-white text-sm font-semibold focus:outline-hidden focus:border-amber-400 transition-all" />
           </div>
         </div>
@@ -22953,7 +22953,15 @@
           </div>
           <div id="meal-item-slots" class="space-y-2"></div>
           <div id="meal-recent-wrap" class="hidden mt-2 space-y-1.5">
-            <span class="text-[10px] font-bold text-slate-400">最近の項目から入力（空いている枠へ）</span>
+            <div class="flex items-center justify-between gap-2">
+              <span id="meal-recent-label" class="text-[10px] font-bold text-slate-400 truncate">この時間によく食べる項目（空いている枠へ）</span>
+              <div class="flex items-center shrink-0 rounded-lg overflow-hidden border border-slate-700/60" role="group" aria-label="候補の並び順">
+                <button type="button" id="meal-recent-mode-time" onclick="setMealRecentChipMode('time')" aria-pressed="true"
+                  class="px-2 py-0.5 text-[10px] font-extrabold bg-amber-600/85 text-white border-r border-slate-700/60 transition">この時間</button>
+                <button type="button" id="meal-recent-mode-recent" onclick="setMealRecentChipMode('recent')" aria-pressed="false"
+                  class="px-2 py-0.5 text-[10px] font-bold bg-black/30 text-slate-400 hover:text-slate-200 transition">最近</button>
+              </div>
+            </div>
             <div class="rounded-2xl border border-amber-900/45 bg-black/25 p-2.5">
               <div id="meal-recent-chips" class="flex flex-wrap gap-1.5"></div>
             </div>

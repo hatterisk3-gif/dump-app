@@ -1812,42 +1812,31 @@
         listWrap.innerHTML = filteredTasks.map((t) => {
           const meta = getChoreCatMeta(t.category);
           const safeId = safeAttr(t.id);
-          const approvedTaskLogs = data.approvedLogs.filter((l) => l.taskId === t.id);
           const pendingTaskLogs = data.pendingLogs.filter((l) => l.taskId === t.id);
-          const periodSum = approvedTaskLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-          const periodCount = approvedTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
           const pendingCount = pendingTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
-          return '<div class="housework-subcard rounded-2xl p-3 space-y-2.5">'
-            + '<div class="flex items-start justify-between gap-2">'
-            + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
-            + '<span class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl shrink-0">'
+          return '<div class="housework-subcard rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">'
+            + '<div class="flex items-center gap-2 min-w-0 flex-1">'
+            + '<span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0">'
             + escapeHouseworkHtml(t.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
             + '<div class="flex items-center gap-1.5 flex-wrap">'
-            + '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ' + meta.badge + '">'
+            + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border ' + meta.badge + '">'
             + escapeHouseworkHtml(t.category) + '</span>'
-            + '<span class="text-[11px] font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
+            + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
             + (pendingCount > 0
-              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
+              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] leading-none font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
               : '')
             + '</div>'
-            + '<h4 class="text-sm font-black mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
-            + (t.memo ? '<p class="text-[10px] housework-muted font-bold truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
+            + '<h4 class="text-xs sm:text-sm font-black leading-tight mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
+            + (t.memo ? '<p class="text-[10px] housework-muted font-bold leading-tight truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
             + '</div>'
             + '</div>'
-            + '<div class="flex items-center gap-1 shrink-0">'
-            + '<button type="button" onclick="openHouseworkLogModal(\'\', \'' + safeId + '\')" title="日時・回数を指定して記録" aria-label="日時・回数を指定して記録" '
-            + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition">🕒</button>'
+            + '<div class="flex items-center gap-1.5 shrink-0">'
+            + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
+            + 'class="hw-chore-complete-btn h-8 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-[11px] sm:text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1 whitespace-nowrap">'
+            + '<span>✓ 完了</span><span class="hidden sm:inline tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
             + '<button type="button" onclick="openHouseworkTaskModal(\'' + safeId + '\')" title="編集" aria-label="編集" '
             + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition">✏️</button>'
-            + '</div>'
-            + '</div>'
-            + '<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-500/15">'
-            + '<span class="text-[11px] housework-muted font-bold tabular-nums">'
-            + escapeHouseworkHtml(data.info.label) + ': 承認済 ' + periodCount + '回 / <strong class="hw-amount-pos">' + formatYen(periodSum) + '</strong></span>'
-            + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
-            + 'class="hw-chore-complete-btn h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1">'
-            + '<span>✓ 完了</span><span class="tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
             + '</div>'
             + '</div>';
         }).join('');

@@ -31048,32 +31048,55 @@
 
     var dumpEffectPreviewTimer = null;
     var dumpEffectPreviewId = '';
+    var dumpEffectPreviewMode = 'normal';
     var DUMP_EFFECT_PREVIEW_MS = 6000;
 
     function stopDumpEffectPreview() {
       if (dumpEffectPreviewTimer) { clearTimeout(dumpEffectPreviewTimer); dumpEffectPreviewTimer = null; }
       dumpEffectPreviewId = '';
+      dumpEffectPreviewMode = 'normal';
       const listEl = document.getElementById('dump-sparkle-style-list');
       if (!listEl) return;
-      listEl.querySelectorAll('.dump-sparkle-preview-bar.is-draft-sparkle').forEach((el) => el.classList.remove('is-draft-sparkle'));
+      listEl.querySelectorAll('.dump-sparkle-preview-bar').forEach((el) => {
+        el.classList.remove('is-draft-sparkle', 'is-history-editing');
+      });
+      listEl.querySelectorAll('.dump-sparkle-preview-bar .dump-lane-btn.is-current-lane').forEach((el) => {
+        el.classList.remove('is-current-lane');
+      });
       listEl.querySelectorAll('[data-effect-play]').forEach((btn) => {
         btn.innerHTML = '<span>▶</span><span>再生</span>';
         btn.setAttribute('aria-pressed', 'false');
       });
+      listEl.querySelectorAll('[data-effect-play-edit]').forEach((btn) => {
+        btn.innerHTML = '<span>▶</span><span>編集時</span>';
+        btn.setAttribute('aria-pressed', 'false');
+      });
     }
 
-    function toggleDumpEffectPreview(styleId) {
-      const wasPlaying = dumpEffectPreviewId === styleId;
+    function toggleDumpEffectPreview(styleId, mode) {
+      const targetMode = mode === 'edit' ? 'edit' : 'normal';
+      const wasPlaying = dumpEffectPreviewId === styleId && dumpEffectPreviewMode === targetMode;
       stopDumpEffectPreview();
-      if (wasPlaying || styleId === 'none') return;
+      if (wasPlaying) return;
+      if (targetMode === 'normal' && styleId === 'none') return;
       const listEl = document.getElementById('dump-sparkle-style-list');
       if (!listEl) return;
       const bar = listEl.querySelector(`.dump-sparkle-preview-bar[data-sparkle-style="${styleId}"]`);
       if (!bar) return;
-      bar.classList.add('is-draft-sparkle');
-      const btn = listEl.querySelector(`[data-effect-play="${styleId}"]`);
-      if (btn) { btn.innerHTML = '<span>■</span><span>停止</span>'; btn.setAttribute('aria-pressed', 'true'); }
+      if (targetMode === 'edit') {
+        bar.classList.add('is-history-editing');
+        if (styleId !== 'none') bar.classList.add('is-draft-sparkle');
+        const targetLaneBtn = bar.querySelector('.dump-lane-btn[data-dump-lane="todo"]') || bar.querySelector('.dump-lane-btn');
+        if (targetLaneBtn) targetLaneBtn.classList.add('is-current-lane');
+        const btn = listEl.querySelector(`[data-effect-play-edit="${styleId}"]`);
+        if (btn) { btn.innerHTML = '<span>■</span><span>停止</span>'; btn.setAttribute('aria-pressed', 'true'); }
+      } else {
+        bar.classList.add('is-draft-sparkle');
+        const btn = listEl.querySelector(`[data-effect-play="${styleId}"]`);
+        if (btn) { btn.innerHTML = '<span>■</span><span>停止</span>'; btn.setAttribute('aria-pressed', 'true'); }
+      }
       dumpEffectPreviewId = styleId;
+      dumpEffectPreviewMode = targetMode;
       dumpEffectPreviewTimer = setTimeout(stopDumpEffectPreview, DUMP_EFFECT_PREVIEW_MS);
     }
 
@@ -31121,9 +31144,12 @@
                 <span class="dump-lane-btn bg-gradient-to-r from-amber-500 to-orange-600" data-dump-lane="todo">やること</span>
                 <span class="dump-lane-btn bg-gradient-to-r from-violet-500 to-fuchsia-700" data-dump-lane="log">ログ</span>
               </div>
-              <div class="flex items-center justify-between mt-2">
-                <span class="text-[10px] font-extrabold text-slate-400">${s.id === 'none' ? 'エフェクトなし' : 'タップで再生プレビュー'}</span>
-                ${s.id !== 'none' ? `<button type="button" data-effect-play="${s.id}" aria-pressed="false" onclick="event.stopPropagation(); toggleDumpEffectPreview('${s.id}')" onkeydown="event.stopPropagation()" class="px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-950 to-blue-950 hover:from-cyan-900 hover:to-blue-900 text-cyan-200 hover:text-white border border-cyan-500/50 text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"><span>▶</span><span>再生</span></button>` : ''}
+              <div class="flex items-center justify-between gap-2 mt-2">
+                <span class="text-[10px] font-extrabold text-slate-400 truncate">${s.id === 'none' ? 'エフェクトなし（編集時は枠強調）' : '再生 / 編集時で比較プレビュー'}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${s.id !== 'none' ? `<button type="button" data-effect-play="${s.id}" aria-pressed="false" onclick="event.stopPropagation(); toggleDumpEffectPreview('${s.id}', 'normal')" onkeydown="event.stopPropagation()" class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-cyan-950 to-blue-950 hover:from-cyan-900 hover:to-blue-900 text-cyan-200 hover:text-white border border-cyan-500/50 text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"><span>▶</span><span>再生</span></button>` : ''}
+                  <button type="button" data-effect-play-edit="${s.id}" aria-pressed="false" onclick="event.stopPropagation(); toggleDumpEffectPreview('${s.id}', 'edit')" onkeydown="event.stopPropagation()" class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-950/90 to-orange-950/90 hover:from-amber-900 hover:to-orange-900 text-amber-200 hover:text-white border border-amber-400/60 text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"><span>▶</span><span>編集時</span></button>
+                </div>
               </div>
             </div>
           </div>
@@ -37688,6 +37714,8 @@
       const pending = typeof pendingInputHistoryReplace !== 'undefined' ? pendingInputHistoryReplace : null;
       const editLane = pending ? historyEntryLane(pending) : '';
       const filterLane = (!pending && inputHistoryLaneFilter) ? inputHistoryLaneFilter : '';
+      const bar = document.getElementById('capture-dump-bar');
+      if (bar) bar.classList.toggle('is-history-editing', !!editLane);
       document.querySelectorAll('#capture-dump-bar .dump-lane-btn').forEach((btn) => {
         const marked = btn.getAttribute('data-dump-lane');
         const btnLane = marked || (btn.id === 'submit-todo-btn' ? 'todo' : (btn.id === 'submit-log-btn' ? 'log' : 'inbox'));
@@ -38750,6 +38778,7 @@
             ensureSubmitInboxReady({ force: true, reason: 'history_replace_error' });
             if (!textarea.value.trim()) textarea.value = rawTyped;
             else textarea.value = rawTyped + '\n\n' + textarea.value;
+            if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
             const reason = err && err.message === 'write'
               ? 'サーバーへの保存に失敗しました'
               : (err && err.message ? String(err.message) : '通信エラー');
@@ -40811,6 +40840,7 @@
         btn.addEventListener('click', () => submitInbox(spec.key));
         host.appendChild(btn);
       });
+      if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
         window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
@@ -44098,6 +44128,10 @@
       const style = typeof getDumpLaneSparkleStyle === 'function' ? getDumpLaneSparkleStyle() : 'starlight';
       if (bar.getAttribute('data-sparkle-style') !== style) {
         bar.setAttribute('data-sparkle-style', style);
+      }
+      const editingHistory = typeof pendingInputHistoryReplace !== 'undefined' && !!pendingInputHistoryReplace;
+      if (bar.classList.contains('is-history-editing') !== editingHistory) {
+        bar.classList.toggle('is-history-editing', editingHistory);
       }
       const active = style !== 'none' && isDumpLaneSparkleActive();
       if (bar.classList.contains('is-draft-sparkle') !== active) {

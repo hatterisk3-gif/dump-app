@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v625';
+    window.__DUMP_BUILD__ = 'v626';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -3990,17 +3990,21 @@
     }
 
     #capture-dump-bar .dump-lane-btn.is-current-lane {
-      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92), 0 0 16px rgba(255, 255, 255, 0.28);
+      z-index: 42;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.96), 0 0 0 5px rgba(56, 189, 248, 0.42), 0 0 18px rgba(255, 255, 255, 0.34);
     }
 
     #capture-dump-bar .dump-lane-btn.is-current-lane::after {
       content: '今の場所';
       display: block;
+      position: relative;
+      z-index: 3;
       margin-top: 0.1rem;
       font-size: 0.62rem;
       font-weight: 800;
       letter-spacing: 0.04em;
       opacity: 0.95;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.92);
     }
 
     #capture-dump-bar .dump-lane-btn.is-lane-filter {
@@ -4221,6 +4225,26 @@
       text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    .dump-sparkle-preview-bar .dump-lane-btn.is-current-lane {
+      flex-direction: column;
+      z-index: 3;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.96), 0 0 0 3.5px rgba(56, 189, 248, 0.45), 0 0 12px rgba(255, 255, 255, 0.32);
+    }
+
+    .dump-sparkle-preview-bar .dump-lane-btn.is-current-lane::after {
+      content: '今の場所';
+      display: block;
+      position: relative;
+      z-index: 3;
+      margin-top: 1px;
+      font-size: 8px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      opacity: 0.96;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.95);
     }
 
     #submit-inbox-btn,
@@ -5140,6 +5164,365 @@
       animation-delay: 0s;
     }
 
+    /* ========== 登録チェック編集時：元フォルダ専用エフェクト（全15スタイル＋静止強調） ========== */
+    #capture-dump-bar.is-draft-sparkle.is-history-editing .dump-lane-btn:not(.is-current-lane),
+    .dump-sparkle-preview-bar.is-draft-sparkle.is-history-editing .dump-lane-btn:not(.is-current-lane) {
+      opacity: 0.84;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn.is-current-lane {
+      opacity: 1;
+      z-index: 42;
+      animation-delay: 0s;
+    }
+
+    .dump-sparkle-preview-bar.is-draft-sparkle .dump-lane-btn.is-current-lane {
+      opacity: 1;
+      z-index: 3;
+      animation-delay: 0s;
+    }
+
+    #capture-dump-bar.is-draft-sparkle .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle .dump-lane-btn.is-current-lane::before {
+      animation-delay: 0s;
+    }
+
+    /* 1) starlight 編集元：黄金＆白金クロススターバースト */
+    #capture-dump-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn.is-current-lane,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn.is-current-lane {
+      border-color: #fef08a !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.9), 0 0 10px rgba(254, 240, 138, 0.95), 0 0 18px rgba(255, 255, 255, 0.78);
+      animation: dumpLaneSparkleGlowEdit 1.25s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn.is-current-lane::before,
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle:not([data-sparkle-style]) .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="starlight"] .dump-lane-btn.is-current-lane::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      z-index: 1;
+      transform: none;
+      background-image:
+        linear-gradient(68deg, transparent 14%, rgba(254, 240, 138, 0.28) 32%, rgba(255, 255, 255, 0.92) 48%, rgba(250, 204, 21, 0.65) 55%, transparent 74%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M12 4L14.2 10.8L21 13L14.2 15.2L12 22L9.8 15.2L3 13L9.8 10.8Z' fill='%23fef08a' fill-opacity='0.98'/%3E%3Cpath d='M36 24L38 30L44 32L38 34L36 40L34 34L28 32L34 30Z' fill='%23ffffff' fill-opacity='0.96'/%3E%3Ccircle cx='35' cy='9' r='1.8' fill='%23fde047'/%3E%3Ccircle cx='13' cy='38' r='1.6' fill='%23ffffff'/%3E%3C/svg%3E");
+      background-size: 240% 100%, 44px 44px;
+      background-position: 120% 0, 0 0;
+      background-repeat: no-repeat, repeat;
+      box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.72);
+      mix-blend-mode: screen;
+      animation: dumpLaneStarlightEditSweep 1.35s linear infinite;
+      will-change: background-position, opacity;
+    }
+
+    /* 2) border-orbit 編集元：逆回転ネオンプリズム太枠オービット */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="border-orbit"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="border-orbit"] .dump-lane-btn.is-current-lane {
+      border-color: rgba(254, 240, 138, 0.9) !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.9), 0 0 10px rgba(244, 114, 182, 0.9), 0 0 16px rgba(254, 240, 138, 0.85);
+      animation: dumpLaneOrbitGlowEdit 1.35s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="border-orbit"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="border-orbit"] .dump-lane-btn.is-current-lane::before {
+      padding: 4px;
+      background: conic-gradient(from var(--sparkle-angle),
+        rgba(255, 255, 255, 0.18) 0deg,
+        #f472b6 24deg,
+        #fde047 52deg,
+        #ffffff 78deg,
+        #22d3ee 104deg,
+        rgba(255, 255, 255, 0.14) 138deg,
+        #fde047 180deg,
+        #ffffff 204deg,
+        #ec4899 232deg,
+        #67e8f9 264deg,
+        rgba(255, 255, 255, 0.16) 304deg,
+        #ffffff 338deg,
+        rgba(255, 255, 255, 0.18) 360deg);
+      animation: dumpLaneBorderOrbitReverse 0.95s linear infinite;
+    }
+
+    /* 3) pachinko 編集元：極光プラチナ＆純金ストロボ逆回転 */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="pachinko"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="pachinko"] .dump-lane-btn.is-current-lane {
+      border-color: #ffffff !important;
+      text-shadow: 0 0 6px #ffffff, 0 0 14px #fde047, 0 0 22px #22d3ee;
+      animation: dumpLanePachinkoAuraEdit 0.78s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="pachinko"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="pachinko"] .dump-lane-btn.is-current-lane::before {
+      padding: 4px;
+      background: conic-gradient(from var(--sparkle-angle),
+        #ffffff 0deg,
+        #fde047 45deg,
+        #00f5ff 90deg,
+        #ffffff 135deg,
+        #ff2a85 180deg,
+        #fde047 225deg,
+        #ffffff 270deg,
+        #38bdf8 315deg,
+        #ffffff 360deg);
+      animation: dumpLaneBorderOrbitReverse 0.55s linear infinite;
+    }
+
+    /* 4) aurora-prism 編集元：ソーラーフレア極光 */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-current-lane {
+      border-color: #fbcfe8 !important;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.75), 0 0 10px #fef08a, 0 0 18px #f472b6;
+      animation: dumpLaneAuroraGlowEdit 2.1s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="aurora-prism"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        linear-gradient(-45deg,
+          rgba(253, 224, 71, 0.52) 0%,
+          rgba(244, 114, 182, 0.62) 25%,
+          rgba(255, 255, 255, 0.72) 48%,
+          rgba(251, 146, 60, 0.54) 72%,
+          rgba(232, 121, 249, 0.56) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48'%3E%3Cpolygon points='12,0 28,48 44,48 28,0' fill='%23fef08a' fill-opacity='0.45'/%3E%3Cpolygon points='56,0 72,48 90,48 74,0' fill='%23fbcfe8' fill-opacity='0.48'/%3E%3Cpolygon points='92,0 106,48 120,48 106,0' fill='%23ffffff' fill-opacity='0.42'/%3E%3Cpolygon points='28,12 31.5,16.5 28,21 24.5,16.5' fill='%23ffffff' fill-opacity='0.95'/%3E%3Cpolygon points='78,22 81.5,26.5 78,31 74.5,26.5' fill='%23fef08a' fill-opacity='0.95'/%3E%3C/svg%3E");
+      background-size: 260% 260%, 110% 100%;
+      background-position: 0% 50%, 50% 0;
+      box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.78), inset 0 0 14px rgba(244, 114, 182, 0.45);
+      animation: dumpLaneAuroraEditCurtain 2s ease-in-out infinite;
+    }
+
+    /* 5) gold-luxury 編集元：プラチナ＆サファイアダイヤ */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-current-lane {
+      border-color: #e0f2fe !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.92), 0 0 10px rgba(224, 242, 254, 0.96), 0 0 18px rgba(56, 189, 248, 0.78);
+      animation: dumpLanePlatinumGlowEdit 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="gold-luxury"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        linear-gradient(180deg, rgba(240, 249, 255, 0.48) 0%, rgba(186, 230, 253, 0.2) 30%, rgba(15, 23, 42, 0.14) 64%, rgba(56, 189, 248, 0.34) 100%),
+        linear-gradient(250deg, transparent 10%, rgba(186, 230, 253, 0.4) 32%, rgba(255, 255, 255, 0.95) 46%, rgba(125, 211, 252, 0.65) 54%, transparent 74%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'%3E%3Cpolygon points='12,4 14.5,7.5 12,11 9.5,7.5' fill='%23ffffff' fill-opacity='0.96'/%3E%3Cpolygon points='38,14 40.5,17.5 38,21 35.5,17.5' fill='%23bae6fd' fill-opacity='0.95'/%3E%3Cpolygon points='54,5 56,8 54,11 52,8' fill='%23e0f2fe' fill-opacity='0.95'/%3E%3Ccircle cx='24' cy='25' r='1.3' fill='%23ffffff'/%3E%3C/svg%3E");
+      background-size: 100% 100%, 260% 100%, 64px 32px;
+      background-position: 0 0, 100% 50%, 0 0;
+      background-repeat: no-repeat, no-repeat, repeat;
+      box-shadow: inset 0 0 0 1.5px rgba(224, 242, 254, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      animation: dumpLanePlatinumSweepEdit 2s linear infinite;
+    }
+
+    /* 6) neon 編集元：常時点灯・二重ネオンパルス */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-current-lane {
+      border-color: #fef08a !important;
+      text-shadow: 0 0 5px #ffffff, 0 0 12px #f472b6, 0 0 22px #fde047;
+      animation: dumpLaneNeonEdit 1.15s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="neon"] .dump-lane-btn.is-current-lane::before {
+      inset: 3px;
+      border: 2px dashed rgba(254, 240, 138, 0.95);
+      box-shadow: 0 0 8px rgba(244, 114, 182, 0.95), inset 0 0 10px rgba(254, 240, 138, 0.85);
+      animation: dumpLaneNeonTubeEdit 1.15s ease-in-out infinite;
+    }
+
+    /* 7) heartbeat 編集元：ハイビート・ローズゴールド集中鼓動 */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-current-lane {
+      border-color: #fecdd3 !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.9), 0 0 10px #fda4af, 0 0 18px #fef08a;
+      animation: dumpLaneHeartbeatEdit 0.88s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="heartbeat"] .dump-lane-btn.is-current-lane::before {
+      background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.72) 0%, rgba(251, 113, 133, 0.45) 36%, rgba(253, 224, 71, 0.2) 60%, transparent 78%);
+      animation: dumpLaneHeartGlowEdit 0.88s ease-in-out infinite;
+    }
+
+    /* 8) rainbow-wave 編集元：逆流エレクトリックシアン＆ゴールド波 */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-current-lane {
+      border-color: #a5f3fc !important;
+      text-shadow: 0 1px 3px rgba(2, 6, 23, 0.92), 0 0 10px #67e8f9, 0 0 18px #fde047;
+      animation: dumpLaneWaveGlowEdit 1.3s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="rainbow-wave"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        repeating-linear-gradient(-90deg, rgba(255, 255, 255, 0.52) 0px, rgba(34, 211, 238, 0.65) 22px, rgba(250, 204, 21, 0.62) 44px, rgba(244, 114, 182, 0.58) 66px, rgba(255, 255, 255, 0.52) 88px),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48' preserveAspectRatio='none'%3E%3Cpath d='M0 34 Q10 24 20 34 T40 34' fill='none' stroke='%23ffffff' stroke-opacity='0.95' stroke-width='2.4'/%3E%3Cpath d='M0 14 Q10 6 20 14 T40 14' fill='none' stroke='%23fef08a' stroke-opacity='0.78' stroke-width='1.8'/%3E%3C/svg%3E");
+      background-size: 88px 100%, 40px 100%;
+      background-repeat: repeat, repeat-x;
+      mix-blend-mode: screen;
+      animation: dumpLaneWaveReverseEdit 0.95s linear infinite;
+    }
+
+    /* 9) sakura 編集元：夜桜金箔・舞い上がり吹雪 */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-current-lane {
+      border-color: #f9a8d4 !important;
+      text-shadow: 0 1px 3px rgba(80, 7, 36, 0.88), 0 0 10px #fbcfe8, 0 0 16px #fde047;
+      animation: dumpLaneSakuraGlowEdit 1.8s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="sakura"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(253, 224, 71, 0.24), rgba(244, 114, 182, 0.38) 55%, transparent 80%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Cellipse cx='12' cy='42' rx='3.6' ry='2' fill='%23f472b6' fill-opacity='0.98' transform='rotate(-30 12 42)'/%3E%3Cellipse cx='38' cy='24' rx='3.4' ry='1.9' fill='%23fde047' fill-opacity='0.92' transform='rotate(25 38 24)'/%3E%3Cellipse cx='24' cy='14' rx='3.2' ry='1.8' fill='%23ffffff' fill-opacity='0.95' transform='rotate(-55 24 14)'/%3E%3Cellipse cx='48' cy='46' rx='3' ry='1.7' fill='%23fbcfe8' fill-opacity='0.96' transform='rotate(-15 48 46)'/%3E%3C/svg%3E");
+      background-size: 100% 100%, 56px 56px;
+      background-repeat: no-repeat, repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneSakuraRiseEdit 2.2s linear infinite;
+    }
+
+    /* 10) snow 編集元：ダイヤモンドダスト氷晶オーロラ */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-current-lane {
+      border-color: #ffffff !important;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.85), 0 0 10px #bae6fd, 0 0 18px #ffffff;
+      animation: dumpLaneFrostGlowEdit 2s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="snow"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        linear-gradient(135deg, rgba(186, 230, 253, 0.34), rgba(216, 180, 254, 0.24) 50%, rgba(255, 255, 255, 0.38)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M14 6L14 18M9 9L19 15M19 9L9 15' stroke='%23ffffff' stroke-width='1.3' stroke-linecap='round' stroke-opacity='0.95'/%3E%3Cpath d='M36 28L36 38M31.5 30.5L40.5 35.5M40.5 30.5L31.5 35.5' stroke='%23bae6fd' stroke-width='1.2' stroke-linecap='round' stroke-opacity='0.92'/%3E%3Cpolygon points='38,8 40,11 38,14 36,11' fill='%23fef08a' fill-opacity='0.94'/%3E%3Cpolygon points='12,32 14,35 12,38 10,35' fill='%23ffffff' fill-opacity='0.96'/%3E%3Ccircle cx='25' cy='21' r='1.3' fill='%23e0f2fe'/%3E%3C/svg%3E");
+      background-size: 100% 100%, 48px 48px;
+      background-repeat: no-repeat, repeat;
+      mix-blend-mode: screen;
+      animation: dumpLaneDiamondDustEdit 2.4s linear infinite;
+    }
+
+    /* 11) fire 編集元：蒼炎（ブルーフレイム） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-current-lane {
+      border-color: #bae6fd !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.92), 0 0 10px #67e8f9, 0 0 20px #3b82f6;
+      animation: dumpLaneBlueFireGlowEdit 0.72s ease-in-out infinite alternate;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="fire"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        radial-gradient(ellipse 65% 75% at 28% 110%, rgba(255, 255, 255, 0.92), rgba(56, 189, 248, 0.72) 38%, rgba(37, 99, 235, 0.38) 62%, transparent 78%),
+        radial-gradient(ellipse 60% 85% at 72% 112%, rgba(224, 242, 254, 0.88), rgba(34, 211, 238, 0.65) 42%, transparent 75%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'%3E%3Ccircle cx='8' cy='38' r='1.6' fill='%23ffffff' fill-opacity='0.96'/%3E%3Ccircle cx='20' cy='26' r='1.3' fill='%2367e8f9' fill-opacity='0.94'/%3E%3Ccircle cx='32' cy='40' r='1.7' fill='%23bae6fd' fill-opacity='0.95'/%3E%3Ccircle cx='14' cy='10' r='1.2' fill='%2338bdf8' fill-opacity='0.92'/%3E%3Ccircle cx='28' cy='14' r='1.4' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
+      background-size: 100% 100%, 100% 100%, 40px 48px;
+      background-repeat: no-repeat, no-repeat, repeat;
+      transform-origin: 50% 100%;
+      mix-blend-mode: screen;
+      animation: dumpLaneBlueFlameEdit 0.55s linear infinite;
+    }
+
+    /* 12) chrome-metal 編集元：チタン焼き色（ヒートブルー×パープル×ゴールド） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="chrome-metal"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="chrome-metal"] .dump-lane-btn.is-current-lane {
+      border-color: #93c5fd !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.94), 0 0 10px #60a5fa, 0 0 16px #fde047;
+      animation: dumpLaneTitaniumGlowEdit 1.6s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="chrome-metal"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="chrome-metal"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(96, 165, 250, 0.24) 30%, rgba(15, 23, 42, 0.16) 58%, rgba(251, 191, 36, 0.26) 100%),
+        linear-gradient(108deg, transparent 10%, rgba(56, 189, 248, 0.6) 28%, rgba(168, 85, 247, 0.62) 38%, rgba(251, 191, 36, 0.72) 47%, rgba(255, 255, 255, 0.96) 52%, rgba(56, 189, 248, 0.56) 60%, transparent 78%);
+      background-size: 100% 100%, 260% 100%;
+      background-position: 0 0, -120% 0;
+      background-repeat: no-repeat, no-repeat;
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.92), inset 0 -1px 0 rgba(251, 191, 36, 0.68), inset 0 0 0 1.5px rgba(147, 197, 253, 0.78);
+      animation: dumpLaneTitaniumSweepEdit 1.35s linear infinite;
+    }
+
+    /* 13) forged-steel 編集元：プラズマアーク溶接（電撃シアン×純白） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="forged-steel"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="forged-steel"] .dump-lane-btn.is-current-lane {
+      border-color: #67e8f9 !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.95), 0 0 10px #67e8f9, 0 0 18px #ffffff;
+      animation: dumpLaneForgedGlowEdit 1.25s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="forged-steel"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="forged-steel"] .dump-lane-btn.is-current-lane::before {
+      background-image:
+        linear-gradient(145deg, rgba(224, 242, 254, 0.35) 0%, rgba(56, 189, 248, 0.25) 45%, rgba(15, 23, 42, 0.24) 70%, rgba(103, 232, 249, 0.38) 100%),
+        linear-gradient(238deg, transparent 18%, rgba(56, 189, 248, 0.42) 38%, rgba(255, 255, 255, 0.95) 48%, rgba(103, 232, 249, 0.72) 54%, transparent 74%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 44'%3E%3Cline x1='46' y1='38' x2='36' y2='28' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round'/%3E%3Cline x1='24' y1='34' x2='15' y2='25' stroke='%2367e8f9' stroke-width='1.5' stroke-linecap='round'/%3E%3Cline x1='38' y1='16' x2='29' y2='7' stroke='%23bae6fd' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='35' cy='27' r='1.5' fill='%23ffffff'/%3E%3Ccircle cx='14' cy='24' r='1.4' fill='%2367e8f9'/%3E%3Ccircle cx='28' cy='6' r='1.3' fill='%23ffffff'/%3E%3C/svg%3E");
+      background-size: 100% 100%, 240% 100%, 56px 44px;
+      background-position: 0 0, -120% 0, 0 0;
+      background-repeat: no-repeat, no-repeat, repeat;
+      box-shadow: inset 0 0 0 1.5px rgba(103, 232, 249, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      animation: dumpLanePlasmaArcEdit 1.05s linear infinite;
+    }
+
+    /* 14) mecha-gear 編集元：オーバードライブ黄金ギア（中央逆回転） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="mecha-gear"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="mecha-gear"] .dump-lane-btn.is-current-lane {
+      border-color: #fde047 !important;
+      text-shadow: 0 1px 3px rgba(2, 6, 23, 0.96), 0 0 10px #fde047, 0 0 16px #fb923c;
+      animation: dumpLaneMechaGearGlowEdit 1.35s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="mecha-gear"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="mecha-gear"] .dump-lane-btn.is-current-lane::before {
+      height: 148%;
+      top: 50%;
+      left: 50%;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23fde047' fill-opacity='0.82'%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(45 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(90 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(135 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(180 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(225 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(270 32 32)'/%3E%3Crect x='28.5' y='2' width='7' height='9' rx='1.5' transform='rotate(315 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23fef9c3' stroke-opacity='0.88' stroke-width='5.5'/%3E%3Ccircle cx='32' cy='32' r='8.5' fill='none' stroke='%23fb923c' stroke-opacity='0.9' stroke-width='3'/%3E%3Cg stroke='%23fef08a' stroke-opacity='0.78' stroke-width='2.6'%3E%3Cline x1='32' y1='14' x2='32' y2='24'/%3E%3Cline x1='32' y1='40' x2='32' y2='50'/%3E%3Cline x1='14' y1='32' x2='24' y2='32'/%3E%3Cline x1='40' y1='32' x2='50' y2='32'/%3E%3C/g%3E%3C/svg%3E");
+      animation: dumpLaneGearOverdriveCCW 1.35s linear infinite;
+    }
+
+    /* 15) mecha-hud 編集元：TARGET LOCKED（ライム＆ゴールド照準） */
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="mecha-hud"] .dump-lane-btn.is-current-lane,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="mecha-hud"] .dump-lane-btn.is-current-lane {
+      border-color: #bef264 !important;
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.95), 0 0 10px #bef264, 0 0 18px #fde047;
+      animation: dumpLaneMechaHudGlowEdit 1.15s ease-in-out infinite;
+    }
+
+    #capture-dump-bar.is-draft-sparkle[data-sparkle-style="mecha-hud"] .dump-lane-btn.is-current-lane::before,
+    .dump-sparkle-preview-bar.is-draft-sparkle[data-sparkle-style="mecha-hud"] .dump-lane-btn.is-current-lane::before {
+      inset: 2px;
+      border-radius: 0.45rem;
+      background-image:
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(#fde047, #fde047),
+        linear-gradient(90deg, transparent 0%, rgba(163, 230, 53, 0.25) 38%, rgba(254, 240, 138, 0.85) 49%, rgba(255, 255, 255, 0.98) 51%, rgba(163, 230, 53, 0.5) 56%, transparent 70%);
+      background-size:
+        11px 2.5px, 2.5px 11px,
+        11px 2.5px, 2.5px 11px,
+        11px 2.5px, 2.5px 11px,
+        11px 2.5px, 2.5px 11px,
+        240% 100%;
+      background-position:
+        0 0, 0 0,
+        100% 0, 100% 0,
+        0 100%, 0 100%,
+        100% 100%, 100% 100%,
+        -120% 0;
+      background-repeat: no-repeat;
+      box-shadow: inset 0 0 0 1px rgba(190, 242, 100, 0.72);
+      mix-blend-mode: screen;
+      animation: dumpLaneHudTargetEdit 1s linear infinite;
+    }
+
     @keyframes dumpLaneBorderOrbit {
       from {
         --sparkle-angle: 0deg;
@@ -5825,6 +6208,333 @@
       70% {
         opacity: 0.78;
         transform: scale(0.99);
+      }
+    }
+
+    @keyframes dumpLaneBorderOrbitReverse {
+      from {
+        --sparkle-angle: 360deg;
+      }
+      to {
+        --sparkle-angle: 0deg;
+      }
+    }
+
+    @keyframes dumpLaneSparkleGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.96), 0 0 16px rgba(250, 204, 21, 0.72), 0 0 28px rgba(255, 255, 255, 0.62), inset 0 0 12px rgba(254, 249, 195, 0.36);
+        filter: brightness(1.12) saturate(1.24);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(254, 240, 138, 0.98), 0 0 36px rgba(250, 204, 21, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.52);
+        filter: brightness(1.24) saturate(1.36);
+      }
+    }
+
+    @keyframes dumpLaneStarlightEditSweep {
+      0% {
+        background-position: 120% 0, 0 0;
+        opacity: 0.78;
+      }
+      50% {
+        opacity: 1;
+      }
+      100% {
+        background-position: -120% 0, 44px -44px;
+        opacity: 0.78;
+      }
+    }
+
+    @keyframes dumpLaneOrbitGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.95), 0 0 16px rgba(244, 114, 182, 0.78), 0 0 28px rgba(34, 211, 238, 0.65);
+        filter: brightness(1.12) saturate(1.28);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(244, 114, 182, 0.95), 0 0 34px rgba(254, 240, 138, 0.88);
+        filter: brightness(1.22) saturate(1.38);
+      }
+    }
+
+    @keyframes dumpLanePachinkoAuraEdit {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.98), 0 0 18px rgba(254, 240, 138, 0.92), 0 0 32px rgba(34, 211, 238, 0.82), inset 0 0 14px rgba(255, 255, 255, 0.45);
+        filter: brightness(1.18) saturate(1.32);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 1), 0 0 24px rgba(255, 255, 255, 0.98), 0 0 38px rgba(250, 204, 21, 0.96), 0 0 44px rgba(236, 72, 153, 0.8), inset 0 0 20px rgba(254, 249, 195, 0.62);
+        filter: brightness(1.3) saturate(1.48);
+      }
+    }
+
+    @keyframes dumpLaneAuroraGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(251, 207, 232, 0.96), 0 0 18px rgba(244, 114, 182, 0.78), 0 0 30px rgba(253, 224, 71, 0.68), inset 0 0 14px rgba(254, 240, 138, 0.38);
+        filter: brightness(1.14) saturate(1.3);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(254, 240, 138, 1), 0 0 24px rgba(251, 146, 60, 0.84), 0 0 36px rgba(244, 114, 182, 0.82), inset 0 0 18px rgba(255, 255, 255, 0.46);
+        filter: brightness(1.24) saturate(1.4);
+      }
+    }
+
+    @keyframes dumpLaneAuroraEditCurtain {
+      0%, 100% {
+        background-position: 0% 50%, 50% 0;
+        opacity: 0.76;
+      }
+      50% {
+        background-position: 100% 50%, 50% 0;
+        opacity: 1;
+      }
+    }
+
+    @keyframes dumpLanePlatinumGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(224, 242, 254, 0.98), 0 0 16px rgba(125, 211, 252, 0.75), 0 0 28px rgba(255, 255, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        filter: brightness(1.12) saturate(1.15);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(56, 189, 248, 0.92), 0 0 34px rgba(224, 242, 254, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+        filter: brightness(1.22) saturate(1.26);
+      }
+    }
+
+    @keyframes dumpLanePlatinumSweepEdit {
+      0% {
+        background-position: 0 0, 120% 50%, 0 0;
+      }
+      100% {
+        background-position: 0 0, -120% 50%, 64px -32px;
+      }
+    }
+
+    @keyframes dumpLaneNeonEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.98), 0 0 14px rgba(244, 114, 182, 0.85), 0 0 26px rgba(250, 204, 21, 0.75);
+        filter: brightness(1.14) saturate(1.3);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 20px rgba(244, 114, 182, 1), 0 0 34px rgba(254, 240, 138, 0.96);
+        filter: brightness(1.28) saturate(1.45);
+      }
+    }
+
+    @keyframes dumpLaneNeonTubeEdit {
+      0%, 100% {
+        opacity: 0.72;
+      }
+      50% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes dumpLaneHeartbeatEdit {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(254, 205, 211, 0.98), 0 0 0 0 rgba(244, 114, 182, 0.9);
+        filter: brightness(1.1);
+      }
+      22% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 0 6px rgba(244, 114, 182, 0.85), 0 0 24px rgba(253, 224, 71, 0.75);
+        filter: brightness(1.26);
+      }
+      45% {
+        transform: scale(1.01);
+        box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.96), 0 0 0 9px rgba(253, 224, 71, 0.35);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(254, 205, 211, 0.98), 0 0 0 14px rgba(244, 114, 182, 0);
+        filter: brightness(1.1);
+      }
+    }
+
+    @keyframes dumpLaneHeartGlowEdit {
+      0%, 100% {
+        opacity: 0.35;
+      }
+      25% {
+        opacity: 1;
+      }
+      60% {
+        opacity: 0.55;
+      }
+    }
+
+    @keyframes dumpLaneWaveGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(165, 243, 252, 0.98), 0 0 16px rgba(34, 211, 238, 0.78), 0 0 28px rgba(250, 204, 21, 0.6);
+        filter: brightness(1.12) saturate(1.24);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(34, 211, 238, 0.95), 0 0 34px rgba(254, 240, 138, 0.84);
+        filter: brightness(1.24) saturate(1.36);
+      }
+    }
+
+    @keyframes dumpLaneWaveReverseEdit {
+      from {
+        background-position: 88px 0, 40px 0;
+      }
+      to {
+        background-position: 0 0, 0 0;
+      }
+    }
+
+    @keyframes dumpLaneSakuraGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(249, 168, 212, 0.98), 0 0 16px rgba(244, 114, 182, 0.78), 0 0 26px rgba(253, 224, 71, 0.52);
+        filter: brightness(1.12) saturate(1.26);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(254, 240, 138, 1), 0 0 22px rgba(244, 114, 182, 0.92), 0 0 32px rgba(253, 224, 71, 0.74);
+        filter: brightness(1.22) saturate(1.36);
+      }
+    }
+
+    @keyframes dumpLaneSakuraRiseEdit {
+      from {
+        background-position: 0 0, 0 56px;
+      }
+      to {
+        background-position: 0 0, -56px 0;
+      }
+    }
+
+    @keyframes dumpLaneFrostGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.98), 0 0 16px rgba(125, 211, 252, 0.78), 0 0 26px rgba(216, 180, 254, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.36);
+        filter: brightness(1.12) saturate(1.1);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(224, 242, 254, 1), 0 0 22px rgba(186, 230, 253, 0.95), 0 0 32px rgba(254, 240, 138, 0.58), inset 0 0 16px rgba(255, 255, 255, 0.48);
+        filter: brightness(1.22) saturate(1.2);
+      }
+    }
+
+    @keyframes dumpLaneDiamondDustEdit {
+      from {
+        background-position: 0 0, 0 48px;
+      }
+      to {
+        background-position: 0 0, 48px 0;
+      }
+    }
+
+    @keyframes dumpLaneBlueFireGlowEdit {
+      0% {
+        box-shadow: 0 0 0 3px rgba(186, 230, 253, 0.98), 0 0 16px rgba(56, 189, 248, 0.85), 0 -4px 24px rgba(59, 130, 246, 0.72), inset 0 -6px 14px rgba(186, 230, 253, 0.45);
+        filter: brightness(1.14) saturate(1.3);
+      }
+      100% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(103, 232, 249, 0.98), 0 -6px 30px rgba(37, 99, 235, 0.88), inset 0 -10px 18px rgba(224, 242, 254, 0.62);
+        filter: brightness(1.26) saturate(1.45);
+      }
+    }
+
+    @keyframes dumpLaneBlueFlameEdit {
+      0% {
+        transform: scaleY(0.94) scaleX(1.02);
+        background-position: 0 0, 0 0, 0 48px;
+        opacity: 0.86;
+      }
+      50% {
+        transform: scaleY(1.1) scaleX(0.98);
+        opacity: 1;
+      }
+      100% {
+        transform: scaleY(0.96) translateX(-1px);
+        background-position: 0 0, 0 0, 0 0;
+        opacity: 0.9;
+      }
+    }
+
+    @keyframes dumpLaneTitaniumGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.98), 0 0 16px rgba(59, 130, 246, 0.72), 0 0 26px rgba(251, 191, 36, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        filter: contrast(1.1) brightness(1.12);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(168, 85, 247, 0.82), 0 0 32px rgba(251, 191, 36, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+        filter: contrast(1.16) brightness(1.22);
+      }
+    }
+
+    @keyframes dumpLaneTitaniumSweepEdit {
+      0% {
+        background-position: 0 0, -120% 0;
+      }
+      100% {
+        background-position: 0 0, 120% 0;
+      }
+    }
+
+    @keyframes dumpLaneForgedGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.98), 0 0 16px rgba(56, 189, 248, 0.78), 0 0 26px rgba(255, 255, 255, 0.62), inset 0 1px 0 rgba(224, 242, 254, 0.8);
+        filter: contrast(1.1) brightness(1.12);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(103, 232, 249, 0.98), 0 0 34px rgba(56, 189, 248, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+        filter: contrast(1.18) brightness(1.24);
+      }
+    }
+
+    @keyframes dumpLanePlasmaArcEdit {
+      0% {
+        background-position: 0 0, -120% 0, 56px 44px;
+      }
+      100% {
+        background-position: 0 0, 120% 0, 0 0;
+      }
+    }
+
+    @keyframes dumpLaneMechaGearGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.98), 0 0 16px rgba(245, 158, 11, 0.78), 0 0 26px rgba(254, 240, 138, 0.62), inset 0 0 0 2px rgba(15, 23, 42, 0.45);
+        filter: contrast(1.1) brightness(1.12);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(253, 224, 71, 0.96), 0 0 32px rgba(251, 146, 60, 0.82), inset 0 0 0 2px rgba(15, 23, 42, 0.35);
+        filter: contrast(1.16) brightness(1.22);
+      }
+    }
+
+    @keyframes dumpLaneGearOverdriveCCW {
+      from {
+        transform: translate(-50%, -50%) rotate(360deg);
+      }
+      to {
+        transform: translate(-50%, -50%) rotate(0deg);
+      }
+    }
+
+    @keyframes dumpLaneMechaHudGlowEdit {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(190, 242, 100, 0.98), 0 0 16px rgba(163, 230, 53, 0.78), 0 0 28px rgba(253, 224, 71, 0.62), inset 0 0 12px rgba(190, 242, 100, 0.32);
+        filter: brightness(1.12) saturate(1.22);
+      }
+      50% {
+        box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 1), 0 0 22px rgba(190, 242, 100, 0.96), 0 0 34px rgba(254, 240, 138, 0.88), inset 0 0 16px rgba(254, 249, 195, 0.46);
+        filter: brightness(1.24) saturate(1.34);
+      }
+    }
+
+    @keyframes dumpLaneHudTargetEdit {
+      0% {
+        background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, -120% 0;
+        opacity: 0.78;
+      }
+      50% {
+        opacity: 1;
+      }
+      100% {
+        background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, 120% 0;
+        opacity: 0.78;
       }
     }
 
@@ -16876,7 +17586,7 @@
             </div>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
-            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンにエフェクトがかかって知らせます。「▶ 再生」でプレビューを確認し、カードをタップして切り替えます（「なし」で無効化）。
+            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンにエフェクトがかかって知らせます。登録チェックから編集中のときは、その情報が入っている元のフォルダだけ別パターンのエフェクトで強調されます。「▶ 再生」「▶ 編集時」でプレビューを比較し、カードをタップして切り替えます（「なし」も編集時は枠強調）。
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="dump-sparkle-style-list">
             <!-- JavaScript (updateDumpSparkleSettingsUI) で動的描画。プレビューは再生ボタン押下時のみアニメーション -->

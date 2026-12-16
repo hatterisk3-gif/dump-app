@@ -556,7 +556,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v626';
+    window.__DUMP_BUILD__ = 'v628';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2784,10 +2784,162 @@
         linear-gradient(180deg, var(--t-bg) 0%, var(--t-bg-alt) 100%) !important;
     }
 
+    html[data-theme-tone="light"] .abstinence-home[data-buff-stage="1"] .abstinence-home-bg {
+      background:
+        radial-gradient(ellipse 92% 58% at 50% -5%, rgba(16, 185, 129, 0.14), transparent 58%),
+        radial-gradient(ellipse 70% 45% at 85% 78%, rgba(6, 182, 212, 0.10), transparent 52%),
+        linear-gradient(180deg, var(--t-bg) 0%, var(--t-bg-alt) 100%) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home[data-buff-stage="2"] .abstinence-home-bg {
+      background:
+        radial-gradient(ellipse 95% 60% at 50% -5%, rgba(245, 158, 11, 0.18), transparent 60%),
+        radial-gradient(ellipse 75% 48% at 85% 75%, rgba(234, 179, 8, 0.12), transparent 54%),
+        linear-gradient(180deg, var(--t-bg) 0%, var(--t-bg-alt) 100%) !important;
+    }
+
     html[data-theme-tone="light"] .abstinence-home-hero {
       background: var(--t-surface) !important;
       border-color: rgba(225, 29, 72, 0.28) !important;
       box-shadow: var(--t-shadow) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="1"] {
+      background: linear-gradient(145deg, #ecfdf5, var(--t-surface) 58%, #ecfeff) !important;
+      border-color: rgba(5, 150, 105, 0.55) !important;
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18), 0 10px 26px rgba(16, 185, 129, 0.16) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="2"] {
+      background: linear-gradient(145deg, #fffbeb, var(--t-surface) 55%, #fef3c7) !important;
+      border-color: rgba(217, 119, 6, 0.7) !important;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.26), 0 12px 30px rgba(245, 158, 11, 0.22) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="1"] .abstinence-home-hero-label,
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="1"] .abstinence-home-hero-unit {
+      color: #047857 !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="2"] .abstinence-home-hero-label,
+    html[data-theme-tone="light"] .abstinence-home-hero[data-buff-stage="2"] .abstinence-home-hero-unit {
+      color: #b45309 !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff {
+      background: var(--t-surface-2);
+      border-color: var(--t-border);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="1"] {
+      background: rgba(236, 253, 245, 0.88);
+      border-color: rgba(5, 150, 105, 0.4);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="2"] {
+      background: rgba(255, 251, 235, 0.92);
+      border-color: rgba(217, 119, 6, 0.5);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff-step {
+      background: var(--t-surface);
+      border-color: var(--t-border);
+      color: var(--t-text-muted);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff-step[data-stage="1"][data-active="1"] {
+      background: #d1fae5;
+      border-color: rgba(5, 150, 105, 0.55);
+      color: #065f46;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.16);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff-step[data-stage="2"][data-active="1"] {
+      background: #fef3c7;
+      border-color: rgba(217, 119, 6, 0.65);
+      color: #92400e;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.22);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff-track {
+      background: var(--t-surface-3);
+      border-color: var(--t-border);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff-note {
+      color: var(--t-text-muted);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="1"] .abstinence-home-buff-note {
+      color: #065f46;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="2"] .abstinence-home-buff-note {
+      color: #92400e;
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-stat.is-buff-stage1 {
+      background: #ecfdf5 !important;
+      border-color: rgba(5, 150, 105, 0.55) !important;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-stat.is-buff-stage2 {
+      background: #fffbeb !important;
+      border-color: rgba(217, 119, 6, 0.65) !important;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.16);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-stat-badge.is-emerald {
+      background: #d1fae5;
+      color: #065f46;
+      border-color: rgba(5, 150, 105, 0.45);
+    }
+
+    html[data-theme-tone="light"] .abstinence-home-stat-badge.is-gold {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: rgba(217, 119, 6, 0.55);
+    }
+
+    html[data-theme-tone="light"] #abstinence-sec-counter[data-buff-stage="1"] {
+      border-color: rgba(5, 150, 105, 0.55) !important;
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18), 0 8px 22px rgba(16, 185, 129, 0.14) !important;
+    }
+
+    html[data-theme-tone="light"] #abstinence-sec-counter[data-buff-stage="2"] {
+      border-color: rgba(217, 119, 6, 0.68) !important;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.24), 0 10px 26px rgba(245, 158, 11, 0.20) !important;
+    }
+
+    html[data-theme-tone="light"] #abstinence-buff-panel {
+      background: var(--t-surface-2) !important;
+      border-color: var(--t-border) !important;
+    }
+
+    html[data-theme-tone="light"] #abstinence-buff-panel[data-buff-stage="1"] {
+      background: #ecfdf5 !important;
+      border-color: rgba(5, 150, 105, 0.45) !important;
+    }
+
+    html[data-theme-tone="light"] #abstinence-buff-panel[data-buff-stage="2"] {
+      background: #fffbeb !important;
+      border-color: rgba(217, 119, 6, 0.55) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-buff-detail-card {
+      background: var(--t-surface) !important;
+      border-color: var(--t-border) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-buff-detail-card[data-stage="1"][data-active="1"] {
+      background: #d1fae5 !important;
+      border-color: rgba(5, 150, 105, 0.55) !important;
+    }
+
+    html[data-theme-tone="light"] .abstinence-buff-detail-card[data-stage="2"][data-active="1"] {
+      background: #fef3c7 !important;
+      border-color: rgba(217, 119, 6, 0.65) !important;
     }
 
     html[data-theme-tone="light"] .abstinence-home-hero-label,
@@ -10588,6 +10740,243 @@
       appearance: textfield;
     }
 
+    /* 家事完了タップエフェクト */
+    .hw-quick-task-btn,
+    .hw-chore-complete-btn {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hw-quick-task-btn.is-hw-completed-fx,
+    .hw-chore-complete-btn.is-hw-completed-fx {
+      animation: hwCompleteBtnPop 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+      border-color: rgba(52, 211, 153, 0.92) !important;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35), 0 0 22px rgba(16, 185, 129, 0.45);
+    }
+
+    html[data-theme-tone="light"] .hw-quick-task-btn.is-hw-completed-fx,
+    html[data-theme-tone="light"] .hw-chore-complete-btn.is-hw-completed-fx {
+      border-color: rgba(5, 150, 105, 0.92) !important;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28), 0 4px 18px rgba(5, 150, 105, 0.32);
+    }
+
+    .hw-quick-task-btn.is-hw-completed-fx::after,
+    .hw-chore-complete-btn.is-hw-completed-fx::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 18%, rgba(167, 243, 208, 0.52) 48%, rgba(255, 255, 255, 0.38) 54%, transparent 82%);
+      transform: translateX(-130%) skewX(-18deg);
+      animation: hwCompleteSheen 0.58s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .hw-quick-task-btn.is-hw-completed-fx .hw-quick-check-badge {
+      background: linear-gradient(135deg, #10b981, #14b8a6) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.72);
+      animation: hwCheckBadgePop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #housework-undo-bar.is-hw-undo-pop {
+      animation: hwUndoBarPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .hw-fx-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 12000;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hw-fx-origin {
+      position: fixed;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .hw-fx-ring {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      border: 2.5px solid rgba(52, 211, 153, 0.9);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.55);
+      transform: translate(-50%, -50%) scale(0.35);
+      opacity: 0.95;
+      animation: hwFxRingExpand 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .hw-fx-ring.hw-fx-ring-2 {
+      border-color: rgba(45, 212, 191, 0.75);
+      animation-delay: 0.08s;
+    }
+
+    .hw-fx-particle {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      opacity: 0;
+      animation: hwFxParticleFly var(--dur, 0.72s) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s) forwards;
+    }
+
+    .hw-fx-particle--dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--color, #34d399);
+      box-shadow: 0 0 8px var(--color, #34d399);
+    }
+
+    .hw-fx-particle--pill {
+      width: 11px;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--color, #2dd4bf);
+      box-shadow: 0 0 8px var(--color, #2dd4bf);
+    }
+
+    .hw-fx-particle--star {
+      font-size: 13px;
+      line-height: 1;
+      font-weight: 900;
+      color: var(--color, #fbbf24);
+      text-shadow: 0 0 8px var(--color, #fbbf24);
+    }
+
+    .hw-fx-float-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #10b981, #0d9488);
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.48), 0 2px 6px rgba(0, 0, 0, 0.28);
+      animation: hwFxFloatUp 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes hwCompleteBtnPop {
+      0% { transform: scale(0.96); }
+      38% { transform: scale(1.035); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes hwCompleteSheen {
+      0% { transform: translateX(-130%) skewX(-18deg); opacity: 0.95; }
+      100% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+    }
+
+    @keyframes hwCheckBadgePop {
+      0% { transform: scale(0.75) rotate(-14deg); }
+      48% { transform: scale(1.26) rotate(8deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes hwUndoBarPop {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes hwFxRingExpand {
+      0% {
+        transform: translate(-50%, -50%) scale(0.35);
+        opacity: 0.95;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(4.2);
+        opacity: 0;
+      }
+    }
+
+    @keyframes hwFxParticleFly {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
+      }
+      22% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -40px))) scale(var(--scale, 1)) rotate(var(--rot, 120deg));
+      }
+    }
+
+    @keyframes hwFxFloatUp {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -35%) scale(0.76);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -88%) scale(1.08);
+      }
+      35% {
+        opacity: 1;
+        transform: translate(-50%, -110%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -185%) scale(0.95);
+      }
+    }
+
+    @keyframes hwFxFloatFade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -95%);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -95%);
+      }
+      80% {
+        opacity: 1;
+        transform: translate(-50%, -95%);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -95%);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hw-quick-task-btn.is-hw-completed-fx,
+      .hw-chore-complete-btn.is-hw-completed-fx {
+        animation: none;
+      }
+      .hw-quick-task-btn.is-hw-completed-fx::after,
+      .hw-chore-complete-btn.is-hw-completed-fx::after,
+      .hw-fx-ring,
+      .hw-fx-particle {
+        display: none !important;
+      }
+      .hw-quick-task-btn.is-hw-completed-fx .hw-quick-check-badge {
+        animation: none;
+      }
+      #housework-undo-bar.is-hw-undo-pop {
+        animation: none;
+      }
+      .hw-fx-float-pill {
+        animation: hwFxFloatFade 0.8s ease-out forwards;
+      }
+    }
+
     #qr-mode.active {
       position: fixed;
       left: 0;
@@ -11777,12 +12166,127 @@
     }
 
     .abstinence-home-hero {
+      position: relative;
+      overflow: hidden;
       max-width: 22rem;
       padding: 1rem 1rem 0.9rem;
       border-radius: 1.1rem;
       border: 1px solid rgba(244, 63, 94, 0.28);
       background: linear-gradient(145deg, rgba(76, 5, 25, 0.45), rgba(15, 23, 42, 0.62));
       box-shadow: inset 0 1px 0 rgba(251, 113, 133, 0.1), 0 10px 28px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease;
+    }
+
+    .abstinence-home-hero > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .abstinence-home[data-buff-stage="1"] .abstinence-home-bg {
+      background:
+        radial-gradient(ellipse 92% 58% at 50% -5%, rgba(16, 185, 129, 0.22), transparent 56%),
+        radial-gradient(ellipse 72% 48% at 85% 75%, rgba(34, 211, 238, 0.14), transparent 52%),
+        radial-gradient(ellipse 55% 40% at 12% 82%, rgba(52, 211, 153, 0.10), transparent 46%),
+        linear-gradient(180deg, rgba(6, 26, 28, 0.35) 0%, rgba(4, 9, 18, 0.92) 100%);
+    }
+
+    .abstinence-home[data-buff-stage="2"] .abstinence-home-bg {
+      background:
+        radial-gradient(ellipse 96% 62% at 50% -6%, rgba(251, 191, 36, 0.28), transparent 58%),
+        radial-gradient(ellipse 76% 50% at 85% 74%, rgba(245, 158, 11, 0.18), transparent 54%),
+        radial-gradient(ellipse 58% 42% at 12% 80%, rgba(253, 224, 71, 0.12), transparent 48%),
+        linear-gradient(180deg, rgba(32, 18, 4, 0.40) 0%, rgba(8, 6, 12, 0.94) 100%);
+    }
+
+    .abstinence-home[data-buff-stage="1"] .abstinence-home-ring {
+      opacity: 0.72;
+      filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.32));
+      animation: abs-buff-ring-spin 36s linear infinite;
+    }
+
+    .abstinence-home[data-buff-stage="2"] .abstinence-home-ring {
+      opacity: 0.85;
+      filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.45));
+      animation: abs-buff-ring-spin 22s linear infinite;
+    }
+
+    .abstinence-home-hero[data-buff-stage="1"] {
+      border-color: rgba(52, 211, 153, 0.62);
+      background: linear-gradient(145deg, rgba(6, 78, 59, 0.56), rgba(8, 47, 73, 0.52) 52%, rgba(15, 23, 42, 0.78));
+      animation: abs-buff-aura-1 3.4s ease-in-out infinite;
+    }
+
+    .abstinence-home-hero[data-buff-stage="1"]::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.9), rgba(34, 211, 238, 0.95), transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .abstinence-home-hero[data-buff-stage="2"] {
+      border-color: rgba(251, 191, 36, 0.78);
+      background: linear-gradient(145deg, rgba(120, 53, 15, 0.62), rgba(69, 26, 3, 0.52) 52%, rgba(15, 23, 42, 0.84));
+      animation: abs-buff-aura-2 2.6s ease-in-out infinite;
+    }
+
+    .abstinence-home-hero[data-buff-stage="2"]::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #fde68a, #fbbf24, #fde68a, transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .abstinence-home-hero[data-buff-stage="2"]::after {
+      content: "";
+      position: absolute;
+      inset: -40% -60%;
+      background: linear-gradient(115deg, transparent 36%, rgba(253, 224, 71, 0.14) 48%, rgba(255, 255, 255, 0.18) 50%, rgba(253, 224, 71, 0.12) 52%, transparent 64%);
+      transform: translateX(-65%);
+      animation: abs-buff-shimmer 4.4s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .abstinence-day-glyphs[data-buff-stage="1"] {
+      filter: drop-shadow(0 0 10px var(--abs-glow, rgba(52, 211, 153, 0.45))) drop-shadow(0 0 18px rgba(34, 211, 238, 0.48));
+    }
+
+    .abstinence-day-glyphs[data-buff-stage="2"] {
+      filter: drop-shadow(0 0 12px var(--abs-glow, rgba(251, 191, 36, 0.6))) drop-shadow(0 0 24px rgba(245, 158, 11, 0.62));
+    }
+
+    @keyframes abs-buff-ring-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes abs-buff-aura-1 {
+      0%, 100% {
+        box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.18), 0 0 18px rgba(16, 185, 129, 0.24), 0 10px 28px rgba(0, 0, 0, 0.38);
+      }
+      50% {
+        box-shadow: inset 0 1px 0 rgba(165, 243, 252, 0.28), 0 0 28px rgba(34, 211, 238, 0.38), 0 12px 30px rgba(0, 0, 0, 0.42);
+      }
+    }
+
+    @keyframes abs-buff-aura-2 {
+      0%, 100% {
+        box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.24), 0 0 22px rgba(251, 191, 36, 0.34), 0 12px 32px rgba(0, 0, 0, 0.42);
+      }
+      50% {
+        box-shadow: inset 0 1px 0 rgba(254, 249, 195, 0.38), 0 0 36px rgba(245, 158, 11, 0.56), 0 14px 34px rgba(0, 0, 0, 0.48);
+      }
+    }
+
+    @keyframes abs-buff-shimmer {
+      0%, 20% { transform: translateX(-65%); }
+      55%, 100% { transform: translateX(65%); }
     }
 
     .abstinence-home-hero-label {
@@ -11986,10 +12490,28 @@
       background-position: 40% 50%;
     }
 
+    html.lightweight-mode .abstinence-home[data-buff-stage="1"] .abstinence-home-ring,
+    html.lightweight-mode .abstinence-home[data-buff-stage="2"] .abstinence-home-ring,
+    html.lightweight-mode .abstinence-home-hero[data-buff-stage="1"],
+    html.lightweight-mode .abstinence-home-hero[data-buff-stage="2"],
+    html.lightweight-mode .abstinence-home-hero[data-buff-stage="2"]::after,
+    html.lightweight-mode #abstinence-sec-counter[data-buff-stage="2"]::after {
+      animation: none;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .abs-day-digit {
         animation: none;
         background-position: 40% 50%;
+      }
+
+      .abstinence-home[data-buff-stage="1"] .abstinence-home-ring,
+      .abstinence-home[data-buff-stage="2"] .abstinence-home-ring,
+      .abstinence-home-hero[data-buff-stage="1"],
+      .abstinence-home-hero[data-buff-stage="2"],
+      .abstinence-home-hero[data-buff-stage="2"]::after,
+      #abstinence-sec-counter[data-buff-stage="2"]::after {
+        animation: none;
       }
     }
 
@@ -12043,6 +12565,133 @@
       border: 1px solid rgba(244, 63, 94, 0.4);
     }
 
+    .abstinence-home-buff {
+      margin-top: 0.68rem;
+      padding: 0.5rem 0.58rem;
+      border-radius: 0.78rem;
+      border: 1px solid rgba(71, 85, 105, 0.48);
+      background: rgba(2, 6, 23, 0.48);
+      text-align: left;
+    }
+
+    .abstinence-home-buff[data-buff-stage="1"] {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(6, 78, 59, 0.28);
+    }
+
+    .abstinence-home-buff[data-buff-stage="2"] {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(120, 53, 15, 0.30);
+    }
+
+    .abstinence-home-buff-steps {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .abstinence-home-buff-step {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0.32rem 0.42rem;
+      border-radius: 0.58rem;
+      border: 1px solid rgba(71, 85, 105, 0.42);
+      background: rgba(15, 23, 42, 0.55);
+      color: #94a3b8;
+      min-width: 0;
+      transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .abstinence-home-buff-step[data-stage="1"][data-active="1"] {
+      border-color: rgba(52, 211, 153, 0.72);
+      background: linear-gradient(135deg, rgba(6, 95, 70, 0.72), rgba(14, 116, 144, 0.55));
+      color: #d1fae5;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+    }
+
+    .abstinence-home-buff-step[data-stage="2"][data-active="1"] {
+      border-color: rgba(251, 191, 36, 0.85);
+      background: linear-gradient(135deg, rgba(146, 64, 14, 0.8), rgba(180, 83, 9, 0.58));
+      color: #fef3c7;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.36);
+    }
+
+    .abstinence-home-buff-step-title {
+      font-size: 0.6rem;
+      font-weight: 900;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .abstinence-home-buff-step-sub {
+      font-size: 0.56rem;
+      font-weight: 800;
+      line-height: 1.2;
+      opacity: 0.92;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .abstinence-home-buff-arrow {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: rgba(148, 163, 184, 0.65);
+      line-height: 1;
+    }
+
+    .abstinence-home-buff-meter {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.3rem;
+      margin-top: 0.38rem;
+    }
+
+    .abstinence-home-buff-track {
+      height: 0.32rem;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      overflow: hidden;
+    }
+
+    .abstinence-home-buff-fill-1 {
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #22d3ee);
+      transition: width 0.35s ease;
+    }
+
+    .abstinence-home-buff-fill-2 {
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: width 0.35s ease;
+    }
+
+    .abstinence-home-buff-note {
+      margin-top: 0.34rem;
+      font-size: 0.58rem;
+      font-weight: 800;
+      line-height: 1.35;
+      color: #cbd5e1;
+      text-align: center;
+    }
+
+    .abstinence-home-buff[data-buff-stage="1"] .abstinence-home-buff-note {
+      color: #a7f3d0;
+    }
+
+    .abstinence-home-buff[data-buff-stage="2"] .abstinence-home-buff-note {
+      color: #fde68a;
+    }
+
     .abstinence-home-stats {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12051,12 +12700,49 @@
     }
 
     .abstinence-home-stat {
+      position: relative;
       padding: 0.55rem 0.45rem;
       border-radius: 0.7rem;
       border: 1px solid rgba(51, 65, 85, 0.55);
       background: rgba(2, 6, 23, 0.45);
       text-align: center;
       min-width: 0;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .abstinence-home-stat.is-buff-stage1 {
+      border-color: rgba(52, 211, 153, 0.65);
+      background: linear-gradient(145deg, rgba(6, 78, 59, 0.42), rgba(8, 47, 73, 0.38));
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.22);
+    }
+
+    .abstinence-home-stat.is-buff-stage2 {
+      border-color: rgba(251, 191, 36, 0.72);
+      background: linear-gradient(145deg, rgba(120, 53, 15, 0.45), rgba(69, 26, 3, 0.42));
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.26);
+    }
+
+    .abstinence-home-stat-badge {
+      display: inline-block;
+      margin-top: 0.18rem;
+      padding: 0.08rem 0.38rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 0.52rem;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .abstinence-home-stat-badge.is-emerald {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 95, 70, 0.68);
+      color: #a7f3d0;
+    }
+
+    .abstinence-home-stat-badge.is-gold {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: rgba(146, 64, 14, 0.72);
+      color: #fde68a;
     }
 
     .abstinence-home-stat-label {
@@ -12368,6 +13054,52 @@
     #abstinence-sec-slip,
     #abstinence-sec-wet {
       scroll-margin-top: calc(8.6rem + env(safe-area-inset-top, 0px));
+    }
+
+    #abstinence-sec-counter[data-buff-stage="1"] {
+      border-color: rgba(52, 211, 153, 0.62);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+    }
+
+    #abstinence-sec-counter[data-buff-stage="2"] {
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.28);
+    }
+
+    #abstinence-sec-counter[data-buff-stage="2"]::after {
+      content: "";
+      position: absolute;
+      inset: -40% -60%;
+      background: linear-gradient(115deg, transparent 38%, rgba(253, 224, 71, 0.10) 50%, transparent 62%);
+      transform: translateX(-65%);
+      animation: abs-buff-shimmer 4.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    #abstinence-buff-panel {
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    #abstinence-buff-panel[data-buff-stage="1"] {
+      border-color: rgba(52, 211, 153, 0.48);
+      background: rgba(6, 78, 59, 0.24);
+    }
+
+    #abstinence-buff-panel[data-buff-stage="2"] {
+      border-color: rgba(251, 191, 36, 0.56);
+      background: rgba(120, 53, 15, 0.24);
+    }
+
+    .abstinence-buff-detail-card[data-stage="1"][data-active="1"] {
+      border-color: rgba(52, 211, 153, 0.72);
+      background: rgba(6, 95, 70, 0.42);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.20);
+    }
+
+    .abstinence-buff-detail-card[data-stage="2"][data-active="1"] {
+      border-color: rgba(251, 191, 36, 0.80);
+      background: rgba(146, 64, 14, 0.45);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.26);
     }
 
     .abstinence-home .abstinence-home-quote,
@@ -16259,6 +16991,28 @@
                   <span id="abstinence-home-clock" class="abstinence-home-hero-clock">00:00</span>
                 </div>
                 <div id="abstinence-home-rank" class="abstinence-home-hero-rank">🌱 挑戦者</div>
+                <div id="abstinence-home-buff" class="abstinence-home-buff" data-buff-stage="0" aria-label="記録突破バフ">
+                  <div class="abstinence-home-buff-steps">
+                    <div id="abstinence-home-buff-s1" class="abstinence-home-buff-step" data-stage="1" data-active="0">
+                      <span class="abstinence-home-buff-step-title">⚡ Lv.1 平均超え</span>
+                      <span id="abstinence-home-buff-s1-sub" class="abstinence-home-buff-step-sub">履歴1回〜</span>
+                    </div>
+                    <span class="abstinence-home-buff-arrow" aria-hidden="true">›</span>
+                    <div id="abstinence-home-buff-s2" class="abstinence-home-buff-step" data-stage="2" data-active="0">
+                      <span class="abstinence-home-buff-step-title">🔥 Lv.2 最長超え</span>
+                      <span id="abstinence-home-buff-s2-sub" class="abstinence-home-buff-step-sub">履歴1回〜</span>
+                    </div>
+                  </div>
+                  <div class="abstinence-home-buff-meter" aria-hidden="true">
+                    <div class="abstinence-home-buff-track">
+                      <div id="abstinence-home-buff-fill-1" class="abstinence-home-buff-fill-1"></div>
+                    </div>
+                    <div class="abstinence-home-buff-track">
+                      <div id="abstinence-home-buff-fill-2" class="abstinence-home-buff-fill-2"></div>
+                    </div>
+                  </div>
+                  <div id="abstinence-home-buff-note" class="abstinence-home-buff-note">リセット履歴が1回以上になると2段階バフが解放されます</div>
+                </div>
                 <div id="abstinence-home-record" class="abstinence-home-record" aria-label="勝敗記録">
                   <span class="abstinence-home-record-item"><span class="abstinence-home-record-label">勝ち</span><span
                       id="abstinence-home-wins">0日</span></span>
@@ -16284,13 +17038,15 @@
                   <span class="abstinence-home-stat-label">閲覧クリーン</span>
                   <span id="abstinence-home-clean-days" class="abstinence-home-stat-value">—</span>
                 </div>
-                <div class="abstinence-home-stat">
+                <div id="abstinence-home-stat-best" class="abstinence-home-stat">
                   <span class="abstinence-home-stat-label">自己ベスト</span>
                   <span id="abstinence-home-best" class="abstinence-home-stat-value">—</span>
+                  <span id="abstinence-home-best-badge" class="abstinence-home-stat-badge is-gold hidden">🔥更新中</span>
                 </div>
-                <div class="abstinence-home-stat">
+                <div id="abstinence-home-stat-avg" class="abstinence-home-stat">
                   <span class="abstinence-home-stat-label">平均</span>
                   <span id="abstinence-home-avg" class="abstinence-home-stat-value">—</span>
+                  <span id="abstinence-home-avg-badge" class="abstinence-home-stat-badge is-emerald hidden">⚡超え</span>
                 </div>
                 <div class="abstinence-home-stat">
                   <span id="abstinence-home-dns-label" class="abstinence-home-stat-label">DNS解除</span>
@@ -18264,7 +19020,7 @@
           <span id="abstinence-acc-status" class="text-[11px] text-slate-400 font-bold">—</span>
           <div id="abstinence-panel" class="space-y-4">
             <!-- カウンター＆称号カード -->
-            <div id="abstinence-sec-counter"
+            <div id="abstinence-sec-counter" data-buff-stage="0"
               class="bg-gradient-to-br from-cyan-950/70 via-indigo-950/50 to-slate-950/90 border border-cyan-500/40 rounded-xl p-4 shadow-[0_0_20px_rgba(34,211,238,0.15)] relative overflow-hidden">
               <div class="flex flex-wrap justify-between items-start gap-2 mb-3">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -18277,6 +19033,11 @@
                     class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-950/50 border border-amber-600/40 rounded-full text-xs font-black text-amber-200 shadow-sm"
                     id="abstinence-challenge-badge">
                     1回目のチャレンジ
+                  </div>
+                  <div
+                    class="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900/70 border border-slate-700/60 rounded-full text-xs font-black text-slate-300 shadow-sm"
+                    id="abstinence-buff-badge" data-buff-stage="0">
+                    バフ 履歴1回〜
                   </div>
                 </div>
                 <div
@@ -18306,6 +19067,39 @@
                   パラメータ 相当0日</div>
                 <div id="abstinence-residual-line"
                   class="hidden mt-1 text-[10px] font-bold text-amber-200/80 leading-relaxed px-2"></div>
+              </div>
+
+              <!-- 記録突破 2段階バフ -->
+              <div id="abstinence-buff-panel" data-buff-stage="0"
+                class="mt-3 rounded-xl border border-slate-700/55 bg-black/35 px-3 py-2.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-black text-slate-200 tracking-wide">✨ 記録突破バフ（2段階）</span>
+                  <span id="abstinence-buff-detail-status" class="text-[10px] font-extrabold text-cyan-300">リセット履歴1回以上で解放</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div id="abstinence-buff-detail-s1" data-stage="1" data-active="0"
+                    class="abstinence-buff-detail-card rounded-lg border border-slate-700/50 bg-slate-950/55 px-2.5 py-2">
+                    <div class="flex items-center justify-between gap-1 text-[11px] font-black text-emerald-200">
+                      <span>⚡ Lv.1 平均超え</span>
+                      <span>+15%</span>
+                    </div>
+                    <div id="abstinence-buff-detail-s1-meta" class="text-[10px] font-bold text-slate-400 mt-0.5">履歴1回以上で設定</div>
+                    <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-900/90 border border-slate-800 overflow-hidden">
+                      <div id="abstinence-buff-detail-fill-1" class="abstinence-home-buff-fill-1"></div>
+                    </div>
+                  </div>
+                  <div id="abstinence-buff-detail-s2" data-stage="2" data-active="0"
+                    class="abstinence-buff-detail-card rounded-lg border border-slate-700/50 bg-slate-950/55 px-2.5 py-2">
+                    <div class="flex items-center justify-between gap-1 text-[11px] font-black text-amber-200">
+                      <span>🔥 Lv.2 最長超え</span>
+                      <span>+35%</span>
+                    </div>
+                    <div id="abstinence-buff-detail-s2-meta" class="text-[10px] font-bold text-slate-400 mt-0.5">履歴1回以上で設定</div>
+                    <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-900/90 border border-slate-800 overflow-hidden">
+                      <div id="abstinence-buff-detail-fill-2" class="abstinence-home-buff-fill-2"></div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <!-- 次のマイルストーン プログレスバー -->

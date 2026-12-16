@@ -649,7 +649,12 @@
     const bar = document.getElementById('housework-undo-bar');
     const txt = document.getElementById('housework-undo-text');
     if (txt) txt.textContent = text;
-    if (bar) bar.classList.remove('hidden');
+    if (bar) {
+      bar.classList.remove('hidden');
+      bar.classList.remove('is-hw-undo-pop');
+      void bar.offsetWidth;
+      bar.classList.add('is-hw-undo-pop');
+    }
     if (hwUndoTimer) clearTimeout(hwUndoTimer);
     hwUndoTimer = setTimeout(() => {
       hideHwUndoBar();
@@ -678,10 +683,184 @@
     notifyHouseworkToast('「' + removed.taskName + '」の完了を取り消しました');
   }
 
-  function completeHouseworkTask(taskId) {
+  function findHouseworkActionButton(attrName, taskId) {
+    const btns = document.querySelectorAll('button[' + attrName + ']');
+    for (let i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute(attrName) === taskId) return btns[i];
+    }
+    return null;
+  }
+
+  function triggerHouseworkBtnFlash(btn) {
+    if (!btn) return;
+    if (btn._hwFxTimer) {
+      clearTimeout(btn._hwFxTimer);
+      btn._hwFxTimer = null;
+    }
+    btn.classList.remove('is-hw-completed-fx');
+    void btn.offsetWidth;
+    btn.classList.add('is-hw-completed-fx');
+    btn._hwFxTimer = setTimeout(() => {
+      btn.classList.remove('is-hw-completed-fx');
+      btn._hwFxTimer = null;
+    }, 680);
+  }
+
+  function playHouseworkCompleteEffect(task, log, opts) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate([12, 24, 18]);
+      }
+    } catch (_) { }
+
+    if (typeof document === 'undefined' || !document.body) return;
+    const o = opts || {};
+
+    let targetBtn = null;
+    if (o.source === 'quick') {
+      targetBtn = findHouseworkActionButton('data-hw-quick-btn-id', task.id);
+    } else if (o.source === 'chore-list') {
+      targetBtn = findHouseworkActionButton('data-hw-chore-btn-id', task.id);
+    } else {
+      targetBtn = findHouseworkActionButton('data-hw-quick-btn-id', task.id)
+        || findHouseworkActionButton('data-hw-chore-btn-id', task.id);
+    }
+    triggerHouseworkBtnFlash(targetBtn);
+
+    let originX = null;
+    let originY = null;
+    if (Number.isFinite(o.clientX) && Number.isFinite(o.clientY) && (o.clientX !== 0 || o.clientY !== 0)) {
+      originX = o.clientX;
+      originY = o.clientY;
+    } else if (targetBtn && typeof targetBtn.getBoundingClientRect === 'function') {
+      const r = targetBtn.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) {
+        originX = r.left + r.width / 2;
+        originY = r.top + r.height / 2;
+      }
+    }
+    if ((originX === null || originY === null) && o.fallbackRect && o.fallbackRect.width > 0 && o.fallbackRect.height > 0) {
+      originX = o.fallbackRect.left + o.fallbackRect.width / 2;
+      originY = o.fallbackRect.top + o.fallbackRect.height / 2;
+    }
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+    if (originX === null || originY === null) {
+      originX = vw / 2;
+      originY = vh * 0.45;
+    }
+    const minX = Math.min(64, vw / 2);
+    const maxX = Math.max(minX, vw - 64);
+    const minY = Math.min(64, vh / 2);
+    const maxY = Math.max(minY, vh - 80);
+    originX = Math.max(minX, Math.min(maxX, originX));
+    originY = Math.max(minY, Math.min(maxY, originY));
+
+    let layer = document.getElementById('hw-fx-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'hw-fx-layer';
+      layer.className = 'hw-fx-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(layer);
+    }
+    while (layer.children.length >= 8) {
+      layer.removeChild(layer.firstElementChild);
+    }
+
+    const origin = document.createElement('div');
+    origin.className = 'hw-fx-origin';
+    origin.style.left = Math.round(originX) + 'px';
+    origin.style.top = Math.round(originY) + 'px';
+
+    const ring1 = document.createElement('div');
+    ring1.className = 'hw-fx-ring';
+    const ring2 = document.createElement('div');
+    ring2.className = 'hw-fx-ring hw-fx-ring-2';
+    origin.appendChild(ring1);
+    origin.appendChild(ring2);
+
+    const palette = ['#34d399', '#2dd4bf', '#10b981', '#fbbf24', '#38bdf8', '#a7f3d0'];
+    const particleCount = 14;
+    for (let i = 0; i < particleCount; i++) {
+      const p = document.createElement('span');
+      const kindIdx = i % 3;
+      const kind = kindIdx === 0 ? 'dot' : (kindIdx === 1 ? 'pill' : 'star');
+      p.className = 'hw-fx-particle hw-fx-particle--' + kind;
+      if (kind === 'star') p.textContent = '✦';
+
+      const angle = ((Math.PI * 2) / particleCount) * i + (Math.random() - 0.5) * 0.35;
+      const dist = 38 + Math.random() * 52;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 14;
+      const rot = (Math.random() > 0.5 ? 1 : -1) * (90 + Math.random() * 140);
+      const scale = 0.75 + Math.random() * 0.55;
+      const dur = 0.56 + Math.random() * 0.26;
+      const delay = Math.random() * 0.08;
+      const color = palette[i % palette.length];
+
+      p.style.setProperty('--dx', dx.toFixed(1) + 'px');
+      p.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      p.style.setProperty('--rot', rot.toFixed(0) + 'deg');
+      p.style.setProperty('--scale', scale.toFixed(2));
+      p.style.setProperty('--dur', dur.toFixed(2) + 's');
+      p.style.setProperty('--delay', delay.toFixed(2) + 's');
+      p.style.setProperty('--color', color);
+      origin.appendChild(p);
+    }
+
+    const pill = document.createElement('div');
+    pill.className = 'hw-fx-float-pill';
+    const emojiSpan = document.createElement('span');
+    emojiSpan.textContent = task.emoji || '✨';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = log.amount > 0 ? ('✓ +' + formatYen(log.amount)) : '✓ 完了';
+    pill.appendChild(emojiSpan);
+    pill.appendChild(textSpan);
+    origin.appendChild(pill);
+
+    layer.appendChild(origin);
+    setTimeout(() => {
+      if (origin.parentNode) origin.parentNode.removeChild(origin);
+    }, 1000);
+  }
+
+  function completeHouseworkTask(taskId, triggerEl, ev) {
     if (!hwLoaded) loadHouseworkFromLocal();
     const task = hwTasks.find((t) => t.id === taskId);
     if (!task) return;
+
+    let source = '';
+    let fallbackRect = null;
+    if (triggerEl && typeof triggerEl.getAttribute === 'function') {
+      if (triggerEl.getAttribute('data-hw-quick-btn-id')) {
+        source = 'quick';
+      } else if (triggerEl.getAttribute('data-hw-chore-btn-id')) {
+        source = 'chore-list';
+      }
+      if (typeof triggerEl.getBoundingClientRect === 'function') {
+        const r = triggerEl.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) {
+          fallbackRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+        }
+      }
+    }
+
+    let clientX = null;
+    let clientY = null;
+    if (ev) {
+      if (Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY) && (ev.clientX !== 0 || ev.clientY !== 0)) {
+        clientX = ev.clientX;
+        clientY = ev.clientY;
+      } else if (ev.changedTouches && ev.changedTouches[0]) {
+        const t = ev.changedTouches[0];
+        if (Number.isFinite(t.clientX) && Number.isFinite(t.clientY)) {
+          clientX = t.clientX;
+          clientY = t.clientY;
+        }
+      }
+    }
+
     const log = normalizeLog({
       id: genHwId('hwl'),
       taskId: task.id,
@@ -704,6 +883,7 @@
     renderHouseworkAll();
     const msg = task.emoji + ' ' + task.name + ' 完了（未承認） +' + formatYen(log.amount);
     showHwUndoBar(log.id, msg);
+    playHouseworkCompleteEffect(task, log, { source, clientX, clientY, fallbackRect });
     notifyHouseworkToast(msg);
   }
 
@@ -1422,15 +1602,15 @@
       } else {
         quickWrap.innerHTML = '<div class="grid grid-cols-2 gap-2">' + hwTasks.map((t) => {
           const safeId = safeAttr(t.id);
-          return '<button type="button" onclick="completeHouseworkTask(\'' + safeId + '\')" '
-            + 'class="housework-subcard rounded-2xl p-2.5 text-left flex items-center gap-2 hover:border-emerald-500/50 active:scale-[0.98] transition">'
+          return '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
+            + 'class="hw-quick-task-btn housework-subcard rounded-2xl p-2.5 text-left flex items-center gap-2 hover:border-emerald-500/50 active:scale-[0.98] transition">'
             + '<span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base shrink-0">'
             + escapeHouseworkHtml(t.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
             + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(t.name) + '</p>'
             + '<p class="text-[11px] font-black hw-amount-pos tabular-nums">+' + formatYen(t.unitPrice) + '</p>'
             + '</div>'
-            + '<span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">✓</span>'
+            + '<span class="hw-quick-check-badge w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">✓</span>'
             + '</button>';
         }).join('') + '</div>';
       }
@@ -1665,8 +1845,8 @@
             + '<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-500/15">'
             + '<span class="text-[11px] housework-muted font-bold tabular-nums">'
             + escapeHouseworkHtml(data.info.label) + ': 承認済 ' + periodCount + '回 / <strong class="hw-amount-pos">' + formatYen(periodSum) + '</strong></span>'
-            + '<button type="button" onclick="completeHouseworkTask(\'' + safeId + '\')" '
-            + 'class="h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1">'
+            + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
+            + 'class="hw-chore-complete-btn h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1">'
             + '<span>✓ 完了</span><span class="tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
             + '</div>'
             + '</div>';

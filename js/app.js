@@ -22255,9 +22255,60 @@
       const abstSnap = typeof getAbstinenceStartDate === 'function'
         ? getTimerSnapshot(getAbstinenceStartDate(), ABSTINENCE_RANKS)
         : { days: 0, hours: 0, mins: 0, rank: ABSTINENCE_RANKS[0].rank, clock: '00:00' };
+      const buff = typeof getAbstinenceRecordBuffState === 'function'
+        ? getAbstinenceRecordBuffState(abstSnap.days)
+        : null;
+      const buffStageStr = String(buff ? buff.stage : 0);
+      const homeSection = document.querySelector('#abstinence-hub .abstinence-home');
+      if (homeSection) homeSection.dataset.buffStage = buffStageStr;
+      const heroEl = daysEl.closest('.abstinence-home-hero');
+      if (heroEl) heroEl.dataset.buffStage = buffStageStr;
+      daysEl.dataset.buffStage = buffStageStr;
       paintAbstinenceDayGlyphs(daysEl, abstSnap.days);
       clockEl.textContent = abstSnap.clock;
       rankEl.textContent = abstSnap.rank;
+
+      const homeBuffEl = document.getElementById('abstinence-home-buff');
+      const homeBuffS1 = document.getElementById('abstinence-home-buff-s1');
+      const homeBuffS1Sub = document.getElementById('abstinence-home-buff-s1-sub');
+      const homeBuffS2 = document.getElementById('abstinence-home-buff-s2');
+      const homeBuffS2Sub = document.getElementById('abstinence-home-buff-s2-sub');
+      const homeBuffFill1 = document.getElementById('abstinence-home-buff-fill-1');
+      const homeBuffFill2 = document.getElementById('abstinence-home-buff-fill-2');
+      const homeBuffNote = document.getElementById('abstinence-home-buff-note');
+      if (homeBuffEl) homeBuffEl.dataset.buffStage = buffStageStr;
+      if (buff) {
+        if (!buff.ready) {
+          if (homeBuffS1) homeBuffS1.dataset.active = '0';
+          if (homeBuffS1Sub) homeBuffS1Sub.textContent = '履歴1回〜';
+          if (homeBuffS2) homeBuffS2.dataset.active = '0';
+          if (homeBuffS2Sub) homeBuffS2Sub.textContent = '履歴1回〜';
+          if (homeBuffFill1) homeBuffFill1.style.width = '0%';
+          if (homeBuffFill2) homeBuffFill2.style.width = '0%';
+          if (homeBuffNote) homeBuffNote.textContent = 'リセット履歴が1回以上になると平均・最長超えの2段階バフが解放されます';
+        } else {
+          const avgLabel = typeof formatAbstinenceResetAverage === 'function'
+            ? formatAbstinenceResetAverage(buff.avgDays)
+            : String(Math.round(buff.avgDays * 10) / 10);
+          if (homeBuffS1) homeBuffS1.dataset.active = buff.stage1Active ? '1' : '0';
+          if (homeBuffS1Sub) homeBuffS1Sub.textContent = buff.stage1Active ? '発動中 +15%' : `あと${buff.remToAvg}日`;
+          if (homeBuffS2) homeBuffS2.dataset.active = buff.stage2Active ? '1' : '0';
+          if (homeBuffS2Sub) homeBuffS2Sub.textContent = buff.stage2Active ? 'MAX +35%' : `あと${buff.remToBest}日`;
+          if (homeBuffFill1) homeBuffFill1.style.width = `${buff.avgProgressPct}%`;
+          if (homeBuffFill2) homeBuffFill2.style.width = `${buff.bestProgressPct}%`;
+          if (homeBuffNote) {
+            if (buff.stage === 2) {
+              homeBuffNote.textContent = `🔥 2段階MAX発動中 · 過去最長(${buff.pastBestDays}日)を+${buff.overBestDays}日更新（パラメータ +35%）`;
+            } else if (buff.stage === 1) {
+              homeBuffNote.textContent = `⚡ 第1段階発動中 · 平均(${avgLabel}日)超え（+15%）· 最長超えまであと${buff.remToBest}日`;
+            } else if (buff.sameThreshold) {
+              homeBuffNote.textContent = `平均・最長(${buff.pastBestDays}日)超えまであと${buff.remToBest}日で2段階バフ発動`;
+            } else {
+              homeBuffNote.textContent = `平均(${avgLabel}日)超えまであと${buff.remToAvg}日 → 最長(${buff.pastBestDays}日)超えまであと${buff.remToBest}日`;
+            }
+          }
+        }
+      }
 
       if (cleanDaysEl && typeof getAbstinenceViewCleanSnapshot === 'function') {
         const slips = typeof getAbstinenceSlips === 'function' ? getAbstinenceSlips() : [];
@@ -22299,15 +22350,23 @@
 
       if (typeof getAbstinenceChallengeInfo === 'function') {
         const info = getAbstinenceChallengeInfo(abstSnap.days);
+        const statBestEl = document.getElementById('abstinence-home-stat-best');
+        const bestBadgeEl = document.getElementById('abstinence-home-best-badge');
+        const statAvgEl = document.getElementById('abstinence-home-stat-avg');
+        const avgBadgeEl = document.getElementById('abstinence-home-avg-badge');
         if (bestEl) {
           const best = Math.max(Number(info.bestDays) || 0, Number(info.pastBestDays) || 0);
           bestEl.textContent = best > 0 ? `${best}日` : '—';
         }
+        if (statBestEl) statBestEl.classList.toggle('is-buff-stage2', !!(buff && buff.stage2Active));
+        if (bestBadgeEl) bestBadgeEl.classList.toggle('hidden', !(buff && buff.stage2Active));
         if (avgEl) {
           avgEl.textContent = info.resetCount
             ? `${formatAbstinenceResetAverage(info.avgDays)}日`
             : '—';
         }
+        if (statAvgEl) statAvgEl.classList.toggle('is-buff-stage1', !!(buff && buff.stage1Active));
+        if (avgBadgeEl) avgBadgeEl.classList.toggle('hidden', !(buff && buff.stage1Active));
         const record = typeof getAbstinenceWldRecord === 'function'
           ? getAbstinenceWldRecord(abstSnap.days)
           : {
@@ -25682,6 +25741,60 @@
       };
     }
 
+    function getAbstinenceRecordBuffState(currentDays) {
+      const info = getAbstinenceChallengeInfo(currentDays);
+      const days = Math.max(0, Number(currentDays) || 0);
+      const ready = info.resetCount > 0;
+      const avgDays = ready ? Math.max(0, Number(info.avgDays) || 0) : 0;
+      const pastBestDays = ready ? Math.max(0, Number(info.pastBestDays) || 0) : 0;
+      const avgTargetDays = ready ? Math.floor(avgDays) + 1 : 0;
+      const bestTargetDays = ready ? Math.floor(pastBestDays) + 1 : 0;
+      const stage1Active = ready && days > avgDays;
+      const stage2Active = ready && days > pastBestDays;
+      const stage = stage2Active ? 2 : (stage1Active ? 1 : 0);
+      const buffPct = stage === 2 ? 35 : (stage === 1 ? 15 : 0);
+      const buffMult = stage === 2 ? 1.35 : (stage === 1 ? 1.15 : 1);
+      const remToAvg = ready ? Math.max(0, avgTargetDays - days) : null;
+      const remToBest = ready ? Math.max(0, bestTargetDays - days) : null;
+      const overAvgDays = stage1Active ? Math.max(0, Math.round((days - avgDays) * 10) / 10) : 0;
+      const overBestDays = stage2Active ? Math.max(0, days - pastBestDays) : 0;
+      const sameThreshold = ready && avgTargetDays === bestTargetDays;
+      const avgProgressPct = ready && avgTargetDays > 0
+        ? Math.min(100, Math.round((days / avgTargetDays) * 100))
+        : 0;
+      let bestProgressPct = 0;
+      if (ready && bestTargetDays > 0) {
+        if (stage2Active) bestProgressPct = 100;
+        else if (sameThreshold) bestProgressPct = avgProgressPct;
+        else if (stage1Active) {
+          bestProgressPct = Math.min(
+            99,
+            Math.max(5, Math.round(((days - avgDays) / Math.max(1, bestTargetDays - avgDays)) * 100))
+          );
+        }
+      }
+      return {
+        ready,
+        stage,
+        stage1Active,
+        stage2Active,
+        buffPct,
+        buffMult,
+        avgDays,
+        pastBestDays,
+        avgTargetDays,
+        bestTargetDays,
+        remToAvg,
+        remToBest,
+        overAvgDays,
+        overBestDays,
+        sameThreshold,
+        avgProgressPct,
+        bestProgressPct,
+        resetCount: info.resetCount
+      };
+    }
+
     function abstinenceLocalDayKey(iso) {
       const d = new Date(iso);
       if (!Number.isFinite(d.getTime())) return '';
@@ -27434,10 +27547,11 @@
       return { t, paramDays, paramHours, liveCarry: Math.max(0, t - ((Number(calendarDays) || 0) + (Number(hours) || 0) / 24)) };
     }
 
-    function getAbstinenceParamEquivT(calendarDays, hours, slipMult) {
+    function getAbstinenceParamEquivT(calendarDays, hours, slipMult, buffMult = 1) {
       const t = getAbstinenceParamDaysFloat(calendarDays, hours);
       const m = Number.isFinite(slipMult) ? slipMult : 1;
-      return Math.max(0, t * Math.max(0.05, Math.min(1, m)));
+      const bm = Number.isFinite(buffMult) && buffMult > 0 ? buffMult : 1;
+      return Math.max(0, t * Math.max(0.05, Math.min(1, m)) * bm);
     }
 
     function formatAbstinenceEquivLabel(t) {
@@ -27460,7 +27574,7 @@
       return String(Math.round(x));
     }
 
-    function renderAbstinenceParamEquivLine(calendarDays, calendarHours, equivT, penalty) {
+    function renderAbstinenceParamEquivLine(calendarDays, calendarHours, equivT, penalty, buff) {
       const el = document.getElementById('abstinence-param-equiv-line');
       if (!el) return;
       const label = formatAbstinenceEquivLabel(equivT);
@@ -27472,7 +27586,70 @@
       if (penalty && penalty.decayPct > 0) {
         text += ` · スリップ −${penalty.decayPct}%`;
       }
+      if (buff && buff.stage === 2) {
+        text += ' · 🔥最長超えバフ +35%';
+      } else if (buff && buff.stage === 1) {
+        text += ' · ⚡平均超えバフ +15%';
+      }
+      el.dataset.buffStage = String(buff ? buff.stage : 0);
       el.textContent = text;
+    }
+
+    function renderAbstinenceBuffDetail(days, buff) {
+      const b = buff || getAbstinenceRecordBuffState(days);
+      const stageStr = String(b.stage);
+      const secEl = document.getElementById('abstinence-sec-counter');
+      const daysEl = document.getElementById('abstinence-counter-days');
+      const badgeEl = document.getElementById('abstinence-buff-badge');
+      const panelEl = document.getElementById('abstinence-buff-panel');
+      const statusEl = document.getElementById('abstinence-buff-detail-status');
+      const s1Card = document.getElementById('abstinence-buff-detail-s1');
+      const s1Meta = document.getElementById('abstinence-buff-detail-s1-meta');
+      const s2Card = document.getElementById('abstinence-buff-detail-s2');
+      const s2Meta = document.getElementById('abstinence-buff-detail-s2-meta');
+      const fill1 = document.getElementById('abstinence-buff-detail-fill-1');
+      const fill2 = document.getElementById('abstinence-buff-detail-fill-2');
+
+      if (secEl) secEl.dataset.buffStage = stageStr;
+      if (daysEl) daysEl.dataset.buffStage = stageStr;
+      if (panelEl) panelEl.dataset.buffStage = stageStr;
+
+      if (badgeEl) {
+        badgeEl.dataset.buffStage = stageStr;
+        if (b.stage === 2) {
+          badgeEl.textContent = '🔥 Lv.2 最長超え +35%';
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-amber-950/70 border border-amber-400/75 rounded-full text-xs font-black text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.38)]';
+        } else if (b.stage === 1) {
+          badgeEl.textContent = '⚡ Lv.1 平均超え +15%';
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-950/70 border border-emerald-400/70 rounded-full text-xs font-black text-emerald-100 shadow-[0_0_12px_rgba(52,211,153,0.32)]';
+        } else {
+          badgeEl.textContent = b.ready ? 'バフ 0/2' : 'バフ 履歴1回〜';
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900/70 border border-slate-700/60 rounded-full text-xs font-black text-slate-300 shadow-sm';
+        }
+      }
+
+      if (statusEl) {
+        if (!b.ready) statusEl.textContent = 'リセット履歴1回以上で解放';
+        else if (b.stage === 2) statusEl.textContent = '🔥 最長超えバフ最大発動中 (+35%)';
+        else if (b.stage === 1) statusEl.textContent = '⚡ 平均超えバフ発動中 (+15%)';
+        else statusEl.textContent = '平均・最長を超えると2段階でバフ発動';
+      }
+
+      const avgLabel = formatAbstinenceResetAverage(b.avgDays);
+      if (s1Card) s1Card.dataset.active = b.stage1Active ? '1' : '0';
+      if (s1Meta) {
+        s1Meta.textContent = !b.ready
+          ? '履歴1回以上で設定'
+          : (b.stage1Active ? '発動中 · パラメータ +15%' : `目標 ${b.avgTargetDays}日（平均${avgLabel}日超）· あと${b.remToAvg}日`);
+      }
+      if (s2Card) s2Card.dataset.active = b.stage2Active ? '1' : '0';
+      if (s2Meta) {
+        s2Meta.textContent = !b.ready
+          ? '履歴1回以上で設定'
+          : (b.stage2Active ? 'MAX発動中 · パラメータ +35%' : `目標 ${b.bestTargetDays}日（最長${b.pastBestDays}日超）· あと${b.remToBest}日`);
+      }
+      if (fill1) fill1.style.width = `${b.avgProgressPct}%`;
+      if (fill2) fill2.style.width = `${b.bestProgressPct}%`;
     }
 
     function renderAbstinenceBestAndResidual(currentDays) {
@@ -27484,7 +27661,8 @@
       const best = Number(info.bestDays) || 0;
       if (bestEl) {
         if (best <= 0) bestEl.textContent = '自己ベスト —';
-        else if (now > 0 && now >= best && now >= pastBest) bestEl.textContent = `自己ベスト ${best}日 · 更新中`;
+        else if (info.resetCount > 0 && now > pastBest) bestEl.textContent = `自己ベスト ${best}日 · 更新中（+${now - pastBest}日）`;
+        else if (info.resetCount > 0 && now === pastBest && pastBest > 0) bestEl.textContent = `自己ベスト ${pastBest}日 · 最長タイ（あと1日で更新）`;
         else if (pastBest > now) bestEl.textContent = `自己ベスト ${pastBest}日 · 更新まであと${pastBest - now}日`;
         else bestEl.textContent = `自己ベスト ${best}日`;
       }
@@ -27561,6 +27739,24 @@
           <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="8" font-weight="700">${d}日</text>`;
       }).join('');
 
+      let refLines = '';
+      if (info.resetCount > 0) {
+        const avgVal = Math.max(0, Number(info.avgDays) || 0);
+        const bestVal = Math.max(0, Number(info.pastBestDays) || 0);
+        const yBest = bestVal > 0 ? yOf(bestVal) : null;
+        const yAvg = avgVal > 0 ? yOf(avgVal) : null;
+        if (yAvg != null) {
+          const avgLabelY = Math.min(padT + plotH - 2, yAvg + 9);
+          refLines += `<line x1="${padL}" y1="${yAvg.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${yAvg.toFixed(1)}" stroke="rgba(52,211,153,0.6)" stroke-dasharray="4 3" stroke-width="1.2"/>
+            <text x="${(W - padR - 2).toFixed(1)}" y="${avgLabelY.toFixed(1)}" text-anchor="end" fill="#34d399" font-size="8" font-weight="800">平均 ${formatAbstinenceResetAverage(avgVal)}日</text>`;
+        }
+        if (yBest != null) {
+          const bestLabelY = Math.max(padT + 8, yBest - 3);
+          refLines += `<line x1="${padL}" y1="${yBest.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${yBest.toFixed(1)}" stroke="rgba(251,191,36,0.72)" stroke-dasharray="4 3" stroke-width="1.2"/>
+            <text x="${(W - padR - 2).toFixed(1)}" y="${bestLabelY.toFixed(1)}" text-anchor="end" fill="#fbbf24" font-size="8" font-weight="800">過去最長 ${bestVal}日</text>`;
+        }
+      }
+
       const bars = shown.map((p, i) => {
         const x = xOf(i);
         const y = yOf(p.days);
@@ -27579,7 +27775,7 @@
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.style.width = W + 'px';
       svg.style.minWidth = Math.min(280, W) + 'px';
-      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${bars}`;
+      svg.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>${grid}${bars}${refLines}`;
       if (scrollEl) {
         requestAnimationFrame(() => {
           try { scrollEl.scrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth); } catch (_) { }
@@ -29899,14 +30095,16 @@
       renderAbstinenceChallengePanel(days, viewSlips.length);
       renderAbstinenceBestAndResidual(days);
       renderAbstinenceDnsLockPanel(days);
+      const buff = getAbstinenceRecordBuffState(days);
       const penalty = getAbstinenceSlipPenalty(slips);
       const wetPen = getAbstinenceWetPenalty(slips);
       const mult = combineAbstinenceMult(penalty, wetPen);
       const paramSplit = splitAbstinenceParamDays(days, hours);
       const paramDays = paramSplit.paramDays;
       const paramHours = paramSplit.paramHours;
-      const equivT = getAbstinenceParamEquivT(days, hours, mult);
-      renderAbstinenceParamEquivLine(days, hours, equivT, { ...penalty, decayPct: Math.round((1 - mult) * 100) });
+      const equivT = getAbstinenceParamEquivT(days, hours, mult, buff.buffMult);
+      renderAbstinenceParamEquivLine(days, hours, equivT, { ...penalty, decayPct: Math.round((1 - mult) * 100) }, buff);
+      renderAbstinenceBuffDetail(days, buff);
 
       const urgesAvoidedBase = days * 2 + Math.floor(hours / 12);
       const urgesAvoided = Math.max(0, urgesAvoidedBase - penalty.total * 2 - wetPen.total);

@@ -831,6 +831,13 @@
           if (window.dumpAuth && typeof window.dumpAuth.renderAccountCard === 'function') {
             window.dumpAuth.renderAccountCard();
           }
+          if (typeof syncAbstinenceTabVisibility === 'function') {
+            syncAbstinenceTabVisibility();
+          }
+          if (typeof syncAuthProfileToBirthProfile === 'function'
+            && window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function') {
+            syncAuthProfileToBirthProfile(window.dumpAuth.getUserProfile(), { touch: false });
+          }
           switchTab('memo-mode', {
             skipHelp: true,
             skipAutoFocus: true,
@@ -2189,6 +2196,7 @@
     function toggleAllSanmeiAccordions(expand) {
       const group = document.querySelectorAll('#sanmei-result .sanmei-acc-item');
       group.forEach((item) => {
+        if (expand && item.classList.contains('hidden')) return;
         const content = item.querySelector('.sanmei-acc-content');
         const icon = item.querySelector('.sanmei-acc-icon');
         if (!content) return;
@@ -2286,6 +2294,7 @@
     function toggleAllBaziAccordions(expand) {
       const group = document.querySelectorAll('#bazi-result .bazi-acc-item');
       group.forEach((item) => {
+        if (expand && item.classList.contains('hidden')) return;
         const content = item.querySelector('.bazi-acc-content');
         const icon = item.querySelector('.bazi-acc-icon');
         if (!content) return;
@@ -2298,6 +2307,26 @@
         }
       });
     }
+
+    function setFortuneAccCategory(prefix, cat) {
+      if (prefix !== 'sanmei' && prefix !== 'bazi') return;
+      const valid = new Set(['core', 'luck', 'relation', 'detail', 'all']);
+      const target = valid.has(cat) ? cat : 'core';
+      if (!window.__fortuneAccCat) window.__fortuneAccCat = { sanmei: 'core', bazi: 'core' };
+      window.__fortuneAccCat[prefix] = target;
+      const tabs = document.querySelectorAll(`#${prefix}-cat-tabs .fortune-cat-tab`);
+      tabs.forEach((btn) => {
+        const on = btn.dataset.cat === target;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const items = document.querySelectorAll(`#${prefix}-result .${prefix}-acc-item`);
+      items.forEach((item) => {
+        const show = target === 'all' || item.dataset.fortuneCat === target;
+        item.classList.toggle('hidden', !show);
+      });
+    }
+    window.setFortuneAccCategory = setFortuneAccCategory;
 
     // ========== 人生のエネルギー（初年・中年・晩年）描画 ==========
     function renderSanmeiLifeEnergy(chart) {
@@ -15379,6 +15408,9 @@
       renderBaziFamilyLineage(chart, analysis);
       const acc = document.getElementById('bazi-acc-family');
       if (acc && acc.querySelector('.bazi-acc-content')) {
+        if (typeof setFortuneAccCategory === 'function' && acc.classList.contains('hidden')) {
+          setFortuneAccCategory('bazi', 'relation');
+        }
         acc.querySelector('.bazi-acc-content').classList.remove('hidden');
         acc.classList.add('bazi-acc-open');
         const icon = acc.querySelector('.bazi-acc-icon');
@@ -20395,13 +20427,16 @@
       const status = document.getElementById('unified-mode-status');
       const hint = document.getElementById('unified-birth-hint');
       if (!el) return;
-      el.innerHTML = '<span class="px-2.5 py-1 rounded-lg border bg-amber-950/60 border-amber-700/50 text-amber-200">専門用語なし・自己理解</span>';
+      el.innerHTML = '';
+      el.classList.add('hidden');
       const birth = unifiedResolveBirth();
       if (status) {
-        status.textContent = birth.date ? '生年月日あり・レポート可' : '生年月日を設定してください';
+        status.textContent = birth.date
+          ? '算命学・紫微斗数・四柱推命の要点を専門用語なしで統合。性格・適職・対人・今の指針をまとめて読めます。'
+          : '生年月日を設定してください（右上の👤から登録できます）';
         status.className = birth.date
-          ? 'text-[11px] text-amber-400 font-bold'
-          : 'text-[11px] text-slate-400 font-bold';
+          ? 'text-[11px] text-slate-400 font-medium mt-0.5 leading-relaxed'
+          : 'text-[11px] text-amber-300/90 font-bold mt-0.5 leading-relaxed';
       }
       if (hint) {
         const p = typeof getProfileBirth === 'function' ? getProfileBirth() : null;
@@ -22160,6 +22195,91 @@
       renderZiweiHoroscope(astrolabe, hDateEl ? hDateEl.value : ziweiTodayDateStr());
     }
 
+    function syncAbstinenceTabVisibility() {
+      const show = !!(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
+        && window.dumpAuth.shouldShowAbstinenceTab());
+      const tabBtn = document.getElementById('tab-abstinence-mode');
+      const nav = document.getElementById('app-bottom-nav');
+      const navGrid = nav ? nav.firstElementChild : null;
+      if (tabBtn) {
+        tabBtn.classList.toggle('hidden', !show);
+        tabBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
+      }
+      if (nav) {
+        nav.setAttribute('data-nav-cols', show ? '7' : '6');
+      }
+      if (navGrid) {
+        navGrid.classList.toggle('grid-cols-7', show);
+        navGrid.classList.toggle('grid-cols-6', !show);
+      }
+      if (!show) {
+        const abstSection = document.getElementById('abstinence-mode');
+        if (abstSection && abstSection.classList.contains('active')) {
+          switchTab('memo-mode', { skipHelp: true });
+        }
+      }
+      return show;
+    }
+
+    function syncAuthProfileToBirthProfile(profile, options) {
+      try {
+        const prof = profile || (window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function'
+          ? window.dumpAuth.getUserProfile()
+          : null);
+        if (!prof || (!prof.birthDate && !prof.gender)) return false;
+        const list = loadProfileBirthList();
+        const activeId = getActiveProfileBirthId();
+        const idx = list.findIndex((p) => p.id === activeId);
+        const targetIdx = idx >= 0 ? idx : 0;
+        const cur = list[targetIdx];
+        if (!cur || cur.date) return false;
+        const nextDate = prof.birthDate || '';
+        const nextGender = (prof.gender === 'male' || prof.gender === 'female') ? prof.gender : cur.gender;
+        const info = (window.dumpAuth && typeof window.dumpAuth.getUserDisplayInfo === 'function')
+          ? window.dumpAuth.getUserDisplayInfo()
+          : null;
+        const nextName = cur.name || (info && info.name) || (nextDate ? '自分' : '');
+        if (nextDate === cur.date && nextGender === cur.gender && nextName === cur.name) {
+          return false;
+        }
+        const nextList = list.slice();
+        nextList[targetIdx] = normalizeProfileBirthEntry({
+          ...cur,
+          name: nextName,
+          date: nextDate,
+          gender: nextGender
+        });
+        saveProfileBirthList(nextList, nextList[targetIdx].id, {
+          touch: !!(options && options.touch)
+        });
+        return true;
+      } catch (e) {
+        console.warn('syncAuthProfileToBirthProfile failed:', e);
+        return false;
+      }
+    }
+
+    window.addEventListener('dump:auth-ready', function () {
+      try { syncAbstinenceTabVisibility(); } catch (_) { }
+      try {
+        if (window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function') {
+          syncAuthProfileToBirthProfile(window.dumpAuth.getUserProfile(), { touch: false });
+        }
+      } catch (_) { }
+    });
+
+    window.addEventListener('dump:profile-updated', function (ev) {
+      try { syncAbstinenceTabVisibility(); } catch (_) { }
+      try {
+        const detail = (ev && ev.detail) || (window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function'
+          ? window.dumpAuth.getUserProfile()
+          : null);
+        if (syncAuthProfileToBirthProfile(detail, { touch: true }) && typeof loadProfileBirthInput === 'function') {
+          loadProfileBirthInput();
+        }
+      } catch (_) { }
+    });
+
     function initMainTabLayout() {
       const fortuneRoot = document.getElementById('fortune-panel-root');
       const fortunePanel = document.getElementById('settings-panel-fortune');
@@ -22275,7 +22395,6 @@
       const homeBuffS2Sub = document.getElementById('abstinence-home-buff-s2-sub');
       const homeBuffFill1 = document.getElementById('abstinence-home-buff-fill-1');
       const homeBuffFill2 = document.getElementById('abstinence-home-buff-fill-2');
-      const homeBuffNote = document.getElementById('abstinence-home-buff-note');
       if (homeBuffEl) homeBuffEl.dataset.buffStage = buffStageStr;
       if (buff) {
         if (!buff.ready) {
@@ -22285,28 +22404,13 @@
           if (homeBuffS2Sub) homeBuffS2Sub.textContent = '履歴1回〜';
           if (homeBuffFill1) homeBuffFill1.style.width = '0%';
           if (homeBuffFill2) homeBuffFill2.style.width = '0%';
-          if (homeBuffNote) homeBuffNote.textContent = 'リセット履歴が1回以上になると平均・最長超えの2段階バフが解放されます';
         } else {
-          const avgLabel = typeof formatAbstinenceResetAverage === 'function'
-            ? formatAbstinenceResetAverage(buff.avgDays)
-            : String(Math.round(buff.avgDays * 10) / 10);
           if (homeBuffS1) homeBuffS1.dataset.active = buff.stage1Active ? '1' : '0';
           if (homeBuffS1Sub) homeBuffS1Sub.textContent = buff.stage1Active ? '発動中 +15%' : `あと${buff.remToAvg}日`;
           if (homeBuffS2) homeBuffS2.dataset.active = buff.stage2Active ? '1' : '0';
           if (homeBuffS2Sub) homeBuffS2Sub.textContent = buff.stage2Active ? 'MAX +35%' : `あと${buff.remToBest}日`;
           if (homeBuffFill1) homeBuffFill1.style.width = `${buff.avgProgressPct}%`;
           if (homeBuffFill2) homeBuffFill2.style.width = `${buff.bestProgressPct}%`;
-          if (homeBuffNote) {
-            if (buff.stage === 2) {
-              homeBuffNote.textContent = `🔥 2段階MAX発動中 · 過去最長(${buff.pastBestDays}日)を+${buff.overBestDays}日更新（パラメータ +35%）`;
-            } else if (buff.stage === 1) {
-              homeBuffNote.textContent = `⚡ 第1段階発動中 · 平均(${avgLabel}日)超え（+15%）· 最長超えまであと${buff.remToBest}日`;
-            } else if (buff.sameThreshold) {
-              homeBuffNote.textContent = `平均・最長(${buff.pastBestDays}日)超えまであと${buff.remToBest}日で2段階バフ発動`;
-            } else {
-              homeBuffNote.textContent = `平均(${avgLabel}日)超えまであと${buff.remToAvg}日 → 最長(${buff.pastBestDays}日)超えまであと${buff.remToBest}日`;
-            }
-          }
         }
       }
 
@@ -22651,10 +22755,25 @@
         btn.classList.remove('fortune-hub-btn-active');
         btn.setAttribute('aria-pressed', 'false');
       });
+      const fnav = document.getElementById('fortune-feature-nav');
+      if (fnav) fnav.classList.add('hidden');
+      document.querySelectorAll('#fortune-feature-nav .fortune-feature-tab').forEach((tab) => {
+        tab.classList.remove('is-active');
+        tab.setAttribute('aria-selected', 'false');
+      });
+      const quick = document.getElementById('fortune-quick-screen');
+      const hr = document.getElementById('fortune-hr-screen');
+      const inSubScreen = (quick && !quick.classList.contains('hidden')) || (hr && !hr.classList.contains('hidden'));
+      if (!inSubScreen) {
+        const hub = document.getElementById('fortune-hub');
+        const panel = document.getElementById('fortune-panel-root');
+        if (hub) hub.classList.remove('hidden');
+        if (panel) panel.classList.remove('hidden');
+      }
       refreshFortuneHome();
       if (!opts || !opts.silent) {
-        const hub = document.getElementById('fortune-hub');
-        if (hub) hub.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const mode = document.getElementById('fortune-mode');
+        if (mode) mode.scrollTop = 0;
       }
     }
 
@@ -23023,6 +23142,7 @@
     function openFortuneQuickSearch() {
       const hub = document.getElementById('fortune-hub');
       const panel = document.getElementById('fortune-panel-root');
+      const fnav = document.getElementById('fortune-feature-nav');
       const screen = document.getElementById('fortune-quick-screen');
       if (!fortuneQuickReady) {
         if (typeof hasActiveFortuneTarget === 'function' && hasActiveFortuneTarget()) {
@@ -23035,6 +23155,7 @@
       }
       if (hub) hub.classList.add('hidden');
       if (panel) panel.classList.add('hidden');
+      if (fnav) fnav.classList.add('hidden');
       if (screen) screen.classList.remove('hidden');
       requestAnimationFrame(() => {
         fortuneQuickScrollTo('year', fortuneQuickInput.year, false);
@@ -24162,10 +24283,12 @@
     function openFortuneHrScreen() {
       const hub = document.getElementById('fortune-hub');
       const panel = document.getElementById('fortune-panel-root');
+      const fnav = document.getElementById('fortune-feature-nav');
       const quick = document.getElementById('fortune-quick-screen');
       const screen = document.getElementById('fortune-hr-screen');
       if (hub) hub.classList.add('hidden');
       if (panel) panel.classList.add('hidden');
+      if (fnav) fnav.classList.add('hidden');
       if (quick) quick.classList.add('hidden');
       if (screen) screen.classList.remove('hidden');
       hrLoadForm();
@@ -24207,6 +24330,21 @@
         return;
       }
       syncFortuneInlineProfilePickers();
+      const hub = document.getElementById('fortune-hub');
+      const quick = document.getElementById('fortune-quick-screen');
+      const hr = document.getElementById('fortune-hr-screen');
+      const fnav = document.getElementById('fortune-feature-nav');
+      const panel = document.getElementById('fortune-panel-root');
+      if (hub) hub.classList.add('hidden');
+      if (quick) quick.classList.add('hidden');
+      if (hr) hr.classList.add('hidden');
+      if (fnav) fnav.classList.remove('hidden');
+      if (panel) panel.classList.remove('hidden');
+      document.querySelectorAll('#fortune-feature-nav .fortune-feature-tab').forEach((tab) => {
+        const on = tab.dataset.fortuneNav === key;
+        tab.classList.toggle('is-active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       ALL_FORTUNE_CARD_KEYS.forEach((k) => {
         const card = document.getElementById('fortune-card-' + k);
         if (card) card.classList.toggle('hidden', k !== key);
@@ -24218,22 +24356,26 @@
       });
       if (typeof refreshProfileBirthSelects === 'function') refreshProfileBirthSelects();
       if (typeof updateFortuneProfileSources === 'function') updateFortuneProfileSources();
-      const card = document.getElementById('fortune-card-' + key);
-      if (card) {
-        requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      }
       if (key === 'unified') {
         if (typeof refreshUnifiedSourceChips === 'function') refreshUnifiedSourceChips();
         if (typeof calculateUnifiedReading === 'function') calculateUnifiedReading({ scroll: false });
       } else if (key === 'sanmei') {
+        if (typeof setFortuneAccCategory === 'function') {
+          setFortuneAccCategory('sanmei', (window.__fortuneAccCat && window.__fortuneAccCat.sanmei) || 'core');
+        }
         if (typeof executeSanmeiReading === 'function') executeSanmeiReading({ scroll: false });
       } else if (key === 'ziwei') {
         if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
         if (typeof executeZiweiReading === 'function') await executeZiweiReading({ scroll: false });
       } else if (key === 'bazi') {
+        if (typeof setFortuneAccCategory === 'function') {
+          setFortuneAccCategory('bazi', (window.__fortuneAccCat && window.__fortuneAccCat.bazi) || 'core');
+        }
         if (typeof loadBaziBirthInput === 'function') loadBaziBirthInput();
         if (typeof executeBaziReading === 'function') executeBaziReading({ scroll: false });
       }
+      const mode = document.getElementById('fortune-mode');
+      if (mode) mode.scrollTop = 0;
     }
 
     function refreshOpenFortuneFeatureReading() {
@@ -37205,14 +37347,19 @@
         ? getAppLocationKey()
         : '';
       let targetTab = tabId;
-      if (tabId === 'memo-mode') {
+      if (targetTab === 'abstinence-mode'
+        && window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
+        && !window.dumpAuth.shouldShowAbstinenceTab()) {
+        targetTab = 'memo-mode';
+      }
+      if (targetTab === 'memo-mode') {
         try {
           targetTab = localStorage.getItem('memo_sub_tab') || 'input-mode';
         } catch (e) {
           targetTab = 'input-mode';
         }
         if (!MEMO_SUB_TABS.includes(targetTab)) targetTab = 'input-mode';
-      } else if (tabId === 'health-mode') {
+      } else if (targetTab === 'health-mode') {
         try {
           targetTab = localStorage.getItem('health_sub_tab') || 'supplement-mode';
         } catch (e) {

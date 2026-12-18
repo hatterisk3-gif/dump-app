@@ -511,6 +511,10 @@
       height: 5rem;
     }
 
+    #app-bottom-nav[data-nav-cols="6"] > div {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
     #app-bottom-nav button.text-cyan-300,
     #app-bottom-nav button.is-active {
       color: var(--t-accent, #6ea8fe);
@@ -556,7 +560,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v630';
+    window.__DUMP_BUILD__ = 'v633';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -2866,18 +2870,6 @@
       border-color: var(--t-border);
     }
 
-    html[data-theme-tone="light"] .abstinence-home-buff-note {
-      color: var(--t-text-muted);
-    }
-
-    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="1"] .abstinence-home-buff-note {
-      color: #065f46;
-    }
-
-    html[data-theme-tone="light"] .abstinence-home-buff[data-buff-stage="2"] .abstinence-home-buff-note {
-      color: #92400e;
-    }
-
     html[data-theme-tone="light"] .abstinence-home-stat.is-buff-stage1 {
       background: #ecfdf5 !important;
       border-color: rgba(5, 150, 105, 0.55) !important;
@@ -3003,76 +2995,141 @@
     }
 
     /* ===== 道標ハブカード ===== */
+    html[data-theme-tone="light"] .fortune-home-section-label {
+      color: var(--t-text-muted) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-hub-btn {
+      background: var(--t-surface) !important;
+      color: var(--t-text) !important;
+      border-color: var(--t-border) !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-hub-btn:hover {
+      background: var(--t-surface-2) !important;
+      border-color: var(--t-border-strong) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-hub-desc {
+      color: var(--t-text-muted) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-hub-tag {
+      background: var(--t-surface-2) !important;
+      border-color: var(--t-border) !important;
+      color: var(--t-text-muted) !important;
+    }
+
     html[data-theme-tone="light"] .fortune-hub-unified {
-      background: #fff7ed !important;
-      color: #9a3412 !important;
-      border-color: #ea580c !important;
+      background: linear-gradient(135deg, #fffbeb, var(--t-surface)) !important;
+      color: #78350f !important;
+      border-color: rgba(217, 119, 6, 0.45) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-hub-unified .fortune-hub-tag {
+      background: #fef3c7 !important;
+      border-color: rgba(217, 119, 6, 0.4) !important;
+      color: #92400e !important;
     }
 
     html[data-theme-tone="light"] .fortune-hub-sanmei {
-      background: #ecfeff !important;
-      color: #0f766e !important;
-      border-color: #0f766e !important;
+      border-left: 3px solid #0891b2 !important;
     }
 
     html[data-theme-tone="light"] .fortune-hub-ziwei {
-      background: #fdf2f8 !important;
-      color: #9d174d !important;
-      border-color: #db2777 !important;
+      border-left: 3px solid #c026d3 !important;
     }
 
     html[data-theme-tone="light"] .fortune-hub-bazi {
-      background: #ecfdf5 !important;
-      color: #047857 !important;
-      border-color: #059669 !important;
+      border-left: 3px solid #059669 !important;
     }
 
     html[data-theme-tone="light"] .fortune-quick-open {
-      background: linear-gradient(135deg, #fff7ed, var(--t-surface-2)) !important;
-      color: #9a3412 !important;
-      border-color: #d97706 !important;
+      border-left: 3px solid #d97706 !important;
     }
 
     html[data-theme-tone="light"] .fortune-hr-open {
-      background: linear-gradient(135deg, #ecfdf5, var(--t-surface-2)) !important;
-      color: #065f46 !important;
-      border-color: #059669 !important;
+      border-left: 3px solid #059669 !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-feature-back,
+    html[data-theme-tone="light"] .fortune-feature-tabs {
+      background: var(--t-surface) !important;
+      border-color: var(--t-border) !important;
+      color: var(--t-text) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-feature-tab {
+      color: var(--t-text-muted) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-feature-tab.is-active {
+      background: var(--t-accent-soft) !important;
+      color: var(--t-accent-strong) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-cat-tab {
+      background: var(--t-surface) !important;
+      border-color: var(--t-border) !important;
+      color: var(--t-text-muted) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-cat-tab.is-active {
+      background: var(--t-accent-soft) !important;
+      border-color: var(--t-accent) !important;
+      color: var(--t-accent-strong) !important;
+    }
+
+    html[data-theme-tone="light"] .fortune-acc-sub {
+      color: var(--t-text-muted) !important;
+    }
+
+    html.theme-soft .fortune-hub-btn {
+      background: rgba(42, 33, 24, 0.72) !important;
+      color: #f7efe5 !important;
+      border-color: rgba(232, 184, 109, 0.24) !important;
     }
 
     html.theme-soft .fortune-hub-unified {
-      background: linear-gradient(145deg, #7c4a16, #2a2118) !important;
+      background: linear-gradient(135deg, rgba(124, 74, 22, 0.55), rgba(42, 33, 24, 0.85)) !important;
       color: #fff6e4 !important;
-      border-color: #e8b86d !important;
+      border-color: rgba(232, 184, 109, 0.5) !important;
     }
 
     html.theme-soft .fortune-hub-sanmei {
-      background: linear-gradient(145deg, #3f5c4e, #241c16) !important;
-      color: #e7f6ee !important;
-      border-color: #8fbfa8 !important;
+      border-left: 3px solid #8fbfa8 !important;
     }
 
     html.theme-soft .fortune-hub-ziwei {
-      background: linear-gradient(145deg, #6b3d52, #241c16) !important;
-      color: #ffe4ee !important;
-      border-color: #e7a3b8 !important;
+      border-left: 3px solid #e7a3b8 !important;
     }
 
     html.theme-soft .fortune-hub-bazi {
-      background: linear-gradient(145deg, #3d5344, #241c16) !important;
-      color: #e5f5ea !important;
-      border-color: #9dccae !important;
+      border-left: 3px solid #9dccae !important;
     }
 
     html.theme-soft .fortune-quick-open {
-      background: linear-gradient(135deg, #7c4a16, #3f5c4e) !important;
-      color: #fff6e4 !important;
-      border-color: #e8b86d !important;
+      border-left: 3px solid #e8b86d !important;
     }
 
     html.theme-soft .fortune-hr-open {
-      background: linear-gradient(135deg, #3f5c4e, #2a2118) !important;
-      color: #e7f6ee !important;
-      border-color: #8fbfa8 !important;
+      border-left: 3px solid #8fbfa8 !important;
+    }
+
+    html.theme-soft .fortune-feature-back,
+    html.theme-soft .fortune-feature-tabs,
+    html.theme-soft .fortune-cat-tab {
+      background: rgba(42, 33, 24, 0.78) !important;
+      border-color: rgba(232, 184, 109, 0.25) !important;
+      color: #e7dccb !important;
+    }
+
+    html.theme-soft .fortune-feature-tab.is-active,
+    html.theme-soft .fortune-cat-tab.is-active {
+      background: rgba(124, 74, 22, 0.65) !important;
+      border-color: #e8b86d !important;
+      color: #fff6e4 !important;
     }
 
     /* ===== 画面スタイル（質感・角丸）＆ 画面の枠の表示（フレーム） ===== */
@@ -9127,23 +9184,23 @@
       position: relative;
       isolation: isolate;
       min-height: auto;
-      padding: 1.15rem 1rem 1.35rem;
+      padding: 0.9rem 0.9rem 1.5rem;
       overflow: hidden;
       font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
     }
 
     @media (min-width: 640px) {
       .fortune-home {
-        padding: 1.75rem 1.5rem 2rem;
+        padding: 1.25rem 1.25rem 2rem;
       }
     }
 
     @media (min-width: 1024px) {
       .fortune-home {
-        max-width: 720px;
+        max-width: 680px;
         margin-left: auto;
         margin-right: auto;
-        padding: 2rem 1.5rem 2.25rem;
+        padding: 1.5rem 1.25rem 2.25rem;
       }
     }
 
@@ -9152,18 +9209,7 @@
       inset: 0;
       z-index: 0;
       pointer-events: none;
-      background:
-        radial-gradient(ellipse 90% 55% at 50% -5%, rgba(56, 189, 248, 0.16), transparent 55%),
-        radial-gradient(ellipse 70% 45% at 85% 75%, rgba(251, 191, 36, 0.08), transparent 50%),
-        radial-gradient(ellipse 55% 40% at 10% 80%, rgba(45, 212, 191, 0.07), transparent 45%),
-        linear-gradient(180deg, rgba(8, 14, 28, 0.2) 0%, rgba(5, 8, 16, 0.85) 100%);
-    }
-
-    .fortune-home-path {
-      position: absolute;
-      inset: 8% 6% 18% 6%;
-      z-index: 0;
-      opacity: 0.55;
+      background: radial-gradient(ellipse 85% 40% at 50% -10%, rgba(56, 189, 248, 0.09), transparent 60%);
     }
 
     .fortune-home-inner {
@@ -9171,48 +9217,19 @@
       z-index: 1;
       display: flex;
       flex-direction: column;
-      gap: 1.35rem;
+      gap: 1.15rem;
       min-height: inherit;
-      justify-content: center;
-    }
-
-    .fortune-home-brand {
-      font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif;
-      font-weight: 800;
-      font-size: clamp(2.35rem, 9vw, 3.35rem);
-      letter-spacing: 0.18em;
-      line-height: 1.15;
-      color: #f8fafc;
-      text-indent: 0.18em;
-      animation: fortune-home-rise 0.7s ease-out both;
-    }
-
-    .fortune-home-kicker {
-      margin-top: 0.55rem;
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.22em;
-      color: rgba(125, 211, 252, 0.85);
-      animation: fortune-home-rise 0.7s ease-out 0.08s both;
-    }
-
-    .fortune-home-lead {
-      max-width: 22rem;
-      font-size: 0.92rem;
-      font-weight: 500;
-      line-height: 1.7;
-      color: rgba(203, 213, 225, 0.9);
-      animation: fortune-home-rise 0.7s ease-out 0.16s both;
     }
 
     .fortune-home-kanshi {
-      max-width: 22rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid rgba(56, 189, 248, 0.22);
-      border-radius: 1rem;
-      background: linear-gradient(135deg, rgba(8, 47, 73, 0.42), rgba(15, 23, 42, 0.58));
-      box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.08), 0 8px 24px rgba(2, 6, 23, 0.35);
-      animation: fortune-home-rise 0.7s ease-out 0.2s both;
+      width: 100%;
+      max-width: 100%;
+      padding: 0.7rem 0.85rem;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 0.9rem;
+      background: rgba(15, 23, 42, 0.52);
+      box-shadow: none;
+      animation: fortune-home-rise 0.5s ease-out both;
     }
 
     .fortune-home-kanshi-head {
@@ -9220,35 +9237,35 @@
       justify-content: space-between;
       align-items: baseline;
       gap: 0.5rem;
-      margin-bottom: 0.65rem;
+      margin-bottom: 0.5rem;
     }
 
     .fortune-home-kanshi-label {
       font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 800;
       letter-spacing: 0.12em;
-      color: rgba(186, 230, 253, 0.95);
+      color: rgba(186, 230, 253, 0.92);
     }
 
     .fortune-home-kanshi-date {
       font-size: 0.65rem;
       font-weight: 700;
-      color: rgba(148, 163, 184, 0.9);
+      color: rgba(148, 163, 184, 0.88);
       white-space: nowrap;
     }
 
     .fortune-home-kanshi-pillars {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.45rem;
+      gap: 0.4rem;
     }
 
     .fortune-home-kanshi-cell {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.3rem;
+      gap: 0.22rem;
       min-width: 0;
     }
 
@@ -9256,7 +9273,7 @@
       font-size: 0.58rem;
       font-weight: 800;
       letter-spacing: 0.08em;
-      color: rgba(148, 163, 184, 0.85);
+      color: rgba(148, 163, 184, 0.8);
     }
 
     .fortune-home-kanshi-ganzi {
@@ -9265,13 +9282,13 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      min-height: 2.85rem;
-      padding: 0.3rem 0.2rem;
+      min-height: 2.55rem;
+      padding: 0.25rem 0.2rem;
       border-radius: 0.55rem;
-      border: 1px solid rgba(51, 65, 85, 0.55);
-      background: rgba(2, 6, 23, 0.48);
+      border: 1px solid rgba(51, 65, 85, 0.45);
+      background: rgba(2, 6, 23, 0.4);
       font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif;
-      font-size: 1.02rem;
+      font-size: 0.98rem;
       font-weight: 800;
       line-height: 1.12;
       letter-spacing: 0.04em;
@@ -9288,55 +9305,43 @@
     }
 
     .fortune-home-kanshi-cell.is-featured .fortune-home-kanshi-ganzi {
-      min-height: 3.15rem;
-      font-size: 1.22rem;
-      border-color: rgba(251, 191, 36, 0.45);
-      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.35), 0 0 18px rgba(251, 191, 36, 0.08);
+      min-height: 2.7rem;
+      font-size: 1.08rem;
+      border-color: rgba(251, 191, 36, 0.42);
+      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.22);
     }
 
-    .fortune-home-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      max-width: 100%;
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: rgba(148, 163, 184, 0.95);
-      animation: fortune-home-rise 0.7s ease-out 0.26s both;
+    .fortune-home-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      animation: fortune-home-rise 0.55s ease-out 0.06s both;
     }
 
-    .fortune-home-status-dot {
-      width: 0.4rem;
-      height: 0.4rem;
-      border-radius: 999px;
-      background: #64748b;
-      flex-shrink: 0;
+    .fortune-home-section-label {
+      font-size: 0.6875rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: rgba(148, 163, 184, 0.85);
+      padding-left: 0.15rem;
     }
 
-    .fortune-home-status.is-ready .fortune-home-status-dot {
-      background: #34d399;
+    .fortune-home-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
     }
 
-    .fortune-home-cta {
+    .fortune-home-tools {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.65rem;
-      margin-top: 0.35rem;
-      animation: fortune-home-rise 0.7s ease-out 0.32s both;
+      gap: 0.5rem;
     }
 
-    .fortune-quick-open {
-      grid-column: 1 / -1;
-      border-color: rgba(251, 191, 36, 0.45);
-      background: linear-gradient(135deg, rgba(120, 53, 15, 0.55), rgba(8, 47, 73, 0.62));
-      color: #fde68a;
-    }
-
-    .fortune-hr-open {
-      grid-column: 1 / -1;
-      border-color: rgba(52, 211, 153, 0.45);
-      background: linear-gradient(135deg, rgba(6, 78, 59, 0.6), rgba(30, 27, 75, 0.62));
-      color: #a7f3d0;
+    @media (max-width: 479px) {
+      .fortune-home-tools {
+        grid-template-columns: 1fr;
+      }
     }
 
     .fortune-quick-screen {
@@ -9486,83 +9491,147 @@
     .fortune-hub-btn {
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 0.2rem;
-      padding: 0.9rem 0.85rem;
-      border-radius: 0.85rem;
-      border-width: 1px;
+      align-items: stretch;
+      gap: 0.3rem;
+      padding: 0.85rem 0.95rem;
+      border-radius: 0.9rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.58);
+      color: #f1f5f9;
       text-align: left;
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .fortune-hub-btn:hover {
+      border-color: rgba(148, 163, 184, 0.38);
+      background: rgba(30, 41, 59, 0.68);
     }
 
     .fortune-hub-btn:active {
-      transform: scale(0.98);
+      transform: scale(0.99);
     }
 
     .fortune-hub-btn-active {
-      outline: 1px solid rgba(255, 255, 255, 0.18);
+      outline: 1px solid rgba(255, 255, 255, 0.16);
     }
 
-    .fortune-hub-icon {
-      font-size: 1.35rem;
-      line-height: 1;
+    .fortune-hub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .fortune-hub-head {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .fortune-hub-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 999px;
+      flex-shrink: 0;
     }
 
     .fortune-hub-title {
-      font-size: 0.8125rem;
-      font-weight: 900;
-      line-height: 1.25;
+      font-size: 0.875rem;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+    }
+
+    .fortune-hub-tag {
+      font-size: 0.625rem;
+      font-weight: 700;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.55);
+      color: rgba(203, 213, 225, 0.9);
+      white-space: nowrap;
+    }
+
+    .fortune-hub-arrow {
+      font-size: 0.95rem;
+      line-height: 1;
+      opacity: 0.45;
+      flex-shrink: 0;
     }
 
     .fortune-hub-desc {
-      font-size: 0.625rem;
-      font-weight: 700;
-      line-height: 1.35;
-      opacity: 0.85;
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.5;
+      color: rgba(203, 213, 225, 0.82);
     }
 
     .fortune-hub-unified {
-      border-color: rgba(245, 158, 11, 0.45);
-      background: linear-gradient(145deg, rgba(120, 53, 15, 0.45), rgba(15, 23, 42, 0.85));
+      border-color: rgba(245, 158, 11, 0.38);
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.24), rgba(15, 23, 42, 0.68));
+      color: #fef3c7;
+    }
+
+    .fortune-hub-unified:hover {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.32), rgba(30, 41, 59, 0.75));
+    }
+
+    .fortune-hub-unified .fortune-hub-dot {
+      background: #fbbf24;
+    }
+
+    .fortune-hub-unified .fortune-hub-tag {
+      border-color: rgba(245, 158, 11, 0.38);
+      background: rgba(120, 53, 15, 0.35);
       color: #fde68a;
     }
 
-    .fortune-hub-unified.fortune-hub-btn-active {
-      border-color: rgba(251, 191, 36, 0.75);
-      background: linear-gradient(145deg, rgba(180, 83, 9, 0.55), rgba(30, 41, 59, 0.9));
+    .fortune-hub-sanmei .fortune-hub-dot {
+      background: #22d3ee;
     }
 
-    .fortune-hub-sanmei {
-      border-color: rgba(34, 211, 238, 0.4);
-      background: linear-gradient(145deg, rgba(14, 116, 144, 0.4), rgba(15, 23, 42, 0.85));
-      color: #a5f3fc;
+    .fortune-hub-sanmei:hover {
+      border-color: rgba(34, 211, 238, 0.42);
     }
 
-    .fortune-hub-sanmei.fortune-hub-btn-active {
-      border-color: rgba(34, 211, 238, 0.7);
-      background: linear-gradient(145deg, rgba(8, 145, 178, 0.5), rgba(30, 41, 59, 0.9));
+    .fortune-hub-ziwei .fortune-hub-dot {
+      background: #e879f9;
     }
 
-    .fortune-hub-ziwei {
-      border-color: rgba(217, 70, 239, 0.4);
-      background: linear-gradient(145deg, rgba(112, 26, 117, 0.42), rgba(15, 23, 42, 0.85));
-      color: #f5d0fe;
+    .fortune-hub-ziwei:hover {
+      border-color: rgba(232, 121, 249, 0.42);
     }
 
-    .fortune-hub-ziwei.fortune-hub-btn-active {
-      border-color: rgba(217, 70, 239, 0.7);
-      background: linear-gradient(145deg, rgba(162, 28, 175, 0.5), rgba(30, 41, 59, 0.9));
+    .fortune-hub-bazi .fortune-hub-dot {
+      background: #34d399;
     }
 
-    .fortune-hub-bazi {
-      border-color: rgba(52, 211, 153, 0.4);
-      background: linear-gradient(145deg, rgba(6, 95, 70, 0.42), rgba(15, 23, 42, 0.85));
-      color: #a7f3d0;
+    .fortune-hub-bazi:hover {
+      border-color: rgba(52, 211, 153, 0.42);
     }
 
-    .fortune-hub-bazi.fortune-hub-btn-active {
-      border-color: rgba(52, 211, 153, 0.7);
-      background: linear-gradient(145deg, rgba(4, 120, 87, 0.5), rgba(30, 41, 59, 0.9));
+    .fortune-quick-open,
+    .fortune-hr-open {
+      padding: 0.75rem 0.85rem;
+    }
+
+    .fortune-quick-open .fortune-hub-dot {
+      background: #fbbf24;
+    }
+
+    .fortune-quick-open:hover {
+      border-color: rgba(251, 191, 36, 0.42);
+    }
+
+    .fortune-hr-open .fortune-hub-dot {
+      background: #34d399;
+    }
+
+    .fortune-hr-open:hover {
+      border-color: rgba(52, 211, 153, 0.42);
     }
 
     /* 占い：図解コンポーネント */
@@ -9854,8 +9923,158 @@
       line-height: 1.2;
     }
 
+    .fortune-feature-nav {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0.65rem 0.65rem 0.15rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .fortune-feature-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 640px) {
+      .fortune-feature-nav {
+        padding: 0.75rem 1rem 0.15rem;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .fortune-feature-nav {
+        padding: 0.85rem 1.5rem 0.15rem;
+      }
+    }
+
+    .fortune-feature-back {
+      flex-shrink: 0;
+      padding: 0.38rem 0.7rem;
+      border-radius: 0.65rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.65);
+      color: #cbd5e1;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .fortune-feature-back:hover {
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #f8fafc;
+      background: rgba(30, 41, 59, 0.8);
+    }
+
+    .fortune-feature-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem;
+      border-radius: 0.75rem;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      flex-shrink: 0;
+    }
+
+    .fortune-feature-tab {
+      padding: 0.3rem 0.65rem;
+      border-radius: 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: rgba(148, 163, 184, 0.92);
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .fortune-feature-tab:hover {
+      color: #f1f5f9;
+    }
+
+    .fortune-feature-tab.is-active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe;
+    }
+
+    .fortune-feature-tab[data-fortune-nav="unified"].is-active {
+      background: rgba(245, 158, 11, 0.24);
+      color: #fde68a;
+    }
+
+    .fortune-feature-tab[data-fortune-nav="sanmei"].is-active {
+      background: rgba(34, 211, 238, 0.22);
+      color: #a5f3fc;
+    }
+
+    .fortune-feature-tab[data-fortune-nav="ziwei"].is-active {
+      background: rgba(217, 70, 239, 0.22);
+      color: #f5d0fe;
+    }
+
+    .fortune-feature-tab[data-fortune-nav="bazi"].is-active {
+      background: rgba(52, 211, 153, 0.22);
+      color: #a7f3d0;
+    }
+
+    .fortune-cat-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+      padding: 0.15rem 0;
+      scrollbar-width: none;
+    }
+
+    .fortune-cat-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .fortune-cat-tab {
+      padding: 0.32rem 0.68rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.45);
+      color: rgba(148, 163, 184, 0.95);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .fortune-cat-tab:hover {
+      border-color: rgba(148, 163, 184, 0.42);
+      color: #f1f5f9;
+    }
+
+    .fortune-cat-tab.is-active {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(14, 116, 144, 0.35);
+      color: #e0f2fe;
+    }
+
+    #bazi-cat-tabs .fortune-cat-tab.is-active {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 95, 70, 0.42);
+      color: #a7f3d0;
+    }
+
+    .fortune-acc-sub {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: rgba(148, 163, 184, 0.85);
+      margin-top: 0.12rem;
+      line-height: 1.35;
+    }
+
     .fortune-feature-card {
-      border-radius: 1.25rem;
+      border-radius: 1rem;
+      border-width: 1px;
     }
 
     .fortune-feature-head {
@@ -9886,7 +10105,14 @@
       background: rgba(30, 41, 59, 0.85);
     }
 
-    /* ミチシルベ：アコーディオン見出し（スマホで縦長化しない） */
+    /* ミチシルベ：アコーディオン見出し（スマホ・PC共通で2行スリム表示） */
+    #fortune-mode .sanmei-acc-item>button,
+    #fortune-mode .ziwei-acc-item>button,
+    #fortune-mode .bazi-acc-item>button,
+    #fortune-mode .unified-acc-item>button {
+      gap: 0.5rem;
+    }
+
     @media (max-width: 639px) {
 
       #fortune-mode .sanmei-acc-item>button,
@@ -9910,14 +10136,12 @@
         align-items: flex-start;
       }
 
-      #fortune-mode .sanmei-acc-item>button>div:first-child>span:last-child,
-      #fortune-mode .ziwei-acc-item>button>div:first-child>span:last-child,
-      #fortune-mode .bazi-acc-item>button>div:first-child>span:last-child,
-      #fortune-mode .unified-acc-item>button>div:first-child>span:last-child {
+      #fortune-mode .sanmei-acc-item>button>div:first-child>div,
+      #fortune-mode .ziwei-acc-item>button>div:first-child>div,
+      #fortune-mode .bazi-acc-item>button>div:first-child>div,
+      #fortune-mode .unified-acc-item>button>div:first-child>div {
         flex: 1;
         min-width: 0;
-        line-height: 1.35;
-        font-size: 0.6875rem;
       }
 
       #fortune-mode .sanmei-acc-item>button>div:last-child,
@@ -9934,7 +10158,6 @@
         padding-left: 1.625rem;
       }
 
-      /* 補足タグ（「干支・内側の気…」等）は本文内にもあるためスマホでは非表示 */
       #fortune-mode .sanmei-acc-item>button>div:last-child>span:not([id]),
       #fortune-mode .ziwei-acc-item>button>div:last-child>span:not([id]),
       #fortune-mode .bazi-acc-item>button>div:last-child>span:not([id]),
@@ -12675,23 +12898,6 @@
       transition: width 0.35s ease;
     }
 
-    .abstinence-home-buff-note {
-      margin-top: 0.34rem;
-      font-size: 0.58rem;
-      font-weight: 800;
-      line-height: 1.35;
-      color: #cbd5e1;
-      text-align: center;
-    }
-
-    .abstinence-home-buff[data-buff-stage="1"] .abstinence-home-buff-note {
-      color: #a7f3d0;
-    }
-
-    .abstinence-home-buff[data-buff-stage="2"] .abstinence-home-buff-note {
-      color: #fde68a;
-    }
-
     .abstinence-home-stats {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -14723,6 +14929,28 @@
           <input id="auth-display-name" type="text" maxlength="40" autocomplete="name" placeholder="例: たろう"
             class="auth-input w-full h-11 px-3.5 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400">
         </div>
+        <div id="auth-profile-fields-wrap" class="hidden space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label for="auth-gender" class="auth-muted block text-[11px] font-extrabold text-slate-300">性別（任意）</label>
+              <select id="auth-gender"
+                class="auth-input w-full h-11 px-3 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white focus:outline-none focus:border-cyan-400">
+                <option value="">未設定</option>
+                <option value="male">男性</option>
+                <option value="female">女性</option>
+                <option value="other">その他</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="auth-birth-date" class="auth-muted block text-[11px] font-extrabold text-slate-300">生年月日（任意）</label>
+              <input id="auth-birth-date" type="date" autocomplete="bday" max="2099-12-31"
+                class="auth-input w-full h-11 px-3 rounded-xl bg-black/45 border border-cyan-800/50 text-sm font-bold text-white focus:outline-none focus:border-cyan-400">
+            </div>
+          </div>
+          <p class="auth-muted text-[10px] font-bold text-slate-400 leading-relaxed">
+            ※「男性」を選択すると禁欲タイマータブが表示されます（登録後に設定から変更可能）
+          </p>
+        </div>
         <div class="space-y-1">
           <label for="auth-email" class="auth-muted block text-[11px] font-extrabold text-slate-300">メールアドレス</label>
           <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com"
@@ -16573,63 +16801,96 @@
         <div id="fortune-hub" class="fortune-hub">
           <section class="fortune-home" aria-label="ミチシルベ ホーム">
             <div class="fortune-home-bg" aria-hidden="true"></div>
-            <svg class="fortune-home-path" viewBox="0 0 360 420" fill="none" xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-              <path d="M48 380 C90 300, 70 240, 120 190 C170 140, 210 160, 240 110 C270 60, 300 40, 330 20"
-                stroke="rgba(125,211,252,0.35)" stroke-width="1.4" stroke-linecap="round" />
-              <path d="M70 400 C110 320, 100 250, 150 205 C200 160, 230 175, 265 130" stroke="rgba(251,191,36,0.22)"
-                stroke-width="1" stroke-linecap="round" />
-              <circle cx="122" cy="188" r="3.2" fill="rgba(125,211,252,0.75)" />
-              <circle cx="240" cy="110" r="2.4" fill="rgba(251,191,36,0.7)" />
-              <circle cx="318" cy="28" r="2.8" fill="rgba(167,243,208,0.65)" />
-              <circle cx="78" cy="310" r="1.6" fill="rgba(226,232,240,0.45)" />
-              <circle cx="190" cy="250" r="1.4" fill="rgba(226,232,240,0.35)" />
-              <circle cx="280" cy="180" r="1.5" fill="rgba(226,232,240,0.4)" />
-            </svg>
             <div class="fortune-home-inner">
               <!-- 1. 今日の干支 -->
-              <div>
-                <h1 class="fortune-home-brand">ミチシルベ</h1>
-                <p class="fortune-home-kicker">MICHI SHIRUBE</p>
-                <div id="fortune-home-kanshi" class="fortune-home-kanshi mt-3" aria-label="今日の干支">
-                  <div class="fortune-home-kanshi-head">
-                    <span class="fortune-home-kanshi-label">今日の干支</span>
-                    <time id="fortune-home-kanshi-date" class="fortune-home-kanshi-date"></time>
-                  </div>
-                  <div id="fortune-home-kanshi-pillars" class="fortune-home-kanshi-pillars"></div>
+              <div id="fortune-home-kanshi" class="fortune-home-kanshi" aria-label="今日の干支">
+                <div class="fortune-home-kanshi-head">
+                  <span class="fortune-home-kanshi-label">今日の干支</span>
+                  <time id="fortune-home-kanshi-date" class="fortune-home-kanshi-date"></time>
+                </div>
+                <div id="fortune-home-kanshi-pillars" class="fortune-home-kanshi-pillars"></div>
+              </div>
+
+              <!-- 2. 鑑定を読む -->
+              <div class="fortune-home-section" role="navigation" aria-label="鑑定を読む">
+                <span class="fortune-home-section-label">鑑定を読む</span>
+                <div class="fortune-home-list">
+                  <button type="button" class="fortune-hub-btn fortune-hub-unified" data-fortune-key="unified"
+                    aria-pressed="false" onclick="openFortuneFeature('unified')">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">総合鑑定</span>
+                        <span class="fortune-hub-tag">おすすめ</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">専門用語なしで、自分の強み・つまずき・活かし方をひとつにまとめた総合レポート</span>
+                  </button>
+                  <button type="button" class="fortune-hub-btn fortune-hub-sanmei" data-fortune-key="sanmei"
+                    aria-pressed="false" onclick="openFortuneFeature('sanmei')">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">算命学</span>
+                        <span class="fortune-hub-tag">本質と宿命</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">生まれ持った気質や才能の配置、人生のエネルギーと転機の波を深く読み解く</span>
+                  </button>
+                  <button type="button" class="fortune-hub-btn fortune-hub-ziwei" data-fortune-key="ziwei"
+                    aria-pressed="false" onclick="openFortuneFeature('ziwei')">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">紫微斗数</span>
+                        <span class="fortune-hub-tag">12領域の地図</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">仕事・財・恋愛など人生の12領域を星で詳細に描き、好機と注意点を読み解く</span>
+                  </button>
+                  <button type="button" class="fortune-hub-btn fortune-hub-bazi" data-fortune-key="bazi"
+                    aria-pressed="false" onclick="openFortuneFeature('bazi')">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">四柱推命</span>
+                        <span class="fortune-hub-tag">流れと動きどき</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">五行のバランスと運気の波から、本来の強み・相性・行動のタイミングを読む</span>
+                  </button>
                 </div>
               </div>
 
-              <!-- 鑑定メニュー（対象プロファイルはヘッダーから切替） -->
-              <div class="fortune-home-cta" role="navigation" aria-label="鑑定メニュー">
-                <button type="button" class="fortune-hub-btn fortune-quick-open" onclick="openFortuneQuickSearch()">
-                  <span class="fortune-hub-title">クイック検索</span>
-                  <span class="fortune-hub-desc">陰占・陽占を並べて確認・節入り切替対応</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-hub-unified" data-fortune-key="unified"
-                  aria-pressed="false" onclick="openFortuneFeature('unified')">
-                  <span class="fortune-hub-title">総合鑑定</span>
-                  <span class="fortune-hub-desc">自分を知るレポート</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-hub-sanmei" data-fortune-key="sanmei"
-                  aria-pressed="false" onclick="openFortuneFeature('sanmei')">
-                  <span class="fortune-hub-title">算命学</span>
-                  <span class="fortune-hub-desc">干支の配置・体の地図・大運・気の方位</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-hub-ziwei" data-fortune-key="ziwei"
-                  aria-pressed="false" onclick="openFortuneFeature('ziwei')">
-                  <span class="fortune-hub-title">紫微斗数</span>
-                  <span class="fortune-hub-desc">十二の部屋・星の変化・10年の流れ</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-hub-bazi" data-fortune-key="bazi"
-                  aria-pressed="false" onclick="openFortuneFeature('bazi')">
-                  <span class="fortune-hub-title">四柱推命</span>
-                  <span class="fortune-hub-desc">役割の星・今の流れ・相性</span>
-                </button>
-                <button type="button" class="fortune-hub-btn fortune-hr-open" onclick="openFortuneHrScreen()">
-                  <span class="fortune-hub-title">採用・組織相性</span>
-                  <span class="fortune-hub-desc">会社×個人の噛み合い・面接質問・トリセツ</span>
-                </button>
+              <!-- 3. ツール -->
+              <div class="fortune-home-section" role="navigation" aria-label="ツール">
+                <span class="fortune-home-section-label">ツール</span>
+                <div class="fortune-home-tools">
+                  <button type="button" class="fortune-hub-btn fortune-quick-open" onclick="openFortuneQuickSearch()">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">クイック検索</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">生年月日を回すだけで、誰の命式も登録なしでさっと確認</span>
+                  </button>
+                  <button type="button" class="fortune-hub-btn fortune-hr-open" onclick="openFortuneHrScreen()">
+                    <div class="fortune-hub-row">
+                      <span class="fortune-hub-head">
+                        <span class="fortune-hub-dot" aria-hidden="true"></span>
+                        <span class="fortune-hub-title">採用・組織相性</span>
+                      </span>
+                      <span class="fortune-hub-arrow" aria-hidden="true">›</span>
+                    </div>
+                    <span class="fortune-hub-desc">会社・チームと個人の相性から、面接の観点や関わり方のヒントを整理</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -16804,6 +17065,16 @@
           <div id="hr-result" class="space-y-3"></div>
         </div>
       </section>
+
+      <nav id="fortune-feature-nav" class="fortune-feature-nav hidden" aria-label="鑑定の切替">
+        <button type="button" class="fortune-feature-back" onclick="closeFortuneFeature()">← トップ</button>
+        <div class="fortune-feature-tabs" role="tablist">
+          <button type="button" class="fortune-feature-tab" role="tab" aria-selected="false" data-fortune-nav="unified" onclick="openFortuneFeature('unified')">総合</button>
+          <button type="button" class="fortune-feature-tab" role="tab" aria-selected="false" data-fortune-nav="sanmei" onclick="openFortuneFeature('sanmei')">算命学</button>
+          <button type="button" class="fortune-feature-tab" role="tab" aria-selected="false" data-fortune-nav="ziwei" onclick="openFortuneFeature('ziwei')">紫微斗数</button>
+          <button type="button" class="fortune-feature-tab" role="tab" aria-selected="false" data-fortune-nav="bazi" onclick="openFortuneFeature('bazi')">四柱推命</button>
+        </div>
+      </nav>
 
       <div id="fortune-panel-root" class="fortune-panel-root settings-acc-list space-y-2"></div>
 
@@ -17011,7 +17282,6 @@
                       <div id="abstinence-home-buff-fill-2" class="abstinence-home-buff-fill-2"></div>
                     </div>
                   </div>
-                  <div id="abstinence-home-buff-note" class="abstinence-home-buff-note">リセット履歴が1回以上になると2段階バフが解放されます</div>
                 </div>
                 <div id="abstinence-home-record" class="abstinence-home-record" aria-label="勝敗記録">
                   <span class="abstinence-home-record-item"><span class="abstinence-home-record-label">勝ち</span><span
@@ -18109,6 +18379,35 @@
               class="shrink-0 h-10 px-3.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-200 text-xs font-extrabold active:scale-95 transition">
               ログアウト
             </button>
+          </div>
+          <div id="settings-account-profile-wrap" class="pt-3 border-t border-cyan-900/40 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="space-y-1">
+                <label for="settings-account-gender" class="block text-[11px] font-extrabold text-cyan-200/80">性別（任意）</label>
+                <select id="settings-account-gender"
+                  class="w-full h-10 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
+                  <option value="">未設定</option>
+                  <option value="male">男性</option>
+                  <option value="female">女性</option>
+                  <option value="other">その他</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label for="settings-account-birth-date" class="block text-[11px] font-extrabold text-cyan-200/80">生年月日（任意）</label>
+                <input id="settings-account-birth-date" type="date" max="2099-12-31"
+                  class="w-full h-10 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <p id="settings-account-profile-status" class="text-[10px] font-bold text-slate-400 leading-relaxed">
+                性別を「男性」に設定すると禁欲タイマータブが表示されます
+              </p>
+              <button type="button" id="settings-account-profile-save-btn"
+                onclick="window.dumpAuth && window.dumpAuth.saveAccountProfile()"
+                class="shrink-0 h-9 px-3.5 rounded-xl bg-cyan-600/80 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 transition">
+                プロフィール保存
+              </button>
+            </div>
           </div>
           <div id="settings-legacy-claim-wrap" class="hidden pt-2 border-t border-cyan-900/40 flex items-center justify-between gap-2">
             <span class="text-[11px] text-amber-200/90 font-bold">移行前の未割り当てデータが見つかりました</span>
@@ -19747,47 +20046,42 @@
         </div>
 
         <div id="fortune-card-unified"
-          class="fortune-feature-card hidden bg-black/40 border-2 border-amber-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
+          class="fortune-feature-card hidden bg-slate-950/55 border border-amber-800/35 rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
           data-fortune-feature="unified">
-          <div class="fortune-feature-head border-amber-900/40">
-            <div>
+          <div class="fortune-feature-head border-amber-900/30">
+            <div class="min-w-0">
               <h3 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
                 <span>総合鑑定</span>
               </h3>
-              <span id="unified-mode-status" class="text-[11px] text-slate-400 font-bold">自分を知るレポート</span>
+              <p id="unified-mode-status" class="text-[11px] text-slate-400 font-medium mt-0.5 leading-relaxed">算命学・紫微斗数・四柱推命の要点を専門用語なしで統合。性格・適職・対人・今の指針をまとめて読めます。</p>
             </div>
-            <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
-              aria-label="総合鑑定を閉じる">閉じる</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="shareFortuneAiPrompt('all', this)" class="fortune-ai-heart-btn"
+                title="AI解説用プロンプトをコピー・共有" aria-label="総合鑑定のAI解説用プロンプト">♥</button>
+              <button type="button" onclick="toggleAllUnifiedAccordions(true)"
+                class="px-2 py-1 text-[11px] font-bold text-amber-200 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-700/40 rounded-lg transition active:scale-95">全開</button>
+              <button type="button" onclick="toggleAllUnifiedAccordions(false)"
+                class="px-2 py-1 text-[11px] font-bold text-slate-400 bg-black/35 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">全閉</button>
+            </div>
           </div>
           <div id="unified-panel" class="mt-2 space-y-3">
-            <div id="unified-source-chips" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
-            <div id="unified-result" class="hidden pt-2 border-t border-amber-900/60 space-y-3">
-              <!-- 一括開閉ツールバー -->
-              <div class="flex items-center justify-between gap-2 px-1 py-1">
-                <span class="text-xs font-black text-amber-300 tracking-wider">総合鑑定 レポート項目</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="shareFortuneAiPrompt('all', this)" class="fortune-ai-heart-btn"
-                    title="AI解説用プロンプトをコピー・共有" aria-label="総合鑑定のAI解説用プロンプト">♥</button>
-                  <button type="button" onclick="toggleAllUnifiedAccordions(true)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-amber-200 bg-amber-950/60 hover:bg-amber-900/70 border border-amber-700/50 rounded-lg transition active:scale-95">すべて開く</button>
-                  <button type="button" onclick="toggleAllUnifiedAccordions(false)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-slate-400 bg-black/40 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">すべて閉じる</button>
-                </div>
-              </div>
+            <div id="unified-source-chips" class="hidden flex-wrap gap-1.5 text-[11px] font-bold"></div>
+            <div id="unified-result" class="hidden pt-2 border-t border-amber-900/40 space-y-3">
 
               <!-- 1. いまの自分への元気チャージ -->
               <div
-                class="unified-acc-item bg-black/40 border border-orange-700/50 rounded-xl overflow-hidden transition-all duration-200"
+                class="unified-acc-item bg-black/40 border border-orange-700/45 rounded-xl overflow-hidden transition-all duration-200"
                 id="unified-acc-motivation">
                 <button type="button" onclick="toggleUnifiedAccordion('unified-acc-motivation')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-orange-950/20 transition active:bg-orange-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">💡</span>
-                    <span class="text-xs font-black text-orange-300">いまの自分への元気チャージ</span>
+                    <span class="text-base shrink-0">💡</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-orange-300">いまの自分への元気チャージ</span>
+                      <span class="fortune-acc-sub">今日を照らす一言と小さなアクション</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-orange-950/80 border border-orange-800/50 text-orange-300">今日のアクション</span>
                     <svg class="unified-acc-icon w-4 h-4 text-orange-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -19830,17 +20124,18 @@
 
               <!-- 3. ラッキー／アンラッキーカラー -->
               <div
-                class="unified-acc-item bg-black/40 border border-amber-700/50 rounded-xl overflow-hidden transition-all duration-200"
+                class="unified-acc-item bg-black/40 border border-amber-700/45 rounded-xl overflow-hidden transition-all duration-200"
                 id="unified-acc-color">
                 <button type="button" onclick="toggleUnifiedAccordion('unified-acc-color')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-amber-950/20 transition active:bg-amber-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🎨</span>
-                    <span class="text-xs font-black text-amber-300">ラッキーカラー・色別の相性</span>
+                    <span class="text-base shrink-0">🎨</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-amber-300">ラッキーカラー・色別の相性</span>
+                      <span class="fortune-acc-sub">五行から見る整う色と色の組み合わせ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/50 text-emerald-300">五行配色</span>
                     <svg class="unified-acc-icon w-4 h-4 text-amber-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -19894,17 +20189,23 @@
         </div>
 
         <div id="fortune-card-sanmei"
-          class="fortune-feature-card hidden bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
+          class="fortune-feature-card hidden bg-slate-950/55 border border-cyan-800/35 rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
           data-fortune-feature="sanmei">
-          <div class="fortune-feature-head border-cyan-900/40">
-            <div>
+          <div class="fortune-feature-head border-cyan-900/30">
+            <div class="min-w-0">
               <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
-                <span>生まれ持った配置と気質を見る（算命学）</span>
+                <span>算命学</span>
               </h3>
-              <span id="sanmei-mode-status" class="text-[11px] text-slate-400 font-bold">干支の配置・体の地図・大運・気の方位</span>
+              <p id="sanmei-mode-status" class="text-[11px] text-slate-400 font-medium mt-0.5 leading-relaxed">生まれ持った気質や才能の配置（人体星図）、人生のエネルギーと10年ごとの転機・人との相性を深く読み解きます。</p>
             </div>
-            <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
-              aria-label="算命学を閉じる">閉じる</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="shareFortuneAiPrompt('sanmei', this)" class="fortune-ai-heart-btn"
+                title="AI解説用プロンプトをコピー・共有" aria-label="算命学のAI解説用プロンプト">♥</button>
+              <button type="button" onclick="toggleAllSanmeiAccordions(true)"
+                class="px-2 py-1 text-[11px] font-bold text-cyan-200 bg-cyan-950/50 hover:bg-cyan-900/60 border border-cyan-700/40 rounded-lg transition active:scale-95">全開</button>
+              <button type="button" onclick="toggleAllSanmeiAccordions(false)"
+                class="px-2 py-1 text-[11px] font-bold text-slate-400 bg-black/35 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">全閉</button>
+            </div>
           </div>
 
           <div id="sanmei-panel" class="space-y-3">
@@ -19912,33 +20213,30 @@
             <input type="hidden" id="sanmei-birth-time" value="">
             <input type="hidden" id="sanmei-birth-gender" value="male">
 
-            <div id="sanmei-result" class="hidden pt-2 border-t border-cyan-900/60 space-y-3">
-              <!-- 一括開閉ツールバー -->
-              <div class="flex items-center justify-between gap-2 px-1 py-1">
-                <span class="text-xs font-black text-cyan-300 tracking-wider">算命学 鑑定メニュー</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="shareFortuneAiPrompt('sanmei', this)" class="fortune-ai-heart-btn"
-                    title="AI解説用プロンプトをコピー・共有" aria-label="算命学のAI解説用プロンプト">♥</button>
-                  <button type="button" onclick="toggleAllSanmeiAccordions(true)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-cyan-200 bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-700/50 rounded-lg transition active:scale-95">すべて開く</button>
-                  <button type="button" onclick="toggleAllSanmeiAccordions(false)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-slate-400 bg-black/40 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">すべて閉じる</button>
-                </div>
+            <div id="sanmei-result" class="hidden pt-2 border-t border-cyan-900/40 space-y-2.5">
+              <!-- カテゴリ絞り込みタブ -->
+              <div id="sanmei-cat-tabs" class="fortune-cat-tabs" role="tablist" aria-label="算命学のカテゴリ">
+                <button type="button" class="fortune-cat-tab is-active" data-cat="core" aria-pressed="true" onclick="setFortuneAccCategory('sanmei','core')">基本・本質 (6)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="luck" aria-pressed="false" onclick="setFortuneAccCategory('sanmei','luck')">運気・時期 (4)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="relation" aria-pressed="false" onclick="setFortuneAccCategory('sanmei','relation')">対人・家族 (5)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="detail" aria-pressed="false" onclick="setFortuneAccCategory('sanmei','detail')">詳細・専門 (8)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="all" aria-pressed="false" onclick="setFortuneAccCategory('sanmei','all')">すべて (23)</button>
               </div>
 
               <!-- 1. 四柱命式 & 基本属性 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-meishiki">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-meishiki" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-meishiki')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🎴</span>
-                    <span class="text-xs font-black text-cyan-300">生まれ持った干支の配置（四柱命式）</span>
+                    <span class="text-base shrink-0">🎴</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">四柱命式</span>
+                      <span class="fortune-acc-sub">干支と蔵干の基本配置</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300">干支・内側の気・欠けやすい方位</span>
                     <span id="sanmei-meishiki-chusatsu-badge"
                       class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/50 text-rose-200">欠けやすい領域あり</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
@@ -20071,13 +20369,16 @@
 
               <!-- 2. 人生のエネルギー（初年・中年・晩年） 【新設・強化】 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-energy">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-energy" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-energy')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⚡</span>
-                    <span class="text-xs font-black text-cyan-300">人生の前半・中盤・後半のエネルギー（従星）</span>
+                    <span class="text-base shrink-0">⚡</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">人生エネルギー（従星）</span>
+                      <span class="fortune-acc-sub">初年・中年・晩年の勢い</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-energy-badge-summary"
@@ -20135,13 +20436,16 @@
 
               <!-- 2b. 10年ごとの運気の波とテーマ（大運） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-daiun">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-daiun" data-fortune-cat="luck">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-daiun')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌊</span>
-                    <span class="text-xs font-black text-cyan-300">10年ごとの運気の波とテーマ（大運）</span>
+                    <span class="text-base shrink-0">🌊</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">大運（10年運）</span>
+                      <span class="fortune-acc-sub">10年ごとのテーマと転機</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-daiun-acc-badge"
@@ -20176,13 +20480,16 @@
 
               <!-- 2c. 年ごとの運気一覧（年運：今までとこれから） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-nenun">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-nenun" data-fortune-cat="luck">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-nenun')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📅</span>
-                    <span class="text-xs font-black text-cyan-300">年ごとの運気一覧（年運：今までとこれから）</span>
+                    <span class="text-base shrink-0">📅</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">年運（毎年の流れ）</span>
+                      <span class="fortune-acc-sub">過去からこれからの年別運気</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-nenun-acc-badge"
@@ -20221,17 +20528,18 @@
 
               <!-- 3. 人体星図（陽占） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-bodychart">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-bodychart" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-bodychart')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">👤</span>
-                    <span class="text-xs font-black text-cyan-300">体の部位に当てはめた気質の地図（人体星図）</span>
+                    <span class="text-base shrink-0">👤</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">人体星図</span>
+                      <span class="fortune-acc-sub">性格と才能の星配置</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">核の星5＋時期の星3</span>
                     <span id="sanmei-bodychart-chusatsu-badge"
                       class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/50 text-rose-200">欠けやすい領域あり</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
@@ -20479,13 +20787,16 @@
 
               <!-- 3a. 八門法 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-hachimon">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-hachimon" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-hachimon')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🧭</span>
-                    <span class="text-xs font-black text-cyan-300">気の集まりやすい方位の型（八門法）</span>
+                    <span class="text-base shrink-0">🧭</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">八門法</span>
+                      <span class="fortune-acc-sub">気が集まる方位と型</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-hachimon-badge"
@@ -20531,17 +20842,18 @@
 
               <!-- 3b. 陰転から抜け出す -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-rose-900/50 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-inten-exit">
+                class="sanmei-acc-item bg-black/40 border border-rose-900/45 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-inten-exit" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-inten-exit')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-rose-950/20 transition active:bg-rose-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌒</span>
-                    <span class="text-xs font-black text-rose-300">力の向きが内側に偏ったとき（陰転）</span>
+                    <span class="text-base shrink-0">🌒</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-rose-300">陰転と陽転</span>
+                      <span class="fortune-acc-sub">停滞からの抜け出し方</span>
+                    </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/50 text-emerald-300">外へ戻す（陽転）</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-rose-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20581,17 +20893,18 @@
 
               <!-- 4. 命式の総合解釈 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-sogo">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-sogo" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-sogo')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📜</span>
-                    <span class="text-xs font-black text-cyan-300">全体をひとつの物語として読む（総合解釈）</span>
+                    <span class="text-base shrink-0">📜</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">総合解釈</span>
+                      <span class="fortune-acc-sub">全体のまとめと指針</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/50 text-amber-300">まとめと指針</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20612,17 +20925,18 @@
 
               <!-- 5. 自然の姿（日干の気質） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-nature">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-nature" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-nature')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌿</span>
-                    <span class="text-xs font-black text-cyan-300">生まれ持った核の気質（自然の姿）</span>
+                    <span class="text-base shrink-0">🌿</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">核の気質</span>
+                      <span class="fortune-acc-sub">自然界タイプ・本質と強み</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/50 text-emerald-300">本質・強み・役割</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20674,17 +20988,18 @@
 
               <!-- 5b. 相手との十干別対応 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-stem-approach">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-stem-approach" data-fortune-cat="relation">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-stem-approach')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🤝</span>
-                    <span class="text-xs font-black text-cyan-300">相手の気質ごとの接し方（十干別）</span>
+                    <span class="text-base shrink-0">🤝</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">タイプ別の接し方</span>
+                      <span class="fortune-acc-sub">十干ごとの距離感とコツ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">星で読む接し方</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20702,17 +21017,18 @@
 
               <!-- 5c. 十干別相性 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-stem-compat">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-stem-compat" data-fortune-cat="relation">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-stem-compat')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">💞</span>
-                    <span class="text-xs font-black text-cyan-300">気質タイプごとの相性（十干別）</span>
+                    <span class="text-base shrink-0">💞</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">十干別の相性</span>
+                      <span class="fortune-acc-sub">自分の核×相手の核</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">自分の核×相手の核</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20739,17 +21055,18 @@
 
               <!-- 6. 守護神・忌神 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-shugo">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-shugo" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-shugo')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🛡️</span>
-                    <span class="text-xs font-black text-cyan-300">整える気／偏らせやすい気（守護神・忌神）</span>
+                    <span class="text-base shrink-0">🛡️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">守護神・忌神</span>
+                      <span class="fortune-acc-sub">調和をもたらす気と偏り</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-teal-950/80 border border-teal-800/50 text-teal-300">季節の調和・全体のバランス</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20784,17 +21101,18 @@
 
               <!-- 7. 宿命中殺 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-shukumei">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-shukumei" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-shukumei')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌀</span>
-                    <span class="text-xs font-black text-cyan-300">欠けやすい領域の目安（宿命中殺）</span>
+                    <span class="text-base shrink-0">🌀</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">宿命中殺</span>
+                      <span class="fortune-acc-sub">欠けやすい領域と活かし方</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800/50 text-rose-300">年・月・日・時の柱</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20812,17 +21130,18 @@
 
               <!-- 7b. 六親法 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-amber-900/50 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-rokushin">
+                class="sanmei-acc-item bg-black/40 border border-amber-900/45 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-rokushin" data-fortune-cat="relation">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-rokushin')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-amber-950/20 transition active:bg-amber-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">👨‍👩‍👧</span>
-                    <span class="text-xs font-black text-amber-300">家族・配偶者との縁の目安（六親法）</span>
+                    <span class="text-base shrink-0">👨‍👩‍👧</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-amber-300">家族・配偶者の縁（六親法）</span>
+                      <span class="fortune-acc-sub">親子・パートナーとの縁</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/50 text-amber-300">親子・配偶者・縁の深さ</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-amber-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20855,17 +21174,18 @@
 
               <!-- 7c. 家系の流れ -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-amber-900/50 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-keikei">
+                class="sanmei-acc-item bg-black/40 border border-amber-900/45 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-keikei" data-fortune-cat="relation">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-keikei')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-amber-950/20 transition active:bg-amber-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌳</span>
-                    <span class="text-xs font-black text-amber-300">似た気が世代で出やすい流れ（家系）</span>
+                    <span class="text-base shrink-0">🌳</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-amber-300">家系の流れ</span>
+                      <span class="fortune-acc-sub">世代を超えた気の継承</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/50 text-amber-300">前後の世代・似た気の継承</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-amber-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20892,17 +21212,18 @@
 
               <!-- 7d. 因縁法 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-violet-900/50 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-innen">
+                class="sanmei-acc-item bg-black/40 border border-violet-900/45 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-innen" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-innen')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-violet-950/20 transition active:bg-violet-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🔗</span>
-                    <span class="text-xs font-black text-violet-300">人生で出やすいテーマの順位（因縁法）</span>
+                    <span class="text-base shrink-0">🔗</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-violet-300">因縁法</span>
+                      <span class="fortune-acc-sub">人生で出やすいテーマ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">5つのテーマ・流れの型</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-violet-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20952,17 +21273,18 @@
 
               <!-- 8. 四天運（才能領域） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-shitenun">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-shitenun" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-shitenun')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🧭</span>
-                    <span class="text-xs font-black text-cyan-300">才能が出やすい領域の地図（四天運）</span>
+                    <span class="text-base shrink-0">🧭</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">四天運</span>
+                      <span class="fortune-acc-sub">精神面・現実面の才能</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300">心の才能／現実の才能</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -20992,19 +21314,20 @@
 
               <!-- 9. 格局・局法（簡易） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-kakkyoku">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-kakkyoku" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-kakkyoku')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🏛️</span>
-                    <span class="text-xs font-black text-cyan-300">命式のまとまり方の型（格局・局法）</span>
+                    <span class="text-base shrink-0">🏛️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">格局・局法</span>
+                      <span class="fortune-acc-sub">命式のまとまり型</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-jokaku-acc-badge"
                       class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300"></span>
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">型の分類（簡易）</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21051,17 +21374,18 @@
 
               <!-- 10. 命式内の位相法（柱ごと） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-isou">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-isou" data-fortune-cat="detail">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-isou')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🔄</span>
-                    <span class="text-xs font-black text-cyan-300">柱どうしの引き合い・ぶつかり（位相法）</span>
+                    <span class="text-base shrink-0">🔄</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">位相法</span>
+                      <span class="fortune-acc-sub">干支どうしの合・冲・刑害</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-800/50 text-indigo-300">結び・冲・こすれ・音色</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21079,17 +21403,18 @@
 
               <!-- 11. 主星（日干から見た関係） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-mainstar">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-mainstar" data-fortune-cat="core">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-mainstar')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⭐</span>
-                    <span class="text-xs font-black text-cyan-300">自分から見た役割の星（主星）</span>
+                    <span class="text-base shrink-0">⭐</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">主星の役割</span>
+                      <span class="fortune-acc-sub">年・月・時の中心星</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300">年・月・時の星</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21122,17 +21447,18 @@
 
               <!-- 12. いまの運気干支 & 運気との位相法 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-unki">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-unki" data-fortune-cat="luck">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-unki')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⏳</span>
-                    <span class="text-xs font-black text-cyan-300">いまの時期の干支と、命式との作用（運気・位相）</span>
+                    <span class="text-base shrink-0">⏳</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">今の運気と位相</span>
+                      <span class="fortune-acc-sub">年・月・日・時の作用</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">年〜時の運・10年の流れ</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21181,13 +21507,16 @@
 
               <!-- 12b. 月ごとの起こりやすいこと（今年） -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-monthly">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-monthly" data-fortune-cat="luck">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-monthly')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📆</span>
-                    <span class="text-xs font-black text-cyan-300">月ごとの起こりやすいこと（今年）</span>
+                    <span class="text-base shrink-0">📆</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">今年の月別運気</span>
+                      <span class="fortune-acc-sub">1〜12月の見通し</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="sanmei-monthly-badge"
@@ -21208,17 +21537,18 @@
 
               <!-- 13. 相性診断 -->
               <div
-                class="sanmei-acc-item bg-black/40 border border-cyan-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="sanmei-acc-compat">
+                class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="sanmei-acc-compat" data-fortune-cat="relation">
                 <button type="button" onclick="toggleSanmeiAccordion('sanmei-acc-compat')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/20 transition active:bg-cyan-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">💫</span>
-                    <span class="text-xs font-black text-cyan-300">相手との相性の地図（合盤）</span>
+                    <span class="text-base shrink-0">💫</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-cyan-300">相手との相性（合盤）</span>
+                      <span class="fortune-acc-sub">恋愛・友人・仕事</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">恋愛・友人・仕事</span>
                     <svg class="sanmei-acc-icon w-4 h-4 text-cyan-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21348,73 +21678,67 @@
         </div>
 
         <div id="fortune-card-ziwei"
-          class="fortune-feature-card hidden bg-black/40 border-2 border-fuchsia-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
+          class="fortune-feature-card hidden bg-slate-950/55 border border-fuchsia-800/35 rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
           data-fortune-feature="ziwei">
-          <div class="fortune-feature-head border-fuchsia-900/40">
-            <div>
+          <div class="fortune-feature-head border-fuchsia-900/30">
+            <div class="min-w-0">
               <h3 class="text-base font-extrabold text-fuchsia-300 flex items-center gap-2">
-                <span>十二の部屋に星を置いた地図（紫微斗数）</span>
+                <span>紫微斗数</span>
               </h3>
-              <span id="ziwei-mode-status" class="text-[11px] text-slate-400 font-bold">自分の部屋・星の変化・10年の流れ</span>
+              <p id="ziwei-mode-status" class="text-[11px] text-slate-400 font-medium mt-0.5 leading-relaxed">仕事・お金・恋愛・人間関係など人生の12領域に星を配置し、具体的な傾向と10年・1年の運勢を読み解きます。</p>
             </div>
-            <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
-              aria-label="紫微斗数を閉じる">閉じる</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="shareFortuneAiPrompt('ziwei', this)" class="fortune-ai-heart-btn"
+                title="AI解説用プロンプトをコピー・共有" aria-label="紫微斗数のAI解説用プロンプト">♥</button>
+              <button type="button" onclick="toggleAllZiweiAccordions(true)"
+                class="px-2 py-1 text-[11px] font-bold text-fuchsia-200 bg-fuchsia-950/50 hover:bg-fuchsia-900/60 border border-fuchsia-700/40 rounded-lg transition active:scale-95">全開</button>
+              <button type="button" onclick="toggleAllZiweiAccordions(false)"
+                class="px-2 py-1 text-[11px] font-bold text-slate-400 bg-black/35 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">全閉</button>
+            </div>
           </div>
 
-          <div id="ziwei-panel" class="space-y-3">
+          <div id="ziwei-panel" class="space-y-2.5">
             <input type="hidden" id="ziwei-birth-date" value="">
             <input type="hidden" id="ziwei-birth-time" value="">
             <input type="hidden" id="ziwei-birth-gender" value="male">
             <div
-              class="rounded-xl border border-fuchsia-800/40 bg-black/30 px-3 py-2 flex items-center justify-between gap-2">
+              class="rounded-xl border border-fuchsia-800/30 bg-black/25 px-3 py-1.5 flex items-center justify-between gap-2">
               <label for="ziwei-late-rat-mode"
-                class="text-[11px] font-extrabold text-fuchsia-300 shrink-0">23時台の扱い（子時）</label>
+                class="text-[11px] font-bold text-fuchsia-300/90 shrink-0">23時台の扱い（子時）</label>
               <select id="ziwei-late-rat-mode" onchange="onZiweiLateRatModeChange(this.value)"
-                class="bg-slate-950/90 border border-fuchsia-700/60 rounded-lg px-2.5 py-1.5 text-xs font-bold text-fuchsia-100 focus:outline-none focus:border-fuchsia-400">
+                class="bg-slate-950/85 border border-fuchsia-700/45 rounded-lg px-2 py-1 text-[11px] font-bold text-fuchsia-100 focus:outline-none focus:border-fuchsia-400">
                 <option value="early">早子（23時〜当日扱い）</option>
                 <option value="late">晩子（iztro 23時晩子扱い）</option>
               </select>
             </div>
 
-            <div id="ziwei-result" class="hidden pt-2 border-t border-fuchsia-900/60 space-y-3">
+            <div id="ziwei-result" class="hidden pt-2 border-t border-fuchsia-900/40 space-y-2.5">
               <!-- メタ情報バッジ -->
-              <div class="flex flex-wrap gap-2 text-xs font-bold">
+              <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 <span id="ziwei-meta-soul"
-                  class="px-3 py-1.5 rounded-lg bg-fuchsia-950/50 border border-fuchsia-700/50 text-fuchsia-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-fuchsia-950/40 border border-fuchsia-700/40 text-fuchsia-200"></span>
                 <span id="ziwei-meta-body"
-                  class="px-3 py-1.5 rounded-lg bg-violet-950/50 border border-violet-700/50 text-violet-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-violet-950/40 border border-violet-700/40 text-violet-200"></span>
                 <span id="ziwei-meta-wuxing"
-                  class="px-3 py-1.5 rounded-lg bg-amber-950/50 border border-amber-700/50 text-amber-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-700/40 text-amber-200"></span>
                 <span id="ziwei-meta-lunar"
-                  class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-800/50 text-cyan-200"></span>
-              </div>
-
-              <!-- 一括開閉ツールバー -->
-              <div class="flex items-center justify-between gap-2 px-1 py-1">
-                <span class="text-xs font-black text-fuchsia-300 tracking-wider">紫微斗数 鑑定メニュー</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="shareFortuneAiPrompt('ziwei', this)" class="fortune-ai-heart-btn"
-                    title="AI解説用プロンプトをコピー・共有" aria-label="紫微斗数のAI解説用プロンプト">♥</button>
-                  <button type="button" onclick="toggleAllZiweiAccordions(true)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-fuchsia-200 bg-fuchsia-950/60 hover:bg-fuchsia-900/70 border border-fuchsia-700/50 rounded-lg transition active:scale-95">すべて開く</button>
-                  <button type="button" onclick="toggleAllZiweiAccordions(false)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-slate-400 bg-black/40 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">すべて閉じる</button>
-                </div>
+                  class="px-2.5 py-1 rounded-lg bg-cyan-950/40 border border-cyan-800/40 text-cyan-200"></span>
               </div>
 
               <!-- 1. 命盤の総合概要 -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-sogo">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-sogo')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📜</span>
-                    <span class="text-xs font-black text-fuchsia-300">星の地図の全体像（命盤）</span>
+                    <span class="text-base shrink-0">📜</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">命盤の総合概要</span>
+                      <span class="fortune-acc-sub">本質・要の宮・四化のまとめ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">自分の基調・要の部屋・変化の印</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21432,17 +21756,18 @@
 
               <!-- 2. 生年四化 -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-mutagens">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-mutagens')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌟</span>
-                    <span class="text-xs font-black text-fuchsia-300">生まれ年の星の変化（四化）</span>
+                    <span class="text-base shrink-0">🌟</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">生年四化</span>
+                      <span class="fortune-acc-sub">化禄・化権・化科・化忌</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/50 text-amber-300">伸び・力・評判・課題</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21456,17 +21781,18 @@
 
               <!-- 3. 十二宮命盤（主星） -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-palaces">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-palaces')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🏛️</span>
-                    <span class="text-xs font-black text-fuchsia-300">十二の部屋と主役の星（十二宮）</span>
+                    <span class="text-base shrink-0">🏛️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">十二宮と主星</span>
+                      <span class="fortune-acc-sub">仕事・財・恋愛など12領域</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">部屋ごとの星</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21481,17 +21807,18 @@
 
               <!-- 4. 命宮の解説 -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-ming">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-ming')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">👑</span>
-                    <span class="text-xs font-black text-fuchsia-300">自分の基調の読み（命宮）</span>
+                    <span class="text-base shrink-0">👑</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">命宮の詳細</span>
+                      <span class="fortune-acc-sub">生まれ持った気質と軸</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">本質・気質</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21510,17 +21837,18 @@
 
               <!-- 5. 運限（大運・流年） -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-horoscope">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-horoscope')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⏳</span>
-                    <span class="text-xs font-black text-fuchsia-300">いま歩いている運の時期（大運・流年）</span>
+                    <span class="text-base shrink-0">⏳</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">大運・流年</span>
+                      <span class="fortune-acc-sub">10年運と今年の流れ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">10年運・年運</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21560,17 +21888,18 @@
 
               <!-- 6. 相手との簡易相性 -->
               <div
-                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/60 rounded-xl overflow-hidden transition-all duration-200"
+                class="ziwei-acc-item bg-black/40 border border-fuchsia-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="ziwei-acc-compat">
                 <button type="button" onclick="toggleZiweiAccordion('ziwei-acc-compat')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-fuchsia-950/20 transition active:bg-fuchsia-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">💞</span>
-                    <span class="text-xs font-black text-fuchsia-300">相手との簡易相性（命宮・夫妻）</span>
+                    <span class="text-base shrink-0">💞</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-fuchsia-300">相手との相性</span>
+                      <span class="fortune-acc-sub">命宮・夫妻宮の噛み合い</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">パーソナライズ可</span>
                     <svg class="ziwei-acc-icon w-4 h-4 text-fuchsia-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21672,29 +22001,35 @@
         </div>
 
         <div id="fortune-card-bazi"
-          class="fortune-feature-card hidden bg-black/40 border-2 border-emerald-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
+          class="fortune-feature-card hidden bg-slate-950/55 border border-emerald-800/35 rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
           data-fortune-feature="bazi">
-          <div class="fortune-feature-head border-emerald-900/40">
-            <div>
+          <div class="fortune-feature-head border-emerald-900/30">
+            <div class="min-w-0">
               <h3 class="text-base font-extrabold text-emerald-300 flex items-center gap-2">
-                <span>生まれ持った干支で読む（四柱推命）</span>
+                <span>四柱推命</span>
               </h3>
-              <span id="bazi-mode-status" class="text-[11px] text-slate-400 font-bold">役割の星・今の流れ・相性</span>
+              <p id="bazi-mode-status" class="text-[11px] text-slate-400 font-medium mt-0.5 leading-relaxed">五行バランスとエネルギーの強弱、年・月・日ごとの運気の流れから、強みの活かし方と動きどきを読み解きます。</p>
             </div>
-            <button type="button" onclick="closeFortuneFeature()" class="fortune-feature-close"
-              aria-label="四柱推命を閉じる">閉じる</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="shareFortuneAiPrompt('bazi', this)" class="fortune-ai-heart-btn"
+                title="AI解説用プロンプトをコピー・共有" aria-label="四柱推命のAI解説用プロンプト">♥</button>
+              <button type="button" onclick="toggleAllBaziAccordions(true)"
+                class="px-2 py-1 text-[11px] font-bold text-emerald-200 bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-700/40 rounded-lg transition active:scale-95">全開</button>
+              <button type="button" onclick="toggleAllBaziAccordions(false)"
+                class="px-2 py-1 text-[11px] font-bold text-slate-400 bg-black/35 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">全閉</button>
+            </div>
           </div>
 
-          <div id="bazi-panel" class="space-y-3">
+          <div id="bazi-panel" class="space-y-2.5">
             <input type="hidden" id="bazi-birth-date" value="">
             <input type="hidden" id="bazi-birth-time" value="">
             <input type="hidden" id="bazi-birth-gender" value="male">
-            <div class="rounded-xl border border-amber-900/40 bg-amber-950/15 px-3 py-2.5 space-y-2">
-              <label class="flex items-start gap-2 cursor-pointer">
+            <div class="rounded-xl border border-amber-900/30 bg-amber-950/10 px-3 py-2 space-y-1.5">
+              <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" id="bazi-solar-enabled" onchange="toggleBaziSolarTime()"
-                  class="mt-0.5 accent-amber-400">
+                  class="accent-amber-400">
                 <span
-                  class="text-[11px] font-extrabold text-amber-200/95 leading-relaxed">真太陽時で時柱を補正（簡易・JST基準135°）</span>
+                  class="text-[11px] font-bold text-amber-200/90 leading-relaxed">真太陽時で時柱を補正（簡易・JST基準135°）</span>
               </label>
               <div id="bazi-solar-options" class="hidden space-y-2 pl-5">
                 <select id="bazi-solar-lon" onchange="refreshBaziSolarTime()"
@@ -21715,43 +22050,40 @@
               </div>
             </div>
 
-            <div id="bazi-result" class="hidden pt-2 border-t border-emerald-900/60 space-y-3">
+            <div id="bazi-result" class="hidden pt-2 border-t border-emerald-900/40 space-y-2.5">
               <!-- メタ情報バッジ -->
-              <div class="flex flex-wrap gap-2 text-xs font-bold">
+              <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 <span id="bazi-day-stem-label"
-                  class="px-3 py-1.5 rounded-lg bg-amber-950/50 border border-amber-700/50 text-amber-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-700/40 text-amber-200"></span>
                 <span id="bazi-strength-label"
-                  class="px-3 py-1.5 rounded-lg bg-emerald-950/50 border border-emerald-700/50 text-emerald-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-700/40 text-emerald-200"></span>
                 <span id="bazi-yong-label"
-                  class="px-3 py-1.5 rounded-lg bg-teal-950/50 border border-teal-700/50 text-teal-200"></span>
+                  class="px-2.5 py-1 rounded-lg bg-teal-950/40 border border-teal-700/40 text-teal-200"></span>
               </div>
 
-              <!-- 一括開閉ツールバー -->
-              <div class="flex items-center justify-between gap-2 px-1 py-1">
-                <span class="text-xs font-black text-emerald-300 tracking-wider">四柱推命 鑑定メニュー</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="shareFortuneAiPrompt('bazi', this)" class="fortune-ai-heart-btn"
-                    title="AI解説用プロンプトをコピー・共有" aria-label="四柱推命のAI解説用プロンプト">♥</button>
-                  <button type="button" onclick="toggleAllBaziAccordions(true)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 rounded-lg transition active:scale-95">すべて開く</button>
-                  <button type="button" onclick="toggleAllBaziAccordions(false)"
-                    class="px-2.5 py-1 text-[11px] font-extrabold text-slate-400 bg-black/40 hover:bg-slate-800/60 border border-slate-700/50 rounded-lg transition active:scale-95">すべて閉じる</button>
-                </div>
+              <!-- カテゴリ絞り込みタブ -->
+              <div id="bazi-cat-tabs" class="fortune-cat-tabs" role="tablist" aria-label="四柱推命のカテゴリ">
+                <button type="button" class="fortune-cat-tab is-active" data-cat="core" aria-pressed="true" onclick="setFortuneAccCategory('bazi','core')">基本・本質 (5)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="luck" aria-pressed="false" onclick="setFortuneAccCategory('bazi','luck')">運気・時期 (3)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="relation" aria-pressed="false" onclick="setFortuneAccCategory('bazi','relation')">対人・家族 (5)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="detail" aria-pressed="false" onclick="setFortuneAccCategory('bazi','detail')">詳細・専門 (4)</button>
+                <button type="button" class="fortune-cat-tab" data-cat="all" aria-pressed="false" onclick="setFortuneAccCategory('bazi','all')">すべて (17)</button>
               </div>
 
               <!-- 1. 命式の総合概要 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-sogo">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-sogo" data-fortune-cat="core">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-sogo')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📜</span>
-                    <span class="text-xs font-black text-emerald-300">命式の全体像（総合）</span>
+                    <span class="text-base shrink-0">📜</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">命式の総合概要</span>
+                      <span class="fortune-acc-sub">日主・十神・身強弱のまとめ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/50 text-emerald-300">核の気・役割の星・エネルギーの強さ</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21769,17 +22101,18 @@
 
               <!-- 2. 四柱と通変星（十神） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-tengods">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-tengods" data-fortune-cat="core">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-tengods')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🎴</span>
-                    <span class="text-xs font-black text-emerald-300">四つの柱と役割の星（十神）</span>
+                    <span class="text-base shrink-0">🎴</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">四柱と通変星（十神）</span>
+                      <span class="fortune-acc-sub">干支・蔵干・役割の星</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-teal-950/80 border border-teal-800/50 text-teal-300">干支・内側の気・役割</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21866,17 +22199,18 @@
 
               <!-- 3. 身強弱の目安 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-strength">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-strength" data-fortune-cat="core">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-strength')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⚖</span>
-                    <span class="text-xs font-black text-emerald-300">エネルギーの強さの目安（身強弱）</span>
+                    <span class="text-base shrink-0">⚖</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">身強弱バランス</span>
+                      <span class="fortune-acc-sub">エネルギーの強さと傾向</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/50 text-emerald-300">エネルギーバランス</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21891,17 +22225,18 @@
 
               <!-- 4. 用神・忌神 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-yong">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-yong" data-fortune-cat="core">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-yong')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🛡️</span>
-                    <span class="text-xs font-black text-emerald-300">助けになる力／偏りやすい力（用神・忌神）</span>
+                    <span class="text-base shrink-0">🛡️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">用神・忌神</span>
+                      <span class="fortune-acc-sub">助けになる力と偏り</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-teal-950/80 border border-teal-800/50 text-teal-300">季節の調和・強さの整え</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21919,17 +22254,18 @@
 
               <!-- 5. 大運一覧（十神付き） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-daiun">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-daiun" data-fortune-cat="luck">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-daiun')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">⏳</span>
-                    <span class="text-xs font-black text-emerald-300">10年ごとの運の一覧（大運）</span>
+                    <span class="text-base shrink-0">⏳</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">大運（10年運）</span>
+                      <span class="fortune-acc-sub">10年ごとの運気推移</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-800/50 text-indigo-300">10年ごとの運気</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -21946,13 +22282,16 @@
 
               <!-- 5b. 年ごとの運気一覧（年運・流年：今までとこれから） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-nenun">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-nenun" data-fortune-cat="luck">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-nenun')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📆</span>
-                    <span class="text-xs font-black text-emerald-300">年ごとの運気一覧（年運・流年：今までとこれから）</span>
+                    <span class="text-base shrink-0">📆</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">年運・流年</span>
+                      <span class="fortune-acc-sub">毎年の通変星と用神</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="bazi-nenun-acc-badge"
@@ -21991,17 +22330,18 @@
 
               <!-- 6. 流年・流月 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-liunian">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-liunian" data-fortune-cat="luck">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-liunian')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">📅</span>
-                    <span class="text-xs font-black text-emerald-300">今年から今この瞬間までの流れ（流年〜流時）</span>
+                    <span class="text-base shrink-0">📅</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">今の流れ（年〜時）</span>
+                      <span class="fortune-acc-sub">流年・流月・流日・流時</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/50 text-amber-300">年・月・日・時</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22025,17 +22365,18 @@
 
               <!-- 7. 干支の関係 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-isou">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-isou" data-fortune-cat="detail">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-isou')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🔗</span>
-                    <span class="text-xs font-black text-emerald-300">干支どうしの関係（合・冲など）</span>
+                    <span class="text-base shrink-0">🔗</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">干支の関係（合・冲など）</span>
+                      <span class="fortune-acc-sub">合・冲・刑・害</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-800/50 text-indigo-300">合・冲・刑害</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22052,17 +22393,18 @@
 
               <!-- 8. 神殺・十二運星 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-shensha">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-shensha" data-fortune-cat="detail">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-shensha')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">✨</span>
-                    <span class="text-xs font-black text-emerald-300">特別な印と、人生の勢いの段階（神殺・十二運）</span>
+                    <span class="text-base shrink-0">✨</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">神殺・十二運</span>
+                      <span class="fortune-acc-sub">吉凶星と人生の勢い</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/50 text-violet-300">貴人・長生など</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22076,17 +22418,18 @@
 
               <!-- 9. 納音・空亡 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-nayin">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-nayin" data-fortune-cat="detail">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-nayin')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🎵</span>
-                    <span class="text-xs font-black text-emerald-300">干支の音色と、力が届きにくい領域（納音・空亡）</span>
+                    <span class="text-base shrink-0">🎵</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">納音・空亡</span>
+                      <span class="fortune-acc-sub">六十甲子の音色と空亡</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700/50 text-slate-300">六十甲子</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22100,17 +22443,18 @@
 
               <!-- 10. 十神分布・六親 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-liuqin">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-liuqin" data-fortune-cat="relation">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-liuqin')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">👪</span>
-                    <span class="text-xs font-black text-emerald-300">役割の星の偏りと、家族の縁（十神・六親）</span>
+                    <span class="text-base shrink-0">👪</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">十神の偏りと家族の縁</span>
+                      <span class="fortune-acc-sub">六親のバランス</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800/50 text-rose-300">偏りと縁</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22124,13 +22468,16 @@
 
               <!-- 10b. 総合家系判定（六親法） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-family">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-family" data-fortune-cat="relation">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-family')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🌳</span>
-                    <span class="text-xs font-black text-emerald-300">総合家系判定（六親法）</span>
+                    <span class="text-base shrink-0">🌳</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">総合家系判定</span>
+                      <span class="fortune-acc-sub">家族登録による分析</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="bazi-family-acc-badge"
@@ -22191,13 +22538,16 @@
 
               <!-- 10c. 子育てガイド -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-parenting">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-parenting" data-fortune-cat="relation">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-parenting')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🧸</span>
-                    <span class="text-xs font-black text-emerald-300">子育てガイド（育て方・育てられたコツ）</span>
+                    <span class="text-base shrink-0">🧸</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">子育てガイド</span>
+                      <span class="fortune-acc-sub">育て方・育てられ方のコツ</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="bazi-parenting-acc-badge"
@@ -22215,13 +22565,16 @@
 
               <!-- 11. 格局（子平標準） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-geju">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-geju" data-fortune-cat="detail">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-geju')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🏛️</span>
-                    <span class="text-xs font-black text-emerald-300">命式のまとまり方の型（格局）</span>
+                    <span class="text-base shrink-0">🏛️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">格局</span>
+                      <span class="fortune-acc-sub">命式の型・主格</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span id="bazi-geju-acc-badge"
@@ -22245,17 +22598,18 @@
 
               <!-- 12. 日柱・月柱 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-pillars">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-pillars" data-fortune-cat="core">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-pillars')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">☀️</span>
-                    <span class="text-xs font-black text-emerald-300">日の柱・月の柱の読み</span>
+                    <span class="text-base shrink-0">☀️</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">日柱・月柱の読み</span>
+                      <span class="fortune-acc-sub">日主の本質と季節の影響</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-sky-950/80 border border-sky-800/50 text-sky-300">日主・季節</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22269,17 +22623,18 @@
 
               <!-- 13. 十干別相性 -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-stem-compat">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-stem-compat" data-fortune-cat="relation">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-stem-compat')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">🔀</span>
-                    <span class="text-xs font-black text-emerald-300">気質タイプごとの相性（十干別）</span>
+                    <span class="text-base shrink-0">🔀</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">十干別の相性</span>
+                      <span class="fortune-acc-sub">日干×十神のタイプ別</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/50 text-cyan-300">日干×十神</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -22307,17 +22662,18 @@
 
               <!-- 14. 十神合盤（相性） -->
               <div
-                class="bazi-acc-item bg-black/40 border border-emerald-900/60 rounded-xl overflow-hidden transition-all duration-200"
-                id="bazi-acc-compat">
+                class="bazi-acc-item bg-black/40 border border-emerald-900/50 rounded-xl overflow-hidden transition-all duration-200"
+                id="bazi-acc-compat" data-fortune-cat="relation">
                 <button type="button" onclick="toggleBaziAccordion('bazi-acc-compat')"
                   class="w-full flex items-center justify-between gap-3 p-3.5 text-left hover:bg-emerald-950/20 transition active:bg-emerald-950/30">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-base">💞</span>
-                    <span class="text-xs font-black text-emerald-300">役割の星から見る相手との相性（十神合盤）</span>
+                    <span class="text-base shrink-0">💞</span>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-black text-emerald-300">相手との相性（十神合盤）</span>
+                      <span class="fortune-acc-sub">十神・大運から見る相性</span>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span
-                      class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/50 text-fuchsia-300">十神・大運</span>
                     <svg class="bazi-acc-icon w-4 h-4 text-emerald-400 transform transition-transform duration-200"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />

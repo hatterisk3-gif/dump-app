@@ -1187,10 +1187,12 @@
           tasks.push(syncGanttLibrary({ render: tab === 'gantt-mode' && !silent }));
         }
       }
-      if (typeof syncAbstinenceTimerState === 'function') {
+      const canShowAbstinence = !(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function')
+        || window.dumpAuth.shouldShowAbstinenceTab();
+      if (canShowAbstinence && typeof syncAbstinenceTimerState === 'function') {
         tasks.push(syncAbstinenceTimerState({ render: tab === 'abstinence-mode' && !silent }));
       }
-      if (typeof syncAbstinenceSlips === 'function') {
+      if (canShowAbstinence && typeof syncAbstinenceSlips === 'function') {
         tasks.push(syncAbstinenceSlips({ render: tab === 'abstinence-mode' && !silent }));
       }
       if (typeof syncFavorites === 'function') {

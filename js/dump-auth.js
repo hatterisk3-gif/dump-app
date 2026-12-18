@@ -261,6 +261,7 @@
     const resetForm = document.getElementById('auth-reset-form');
     const recoveryForm = document.getElementById('auth-recovery-form');
     const displayNameWrap = document.getElementById('auth-display-name-wrap');
+    const profileFieldsWrap = document.getElementById('auth-profile-fields-wrap');
     const forgotLink = document.getElementById('auth-forgot-btn');
     const submitBtn = document.getElementById('auth-email-submit-btn');
     const passwordInput = document.getElementById('auth-password');
@@ -285,6 +286,7 @@
     if (recoveryForm) recoveryForm.classList.toggle('hidden', authMode !== 'recovery');
 
     if (displayNameWrap) displayNameWrap.classList.toggle('hidden', authMode !== 'signup');
+    if (profileFieldsWrap) profileFieldsWrap.classList.toggle('hidden', authMode !== 'signup');
     if (forgotLink) forgotLink.classList.toggle('hidden', authMode !== 'login');
     if (submitBtn) {
       submitBtn.textContent = tr(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
@@ -482,6 +484,32 @@
     return p || 'アカウント';
   }
 
+  function normalizeGender(raw) {
+    const g = String(raw || '').trim().toLowerCase();
+    if (g === 'male' || g === 'female' || g === 'other') return g;
+    return '';
+  }
+
+  function normalizeBirthDate(raw) {
+    const s = String(raw || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+    return s;
+  }
+
+  function getUserProfile() {
+    const user = getUser();
+    if (!user) return { gender: '', birthDate: '' };
+    const meta = user.user_metadata || {};
+    return {
+      gender: normalizeGender(meta.gender),
+      birthDate: normalizeBirthDate(meta.birth_date || meta.birthDate)
+    };
+  }
+
+  function shouldShowAbstinenceTab() {
+    return getUserProfile().gender === 'male';
+  }
+
   function getUserDisplayInfo() {
     const user = getUser();
     if (!user) return null;
@@ -501,12 +529,16 @@
     const email = String(user.email || '').trim();
     const avatarUrl = String(meta.avatar_url || meta.picture || '').trim();
     const userId = String(user.id || '');
+    const gender = normalizeGender(meta.gender);
+    const birthDate = normalizeBirthDate(meta.birth_date || meta.birthDate);
     return {
       userId,
       shortId: userId ? userId.slice(0, 8) : '',
       name,
       email,
       avatarUrl,
+      gender,
+      birthDate,
       provider: rawProvider,
       providerLabel: formatProviderLabel(rawProvider)
     };
@@ -589,7 +621,7 @@
     }
   }
 
-  async function signUpWithEmail(email, password, displayName) {
+  async function signUpWithEmail(email, password, displayName, profile) {
     const client = ensureClient();
     if (!client) {
       setAuthMessage('認証ライブラリが読み込まれていません。再読み込みしてください。', 'error');
@@ -598,6 +630,8 @@
     const cleanEmail = String(email || '').trim();
     const pw = String(password || '');
     const cleanName = String(displayName || '').trim();
+    const cleanGender = normalizeGender(profile && profile.gender);
+    const cleanBirthDate = normalizeBirthDate(profile && profile.birthDate);
     if (!cleanEmail || !pw) {
       setAuthMessage('メールアドレスとパスワードを入力してください。', 'error');
       return;
@@ -606,6 +640,11 @@
       setAuthMessage('パスワードは6文字以上で入力してください。', 'error');
       return;
     }
+    const userData = {};
+    if (cleanName) userData.full_name = cleanName;
+    if (cleanGender) userData.gender = cleanGender;
+    if (cleanBirthDate) userData.birth_date = cleanBirthDate;
+
     setAuthMessage('');
     setAuthLoading(true, '作成中...');
     try {
@@ -614,7 +653,7 @@
         password: pw,
         options: {
           emailRedirectTo: getAuthRedirectUrl(),
-          data: cleanName ? { full_name: cleanName } : {}
+          data: userData
         }
       });
       setAuthLoading(false);
@@ -718,13 +757,83 @@
     const emailEl = document.getElementById('auth-email');
     const pwEl = document.getElementById('auth-password');
     const nameEl = document.getElementById('auth-display-name');
+    const genderEl = document.getElementById('auth-gender');
+    const birthDateEl = document.getElementById('auth-birth-date');
     const email = emailEl ? emailEl.value : '';
     const pw = pwEl ? pwEl.value : '';
     const name = nameEl ? nameEl.value : '';
+    const gender = genderEl ? genderEl.value : '';
+    const birthDate = birthDateEl ? birthDateEl.value : '';
     if (authMode === 'signup') {
-      signUpWithEmail(email, pw, name);
+      signUpWithEmail(email, pw, name, { gender, birthDate });
     } else {
       signInWithEmail(email, pw);
+    }
+  }
+
+  async function saveAccountProfile() {
+    const client = ensureClient();
+    const genderEl = document.getElementById('settings-account-gender');
+    const birthEl = document.getElementById('settings-account-birth-date');
+    const statusEl = document.getElementById('settings-account-profile-status');
+    const saveBtn = document.getElementById('settings-account-profile-save-btn');
+    const gender = normalizeGender(genderEl ? genderEl.value : '');
+    const birthDate = normalizeBirthDate(birthEl ? birthEl.value : '');
+
+    if (!client || !getUser()) {
+      if (statusEl) {
+        statusEl.className = 'text-[10px] font-bold text-rose-300 leading-relaxed';
+        statusEl.textContent = tr('ログイン状態を確認できませんでした');
+      }
+      return false;
+    }
+
+    if (saveBtn) saveBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'text-[10px] font-bold text-cyan-300 leading-relaxed';
+      statusEl.textContent = tr('保存中...');
+    }
+
+    try {
+      const { data, error } = await client.auth.updateUser({
+        data: {
+          gender,
+          birth_date: birthDate
+        }
+      });
+      if (error) {
+        if (statusEl) {
+          statusEl.className = 'text-[10px] font-bold text-rose-300 leading-relaxed';
+          statusEl.textContent = translateAuthError(error);
+        }
+        return false;
+      }
+      if (data && data.user) {
+        if (currentSession) {
+          currentSession = { ...currentSession, user: data.user };
+        }
+      }
+      renderAccountCard();
+      if (statusEl) {
+        statusEl.className = 'text-[10px] font-bold text-emerald-300 leading-relaxed';
+        statusEl.textContent = tr(gender === 'male'
+          ? '保存しました（禁欲タイマータブを表示中）'
+          : '保存しました');
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('dump:profile-updated', {
+          detail: { gender, birthDate }
+        }));
+      } catch (_) { }
+      return true;
+    } catch (e) {
+      if (statusEl) {
+        statusEl.className = 'text-[10px] font-bold text-rose-300 leading-relaxed';
+        statusEl.textContent = translateAuthError(e);
+      }
+      return false;
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
@@ -784,6 +893,8 @@
     const providerEl = document.getElementById('settings-account-provider');
     const idEl = document.getElementById('settings-account-id');
     const claimWrap = document.getElementById('settings-legacy-claim-wrap');
+    const genderEl = document.getElementById('settings-account-gender');
+    const birthDateEl = document.getElementById('settings-account-birth-date');
 
     if (!info) {
       if (nameEl) {
@@ -793,8 +904,17 @@
       if (emailEl) emailEl.textContent = '';
       if (providerEl) providerEl.textContent = '—';
       if (idEl) idEl.textContent = '';
+      if (genderEl) genderEl.value = '';
+      if (birthDateEl) birthDateEl.value = '';
       if (claimWrap) claimWrap.classList.add('hidden');
       return;
+    }
+
+    if (genderEl && document.activeElement !== genderEl) {
+      genderEl.value = info.gender || '';
+    }
+    if (birthDateEl && document.activeElement !== birthDateEl) {
+      birthDateEl.value = info.birthDate || '';
     }
 
     if (nameEl) {
@@ -927,6 +1047,8 @@
     getSession,
     getUser,
     getUserDisplayInfo,
+    getUserProfile,
+    shouldShowAbstinenceTab,
     getAccessToken,
     getAccessTokenSync,
     isRecoveryMode,
@@ -946,6 +1068,7 @@
     submitEmailAuthForm,
     submitResetForm,
     submitRecoveryForm,
+    saveAccountProfile,
     signOut,
     renderAccountCard,
     checkAndPromptLegacyClaim,

@@ -20,13 +20,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
 
-/** A single lap of light around the metal rim, ending in a star glint. */
+/** Counter-rotating chrome reflections and a diagonal sweep across the badge. */
 final class LaunchOpening extends View {
-    private static final float GLINT_ANGLE = -55f;
+    private static final float GLINT_ANGLE = -45f;
     private static final float ORBIT_END = .72f;
-    private static final float TRAIL_HEAD = .985f;
-    private static final int[] SPARK_ANGLES = {-104, -61, -32, 3, 37, 76, 116};
-    private static final float[] SPARK_TRAVEL = {.38f, .62f, .51f, .78f, .64f, .47f, .30f};
+    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,8 +33,7 @@ final class LaunchOpening extends View {
     private final Paint ray = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path star = new Path();
     private final Matrix trailMatrix = new Matrix();
-    private final float[] sparkX = new float[SPARK_ANGLES.length];
-    private final float[] sparkY = new float[SPARK_ANGLES.length];
+    private final Matrix sheenMatrix = new Matrix();
     private final Bitmap icon;
     private final ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable startAfterDraw = this::start;
@@ -55,7 +53,7 @@ final class LaunchOpening extends View {
 
         trail.setStyle(Paint.Style.STROKE);
         ray.setShader(new LinearGradient(-1.16f, 0f, 1.16f, 0f,
-                new int[] {0x0020bfff, 0x9b58dfff, 0xffffffff, 0x9b58dfff, 0x0020bfff},
+                new int[] {0x00aaccff, 0x9bbad6ff, 0xffffffff, 0x9bbad6ff, 0x00aaccff},
                 new float[] {0f, .34f, .5f, .66f, 1f}, Shader.TileMode.CLAMP));
         star.moveTo(0f, -1f);
         star.lineTo(.095f, -.11f);
@@ -66,13 +64,7 @@ final class LaunchOpening extends View {
         star.lineTo(-.67f, 0f);
         star.lineTo(-.095f, -.11f);
         star.close();
-        for (int i = 0; i < SPARK_ANGLES.length; i++) {
-            double angle = Math.toRadians(GLINT_ANGLE + SPARK_ANGLES[i]);
-            sparkX[i] = (float) Math.cos(angle);
-            sparkY[i] = (float) Math.sin(angle);
-        }
-
-        animation.setDuration(3000);
+        animation.setDuration(2200);
         animation.setInterpolator(new LinearInterpolator());
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
@@ -121,16 +113,26 @@ final class LaunchOpening extends View {
         iconShader.setLocalMatrix(placement);
         logo.setShader(iconShader);
 
-        rim = radius * .84f;
+        // Ring centers in icon-512.png are about 177 and 144 px from the center.
+        rim = radius * .816f;
         double radians = Math.toRadians(GLINT_ANGLE);
         glintX = cx + rim * (float) Math.cos(radians);
         glintY = cy + rim * (float) Math.sin(radians);
         orbitLight = new SweepGradient(cx, cy,
-                new int[] {0x002abfff, 0x002abfff, 0x482886ff, 0xe94ae3ff, 0xffffffff, 0x002abfff},
-                new float[] {0f, .69f, .82f, .956f, TRAIL_HEAD, 1f});
+                new int[] {0xffffffff, 0xb7daeaff, 0x00daeaff, 0x79050b15, 0x00050b15,
+                        0xbaf4faff, 0x00daeaff, 0x00162030, 0x90162030, 0x00daeaff, 0xffffffff},
+                new float[] {0f, .014f, .09f, .19f, .37f, .5f, .58f, .73f, .85f, .95f, 1f});
         trail.setShader(orbitLight);
+        sheen.setShader(new LinearGradient(-.48f * radius, 0f, .48f * radius, 0f,
+                new int[] {0x00060c16, 0x56060c16, 0x00dbeaff, 0x48c4dcff, 0xabffffff,
+                        0x47f4faff, 0x00dbeaff, 0x28ffffff, 0x00ffffff},
+                new float[] {0f, .22f, .35f, .46f, .5f, .54f, .68f, .76f, 1f},
+                Shader.TileMode.CLAMP));
+        halo.setShader(new RadialGradient(cx, cy, radius * 1.75f,
+                new int[] {0x005777a0, 0x455777a0, 0x005777a0},
+                new float[] {0f, .49f, 1f}, Shader.TileMode.CLAMP));
         bloom.setShader(new RadialGradient(glintX, glintY, radius * .59f,
-                new int[] {0xecf5ffff, 0x994bcfff, 0x3a168aff, 0x00168aff},
+                new int[] {0xecffffff, 0x99d4e6ff, 0x3a9dbbe1, 0x009dbbe1},
                 new float[] {0f, .18f, .47f, 1f}, Shader.TileMode.CLAMP));
     }
 
@@ -141,24 +143,37 @@ final class LaunchOpening extends View {
             if (!started) postDelayed(startAfterDraw, Build.VERSION.SDK_INT >= 31 ? 100 : 0);
         }
         if (radius <= 0f) return;
-        canvas.drawCircle(cx, cy, radius, logo);
+        float lift = 1f - (1f - progress) * (1f - progress);
+        canvas.save();
+        canvas.scale(1f + .055f * lift, 1f + .055f * lift, cx, cy);
+        halo.setAlpha(Math.round(255f * Math.min(1f, progress / .35f)));
+        canvas.drawCircle(cx, cy, radius * 1.75f, halo);
+        canvas.drawCircle(cx, cy, radius * .905f, logo);
         if (progress < .80f) drawOrbit(canvas);
+        if (progress > .18f && progress < .86f) {
+            float phase = (progress - .18f) / .68f;
+            sheenMatrix.setTranslate((phase - .5f) * 2.8f * radius, 0f);
+            sheenMatrix.postRotate(-22f);
+            sheenMatrix.postTranslate(cx, cy);
+            sheen.getShader().setLocalMatrix(sheenMatrix);
+            canvas.drawCircle(cx, cy, radius * .865f, sheen);
+        }
         if (progress > ORBIT_END && progress < .95f) drawGlint(canvas);
-        if (progress > .745f && progress < .98f) drawSparks(canvas);
+        canvas.restore();
     }
 
     private void drawOrbit(Canvas canvas) {
         float lap = Math.min(1f, progress / ORBIT_END);
         float opacity = Math.min(1f, progress / .06f) * Math.min(1f, (.80f - progress) / .08f);
-        float rotation = GLINT_ANGLE + (lap + 1f - TRAIL_HEAD) * 360f;
-        // A broad, translucent glow sits behind the two narrow, machined edges.
-        trailMatrix.setRotate(rotation, cx, cy);
+        float turn = 215f * (1f - lap) * (1f - lap);
+        trailMatrix.setRotate(GLINT_ANGLE - turn, cx, cy);
         orbitLight.setLocalMatrix(trailMatrix);
-        paintRing(canvas, rim, .104f, 102f * opacity);
-        paintRing(canvas, rim, .022f, 255f * opacity);
-        trailMatrix.setRotate(rotation - 13f, cx, cy);
+        paintRing(canvas, rim, .086f, 175f * opacity);
+        paintRing(canvas, rim + radius * .041f, .012f, 255f * opacity);
+        trailMatrix.setRotate(GLINT_ANGLE + turn, cx, cy);
         orbitLight.setLocalMatrix(trailMatrix);
-        paintRing(canvas, rim - radius * .057f, .014f, 196f * opacity);
+        paintRing(canvas, radius * .664f, .065f, 160f * opacity);
+        paintRing(canvas, radius * .633f, .009f, 238f * opacity);
     }
 
     private void paintRing(Canvas canvas, float track, float width, float alpha) {
@@ -169,7 +184,7 @@ final class LaunchOpening extends View {
 
     private void drawGlint(Canvas canvas) {
         float flash = Math.min((progress - ORBIT_END) / .037f, (.95f - progress) / .193f);
-        float size = radius * (.14f + .52f * flash);
+        float size = radius * (.10f + .34f * flash);
         bloom.setAlpha(Math.round(200f * flash));
         canvas.drawCircle(glintX, glintY, radius * .59f, bloom);
 
@@ -179,7 +194,7 @@ final class LaunchOpening extends View {
         canvas.scale(size, size);
         ray.setAlpha(Math.round(234f * flash));
         canvas.drawRect(-1.16f, -.018f, 1.16f, .018f, ray);
-        glint.setColor(0xff7be5ff);
+        glint.setColor(0xffc5deff);
         glint.setAlpha(Math.round(228f * flash));
         canvas.drawPath(star, glint);
         canvas.rotate(45f);
@@ -197,19 +212,4 @@ final class LaunchOpening extends View {
         canvas.restore();
     }
 
-    private void drawSparks(Canvas canvas) {
-        float phase = (progress - .745f) / .235f;
-        float travel = 1f - (1f - phase) * (1f - phase);
-        float opacity = Math.min(1f, phase / .13f) * (1f - phase);
-        for (int i = 0; i < SPARK_ANGLES.length; i++) {
-            float distance = radius * (.06f + SPARK_TRAVEL[i] * travel);
-            float tail = radius * (.025f + SPARK_TRAVEL[i] * .18f * (1f - phase));
-            glint.setColor(i % 2 == 0 ? 0xff70deff : 0xfff1fcff);
-            glint.setAlpha(Math.round(255f * opacity));
-            glint.setStrokeWidth(radius * (i % 3 == 0 ? .022f : .012f));
-            canvas.drawLine(glintX + sparkX[i] * (distance - tail),
-                    glintY + sparkY[i] * (distance - tail),
-                    glintX + sparkX[i] * distance, glintY + sparkY[i] * distance, glint);
-        }
-    }
 }

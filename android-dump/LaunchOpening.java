@@ -55,7 +55,7 @@ final class LaunchOpening extends View {
         star.lineTo(-.17f, -.17f);
         star.close();
 
-        animation.setDuration(1000);
+        animation.setDuration(3000);
         animation.setInterpolator(new LinearInterpolator());
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();

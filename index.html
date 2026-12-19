@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v640';
+    window.__DUMP_BUILD__ = 'v644';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9875,6 +9875,95 @@
       color: rgba(203, 213, 225, 0.92);
     }
 
+    #fortune-card-sanmei {
+      --sanmei-reading-border: #426276;
+      --sanmei-reading-bg: #142635;
+      --sanmei-reading-detail-bg: #0e1c29;
+      --sanmei-reading-title: #a5f3fc;
+      --sanmei-reading-text: #e2e8f0;
+    }
+
+    html[data-theme-tone="light"] #fortune-card-sanmei {
+      --sanmei-reading-border: #87a7b6;
+      --sanmei-reading-bg: #f0f8fc;
+      --sanmei-reading-detail-bg: #fff;
+      --sanmei-reading-title: #155e75;
+      --sanmei-reading-text: #243746;
+    }
+
+    .sanmei-reading-card {
+      display: grid;
+      gap: .5rem;
+      padding: .8rem;
+      border: 1px solid var(--sanmei-reading-border);
+      border-radius: .75rem;
+      background: var(--sanmei-reading-bg);
+      color: var(--sanmei-reading-text);
+      overflow-wrap: anywhere;
+    }
+
+    .sanmei-reading-card > h4 {
+      margin: 0;
+      color: var(--sanmei-reading-title);
+      font-size: .9375rem;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+
+    .sanmei-reading-lead {
+      color: var(--sanmei-reading-text);
+      font-size: .875rem;
+      font-weight: 700;
+      line-height: 1.7;
+    }
+
+    .sanmei-reading-more > summary {
+      width: fit-content;
+      padding: .45rem .7rem;
+      border: 1px solid var(--sanmei-reading-border);
+      border-radius: .5rem;
+      background: var(--sanmei-reading-detail-bg);
+      color: var(--sanmei-reading-title);
+      font-size: .8125rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sanmei-reading-more > summary:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+
+    .sanmei-reading-more:not([open]) .sanmei-reading-when-open,
+    .sanmei-reading-more[open] .sanmei-reading-when-closed {
+      display: none;
+    }
+
+    .sanmei-reading-rows {
+      display: grid;
+      gap: .5rem;
+      margin-top: .5rem;
+    }
+
+    .sanmei-reading-row {
+      display: grid;
+      gap: .25rem;
+      padding: .6rem .7rem;
+      border: 1px solid var(--sanmei-reading-border);
+      border-radius: .5rem;
+      background: var(--sanmei-reading-detail-bg);
+      color: var(--sanmei-reading-text);
+      font-size: .875rem;
+      font-weight: 500;
+      line-height: 1.7;
+    }
+
+    .sanmei-reading-label {
+      color: var(--sanmei-reading-title);
+      font-size: .8125rem;
+      font-weight: 800;
+    }
+
     .ziwei-palace-map {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -10891,6 +10980,18 @@
       border: 1px solid var(--t-border);
       box-shadow: var(--t-shadow);
       color: var(--t-text);
+    }
+
+    #modal-housework-categories {
+      width: min(calc(100% - 1.5rem), 28rem);
+      max-height: 85dvh;
+      margin: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    #modal-housework-categories::backdrop {
+      background: rgba(0, 0, 0, 0.72);
     }
 
     #housework-mode .housework-subcard,
@@ -17503,7 +17604,7 @@
             <section class="housework-card rounded-3xl p-4 sm:p-5 space-y-3.5">
               <div class="text-center space-y-1">
                 <p id="hw-hero-balance-label" class="text-[11px] font-black housework-muted">全期間 の収支（家事総額 − 支出総額）</p>
-                <p id="hw-hero-balance" class="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none mt-1">¥0</p>
+                <p id="hw-hero-balance" class="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none mt-1">0P</p>
               </div>
 
               <!-- 家事総額 vs 支出総額 比率バー -->
@@ -17523,7 +17624,7 @@
                     <span class="text-[11px] font-black housework-muted">🧹 家事総額</span>
                     <span id="hw-hero-earned-count" class="text-[10px] font-bold housework-subtle tabular-nums">0回承認済</span>
                   </div>
-                  <p id="hw-hero-earned" class="text-lg sm:text-xl font-black hw-amount-pos tabular-nums mt-1">¥0</p>
+                  <p id="hw-hero-earned" class="text-lg sm:text-xl font-black hw-amount-pos tabular-nums mt-1">0P</p>
                   <p id="hw-hero-pending-pill" class="hidden text-[10px] font-black hw-amount-pending tabular-nums mt-0.5"></p>
                 </button>
                 <button type="button" onclick="setHouseworkSubTab('expenses')"
@@ -17532,7 +17633,7 @@
                     <span class="text-[11px] font-black housework-muted">💸 支出総額</span>
                     <span id="hw-hero-spent-count" class="text-[10px] font-bold housework-subtle tabular-nums">0件</span>
                   </div>
-                  <p id="hw-hero-spent" class="text-lg sm:text-xl font-black hw-amount-neg tabular-nums mt-1">¥0</p>
+                  <p id="hw-hero-spent" class="text-lg sm:text-xl font-black hw-amount-neg tabular-nums mt-1">0P</p>
                 </button>
               </div>
             </section>
@@ -17614,7 +17715,7 @@
                 <button type="button" onclick="setHouseworkSubTab('chores')"
                   class="text-[11px] font-black text-cyan-400 active:scale-95">すべて見る →</button>
               </div>
-              <div id="hw-overview-quick-tasks"></div>
+              <div id="hw-overview-quick-tasks" class="space-y-3"></div>
             </section>
 
             <!-- 最近の動き -->
@@ -17637,7 +17738,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <p class="text-[11px] font-black housework-muted">🧹 家事総額（承認済み）</p>
-                  <p id="hw-chores-total" class="text-2xl sm:text-3xl font-black hw-amount-pos tabular-nums mt-0.5">¥0</p>
+                  <p id="hw-chores-total" class="text-2xl sm:text-3xl font-black hw-amount-pos tabular-nums mt-0.5">0P</p>
                 </div>
                 <button type="button" onclick="openHouseworkTaskModal()"
                   class="h-10 px-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
@@ -17647,16 +17748,16 @@
               <div class="grid grid-cols-2 gap-2">
                 <div class="housework-subcard rounded-2xl px-3 py-2">
                   <p class="text-[10px] font-black housework-muted">✅ 承認済み</p>
-                  <p id="hw-chores-approved-sub" class="text-xs font-black hw-amount-pos tabular-nums mt-0.5">¥0 · 0回</p>
+                  <p id="hw-chores-approved-sub" class="text-xs font-black hw-amount-pos tabular-nums mt-0.5">0P · 0回</p>
                 </div>
                 <div class="housework-subcard rounded-2xl px-3 py-2">
                   <p class="text-[10px] font-black housework-muted">⏳ 未承認</p>
-                  <p id="hw-chores-pending-sub" class="text-xs font-black hw-amount-pending tabular-nums mt-0.5">¥0 · 0回</p>
+                  <p id="hw-chores-pending-sub" class="text-xs font-black hw-amount-pending tabular-nums mt-0.5">0P · 0回</p>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-500/15 text-[11px] font-bold">
                 <span id="hw-chores-count-badge" class="housework-muted tabular-nums">全期間 · 承認済 0回</span>
-                <span class="housework-muted tabular-nums">今日（承認済）: <strong id="hw-chores-today-total" class="hw-amount-pos">¥0</strong></span>
+                <span class="housework-muted tabular-nums">今日（承認済）: <strong id="hw-chores-today-total" class="hw-amount-pos">0P</strong></span>
               </div>
             </section>
 
@@ -17669,16 +17770,20 @@
               </div>
               <div class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-black" role="group" aria-label="家事の並び替え">
                 <button type="button" id="hw-task-sort-newest" onclick="setHouseworkTaskSort('newest')"
-                  aria-pressed="true"
-                  class="housework-seg-btn is-active flex-1 py-1.5 rounded-lg transition-all">🆕 新しい順</button>
+                  aria-pressed="false"
+                  class="housework-seg-btn flex-1 py-1.5 rounded-lg transition-all">🆕 新しい順</button>
                 <button type="button" id="hw-task-sort-az" onclick="setHouseworkTaskSort('az')"
                   aria-pressed="false"
                   class="housework-seg-btn flex-1 py-1.5 rounded-lg transition-all">🔤 A-Z順</button>
                 <button type="button" id="hw-task-sort-category" onclick="setHouseworkTaskSort('category')"
-                  aria-pressed="false"
-                  class="housework-seg-btn flex-1 py-1.5 rounded-lg transition-all">🗂️ カテゴリ別</button>
+                  aria-pressed="true"
+                  class="housework-seg-btn is-active flex-1 py-1.5 rounded-lg transition-all">🗂️ カテゴリ別</button>
               </div>
-              <div id="hw-task-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+              <div class="flex items-center gap-2">
+                <div id="hw-task-category-filters" class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="家事カテゴリで絞り込む"></div>
+                <button type="button" onclick="openHouseworkCategories()"
+                  class="housework-subcard h-8 shrink-0 px-2.5 rounded-lg text-[11px] font-black active:scale-95">カテゴリ管理</button>
+              </div>
               <div id="hw-task-list" class="space-y-2"></div>
             </section>
 
@@ -17700,7 +17805,7 @@
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2 min-w-0">
                   <h3 class="text-xs sm:text-sm font-black hw-amount-pending">⏳ 未承認</h3>
-                  <span id="hw-pending-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +¥0</span>
+                  <span id="hw-pending-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +0P</span>
                 </div>
                 <button type="button" id="hw-approve-all-btn" onclick="approveAllPendingHouseworkLogs()"
                   class="hidden h-8 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition">
@@ -17714,7 +17819,7 @@
             <section id="hw-approved-section" class="housework-card rounded-3xl p-4 sm:p-5 space-y-3">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <h3 class="text-xs sm:text-sm font-black hw-amount-pos">✅ 承認済み</h3>
-                <span id="hw-approved-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +¥0</span>
+                <span id="hw-approved-section-summary" class="text-[11px] font-black housework-muted tabular-nums">0件 · +0P</span>
               </div>
               <div id="hw-chore-log-approved-list" class="space-y-3"></div>
             </section>
@@ -17726,7 +17831,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <p class="text-[11px] font-black housework-muted">💸 支出総額</p>
-                  <p id="hw-expenses-total" class="text-2xl sm:text-3xl font-black hw-amount-neg tabular-nums mt-0.5">¥0</p>
+                  <p id="hw-expenses-total" class="text-2xl sm:text-3xl font-black hw-amount-neg tabular-nums mt-0.5">0P</p>
                 </div>
                 <button type="button" onclick="openHouseworkExpenseModal()"
                   class="housework-subcard h-10 px-3.5 rounded-2xl text-xs font-black active:scale-95 transition shrink-0">
@@ -17735,7 +17840,7 @@
               </div>
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-500/15 text-[11px] font-bold">
                 <span id="hw-expenses-count-badge" class="housework-muted tabular-nums">全期間 · 0件</span>
-                <span class="housework-muted tabular-nums">今日: <strong id="hw-expenses-today-total" class="hw-amount-neg">¥0</strong></span>
+                <span class="housework-muted tabular-nums">今日: <strong id="hw-expenses-today-total" class="hw-amount-neg">0P</strong></span>
               </div>
             </section>
 
@@ -17750,7 +17855,7 @@
                 <div class="flex items-center gap-1.5">
                   <input type="number" id="hw-quick-exp-amount" min="1" max="9999999" inputmode="numeric"
                     onkeydown="if(event.key==='Enter'){event.preventDefault();submitQuickExpense();}"
-                    placeholder="金額（円）"
+                    placeholder="金額（P）"
                     class="housework-input housework-num-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-black tabular-nums">
                   <button type="button" onclick="submitQuickExpense()"
                     class="h-11 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white text-xs font-black shadow-md active:scale-95 transition shrink-0">
@@ -20963,14 +21068,11 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <div
-                    class="bg-gradient-to-br from-amber-950/35 via-cyan-950/25 to-indigo-950/30 border border-amber-700/40 rounded-xl p-4 space-y-3">
-                    <div>
-                      <div class="text-xs font-extrabold text-amber-300 tracking-wide">全体をひとつの物語として読む（総合解釈）</div>
-                    </div>
-                    <div id="sanmei-sogo-headline" class="text-sm font-black text-amber-100 leading-snug"></div>
-                    <div id="sanmei-sogo-sections" class="space-y-3"></div>
+                  <div class="sanmei-reading-card">
+                    <h4>鑑定の要点</h4>
+                    <p id="sanmei-sogo-headline" class="sanmei-reading-lead"></p>
                   </div>
+                  <div id="sanmei-sogo-sections" class="space-y-3"></div>
                 </div>
               </div>
 
@@ -21002,36 +21104,33 @@
                     <div id="sanmei-nature-diagram" class="mb-1"></div>
                     <div id="sanmei-yangyin-panel"
                       class="rounded-xl border border-indigo-800/40 bg-indigo-950/20 p-3.5 space-y-3"></div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-cyan-400 mb-1">性格の傾向</div>
-                      <div id="sanmei-nature-personality" class="text-xs text-cyan-100/90 font-bold leading-relaxed">
-                      </div>
+                    <div class="sanmei-reading-card">
+                      <h4>性格の傾向</h4>
+                      <div id="sanmei-nature-personality" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-emerald-400 mb-1">強み</div>
-                      <div id="sanmei-nature-strengths" class="text-xs text-cyan-100/90 font-bold leading-relaxed">
-                      </div>
+                    <div class="sanmei-reading-card">
+                      <h4>強み</h4>
+                      <div id="sanmei-nature-strengths" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-indigo-300 mb-1">向く分野・役割</div>
-                      <div id="sanmei-nature-career" class="text-xs text-cyan-100/90 font-bold leading-relaxed"></div>
+                    <div class="sanmei-reading-card">
+                      <h4>向く分野・役割</h4>
+                      <div id="sanmei-nature-career" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-rose-300/90 mb-1">向かない環境</div>
-                      <div id="sanmei-nature-unfit-career" class="text-xs text-cyan-100/90 font-bold leading-relaxed">
-                      </div>
+                    <div class="sanmei-reading-card">
+                      <h4>負担になりやすい環境</h4>
+                      <div id="sanmei-nature-unfit-career" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-fuchsia-300 mb-1">対人・関係</div>
-                      <div id="sanmei-nature-relation" class="text-xs text-cyan-100/90 font-bold leading-relaxed"></div>
+                    <div class="sanmei-reading-card">
+                      <h4>人との関わり方</h4>
+                      <div id="sanmei-nature-relation" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-rose-300 mb-1">注意点</div>
-                      <div id="sanmei-nature-caution" class="text-xs text-cyan-100/90 font-bold leading-relaxed"></div>
+                    <div class="sanmei-reading-card">
+                      <h4>注意点</h4>
+                      <div id="sanmei-nature-caution" class="space-y-2"></div>
                     </div>
-                    <div>
-                      <div class="text-[11px] font-extrabold text-cyan-400 mb-1">行動指針</div>
-                      <div id="sanmei-nature-guide" class="text-xs text-cyan-100/90 font-bold leading-relaxed"></div>
+                    <div class="sanmei-reading-card">
+                      <h4>日常でできること</h4>
+                      <div id="sanmei-nature-guide" class="space-y-2"></div>
                     </div>
                   </div>
                 </div>
@@ -24630,21 +24729,25 @@
         </div>
 
         <div class="space-y-2">
-          <label for="hw-task-form-price" class="block text-xs font-black">1回あたりの単価（円）</label>
+          <label for="hw-task-form-price" class="block text-xs font-black">1回あたりの単価（P）</label>
           <input type="number" id="hw-task-form-price" min="0" max="9999999" inputmode="numeric" placeholder="200"
             class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onclick="setHwTaskPricePreset(100)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥100</button>
-            <button type="button" onclick="setHwTaskPricePreset(200)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥200</button>
-            <button type="button" onclick="setHwTaskPricePreset(300)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥300</button>
-            <button type="button" onclick="setHwTaskPricePreset(500)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥500</button>
-            <button type="button" onclick="setHwTaskPricePreset(1000)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">¥1,000</button>
+            <button type="button" onclick="setHwTaskPricePreset(100)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">100P</button>
+            <button type="button" onclick="setHwTaskPricePreset(200)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">200P</button>
+            <button type="button" onclick="setHwTaskPricePreset(300)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">300P</button>
+            <button type="button" onclick="setHwTaskPricePreset(500)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">500P</button>
+            <button type="button" onclick="setHwTaskPricePreset(1000)" class="housework-subcard px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums active:scale-95">1,000P</button>
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <span class="block text-xs font-black">カテゴリ</span>
-          <div id="hw-task-form-category-chips" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black">カテゴリ</span>
+            <button type="button" onclick="openHouseworkCategories()"
+              class="housework-subcard h-8 px-2.5 rounded-lg text-[11px] font-black active:scale-95">カテゴリ管理</button>
+          </div>
+          <div id="hw-task-form-category-chips" class="flex flex-wrap gap-1.5" role="group" aria-label="カテゴリ"></div>
         </div>
 
         <div class="space-y-1.5">
@@ -24677,6 +24780,42 @@
       </div>
     </div>
   </div>
+
+  <!-- ===== 家事カテゴリ管理 ===== -->
+  <dialog id="modal-housework-categories" class="housework-modal-panel rounded-3xl p-4 sm:p-5 space-y-4"
+    aria-labelledby="hw-category-title">
+    <div class="flex items-center justify-between gap-3">
+      <h3 id="hw-category-title" class="text-base font-black">家事カテゴリ管理</h3>
+      <form method="dialog">
+        <button type="submit" class="housework-subcard w-9 h-9 rounded-full text-sm font-black" aria-label="閉じる" autofocus>✕</button>
+      </form>
+    </div>
+
+    <form class="space-y-2" onsubmit="saveHouseworkCategory(event)">
+      <div class="flex items-end gap-2">
+        <label class="min-w-0 flex-1 space-y-1">
+          <span class="block text-xs font-black">カテゴリ名</span>
+          <input type="text" id="hw-category-name" maxlength="30" placeholder="例: ペットの世話"
+            class="housework-input w-full h-11 rounded-xl px-3 text-sm font-bold">
+        </label>
+        <label class="shrink-0 space-y-1">
+          <span class="block text-xs font-black">アイコン</span>
+          <select id="hw-category-emoji" class="housework-input h-11 rounded-xl px-2 text-base"></select>
+        </label>
+      </div>
+      <p id="hw-category-error" role="alert" class="hidden text-xs font-bold text-rose-400"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="hw-category-cancel-edit" onclick="resetHouseworkCategoryForm()"
+          class="hidden housework-subcard h-9 px-3 rounded-xl text-xs font-bold">編集をキャンセル</button>
+        <button type="submit" id="hw-category-save"
+          class="h-9 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black">追加</button>
+      </div>
+    </form>
+
+    <p class="housework-muted text-xs">カテゴリを削除しても、家事と完了記録は削除されず「未分類」に移動します。</p>
+    <ul id="hw-category-list" class="space-y-1.5"></ul>
+    <p id="hw-category-empty" class="hidden housework-muted text-center text-xs">カテゴリがありません</p>
+  </dialog>
 
   <!-- ===== 🕒 家事完了記録モーダル ===== -->
   <div id="modal-housework-log"
@@ -24722,7 +24861,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <label for="hw-log-form-unit-price" class="block text-xs font-black">単価（円）</label>
+            <label for="hw-log-form-unit-price" class="block text-xs font-black">単価（P）</label>
             <input type="number" id="hw-log-form-unit-price" min="0" max="9999999" inputmode="numeric"
               oninput="updateHwLogSubtotalPreview()"
               class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
@@ -24731,7 +24870,7 @@
 
         <div class="housework-subcard rounded-2xl px-4 py-3 flex items-center justify-between">
           <span class="text-xs font-black housework-muted">合計金額</span>
-          <span id="hw-log-form-subtotal" class="text-lg font-black hw-amount-pos tabular-nums">¥0</span>
+          <span id="hw-log-form-subtotal" class="text-lg font-black hw-amount-pos tabular-nums">0P</span>
         </div>
 
         <div class="space-y-1.5">
@@ -24798,7 +24937,7 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
-            <label for="hw-exp-form-amount" class="block text-xs font-black">金額（円）</label>
+            <label for="hw-exp-form-amount" class="block text-xs font-black">金額（P）</label>
             <input type="number" id="hw-exp-form-amount" min="1" max="9999999" inputmode="numeric" placeholder="500"
               class="housework-input housework-num-input w-full h-11 rounded-xl px-3 text-sm font-black tabular-nums">
           </div>

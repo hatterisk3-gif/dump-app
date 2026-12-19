@@ -4010,6 +4010,13 @@
       }
     };
 
+    const SANMEI_SHITENUN_READING = {
+      '北天運': ['考えや理想を練るところに強みがあります。', '考えたことを一つ選び、試作品や短い文章にしてみましょう。', '文学・芸術・研究・設計'],
+      '西天運': ['考えたことを、実際に使える形にするのが得意です。', '企画を立てるときは、誰がどう使うかまで考えてみましょう。', 'デザイン・演出・執筆・企画'],
+      '東天運': ['まず動き、現場で工夫することで力が出やすいタイプです。', '始める前に、どこまでできたら完了かを決めておきましょう。', '商売・現場の仕事・対人実務'],
+      '南天運': ['自分の感覚を頼りに、一つの仕事を深めるのが得意です。', '「この仕事なら任せて」と言える分野を一つ育ててみましょう。', '職人・起業・暮らしに身近な専門職']
+    };
+
     function sanmeiIsSpiritStar(name) {
       return !!name && SANMEI_SPIRIT_STARS.has(name);
     }
@@ -4058,6 +4065,15 @@
         tips: '才能星のテーマを「やらされ感」ではなく「役割」に翻訳すると使いやすい。四天運の領域（精神／現実）と組み合わせて分野を絞ると実務に落ちやすい。',
         caution: '型名より「どの星の剋が多いか」の方が実務では重要。星名の本能を陽転方向で使うのが基本です。'
       }
+    };
+
+    const SANMEI_TALENT_READING = {
+      '五宮同均の型': ['いろいろな役割をこなしやすい型です。', '調整役を試すか、期限を決めて一つの分野に集中してみましょう。'],
+      '点欽の型': ['強みが一つの分野に集まりやすい型です。', '得意なことを、周りの役に立つ具体的な役割にしてみましょう。'],
+      '順殿の型': ['経験を積むほど、使える強みが増えやすい型です。', '今の得意を活かしながら、少しずつ新しい役割も試しましょう。'],
+      '無玄の型': ['自分では当たり前にできることが、強みかもしれません。', '信頼できる人に「何を任せたいと思う？」と聞いてみましょう。'],
+      '了殿の型': ['中心の強みを使いやすい一方、力を使いすぎることもあります。', '役割を絞り、休む時間を先に決めておきましょう。'],
+      '一般型': ['点数の高い星が、得意を探す手がかりになります。', 'まず上位の星を読み、身近な仕事や役割で当てはまることを探しましょう。']
     };
 
     function sanmeiCalcTalentStar(body) {
@@ -4151,7 +4167,6 @@
         if (tb) tb.innerHTML = '';
         return;
       }
-      const g = pack.guide || {};
       badge.textContent = pack.key;
       setTxt('sanmei-shitenun-realm', `${pack.talentRealm}才能領域`);
       setTxt('sanmei-shitenun-posture', pack.posture);
@@ -4194,19 +4209,18 @@
           ]
         });
       }
-      const vLabel = pack.verticalSpirit.length
-        ? `縦線・精神領域（北ゴール／南出発）の精神星: ${pack.verticalSpirit.join('・')}`
-        : '縦線・精神領域（北／南）: 精神星なし → 現実才能領域寄り';
-      const hLabel = pack.horizontalSpirit.length
-        ? `横線・現実領域（東出発／西ゴール）の精神星: ${pack.horizontalSpirit.join('・')}`
-        : '横線・現実領域（東／西）: 精神星なし → 坐型寄り';
-      const cLabel = pack.centerAsReality
-        ? `中央・性格（才能判定では現実扱い）: ${pack.centerAsReality}`
-        : '中央・性格: —';
-      setHtml('sanmei-shitenun-layout', fortuneCollapsibleTextHtml(`${vLabel} ／ ${hLabel} ／ ${cLabel}`, { maxLen: 70, toneClass: 'text-slate-400' }));
-      setHtml('sanmei-shitenun-meaning', fortuneCollapsibleTextHtml(g.meaning || '', { maxLen: 72, toneClass: 'text-cyan-100/90' }));
-      setHtml('sanmei-shitenun-tips', fortuneCollapsibleTextHtml(g.tips ? `先生の活かし方: ${g.tips}` : '', { maxLen: 72, toneClass: 'text-cyan-100/80' }));
-      setHtml('sanmei-shitenun-fields', fortuneCollapsibleTextHtml(g.fields ? `向きやすい分野: ${g.fields}` : '', { maxLen: 64, toneClass: 'text-slate-400' }));
+      const [lead, tip, fields] = SANMEI_SHITENUN_READING[pack.key];
+      setHtml('sanmei-shitenun-layout', sanmeiReadingCardHtml('どこを見て判定する？', '', {
+        lead: '星図の縦と横に、精神星があるかどうかを見ます。',
+        rows: [
+          ['縦（頭と腹）', pack.verticalSpirit.length ? `${pack.verticalSpirit.join('・')}があるので、考える・表現する分野寄りです。` : '精神星がないので、実務の分野寄りです。'],
+          ['横（左手と右手）', pack.horizontalSpirit.length ? `${pack.horizontalSpirit.join('・')}があるので立型です。` : '精神星がないので坐型です。'],
+          ['中央（胸）', '中央の星は、この判定には数えません。']
+        ]
+      }));
+      setHtml('sanmei-shitenun-meaning', sanmeiReadingCardHtml('才能が出やすい場面', lead));
+      setHtml('sanmei-shitenun-tips', sanmeiReadingCardHtml('活かし方', tip));
+      setHtml('sanmei-shitenun-fields', sanmeiReadingCardHtml('向きやすい分野', fields));
 
       const tb = document.getElementById('sanmei-talent-star-box');
       if (tb) {
@@ -4215,18 +4229,18 @@
           tb.innerHTML = '';
         } else {
           const tg = talent.guide || SANMEI_TALENT_PATTERN_GUIDE[talent.pattern] || SANMEI_TALENT_PATTERN_GUIDE['一般型'];
-          const topNames = talent.tops.map((t) => `${t.star}（${t.pos}・剋${t.ke}）`).join('、');
-          const scoreLine = talent.scored.map((t) => `${t.star.replace('星', '')}${t.ke}`).join('・');
-          tb.innerHTML = `<div class="text-[11px] font-extrabold text-amber-400/90">才能星・特殊命式（剋線の型）</div>
-            <div class="text-xs text-cyan-100/90 font-bold leading-relaxed mt-0.5">${topNames || '—'}　／ <span class="text-amber-300">${talent.pattern}</span></div>
-            <div class="text-[10px] text-slate-500 font-bold leading-relaxed mt-1">剋数: ${scoreLine}（多いほどこだわり・やらざるを得ないテーマの目安）</div>
-            <div class="mt-2 space-y-1.5 text-[11px] font-bold leading-relaxed">
-              ${fortuneCollapsibleTextHtml(tg.condition || '', { maxLen: 60, toneClass: 'text-slate-400' })}
-              ${fortuneCollapsibleTextHtml(tg.meaning || '', { maxLen: 60, toneClass: 'text-cyan-100/90' })}
-              ${fortuneCollapsibleTextHtml(tg.how || '', { maxLen: 60, toneClass: 'text-cyan-100/80' })}
-              ${fortuneCollapsibleTextHtml(tg.tips || '', { maxLen: 60, toneClass: 'text-emerald-200/80' })}
-              ${fortuneCollapsibleTextHtml(tg.caution || '', { maxLen: 60, toneClass: 'text-rose-200/70' })}
-            </div>`;
+          const [meaning, tryThis] = SANMEI_TALENT_READING[talent.pattern];
+          const topNames = talent.tops.map((t) => `${t.star}（${t.pos}）`).join('、');
+          const scoreLine = talent.scored.map((t) => `${t.pos}：${t.ke}`).join(' ／ ');
+          tb.innerHTML = sanmeiReadingCardHtml(`才能が出やすい星（${talent.pattern}）`, '', {
+            lead: meaning,
+            rows: [
+              ['注目する星', topNames],
+              ['試してみること', tryThis],
+              ['この型になる条件', tg.condition],
+              ['星の位置ごとの点数（剋数）', scoreLine]
+            ]
+          });
         }
       }
       chart.shitenun = pack;
@@ -4657,14 +4671,16 @@
       if (!detail) return '';
       const styleLabel = detail.isStart ? '始め方' : '仕上げ方';
       const styleText = detail.startStyle || detail.finishStyle || '';
-      return `<div class="mt-2 pt-2 border-t border-violet-800/40 space-y-1.5">
-        <div class="text-[11px] font-extrabold text-violet-300/90">${detail.role}における${detail.starName}</div>
-        ${fortuneCollapsibleTextHtml(detail.meaning || '', { maxLen: 56, toneClass: 'text-cyan-100/90' })}
-        ${styleText ? fortuneCollapsibleTextHtml(`${styleLabel}: ${styleText}`, { maxLen: 48, toneClass: 'text-slate-400' }) : ''}
-        ${detail.lifeArea ? fortuneCollapsibleTextHtml(`現れやすい場: ${detail.lifeArea}`, { maxLen: 48, toneClass: 'text-slate-400' }) : ''}
-        ${detail.yoten ? `<p class="text-[10px] font-bold text-emerald-300/90 leading-relaxed">陽転: ${detail.yoten}</p>` : ''}
-        ${detail.inten ? `<p class="text-[10px] font-bold text-rose-300/80 leading-relaxed">陰転: ${detail.inten}</p>` : ''}
-      </div>`;
+      return sanmeiReadingCardHtml(`${detail.role}：${detail.starName}`, detail.meaning, {
+        lead: sanmeiReadingSentences(detail.meaning)[0],
+        rows: [
+          ['この星の特徴', detail.meaning],
+          [styleLabel, styleText],
+          ['出やすい場面', detail.lifeArea],
+          ['うまくいくとき（陽転）', detail.yoten],
+          ['注意したいとき（陰転）', detail.inten]
+        ]
+      });
     }
 
     function formatSanmeiGoalPosBriefHtml(posKey) {
@@ -4677,7 +4693,7 @@
               : 'text-cyan-300';
       return `<div class="text-[11px] font-extrabold ${titleCls}">${g.title}</div>
         <p class="text-[10px] font-bold text-slate-500 leading-relaxed">${g.flow}</p>
-        ${fortuneCollapsibleTextHtml(g.intro, { maxLen: 56, toneClass: 'text-cyan-100/85' })}`;
+        ${sanmeiReadingTextHtml(g.intro)}`;
     }
 
     // ---------- 帰星（循環法・極星） ----------
@@ -5204,6 +5220,14 @@
         fit: '意思決定の中心、個人事業、責任の所在がはっきりした役。',
         mindset: '助けは受けてよいが、判断は自分の机に戻す。'
       }
+    };
+
+    const SANMEI_HACHIMON_READ_LEAD = {
+      '玄武型': '知識や技術をじっくり深める場面で力を出しやすいタイプです。',
+      '青龍型': '新しいことを始める場面で力を出しやすいタイプです。',
+      '朱雀型': '人を助けたり、何かを伝えたりする場面で力を出しやすいタイプです。',
+      '白虎型': 'はっきりした基準がある仕事で、質を高めるのが得意なタイプです。',
+      '騰蛇型': '自分で判断できる範囲がはっきりしていると、力を出しやすいタイプです。'
     };
 
     function sanmeiHachimonLayout(dayElem) {
@@ -7305,7 +7329,6 @@
       const tenchuType = dayKey ? SANMEI_TENCHUSATSU_TYPE_GUIDE[dayKey] : null;
       const shuku = sanmeiAnalyzeShukumeiChusatsu(chart);
       const kakkyoku = sanmeiAnalyzeKakkyoku(chart);
-      const jokakuSummary = sanmeiAnalyzeJokaku(chart);
       const isou = sanmeiAnalyzeIsou(chart);
 
       const centerGuide = SANMEI_STAR_GUIDE[body.center] || {};
@@ -7315,205 +7338,157 @@
       const lateJ = SANMEI_JUUSEI_GUIDE[body.late] || {};
 
       const headlineParts = [
-        nature.title || `核の気は${SANMEI_STEMS[ds]}`,
-        body.center ? `日常の出方は${body.center}` : null,
-        dayKey ? `欠けやすい領域の型（${dayKey}）` : null
+        nature.title || SANMEI_STEMS[ds],
+        body.center ? `ふだんの行動：${body.center}` : null
       ].filter(Boolean);
 
       const sections = [];
+      const add = (title, lead, rows, diagram) => {
+        const text = [...new Set([lead, ...rows.flatMap(([, value]) => sanmeiReadingSentences(value))])].filter(Boolean).join(' ');
+        sections.push({ title, lead, rows, text, diagram });
+      };
 
-      sections.push({
-        title: '気質の核（日の干と中心の星）',
-        text: [
-          nature.personality || '',
-          body.center && centerGuide.meaning
-            ? `日常の出方の中心は「${body.center}」。${centerGuide.meaning}`
-            : '',
-          nature.strengths ? `活かしやすい強み: ${nature.strengths}` : ''
-        ].filter(Boolean).join(' '),
-        diagram: {
-          kind: 'grid',
-          cols: 2,
-          caption: '核と日常の出方',
-          nodes: [
-            { label: '日干の核', body: fortuneClipSummary(nature.title || nature.personality || '', 32), tone: 'amber' },
-            { label: '中心星', body: body.center || '—', tone: 'cyan' }
-          ]
-        }
+      add('気質の核（性格と強み）', sanmeiReadingSentences(nature.personality)[0], [
+        ['性格の傾向', nature.personality],
+        [body.center ? `ふだんの行動（${body.center}）` : '', centerGuide.meaning],
+        ['得意なこと', nature.strengths]
+      ], {
+        kind: 'grid',
+        cols: 2,
+        caption: '生まれ持った性格とふだんの行動',
+        nodes: [
+          { label: '性格の土台（日干）', body: nature.title || SANMEI_STEMS[ds], tone: 'amber' },
+          { label: 'ふだんの行動（中心星）', body: body.center || '—', tone: 'cyan' }
+        ]
       });
 
-      const yy = isSanmeiYangDayStem(ds) ? SANMEI_YANGYIN_DAY.yang : SANMEI_YANGYIN_DAY.yin;
-      sections.push({
-        title: `エネルギーの出し方（${yy.label}）`,
-        text: [
-          `${SANMEI_STEMS[ds]}は${yy.label}（${yy.stems}）。${yy.vector}。${yy.core}`,
-          `活かし方: ${yy.yoten}`,
-          SANMEI_YANGYIN_PAIR[ds] || '',
-          '陽と陰は性別や優劣ではありません。主星の陽陰とも別の見方です。'
-        ].filter(Boolean).join(' '),
-        diagram: {
-          kind: 'flow',
-          caption: yy.label,
-          nodes: [
-            { label: '方向', body: fortuneClipSummary(yy.vector || '', 24), tone: 'cyan' },
-            { label: '活かし方', body: fortuneClipSummary(yy.yoten || '', 24), tone: 'pos' }
-          ]
-        }
-      });
+      const isYang = isSanmeiYangDayStem(ds);
+      const yy = isYang ? SANMEI_YANGYIN_DAY.yang : SANMEI_YANGYIN_DAY.yin;
+      add(`動き方の傾向（${yy.label}）`,
+        isYang ? '自分から動き、あとで調整する傾向です。' : '周りの様子を見て、準備してから動く傾向です。', [
+          ['活かし方', isYang ? '考えを小さな提案にして、まず誰かに伝えてみましょう。'
+            : '整えたものを、完成を待たずに小さな形で見せてみましょう。'],
+          ['同じ五行でもどう違う？', SANMEI_YANGYIN_PAIR[ds]],
+          ['陽・陰とは？', '動き方の違いを表します。性別や優劣とは関係ありません。']
+        ]);
 
       try {
         const hachi = sanmeiAnalyzeHachimon(chart);
         if (hachi && hachi.typeName) {
           const hg = SANMEI_HACHIMON_TYPE_GUIDE[hachi.typeName] || {};
           const centerStars = (hachi.centerStars || []).join('・');
-          sections.push({
-            title: `気の集まりやすい方位の型（八門法・${hachi.typeName}）`,
-            text: [
-              hg.short || '',
-              hg.meaning || '',
-              centerStars ? `核の気から見た役割の星: ${centerStars}。体の地図の中心星とは別の見方です。` : '',
-              hg.mindset || ''
-            ].filter(Boolean).join(' ')
-          });
+          add(`力を使いやすい場面（八門法・${hachi.typeName}）`, SANMEI_HACHIMON_READ_LEAD[hachi.typeName], [
+            ['合いやすい役割', hg.fit],
+            ['活かし方', hg.yoten],
+            ['この見方で使う星', centerStars ? `${centerStars}。人体星図の中心星とは別の見方です。` : '']
+          ]);
         }
       } catch (e) { }
 
       if (body.center && centerGuide.intenExit) {
         const ex = centerGuide.intenExit;
-        sections.push({
-          title: `力の向きが内側に偏ったとき（${body.center}の陰転）`,
-          text: [
-            'これは星が悪いのではなく、本能の向きが内側（不安・自己否定）に偏った状態です。消さず、同じ力を役割として外へ戻します。',
-            `合図: ${ex.sign}`,
-            `よくあるループ: ${ex.loop}`,
-            `抜け方: ${ex.exit}`,
-            `今日の一手: ${ex.today}`,
-            ex.remind ? `リマインド: ${ex.remind}` : ''
-          ].filter(Boolean).join(' ')
-        });
+        add(`調子を崩したときの立て直し方（${body.center}の陰転）`,
+          '不安や自分を責める気持ちが強いときは、できることを一つに絞りましょう。', [
+            ['気づくサイン', ex.sign],
+            ['繰り返しやすいパターン', ex.loop],
+            ['抜け出すには', ex.exit],
+            ['今日できること', ex.today],
+            ['覚えておきたいこと', ex.remind]
+          ]);
       }
 
-      sections.push({
-        title: '社会・関係の出方（体の地図の各所）',
-        text: [
-          body.head
-            ? `頭は${body.head}（目上・親から受けるもの、青年期までの心）。${yearGuide.meaning || ''}`
-            : '',
-          body.leftHand
-            ? `左手は${body.leftHand}（社会・仕事での顔）。${(SANMEI_STAR_GUIDE[body.leftHand] || {}).meaning || ''}`
-            : '',
-          body.rightHand
-            ? `右手は${body.rightHand}（配偶者・家庭での顔）。${(SANMEI_STAR_GUIDE[body.rightHand] || {}).meaning || ''}`
-            : '',
-          body.belly
-            ? `腹は${body.belly}（家系・晩年に出る心）。${(SANMEI_STAR_GUIDE[body.belly] || {}).meaning || ''}`
-            : ''
-        ].filter(Boolean).join(' '),
-        diagram: {
-          kind: 'cross',
-          caption: '体の地図の十字',
-          nodes: [
-            { slot: 'north', label: '頭・北', body: body.head || '—', tone: 'cyan' },
-            { slot: 'south', label: '腹・南', body: body.belly || '—', tone: 'fuchsia' },
-            { slot: 'west', label: '右手・西', body: body.rightHand || '—', tone: 'amber' },
-            { slot: 'east', label: '左手・東', body: body.leftHand || '—', tone: 'pos' },
-            { slot: 'center', label: '胸・中央', body: body.center || '—', tone: 'amber' }
-          ]
-        }
+      add('社会・関係で見せる顔（人体星図）', '仕事と家庭では、表に出やすい一面が違います。', [
+        [`親や目上の人との関係（${body.head}）`, yearGuide.meaning],
+        [`仕事で見せる顔（${body.leftHand}）`, SANMEI_STAR_GUIDE[body.leftHand]?.meaning],
+        [`家庭で見せる顔（${body.rightHand}）`, SANMEI_STAR_GUIDE[body.rightHand]?.meaning],
+        [`家系や人生後半の傾向（${body.belly}）`, SANMEI_STAR_GUIDE[body.belly]?.meaning]
+      ], {
+        kind: 'cross',
+        caption: '場面ごとに出やすい星',
+        nodes: [
+          { slot: 'north', label: '頭・北', body: body.head || '—', tone: 'cyan' },
+          { slot: 'south', label: '腹・南', body: body.belly || '—', tone: 'fuchsia' },
+          { slot: 'west', label: '右手・西', body: body.rightHand || '—', tone: 'amber' },
+          { slot: 'east', label: '左手・東', body: body.leftHand || '—', tone: 'pos' },
+          { slot: 'center', label: '胸・中央', body: body.center || '—', tone: 'amber' }
+        ]
       });
 
       const centerRels = sanmeiListCenterRelations(body);
       if (centerRels.length) {
-        sections.push({
-          title: '中心の星と他の星の関係（助け合い・ぶつかり）',
-          text: [
-            `日常の出方の中心は${body.center}。同じ星でも、中心との関係で意味の出方が変わります。`,
-            ...centerRels.map((p) =>
-              `${p.posLabel}の${p.otherStar}は${p.relationLabel}（${p.relationShort}）。${p.positionNote || p.meaning}`
-            )
-          ].join(' ')
-        });
+        add('性格のどの面が助け合う？（星同士の関係）',
+          `ふだんの行動に出やすい「${body.center}」と、ほかの星の組み合わせを見ます。`,
+          centerRels.map((p) => [
+            `${p.posLabel}の${p.otherStar}：${p.relationShort}`,
+            p.positionNote || p.meaning
+          ]));
       }
 
       const choko = sanmeiCalcChokoShugo(chart);
       const zentai = sanmeiCalcZentaiShugo(chart);
       if (choko || zentai) {
-        const fmt = (arr) => (arr || []).map((x) => `${x.stem}（${x.elem}・${x.star}${x.inChart ? '・命式内' : ''}）`).join('、');
-        sections.push({
-          title: '整える気／偏らせやすい気（守護神・忌神）',
-          text: [
-            choko
-              ? `季節のバランスを整える気は${fmt(choko.shugo)}。偏らせやすい気は${fmt(choko.kijin) || '—'}。${choko.note}`
-              : '',
-            zentai
-              ? `全体のバランスを整える気は${fmt(zentai.shugo)}。偏らせやすい気は${fmt(zentai.kijin) || '—'}。${zentai.note}`
-              : ''
-          ].filter(Boolean).join(' ')
-        });
+        const fmt = (arr) => (arr || []).map((x) => `${x.stem}（${x.elem}）`).join('、');
+        const supportRows = (label, pack) => pack ? [
+          [`${label}を整える要素`, fmt(pack.shugo) || '該当なし'],
+          [`${label}を偏らせやすい要素`, fmt(pack.kijin) || '該当なし']
+        ] : [];
+        add('バランスを整える要素（守護神・忌神）',
+          '「守護神」はバランスを整えやすい要素、「忌神」は偏りを強めやすい要素です。', [
+            ...supportRows('生まれた季節のバランス', choko),
+            ...supportRows('命式全体のバランス', zentai)
+          ]);
       }
 
       const jokaku = sanmeiAnalyzeJokaku(chart);
       if (jokaku) {
-        sections.push({
-          title: `支え方の安定度（${jokaku.grade}）`,
-          text: [
-            jokaku.guide.meaning || '',
-            `いちばんの支えは${jokaku.primaryShugo}（${jokaku.primaryExposure}）。次点は${jokaku.secondShugo !== '—' ? `${jokaku.secondShugo}（${jokaku.secondExposure}）` : '—'}。${jokaku.thirdShugo && jokaku.thirdShugo !== '—' ? `さらに${jokaku.thirdShugo}（${jokaku.thirdExposure}）。` : ''}`,
-            jokaku.shugoTeiou ? `支えが特に強いとき: ${jokaku.shugoTeiou.note}。` : '',
-            jokaku.kijinTeiou ? `偏りが特に強いとき: ${jokaku.kijinTeiou.note}。` : '',
-            jokaku.guide.lifestyle || '',
-            jokaku.kakkyokuNote || ''
-          ].filter(Boolean).join(' ')
-        });
+        add(`支えになる要素の現れ方（${jokaku.grade}）`,
+          jokaku.primaryShugo && jokaku.primaryShugo !== '—' ? `いちばんの支えは「${jokaku.primaryShugo}」です。` : '支えになる要素が命式にどう出ているかを見ます。', [
+            ['いちばんの支えの現れ方', jokaku.primaryExposure],
+            ['ほかの支え', [
+              [jokaku.secondShugo, jokaku.secondExposure],
+              [jokaku.thirdShugo, jokaku.thirdExposure]
+            ].filter(([stem]) => stem && stem !== '—').map(([stem, exposure]) => `${stem}（${exposure}）`).join('、')],
+            ['暮らしに活かすには', jokaku.guide.lifestyle],
+            ['支えが特に強い場合', jokaku.shugoTeiou?.note],
+            ['偏りが特に強い場合', jokaku.kijinTeiou?.note]
+          ]);
       }
 
       const shitenun = sanmeiCalcShitenun(body);
       if (shitenun) {
-        const tg = shitenun.talent && shitenun.talent.guide;
-        const talentBit = shitenun.talent && shitenun.talent.tops.length
-          ? `才能が出やすい星は${shitenun.talent.tops.map((t) => t.star).join('・')}（${shitenun.talent.pattern}）。${tg ? `${tg.meaning} ${tg.tips}` : ''}`
-          : '';
-        sections.push({
-          title: `才能が出やすい領域（四天運・${shitenun.key}）`,
-          text: [
-            `${shitenun.talentRealm}の領域・${shitenun.posture}。`,
-            (shitenun.guide && shitenun.guide.meaning) || '',
-            (shitenun.guide && shitenun.guide.tips) || '',
-            talentBit
-          ].filter(Boolean).join(' ')
-        });
+        const [lead, tip, fields] = SANMEI_SHITENUN_READING[shitenun.key];
+        add(`才能を活かしやすい場面（四天運・${shitenun.key}）`, lead, [
+          ['活かし方', tip],
+          ['向いている分野', fields],
+          ['才能に関わる星', shitenun.talent?.tops.map((t) => t.star).join('・')]
+        ]);
       }
 
       // 従星エネルギー点数（初年＋中年＋晩年）
       const juuseiNames = [body.early, body.mid, body.late].filter(Boolean);
       const juuseiScores = juuseiNames.map((n) => SANMEI_JUUSEI_SCORE[n] ?? 0);
       const energyTotal = juuseiScores.reduce((a, b) => a + b, 0);
-      let energyText = '';
+      let energyLead = '前半・中盤・後半で、力の使い方の傾向を見ます。';
+      let energyTip = '';
       if (juuseiNames.length === 3) {
-        const detail = juuseiNames.map((n, i) => `${n}${juuseiScores[i]}点`).join('＋');
         if (energyTotal >= 24) {
-          energyText = `エネルギー総量は${energyTotal}点（${detail}）と高め。自力で環境を切り開く身強タイプで、独立・責任ある立場・忙しい環境の方がむしろ安定します。エネルギーを持て余すと家庭内や自分に向かって荒れやすいので、大きめの目標や運動で発散口を作るのが具体策です。`;
+          energyLead = '自分で決めて動けると、力を出しやすいタイプです。';
+          energyTip = '責任のある役割や、少し大きめの目標に取り組んでみましょう。';
         } else if (energyTotal >= 14) {
-          energyText = `エネルギー総量は${energyTotal}点（${detail}）と中程度。無理な単独突破より、環境や仲間をうまく使いながら要所で力を出す配分型です。「全部自分でやる」と「全部人任せ」の中間、得意な局面だけ前に出るのが最も効率的です。`;
+          energyLead = '得意な場面に力を集中させるとうまくいきやすいタイプです。';
+          energyTip = '全部を引き受けず、得意なところを担当し、残りは周りと分けましょう。';
         } else {
-          energyText = `エネルギー総量は${energyTotal}点（${detail}）と少なめ。体力勝負や長時間の消耗戦は不向きで、組織・パートナー・仕組みの力を借りるほど成果が出る精神性型です。休息を予定に組み込み、頭脳・感性・信用など「消耗しない資本」で勝負するのが具体策です。`;
+          energyLead = '人や仕組みに頼りながら、無理のないペースで力を出すタイプです。';
+          energyTip = '休む時間を先に確保し、知識や感性を活かす仕事に力を使いましょう。';
         }
       }
-      sections.push({
-        title: '人生のエネルギー（前半・中盤・後半）',
-        text: [
-          body.early
-            ? `前半は${body.early}。${earlyJ.meaning || ''}`
-            : '',
-          body.mid
-            ? `中盤は${body.mid}。${midJ.meaning || ''}`
-            : '',
-          body.late
-            ? `後半は${body.late}。${lateJ.meaning || ''}`
-            : '',
-          energyText
-        ].filter(Boolean).join(' ')
-      });
+      add('人生のエネルギー（前半・中盤・後半）', energyLead, [
+        ['力の使いどころ', energyTip],
+        [`前半（${body.early}）`, earlyJ.meaning],
+        [`中盤（${body.mid}）`, midJ.meaning],
+        [`後半（${body.late}）`, lateJ.meaning],
+        ['算命学での点数', juuseiNames.length === 3 ? `合計${energyTotal}点。体力を測る点数ではありません。` : '']
+      ]);
 
       // 五本能（十神グループ）バランス
       const groups = sanmeiTenGodBalance(chart);
@@ -7527,23 +7502,17 @@
         .map((v, i) => ({ v, i }))
         .filter((g) => g.v === minVal && minVal === 0)
         .map((g) => g.i);
-      const balanceBits = [];
-      balanceBits.push(
-        `エネルギーの向きの内訳: 自分側${groups[0]}・発散${groups[1]}・財・成果${groups[2]}・規律・評価${groups[3]}・学び・支え${groups[4]}。`
-      );
-      strongIdx.slice(0, 2).forEach((i) => {
-        balanceBits.push(`最も多いのは${SANMEI_BALANCE_GUIDE[i].name}。${SANMEI_BALANCE_GUIDE[i].strong}`);
-      });
-      lackIdx.slice(0, 2).forEach((i) => {
-        balanceBits.push(`${SANMEI_BALANCE_GUIDE[i].name}はゼロ。${SANMEI_BALANCE_GUIDE[i].lack}`);
-      });
-      if (!strongIdx.length && !lackIdx.length) {
-        balanceBits.push('五本能が満遍なく散っており、極端な偏りが少ないオールラウンド型。器用貧乏にならないよう、意識的に主戦場を一つ決めると強みが立ちます。');
-      }
-      sections.push({
-        title: '五本能のバランス（どこにエネルギーが向かうか）',
-        text: balanceBits.join(' ')
-      });
+      const balanceNames = ['自分の軸', '表現', 'お金・成果', 'ルール・責任', '学び'];
+      const isBalanced = !strongIdx.length && !lackIdx.length;
+      const balanceLead = isBalanced ? '力の使い方に大きな偏りがありません。'
+        : strongIdx.length ? `表に出やすい力は「${strongIdx.map((i) => balanceNames[i]).join('」「')}」です。`
+          : '力が向きやすい分野と、意識して補うとよい分野を見ます。';
+      add('力を入れやすいこと（五本能）', balanceLead, [
+        ...strongIdx.map((i) => [`得意を活かす：${balanceNames[i]}`, SANMEI_BALANCE_GUIDE[i].strong]),
+        ...lackIdx.map((i) => [`意識して補う：${balanceNames[i]}`, SANMEI_BALANCE_GUIDE[i].lack]),
+        ['活かし方', isBalanced ? '力を入れたい分野を一つ決めると、強みが伝わりやすくなります。' : ''],
+        ['内訳', balanceNames.map((name, i) => `${name}：${groups[i]}`).join(' ／ ')]
+      ]);
 
       if (tenchuType || (shuku.items && shuku.items.length)) {
         const uniqueShuku = [];
@@ -7552,65 +7521,43 @@
           if (seen.has(it.id)) return;
           seen.add(it.id);
           const pos = SANMEI_SHUKUMEI_POS_GUIDE[it.name] || {};
-          uniqueShuku.push(`${it.name}: ${pos.meaning || ''}`);
+          uniqueShuku.push([it.name, pos.mindset || pos.meaning]);
         });
-        sections.push({
-          title: '欠けやすい領域の目安（天中殺・宿命）',
-          text: [
-            tenchuType
-              ? `日の柱は${dayKey}の型。${tenchuType.role || ''} ${tenchuType.flavor || ''}`
-              : '',
-            uniqueShuku.length
-              ? `宿命のテーマ: ${uniqueShuku.join(' ')}`
-              : '宿命の特別な欠けは少なめ（日の柱の型としての気質は上のとおり）。'
-          ].filter(Boolean).join(' ')
-        });
+        add(`意識して補いたいこと（${dayKey || ''}天中殺）`,
+          SANMEI_TENCHUSATSU_READ_LEAD[dayKey] || '生まれた日の配置から、意識して補いたいことを見ます。', [
+            ['この型の傾向', tenchuType?.flavor],
+            ['日常でできること', tenchuType?.mindset],
+            ...uniqueShuku
+          ]);
       }
 
       const gejuNames = []
         .concat(kakkyoku.outer || [], kakkyoku.kakuho || [], kakkyoku.kyoku || [], kakkyoku.jugo || [])
         .map((g) => g.name);
-      const gejuGuides = gejuNames.slice(0, 4).map((name) => {
-        const g = SANMEI_KAKKYOKU_GUIDE[name];
-        if (!g) return name;
-        const good = g.strengths ? `いいところ: ${String(g.strengths).split('。')[0]}。` : '';
-        const tipSrc = g.tips || g.mindset || '';
-        const tip = tipSrc ? `活かし方: ${String(tipSrc).split('。')[0]}。` : '';
-        return `${name}（${g.meaning} ${good}${tip}）`.replace(/\s+/g, ' ').trim();
+      const gejuGuides = [...new Set(gejuNames)].slice(0, 4).map((name) => {
+        const g = SANMEI_KAKKYOKU_GUIDE[name] || {};
+        return [`配置の型：${name}`, [g.meaning, g.tips || g.mindset].filter(Boolean).join(' ')];
       });
       const notableIsou = (isou.pairs || [])
         .filter((p) => (p.relations || []).length > 0)
         .slice(0, 4)
-        .map((p) => {
-          const rels = p.relations || [];
-          const traitBits = rels.slice(0, 2).map((r) => sanmeiIsouPositionSummary(p.label, r, true));
-          return `${p.label}: ${traitBits.join('・')}`;
-        });
-      const tripleText = (isou.triples || []).length
-        ? `大きな集まりの型: ${(isou.triples || []).join('、')}`
-        : '';
-      sections.push({
-        title: '命式のまとまり方と、柱どうしの作用',
-        text: [
-          jokakuSummary
-            ? `支え方の安定度は${jokakuSummary.grade}（いちばんの支え${jokakuSummary.primaryShugo}・${jokakuSummary.primaryExposure}${jokakuSummary.secondShugo !== '—' ? `／次点${jokakuSummary.secondShugo}・${jokakuSummary.secondExposure}` : ''}）。${jokakuSummary.guide.lifestyle || ''}`
-            : '',
-          gejuGuides.length
-            ? `まとまり方の候補: ${gejuGuides.join('／')}`
-            : '特殊なまとまり方の強い該当は少なめ（普通の型寄り）。',
-          notableIsou.length
-            ? `柱どうしの引き合い・ぶつかり（性格・気質）: ${notableIsou.join('。')}。`
-            : '柱どうしの強い作用は少なめ（気質の衝突が少ないタイプ）。',
-          tripleText
-        ].filter(Boolean).join(' ')
-      });
+        .flatMap((p) => p.relations.slice(0, 2).map((r) => [p.label, sanmeiIsouPositionSummary(p.label, r, true)]));
+      const tripleText = (isou.triples || []).join('、');
+      add('生まれた年・月・日・時刻の組み合わせ（命式）',
+        gejuGuides.length || notableIsou.length || tripleText
+          ? '生まれた年・月・日・時刻の配置から、性格の特徴や傾向の組み合わせを見ます。'
+          : 'この命式には、目立つ特別な組み合わせはありません。', [
+          ...gejuGuides,
+          ...notableIsou,
+          ['3つの要素がそろう組み合わせ', tripleText]
+        ]);
 
       const signals = unifiedSanmeiSignals(chart, { sections: [] });
       const careerPack = buildCareerAptitudePack({
         dayStem: chart.day.stem,
         energyKey: signals.energyKey,
         topBalance: signals.topBalance,
-        plain: false
+        plain: true
       });
       if (careerPack.fit) {
         sections.push({
@@ -7620,7 +7567,7 @@
       }
       if (careerPack.unfit) {
         sections.push({
-          title: '向いていない仕事',
+          title: '負担になりやすい働き方',
           text: careerPack.unfit
         });
       }
@@ -7628,30 +7575,17 @@
       const jobChangePack = buildJobChangeJudgmentPack({
         dayStem: chart.day.stem,
         energyKey: signals.energyKey,
-        plain: false,
+        plain: true,
         sanmeiChart: chart
       });
       pushJobChangeSections(sections, jobChangePack);
 
-      const mindsetBits = [
-        nature.guide || '',
-        nature.caution ? `注意: ${nature.caution}` : '',
-        centerGuide.mindset ? `日常の出方の心構え: ${centerGuide.mindset}` : '',
-        tenchuType && tenchuType.mindset ? `欠けやすい領域の整え方: ${tenchuType.mindset}` : '',
-        (shuku.items || []).slice(0, 2).map((it) => {
-          const pos = SANMEI_SHUKUMEI_POS_GUIDE[it.name];
-          return pos && pos.mindset ? `${it.name}: ${pos.mindset}` : '';
-        }).filter(Boolean).join(' ')
-      ].filter(Boolean);
-
-      sections.push({
-        title: '生き方の指針（合成）',
-        text: [
-          nature.relation ? `対人: ${nature.relation}` : '',
-          mindsetBits.join(' '),
-          '用語は補助です。実感と違うところは経験を優先してください。'
-        ].filter(Boolean).join(' ')
-      });
+      add('生き方の指針（日常でできること）', sanmeiReadingSentences(nature.guide)[0], [
+        ['普段の工夫', nature.guide],
+        ['人と関わるとき', nature.relation],
+        ['注意すること', nature.caution],
+        ['強みの使い方', centerGuide.mindset]
+      ]);
 
       return {
         headline: headlineParts.join(' ／ '),
@@ -7680,6 +7614,40 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function sanmeiReadingSentences(text) {
+      return String(text || '').trim().split(/(?<=。)(?![」』）])\s*|\n+/u)
+        .map((part) => part.trim()).filter(Boolean);
+    }
+
+    // 見えている要点は繰り返さず、開いたところには補足だけを表示する。
+    function sanmeiReadingTextHtml(text, opts = {}) {
+      const [first, ...rest] = sanmeiReadingSentences(text);
+      const lead = opts.lead || first;
+      const rows = (opts.rows || (opts.lead ? [['', text]] : [['', rest.join(' ')]]))
+        .map(([label, value]) => [label, sanmeiReadingSentences(value).filter((part) => part !== lead)])
+        .filter(([, parts]) => parts.length);
+      const paragraphs = (parts) => parts.map((part) => `<p>${fortuneEsc(part)}</p>`).join('');
+      const details = rows.length ? `<details class="sanmei-reading-more">
+        <summary><span class="sanmei-reading-when-closed">詳しく</span><span class="sanmei-reading-when-open">説明を閉じる</span></summary>
+        <div class="sanmei-reading-rows">${rows.map(([label, parts]) => `<div class="sanmei-reading-row">
+          ${label ? `<div class="sanmei-reading-label">${fortuneEsc(label)}</div>` : ''}
+          ${paragraphs(parts)}
+        </div>`).join('')}</div>
+      </details>` : '';
+      return (lead ? `<p class="sanmei-reading-lead">${fortuneEsc(lead)}</p>` : '')
+        + (opts.diagram ? fortuneDiagramHtml(opts.diagram) : '')
+        + details;
+    }
+
+    function sanmeiReadingCardHtml(title, text, opts = {}) {
+      const reading = sanmeiReadingTextHtml(text, opts);
+      if (!reading) return '';
+      return `<section class="sanmei-reading-card">
+        <h4>${fortuneEsc(title)}</h4>
+        ${reading}
+      </section>`;
     }
 
     function fortuneCollapsibleTextHtml(fullText, opts) {
@@ -7793,7 +7761,7 @@
       if (!headlineEl || !sectionsEl) return;
       const sogo = buildSanmeiSogoInterpretation(chart);
       headlineEl.textContent = sogo.headline || '';
-      renderFortuneSogoSections(sectionsEl, sogo.sections, 'text-cyan-400');
+      sectionsEl.innerHTML = sogo.sections.map((sec) => sanmeiReadingCardHtml(sec.title, sec.text, sec)).join('');
     }
 
     function calculateSanmeiChart(dateStr, timeStr) {
@@ -12313,7 +12281,7 @@
       };
       const setNatureHtml = (id, val) => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = fortuneCollapsibleTextHtml(val || '', { maxLen: 72, toneClass: 'text-cyan-100/90' });
+        if (el) el.innerHTML = sanmeiReadingTextHtml(val);
       };
       setNature('sanmei-nature-title', chart.nature.title);
       {
@@ -12412,6 +12380,15 @@
         mindset: '枠内で我慢しすぎず、ハングリーさを創造と学びに転化する。'
       }
     };
+    const SANMEI_TENCHUSATSU_READ_LEAD = {
+      '子丑': '前例に頼りすぎず、自分で納得できる一歩を選ぶのがコツです。',
+      '寅卯': '受け継いだものを、次の世代が使いやすい形に整えるのがコツです。',
+      '辰巳': '周りのやり方に合わないときは、実際に試して自分に合う方法を探しましょう。',
+      '午未': '広げるより、今あることを仕上げる役に力を使ってみましょう。',
+      '申酉': '今あるものを外に広げるときは、守りたいものも先に決めておきましょう。',
+      '戌亥': '今の環境に物足りなさを感じたら、新しい学びや創作を試しましょう。'
+    };
+
     const SANMEI_SHUKUMEI_POS_GUIDE = {
       '生年中殺': {
         area: '親・目上・家系・社会的ルーツ（年柱）',

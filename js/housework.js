@@ -14,7 +14,7 @@
   const HW_CLOUD_FOLDER = '__SYSTEM__';
   const HW_CLOUD_FILE = 'housework_data';
 
-  const HW_CHORE_CATEGORIES = [
+  const HW_DEFAULT_CHORE_CATEGORIES = [
     { name: '掃除', emoji: '🧹', badge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/35', color: '#06b6d4' },
     { name: '洗濯', emoji: '🧺', badge: 'bg-sky-500/15 text-sky-400 border-sky-500/35', color: '#38bdf8' },
     { name: '料理', emoji: '🍳', badge: 'bg-amber-500/15 text-amber-400 border-amber-500/35', color: '#f59e0b' },
@@ -23,6 +23,12 @@
     { name: 'ゴミ出し', emoji: '🗑️', badge: 'bg-teal-500/15 text-teal-400 border-teal-500/35', color: '#14b8a6' },
     { name: 'その他', emoji: '✨', badge: 'bg-slate-500/15 text-slate-400 border-slate-500/35', color: '#94a3b8' }
   ];
+
+  const HW_CHORE_CATEGORY_MAX_LENGTH = 30;
+  const HW_CHORE_UNCATEGORIZED = {
+    ...HW_DEFAULT_CHORE_CATEGORIES[HW_DEFAULT_CHORE_CATEGORIES.length - 1],
+    name: '未分類'
+  };
 
   const HW_EXPENSE_CATEGORIES = [
     { name: '日用品', emoji: '🧴', badge: 'bg-rose-500/15 text-rose-400 border-rose-500/35', color: '#f43f5e' },
@@ -46,6 +52,7 @@
 
   const HW_WEEKDAY_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
 
+  let hwChoreCategories = [];
   let hwTasks = [];
   let hwLogs = [];
   let hwExpenses = [];
@@ -59,8 +66,8 @@
   let hwSubTab = 'overview'; // 'overview' | 'chores' | 'expenses'
   let hwPeriod = 'all'; // 'all' | 'month' | 'week'
   let hwMonthOffset = 0; // 0 = 今月, -1 = 先月
-  let hwChoreCategoryFilter = 'すべて';
-  let hwTaskSort = 'newest'; // 'newest' | 'az' | 'category'
+  let hwChoreCategoryFilter = null; // null = すべて、空文字 = 未分類
+  let hwTaskSort = 'category'; // 'newest' | 'az' | 'category'
   let hwExpenseCategoryFilter = 'すべて';
   let hwLogViewFilter = 'split'; // 'split' | 'pending' | 'approved'
   let hwChartMode = 'daily'; // 'daily' | 'cumulative' | 'breakdown'
@@ -74,6 +81,7 @@
   // モーダル一時状態
   let hwTaskModalCategory = '掃除';
   let hwTaskModalEmoji = '🧹';
+  let hwEditingChoreCategory = null;
   let hwQuickExpCategory = '日用品';
   let hwExpModalCategory = '日用品';
   let hwLogModalApproved = false;
@@ -119,14 +127,14 @@
 
   function formatYen(amount) {
     const n = Math.round(Number(amount) || 0);
-    return '¥' + Math.abs(n).toLocaleString('ja-JP');
+    return Math.abs(n).toLocaleString('ja-JP') + 'P';
   }
 
   function formatSignedYen(amount) {
     const n = Math.round(Number(amount) || 0);
-    if (n > 0) return '+¥' + n.toLocaleString('ja-JP');
-    if (n < 0) return '-¥' + Math.abs(n).toLocaleString('ja-JP');
-    return '¥0';
+    if (n > 0) return '+' + n.toLocaleString('ja-JP') + 'P';
+    if (n < 0) return '-' + Math.abs(n).toLocaleString('ja-JP') + 'P';
+    return '0P';
   }
 
   function getTodayDateStr(offsetDays = 0) {
@@ -167,8 +175,33 @@
     return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + HW_WEEKDAY_NAMES[d.getDay()] + ')';
   }
 
-  function getChoreCatMeta(name) {
-    return HW_CHORE_CATEGORIES.find((c) => c.name === name) || HW_CHORE_CATEGORIES[HW_CHORE_CATEGORIES.length - 1];
+  function isValidChoreCategoryName(name) {
+    return !!name && name.length <= HW_CHORE_CATEGORY_MAX_LENGTH && name !== '未分類' && name !== 'すべて';
+  }
+
+  function normalizeChoreCategories(raw) {
+    if (!Array.isArray(raw)) {
+      return HW_DEFAULT_CHORE_CATEGORIES.map(({ name, emoji }, tone) => ({ name, emoji, tone }));
+    }
+    const seen = new Set();
+    return raw.flatMap((c) => {
+      const name = typeof c?.name === 'string' ? c.name.trim() : '';
+      if (!isValidChoreCategoryName(name) || seen.has(name)) return [];
+      seen.add(name);
+      const tone = Number.isInteger(c.tone) && HW_DEFAULT_CHORE_CATEGORIES[c.tone]
+        ? c.tone : HW_DEFAULT_CHORE_CATEGORIES.length - 1;
+      const emoji = HW_EMOJI_PRESETS.includes(c.emoji) ? c.emoji : HW_DEFAULT_CHORE_CATEGORIES[tone].emoji;
+      return [{ name, emoji, tone }];
+    });
+  }
+
+  function normalizeChoreCategory(name, categories = hwChoreCategories) {
+    return categories.some((c) => c.name === name) ? name : '';
+  }
+
+  function getChoreCatMeta(name, categories = hwChoreCategories) {
+    const custom = categories.find((c) => c.name === name);
+    return custom ? { ...HW_DEFAULT_CHORE_CATEGORIES[custom.tone], ...custom } : HW_CHORE_UNCATEGORIZED;
   }
 
   function getExpenseCatMeta(name) {
@@ -187,12 +220,12 @@
     return Math.min(maxVal, n);
   }
 
-  function normalizeTask(raw) {
+  function normalizeTask(raw, categories = hwChoreCategories) {
     if (!raw || typeof raw !== 'object') return null;
     const name = String(raw.name != null ? raw.name : '').trim();
     if (!name) return null;
-    const category = HW_CHORE_CATEGORIES.some((c) => c.name === raw.category) ? raw.category : 'その他';
-    const catMeta = getChoreCatMeta(category);
+    const category = normalizeChoreCategory(raw.category, categories);
+    const catMeta = getChoreCatMeta(category, categories);
     const emoji = String(raw.emoji || catMeta.emoji).trim().slice(0, 8) || catMeta.emoji;
     const nowIso = new Date().toISOString();
     return {
@@ -207,12 +240,12 @@
     };
   }
 
-  function normalizeLog(raw) {
+  function normalizeLog(raw, categories) {
     if (!raw || typeof raw !== 'object') return null;
     const taskName = String(raw.taskName != null ? raw.taskName : '').trim();
     if (!taskName) return null;
-    const category = HW_CHORE_CATEGORIES.some((c) => c.name === raw.category) ? raw.category : 'その他';
-    const catMeta = getChoreCatMeta(category);
+    const category = normalizeChoreCategory(raw.category, categories);
+    const catMeta = getChoreCatMeta(category, categories);
     const unitPrice = normalizeNonNegInt(raw.unitPrice);
     const count = normalizePosInt(raw.count, 1, 99);
     const amount = raw.amount != null ? normalizeNonNegInt(raw.amount) : unitPrice * count;
@@ -311,36 +344,44 @@
     try { localStorage.setItem(HW_UPDATED_AT_KEY, new Date().toISOString()); } catch (_) { }
   }
 
+  function normalizeHouseworkData(payload) {
+    const choreCategories = normalizeChoreCategories(payload?.choreCategories);
+    return {
+      choreCategories,
+      tasks: Array.isArray(payload?.tasks) ? payload.tasks.map((t) => normalizeTask(t, choreCategories)).filter(Boolean) : [],
+      logs: sortByDateDesc(Array.isArray(payload?.logs) ? payload.logs.map((l) => normalizeLog(l, choreCategories)).filter(Boolean) : []),
+      expenses: sortByDateDesc(Array.isArray(payload?.expenses) ? payload.expenses.map(normalizeExpense).filter(Boolean) : [])
+    };
+  }
+
+  function getHouseworkSnapshotData() {
+    return { choreCategories: hwChoreCategories, tasks: hwTasks, logs: hwLogs, expenses: hwExpenses };
+  }
+
+  function setHouseworkSnapshotData(data) {
+    hwChoreCategories = data.choreCategories;
+    hwTasks = data.tasks;
+    hwLogs = data.logs;
+    hwExpenses = data.expenses;
+    hwLoaded = true;
+  }
+
   function loadHouseworkFromLocal() {
+    let data;
     try {
       const raw = localStorage.getItem(HW_DATA_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object') {
-        hwTasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(normalizeTask).filter(Boolean) : [];
-        hwLogs = sortByDateDesc(Array.isArray(parsed.logs) ? parsed.logs.map(normalizeLog).filter(Boolean) : []);
-        hwExpenses = sortByDateDesc(Array.isArray(parsed.expenses) ? parsed.expenses.map(normalizeExpense).filter(Boolean) : []);
-      } else {
-        hwTasks = [];
-        hwLogs = [];
-        hwExpenses = [];
-      }
+      data = normalizeHouseworkData(raw ? JSON.parse(raw) : null);
     } catch (_) {
-      hwTasks = [];
-      hwLogs = [];
-      hwExpenses = [];
+      data = normalizeHouseworkData(null);
     }
-    hwLoaded = true;
+    setHouseworkSnapshotData(data);
   }
 
   function saveHouseworkToLocal(options = {}) {
     const touch = options.touch !== false;
     const queueCloud = options.queueCloud !== false;
     try {
-      localStorage.setItem(HW_DATA_KEY, JSON.stringify({
-        tasks: hwTasks,
-        logs: hwLogs,
-        expenses: hwExpenses
-      }));
+      localStorage.setItem(HW_DATA_KEY, JSON.stringify(getHouseworkSnapshotData()));
     } catch (e) {
       console.warn('Housework localStorage write failed:', e);
     }
@@ -369,9 +410,7 @@
       if (!Number.isFinite(updatedAt)) return null;
       return {
         cloudId: row.id != null ? String(row.id) : '',
-        tasks: Array.isArray(payload.tasks) ? payload.tasks.map(normalizeTask).filter(Boolean) : [],
-        logs: sortByDateDesc(Array.isArray(payload.logs) ? payload.logs.map(normalizeLog).filter(Boolean) : []),
-        expenses: sortByDateDesc(Array.isArray(payload.expenses) ? payload.expenses.map(normalizeExpense).filter(Boolean) : []),
+        ...normalizeHouseworkData(payload),
         updatedAt,
         updatedAtIso: new Date(updatedAt).toISOString()
       };
@@ -396,10 +435,17 @@
 
   function applyHouseworkDataFromCloud(snap) {
     if (!snap) return false;
-    hwTasks = snap.tasks;
-    hwLogs = snap.logs;
-    hwExpenses = snap.expenses;
-    hwLoaded = true;
+    setHouseworkSnapshotData(snap);
+    if (hwChoreCategoryFilter && !normalizeChoreCategory(hwChoreCategoryFilter)) hwChoreCategoryFilter = null;
+    const taskModal = document.getElementById('modal-housework-task');
+    if (taskModal && !taskModal.classList.contains('hidden')) {
+      if (hwTaskModalCategory && !normalizeChoreCategory(hwTaskModalCategory)) {
+        const editId = document.getElementById('hw-task-edit-id')?.value;
+        hwTaskModalCategory = hwTasks.find((t) => t.id === editId)?.category || '';
+      }
+      renderHwTaskModalPickers();
+    }
+    if (document.getElementById('modal-housework-categories')?.open) renderHouseworkCategoryList();
     saveHouseworkToLocal({ touch: false, queueCloud: false });
     try {
       if (snap.updatedAtIso) localStorage.setItem(HW_UPDATED_AT_KEY, snap.updatedAtIso);
@@ -424,12 +470,11 @@
     }
     const updatedAt = new Date(Math.max(localUpdatedAt, Date.now())).toISOString();
     try { localStorage.setItem(HW_UPDATED_AT_KEY, updatedAt); } catch (_) { }
+    const publishedGen = hwLocalEditGen;
     const payload = JSON.stringify({
       v: 1,
       updatedAt,
-      tasks: hwTasks,
-      logs: hwLogs,
-      expenses: hwExpenses
+      ...getHouseworkSnapshotData()
     });
     const keepalive = options.keepalive === true;
     if (typeof upsertSystemSnapshotRecord === 'function') {
@@ -449,7 +494,7 @@
       }, { silent: true, keepalive });
       if (!res || !res.success) throw new Error('housework_sync_failed');
     }
-    clearHwDirty();
+    if (hwLocalEditGen === publishedGen) clearHwDirty();
   }
 
   function queueHouseworkCloudSync() {
@@ -633,8 +678,8 @@
   }
 
   function getChoreCategoryOrder(catName) {
-    const idx = HW_CHORE_CATEGORIES.findIndex((c) => c.name === catName);
-    return idx >= 0 ? idx : HW_CHORE_CATEGORIES.length;
+    const idx = hwChoreCategories.findIndex((c) => c.name === catName);
+    return idx >= 0 ? idx : hwChoreCategories.length;
   }
 
   function sortHouseworkTasks(tasks, mode) {
@@ -653,7 +698,7 @@
         if (cmp !== 0) return cmp;
         return getHouseworkTaskTimeMs(b.t) - getHouseworkTaskTimeMs(a.t) || (b.idx - a.idx);
       }
-      // newest (default)
+      // 新しい順
       const timeDiff = getHouseworkTaskTimeMs(b.t) - getHouseworkTaskTimeMs(a.t);
       if (timeDiff !== 0) return timeDiff;
       const updDiff = (Date.parse(b.t.updatedAt || '') || 0) - (Date.parse(a.t.updatedAt || '') || 0);
@@ -663,14 +708,24 @@
     return list.map((x) => x.t);
   }
 
+  function groupHouseworkTasksByCategory(tasks) {
+    const groups = new Map();
+    tasks.forEach((task) => {
+      const cat = task.category;
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(task);
+    });
+    return Array.from(groups.entries());
+  }
+
   function setHouseworkTaskSort(mode) {
-    hwTaskSort = (mode === 'az' || mode === 'category') ? mode : 'newest';
+    hwTaskSort = (mode === 'newest' || mode === 'az') ? mode : 'category';
     try { localStorage.setItem(HW_TASK_SORT_KEY, hwTaskSort); } catch (_) { }
     renderHouseworkChoresView();
   }
 
-  function setHouseworkChoreCategoryFilter(cat) {
-    hwChoreCategoryFilter = String(cat || 'すべて');
+  function setHouseworkChoreCategoryFilter(cat = null) {
+    hwChoreCategoryFilter = cat === null ? null : normalizeChoreCategory(cat);
     renderHouseworkChoresView();
   }
 
@@ -1053,7 +1108,7 @@
       return;
     }
     if (amount <= 0) {
-      showErr('金額を1円以上で入力してください');
+      showErr('金額を1P以上で入力してください');
       if (amtEl) amtEl.focus();
       return;
     }
@@ -1215,7 +1270,7 @@
       data.approvedLogs.forEach((l) => {
         const meta = getChoreCatMeta(l.category);
         if (!map.has(l.category)) {
-          map.set(l.category, { label: l.category, emoji: meta.emoji, color: meta.color, total: 0, count: 0 });
+          map.set(l.category, { label: meta.name, emoji: meta.emoji, color: meta.color, total: 0, count: 0 });
         }
         const entry = map.get(l.category);
         entry.total += (Number(l.amount) || 0);
@@ -1429,7 +1484,7 @@
               ticks: {
                 color: palette.tickColor,
                 font: { size: 10, weight: 'bold' },
-                callback: (v) => '¥' + Number(v).toLocaleString('ja-JP')
+                callback: (v) => Number(v).toLocaleString('ja-JP') + 'P'
               }
             }
           }
@@ -1530,7 +1585,7 @@
             ticks: {
               color: palette.tickColor,
               font: { size: 10, weight: 'bold' },
-              callback: (v) => '¥' + Number(v).toLocaleString('ja-JP')
+              callback: (v) => Number(v).toLocaleString('ja-JP') + 'P'
             }
           }
         }
@@ -1658,9 +1713,9 @@
           + '</div>'
           + '</div>';
       } else {
-        quickWrap.innerHTML = '<div class="grid grid-cols-2 gap-2">' + sortHouseworkTasks(hwTasks).map((t) => {
+        const renderQuickTask = (t) => {
           const safeId = safeAttr(t.id);
-          return '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
+          return '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(this.dataset.hwQuickBtnId, this, event)" '
             + 'class="hw-quick-task-btn housework-subcard rounded-2xl p-2.5 text-left flex items-center gap-2 hover:border-emerald-500/50 active:scale-[0.98] transition">'
             + '<span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base shrink-0">'
             + escapeHouseworkHtml(t.emoji) + '</span>'
@@ -1670,7 +1725,16 @@
             + '</div>'
             + '<span class="hw-quick-check-badge w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">✓</span>'
             + '</button>';
-        }).join('') + '</div>';
+        };
+        const groups = groupHouseworkTasksByCategory(sortHouseworkTasks(hwTasks, 'category'));
+        quickWrap.innerHTML = groups.map(([cat, items]) => {
+          const meta = getChoreCatMeta(cat);
+          return '<div class="space-y-1.5">'
+            + '<h4 class="flex items-center gap-1 px-1 text-[11px] font-black housework-muted">'
+            + '<span aria-hidden="true">' + meta.emoji + '</span><span>' + escapeHouseworkHtml(meta.name) + '</span></h4>'
+            + '<div class="grid grid-cols-2 gap-2">' + items.map(renderQuickTask).join('') + '</div>'
+            + '</div>';
+        }).join('');
       }
     }
 
@@ -1686,7 +1750,7 @@
           createdAt: l.createdAt,
           emoji: l.emoji,
           title: l.taskName + (l.count > 1 ? (' ×' + l.count) : ''),
-          category: l.category,
+          category: getChoreCatMeta(l.category).name,
           amount: l.amount,
           memo: l.memo,
           approved: !!l.approved
@@ -1829,22 +1893,20 @@
     // カテゴリフィルター
     const catWrap = document.getElementById('hw-task-category-filters');
     if (catWrap) {
-      const counts = {};
-      hwTasks.forEach((t) => { counts[t.category] = (counts[t.category] || 0) + 1; });
-      const chips = [
-        '<button type="button" onclick="setHouseworkChoreCategoryFilter(\'すべて\')" class="housework-chip shrink-0 px-3 py-1 rounded-full text-[11px] font-black border transition active:scale-95 '
-        + (hwChoreCategoryFilter === 'すべて' ? 'is-selected' : 'housework-subcard housework-muted') + '">すべて (' + hwTasks.length + ')</button>'
-      ];
-      HW_CHORE_CATEGORIES.forEach((c) => {
-        const cnt = counts[c.name] || 0;
-        if (!cnt && hwChoreCategoryFilter !== c.name) return;
-        chips.push(
-          '<button type="button" onclick="setHouseworkChoreCategoryFilter(\'' + safeAttr(c.name) + '\')" class="housework-chip shrink-0 px-3 py-1 rounded-full text-[11px] font-black border transition active:scale-95 flex items-center gap-1 '
-          + (hwChoreCategoryFilter === c.name ? 'is-selected' : 'housework-subcard housework-muted') + '">'
-          + '<span>' + c.emoji + '</span><span>' + escapeHouseworkHtml(c.name) + '</span><span class="opacity-75">(' + cnt + ')</span></button>'
-        );
-      });
-      catWrap.innerHTML = chips.join('');
+      const counts = new Map();
+      hwTasks.forEach((t) => { counts.set(t.category, (counts.get(t.category) || 0) + 1); });
+      const filters = [{ name: 'すべて', key: null }, ...getChoreCategoryChoices()];
+      catWrap.innerHTML = filters.map(({ key, name, emoji }) => {
+        const selected = hwChoreCategoryFilter === key;
+        const attrs = key === null ? 'onclick="setHouseworkChoreCategoryFilter()"'
+          : 'data-category="' + safeAttr(key) + '" onclick="setHouseworkChoreCategoryFilter(this.dataset.category)"';
+        return '<button type="button" ' + attrs + ' aria-pressed="' + selected + '" '
+          + 'class="housework-chip shrink-0 px-3 py-1 rounded-full text-[11px] font-black border transition active:scale-95 flex items-center gap-1 '
+          + (selected ? 'is-selected' : 'housework-subcard housework-muted') + '">'
+          + (emoji ? '<span aria-hidden="true">' + emoji + '</span>' : '')
+          + '<span>' + escapeHouseworkHtml(name) + '</span><span class="opacity-75">('
+          + (key === null ? hwTasks.length : (counts.get(key) || 0)) + ')</span></button>';
+      }).join('');
     }
 
     // ソートボタン状態更新
@@ -1863,7 +1925,7 @@
     // 登録家事一覧
     const listWrap = document.getElementById('hw-task-list');
     if (listWrap) {
-      const filteredTasks = hwChoreCategoryFilter === 'すべて'
+      const filteredTasks = hwChoreCategoryFilter === null
         ? hwTasks
         : hwTasks.filter((t) => t.category === hwChoreCategoryFilter);
       const sortedTasks = sortHouseworkTasks(filteredTasks);
@@ -1880,7 +1942,7 @@
           + '<div class="min-w-0 flex-1">'
           + '<div class="flex items-center gap-1.5 flex-wrap">'
           + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border ' + meta.badge + '">'
-          + escapeHouseworkHtml(t.category) + '</span>'
+          + escapeHouseworkHtml(meta.name) + '</span>'
           + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
           + (pendingCount > 0
             ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] leading-none font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
@@ -1912,19 +1974,13 @@
           + '</div>';
       } else if (!sortedTasks.length) {
         listWrap.innerHTML = '<div class="housework-subcard rounded-2xl p-4 text-center text-xs housework-muted font-bold">このカテゴリの家事はありません</div>';
-      } else if (hwTaskSort === 'category' && hwChoreCategoryFilter === 'すべて') {
-        const groups = new Map();
-        sortedTasks.forEach((t) => {
-          const cat = t.category || 'その他';
-          if (!groups.has(cat)) groups.set(cat, []);
-          groups.get(cat).push(t);
-        });
-        listWrap.innerHTML = Array.from(groups.entries()).map(([cat, items]) => {
+      } else if (hwTaskSort === 'category' && hwChoreCategoryFilter === null) {
+        listWrap.innerHTML = groupHouseworkTasksByCategory(sortedTasks).map(([cat, items]) => {
           const meta = getChoreCatMeta(cat);
           return '<div class="space-y-1.5 pt-1 first:pt-0">'
             + '<div class="flex items-center justify-between gap-2 px-1">'
             + '<span class="inline-flex items-center gap-1 text-[11px] font-black housework-muted">'
-            + '<span>' + meta.emoji + '</span><span>' + escapeHouseworkHtml(cat) + '</span>'
+            + '<span>' + meta.emoji + '</span><span>' + escapeHouseworkHtml(meta.name) + '</span>'
             + '</span>'
             + '<span class="text-[10px] font-black housework-subtle tabular-nums">' + items.length + '件</span>'
             + '</div>'
@@ -2100,14 +2156,138 @@
   }
 
   // ==========================================
+  // モーダル: 家事カテゴリ管理
+  // ==========================================
+  function getChoreCategoryChoices() {
+    return [...hwChoreCategories.map((c) => ({ ...c, key: c.name })), { ...HW_CHORE_UNCATEGORIZED, key: '' }];
+  }
+
+  function renderHouseworkCategoryList() {
+    const list = document.getElementById('hw-category-list');
+    const buttonClass = 'housework-subcard shrink-0 px-3 h-8 rounded-lg text-xs font-bold active:scale-95';
+    list.innerHTML = hwChoreCategories.map((c) => {
+      const name = escapeHouseworkHtml(c.name);
+      const key = safeAttr(c.name);
+      return '<li class="housework-subcard rounded-xl px-3 py-2 flex items-center gap-2">'
+        + '<span aria-hidden="true">' + c.emoji + '</span><span class="min-w-0 flex-1 break-all text-sm font-bold">' + name + '</span>'
+        + '<button type="button" class="' + buttonClass + '" aria-label="' + key + 'を編集" data-category="' + key + '" '
+        + 'onclick="editHouseworkCategory(this.dataset.category)">編集</button>'
+        + '<button type="button" class="' + buttonClass + '" aria-label="' + key + 'を削除" data-category="' + key + '" '
+        + 'onclick="deleteHouseworkCategory(this.dataset.category)">削除</button></li>';
+    }).join('');
+    document.getElementById('hw-category-empty').classList.toggle('hidden', hwChoreCategories.length > 0);
+  }
+
+  function setHwCategoryFormError(message = '') {
+    const error = document.getElementById('hw-category-error');
+    error.textContent = message;
+    error.classList.toggle('hidden', !message);
+  }
+
+  function resetHouseworkCategoryForm() {
+    hwEditingChoreCategory = null;
+    document.getElementById('hw-category-name').value = '';
+    document.getElementById('hw-category-emoji').value = HW_CHORE_UNCATEGORIZED.emoji;
+    document.getElementById('hw-category-save').textContent = '追加';
+    document.getElementById('hw-category-cancel-edit').classList.add('hidden');
+    setHwCategoryFormError();
+  }
+
+  function openHouseworkCategories() {
+    const dialog = document.getElementById('modal-housework-categories');
+    if (!dialog || dialog.open) return;
+    if (!hwLoaded) loadHouseworkFromLocal();
+    document.getElementById('hw-category-emoji').replaceChildren(
+      ...HW_EMOJI_PRESETS.map((emoji) => new Option(emoji, emoji))
+    );
+    resetHouseworkCategoryForm();
+    renderHouseworkCategoryList();
+    dialog.showModal();
+  }
+
+  function editHouseworkCategory(key) {
+    const category = hwChoreCategories.find((c) => c.name === key);
+    if (!category) return;
+    hwEditingChoreCategory = key;
+    const input = document.getElementById('hw-category-name');
+    input.value = category.name;
+    document.getElementById('hw-category-emoji').value = category.emoji;
+    document.getElementById('hw-category-save').textContent = '変更を保存';
+    document.getElementById('hw-category-cancel-edit').classList.remove('hidden');
+    setHwCategoryFormError();
+    input.focus();
+  }
+
+  function reassignHouseworkCategory(from, to) {
+    hwTasks.forEach((t) => { if (t.category === from) t.category = to; });
+    hwLogs.forEach((l) => { if (l.category === from) l.category = to; });
+    if (hwChoreCategoryFilter === from) hwChoreCategoryFilter = to;
+    if (hwTaskModalCategory === from) hwTaskModalCategory = to;
+  }
+
+  function refreshAfterHouseworkCategoryEdit(message) {
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    renderHouseworkCategoryList();
+    renderHwTaskModalPickers();
+    notifyHouseworkToast(message);
+  }
+
+  function saveHouseworkCategory(event) {
+    event.preventDefault();
+    const name = document.getElementById('hw-category-name').value.trim();
+    const pickedEmoji = document.getElementById('hw-category-emoji').value;
+    const emoji = HW_EMOJI_PRESETS.includes(pickedEmoji) ? pickedEmoji : HW_CHORE_UNCATEGORIZED.emoji;
+    if (!name || name.length > HW_CHORE_CATEGORY_MAX_LENGTH) {
+      setHwCategoryFormError('カテゴリ名を1〜' + HW_CHORE_CATEGORY_MAX_LENGTH + '文字で入力してください');
+      return;
+    }
+    if (!isValidChoreCategoryName(name)) {
+      setHwCategoryFormError('「すべて」と「未分類」はカテゴリ名に使えません');
+      return;
+    }
+    if (name !== hwEditingChoreCategory && hwChoreCategories.some((c) => c.name === name)) {
+      setHwCategoryFormError('同じ名前のカテゴリがすでにあります');
+      return;
+    }
+    const editing = hwEditingChoreCategory !== null;
+    if (editing) {
+      const category = hwChoreCategories.find((c) => c.name === hwEditingChoreCategory);
+      if (!category) {
+        setHwCategoryFormError('編集中のカテゴリが見つかりません。編集をキャンセルしてもう一度選んでください');
+        return;
+      }
+      if (category.name !== name) reassignHouseworkCategory(category.name, name);
+      category.name = name;
+      category.emoji = emoji;
+    } else {
+      hwChoreCategories.push({ name, emoji, tone: hwChoreCategories.length % (HW_DEFAULT_CHORE_CATEGORIES.length - 1) });
+      const taskModal = document.getElementById('modal-housework-task');
+      if (taskModal && !taskModal.classList.contains('hidden')) selectHwTaskModalCategory(name);
+    }
+    resetHouseworkCategoryForm();
+    refreshAfterHouseworkCategoryEdit(editing ? 'カテゴリを更新しました' : 'カテゴリを追加しました');
+  }
+
+  function deleteHouseworkCategory(key) {
+    if (!hwChoreCategories.some((c) => c.name === key)) return;
+    if (!confirm('「' + key + '」を削除しますか？このカテゴリの家事と完了記録は「未分類」に移動します。')) return;
+    hwChoreCategories = hwChoreCategories.filter((c) => c.name !== key);
+    reassignHouseworkCategory(key, '');
+    if (hwEditingChoreCategory === key) resetHouseworkCategoryForm();
+    refreshAfterHouseworkCategoryEdit('カテゴリを削除しました');
+  }
+
+  // ==========================================
   // モーダル: 家事登録・編集
   // ==========================================
   function renderHwTaskModalPickers() {
     const catWrap = document.getElementById('hw-task-form-category-chips');
     if (catWrap) {
-      catWrap.innerHTML = HW_CHORE_CATEGORIES.map((c) => {
-        const sel = hwTaskModalCategory === c.name;
-        return '<button type="button" onclick="selectHwTaskModalCategory(\'' + safeAttr(c.name) + '\')" '
+      catWrap.innerHTML = getChoreCategoryChoices().map((c) => {
+        const sel = hwTaskModalCategory === c.key;
+        return '<button type="button" data-category="' + safeAttr(c.key) + '" aria-pressed="' + sel + '" '
+          + 'onclick="selectHwTaskModalCategory(this.dataset.category)" '
           + 'class="housework-chip px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition active:scale-95 flex items-center gap-1 '
           + (sel ? 'is-selected' : 'housework-subcard housework-muted') + '">'
           + '<span>' + c.emoji + '</span><span>' + escapeHouseworkHtml(c.name) + '</span></button>';
@@ -2125,10 +2305,10 @@
   }
 
   function selectHwTaskModalCategory(cat) {
-    hwTaskModalCategory = HW_CHORE_CATEGORIES.some((c) => c.name === cat) ? cat : 'その他';
-    const meta = getChoreCatMeta(hwTaskModalCategory);
-    if (HW_CHORE_CATEGORIES.some((c) => c.emoji === hwTaskModalEmoji)) {
-      hwTaskModalEmoji = meta.emoji;
+    const previousEmoji = getChoreCatMeta(hwTaskModalCategory).emoji;
+    hwTaskModalCategory = normalizeChoreCategory(cat);
+    if (hwTaskModalEmoji === previousEmoji) {
+      hwTaskModalEmoji = getChoreCatMeta(hwTaskModalCategory).emoji;
     }
     renderHwTaskModalPickers();
   }
@@ -2168,7 +2348,7 @@
       if (nameEl) nameEl.value = existing.name;
       if (priceEl) priceEl.value = String(existing.unitPrice);
       if (memoEl) memoEl.value = existing.memo || '';
-      hwTaskModalCategory = existing.category || 'その他';
+      hwTaskModalCategory = existing.category;
       hwTaskModalEmoji = existing.emoji || getChoreCatMeta(hwTaskModalCategory).emoji;
       if (delBtn) delBtn.classList.remove('hidden');
     } else {
@@ -2177,7 +2357,7 @@
       if (nameEl) nameEl.value = '';
       if (priceEl) priceEl.value = '200';
       if (memoEl) memoEl.value = '';
-      hwTaskModalCategory = hwChoreCategoryFilter !== 'すべて' ? hwChoreCategoryFilter : '掃除';
+      hwTaskModalCategory = hwChoreCategoryFilter ?? hwChoreCategories[0]?.name ?? '';
       hwTaskModalEmoji = getChoreCatMeta(hwTaskModalCategory).emoji;
       if (delBtn) delBtn.classList.add('hidden');
     }
@@ -2225,7 +2405,7 @@
     if (existing) {
       existing.name = name.slice(0, 60);
       existing.unitPrice = Math.min(9999999, unitPrice);
-      existing.category = hwTaskModalCategory;
+      existing.category = normalizeChoreCategory(hwTaskModalCategory);
       existing.emoji = hwTaskModalEmoji;
       existing.memo = memo.slice(0, 120);
       existing.updatedAt = nowIso;
@@ -2562,7 +2742,7 @@
     }
     const amount = normalizeNonNegInt(amtRaw);
     if (amount <= 0) {
-      showErr('金額を1円以上で入力してください');
+      showErr('金額を1P以上で入力してください');
       return;
     }
 
@@ -2608,6 +2788,7 @@
   }
 
   function closeHouseworkAllModals() {
+    document.getElementById('modal-housework-categories')?.close();
     closeHouseworkTaskModal();
     closeHouseworkLogModal();
     closeHouseworkExpenseModal();
@@ -2838,6 +3019,11 @@
   window.setHouseworkChartMode = setHouseworkChartMode;
   window.setHouseworkChartRange = setHouseworkChartRange;
   window.setHouseworkBreakdownType = setHouseworkBreakdownType;
+  window.openHouseworkCategories = openHouseworkCategories;
+  window.editHouseworkCategory = editHouseworkCategory;
+  window.saveHouseworkCategory = saveHouseworkCategory;
+  window.resetHouseworkCategoryForm = resetHouseworkCategoryForm;
+  window.deleteHouseworkCategory = deleteHouseworkCategory;
   window.openHouseworkTaskModal = openHouseworkTaskModal;
   window.closeHouseworkTaskModal = closeHouseworkTaskModal;
   window.selectHwTaskModalCategory = selectHwTaskModalCategory;

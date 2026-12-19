@@ -3909,13 +3909,14 @@ begin
     v_prev_ts := public.parse_timestamptz_safe(v_hw_snap->>'updatedAt');
     v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
     v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
-    v_payload_text := jsonb_build_object(
+    -- Preserve housework metadata (such as choreCategories) when adding an expense.
+    v_payload_text := (coalesce(v_hw_snap, '{}'::jsonb) || jsonb_build_object(
       'v', 1,
       'updatedAt', v_next_iso,
       'tasks', v_hw_tasks,
       'logs', v_hw_logs,
       'expenses', v_hw_expenses
-    )::text;
+    ))::text;
 
     insert into public.config_records (user_id, folder, file, is_deleted)
     values (v_uid, '__SYSTEM__', 'housework_data', false)

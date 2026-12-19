@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 
 <head>
@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v636';
+    window.__DUMP_BUILD__ = 'v637';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -14896,6 +14896,16 @@
         <p class="auth-muted text-xs font-bold text-slate-400">アカウントごとにデータベースを分離して安全に同期</p>
       </div>
 
+      <div id="auth-android-update" hidden
+        class="rounded-2xl px-4 py-3 space-y-2 bg-amber-950/70 border border-amber-400/50 text-amber-100">
+        <p class="text-sm font-bold leading-relaxed">
+          このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
+        </p>
+        <a href="/dump.apk?v=2" download="dump.apk"
+          class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
+          最新版をダウンロード（APK）
+        </a>
+      </div>
       <div id="auth-message" class="hidden" role="alert"></div>
 
       <div id="auth-oauth-section" class="space-y-2.5">

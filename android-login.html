@@ -27,12 +27,22 @@
   </main>
   <script>
     // Browser fallback when Android does not automatically open the verified link.
-    const code = new URLSearchParams(location.search || location.hash.slice(1)).get('code');
+    const params = new URLSearchParams(location.search || location.hash.slice(1));
+    const code = params.get('code');
     history.replaceState(null, '', location.pathname);
     const resume = document.getElementById('resume');
-    if (code && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) {
+    if (params.has('update')) {
+      // Chrome falls back here instead of the Play Store when the installed APK predates this link.
+      document.querySelector('h1').textContent = 'DUMPアプリの更新が必要です';
+      document.getElementById('status').textContent =
+        'インストール済みのアプリが古いため、ログインを引き継げません。最新版をインストール（上書き更新）してから、アプリでもう一度Googleログインしてください。';
+      resume.textContent = '最新版をダウンロード（APK）';
+      resume.href = '/dump.apk?v=2';
+      resume.hidden = false;
+    } else if (code && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) {
       resume.href = 'intent://dump-app.pages.dev/android-login?code=' + encodeURIComponent(code)
-        + '#Intent;scheme=https;package=dev.dumpapp.mobile;end';
+        + '#Intent;scheme=https;package=dev.dumpapp.mobile;S.browser_fallback_url='
+        + encodeURIComponent('https://dump-app.pages.dev/android-login?update=1') + ';end';
       resume.hidden = false;
     } else {
       document.querySelector('h1').textContent = 'ログインを完了できませんでした';

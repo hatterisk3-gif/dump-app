@@ -367,6 +367,8 @@
     if (recoveryMode) {
       setAuthTab('recovery');
     }
+    const androidUpdate = document.getElementById('auth-android-update');
+    if (androidUpdate) androidUpdate.hidden = !/DumpAndroid\/1(\D|$)/.test(navigator.userAgent);
     if (message) {
       setAuthMessage(message, tone || 'error');
     }

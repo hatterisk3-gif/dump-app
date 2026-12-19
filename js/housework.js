@@ -10,6 +10,7 @@
   const HW_CHART_MODE_KEY = 'dump_housework_chart_mode_v1';
   const HW_CHART_RANGE_KEY = 'dump_housework_chart_range_v1';
   const HW_LOG_FILTER_KEY = 'dump_housework_log_filter_v1';
+  const HW_TASK_SORT_KEY = 'dump_housework_task_sort_v1';
   const HW_CLOUD_FOLDER = '__SYSTEM__';
   const HW_CLOUD_FILE = 'housework_data';
 
@@ -59,6 +60,7 @@
   let hwPeriod = 'all'; // 'all' | 'month' | 'week'
   let hwMonthOffset = 0; // 0 = 今月, -1 = 先月
   let hwChoreCategoryFilter = 'すべて';
+  let hwTaskSort = 'newest'; // 'newest' | 'az' | 'category'
   let hwExpenseCategoryFilter = 'すべて';
   let hwLogViewFilter = 'split'; // 'split' | 'pending' | 'approved'
   let hwChartMode = 'daily'; // 'daily' | 'cumulative' | 'breakdown'
@@ -92,6 +94,8 @@
     if (savedRange === 7 || savedRange === 14 || savedRange === 30 || savedRange === 180) hwChartRange = savedRange;
     const savedLogFilter = localStorage.getItem(HW_LOG_FILTER_KEY);
     if (savedLogFilter === 'split' || savedLogFilter === 'pending' || savedLogFilter === 'approved') hwLogViewFilter = savedLogFilter;
+    const savedTaskSort = localStorage.getItem(HW_TASK_SORT_KEY);
+    if (savedTaskSort === 'newest' || savedTaskSort === 'az' || savedTaskSort === 'category') hwTaskSort = savedTaskSort;
   } catch (_) { }
 
   function escapeHouseworkHtml(str) {
@@ -609,6 +613,60 @@
   function shiftHouseworkMonth(delta) {
     hwMonthOffset = Math.min(0, hwMonthOffset + (parseInt(delta, 10) || 0));
     renderHouseworkAll();
+  }
+
+  const hwTaskNameCollator = (typeof Intl !== 'undefined' && Intl.Collator)
+    ? new Intl.Collator('ja', { numeric: true, sensitivity: 'base' })
+    : null;
+
+  function compareHouseworkTaskNames(a, b) {
+    const na = String(a && a.name ? a.name : '');
+    const nb = String(b && b.name ? b.name : '');
+    return hwTaskNameCollator ? hwTaskNameCollator.compare(na, nb) : na.localeCompare(nb);
+  }
+
+  function getHouseworkTaskTimeMs(task) {
+    const c = Date.parse(task && task.createdAt ? task.createdAt : '');
+    if (Number.isFinite(c)) return c;
+    const u = Date.parse(task && task.updatedAt ? task.updatedAt : '');
+    return Number.isFinite(u) ? u : 0;
+  }
+
+  function getChoreCategoryOrder(catName) {
+    const idx = HW_CHORE_CATEGORIES.findIndex((c) => c.name === catName);
+    return idx >= 0 ? idx : HW_CHORE_CATEGORIES.length;
+  }
+
+  function sortHouseworkTasks(tasks, mode) {
+    const sortMode = mode || hwTaskSort;
+    const list = (Array.isArray(tasks) ? tasks : []).map((t, idx) => ({ t, idx }));
+    list.sort((a, b) => {
+      if (sortMode === 'az') {
+        const cmp = compareHouseworkTaskNames(a.t, b.t);
+        if (cmp !== 0) return cmp;
+        return getHouseworkTaskTimeMs(b.t) - getHouseworkTaskTimeMs(a.t) || (b.idx - a.idx);
+      }
+      if (sortMode === 'category') {
+        const catDiff = getChoreCategoryOrder(a.t.category) - getChoreCategoryOrder(b.t.category);
+        if (catDiff !== 0) return catDiff;
+        const cmp = compareHouseworkTaskNames(a.t, b.t);
+        if (cmp !== 0) return cmp;
+        return getHouseworkTaskTimeMs(b.t) - getHouseworkTaskTimeMs(a.t) || (b.idx - a.idx);
+      }
+      // newest (default)
+      const timeDiff = getHouseworkTaskTimeMs(b.t) - getHouseworkTaskTimeMs(a.t);
+      if (timeDiff !== 0) return timeDiff;
+      const updDiff = (Date.parse(b.t.updatedAt || '') || 0) - (Date.parse(a.t.updatedAt || '') || 0);
+      if (updDiff !== 0) return updDiff;
+      return b.idx - a.idx;
+    });
+    return list.map((x) => x.t);
+  }
+
+  function setHouseworkTaskSort(mode) {
+    hwTaskSort = (mode === 'az' || mode === 'category') ? mode : 'newest';
+    try { localStorage.setItem(HW_TASK_SORT_KEY, hwTaskSort); } catch (_) { }
+    renderHouseworkChoresView();
   }
 
   function setHouseworkChoreCategoryFilter(cat) {
@@ -1600,7 +1658,7 @@
           + '</div>'
           + '</div>';
       } else {
-        quickWrap.innerHTML = '<div class="grid grid-cols-2 gap-2">' + hwTasks.map((t) => {
+        quickWrap.innerHTML = '<div class="grid grid-cols-2 gap-2">' + sortHouseworkTasks(hwTasks).map((t) => {
           const safeId = safeAttr(t.id);
           return '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
             + 'class="hw-quick-task-btn housework-subcard rounded-2xl p-2.5 text-left flex items-center gap-2 hover:border-emerald-500/50 active:scale-[0.98] transition">'
@@ -1789,12 +1847,58 @@
       catWrap.innerHTML = chips.join('');
     }
 
+    // ソートボタン状態更新
+    [
+      ['hw-task-sort-newest', 'newest'],
+      ['hw-task-sort-az', 'az'],
+      ['hw-task-sort-category', 'category']
+    ].forEach(([btnId, mode]) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const active = hwTaskSort === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
     // 登録家事一覧
     const listWrap = document.getElementById('hw-task-list');
     if (listWrap) {
       const filteredTasks = hwChoreCategoryFilter === 'すべて'
         ? hwTasks
         : hwTasks.filter((t) => t.category === hwChoreCategoryFilter);
+      const sortedTasks = sortHouseworkTasks(filteredTasks);
+
+      const renderTaskCard = (t) => {
+        const meta = getChoreCatMeta(t.category);
+        const safeId = safeAttr(t.id);
+        const pendingTaskLogs = data.pendingLogs.filter((l) => l.taskId === t.id);
+        const pendingCount = pendingTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+        return '<div class="housework-subcard rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">'
+          + '<div class="flex items-center gap-2 min-w-0 flex-1">'
+          + '<span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0">'
+          + escapeHouseworkHtml(t.emoji) + '</span>'
+          + '<div class="min-w-0 flex-1">'
+          + '<div class="flex items-center gap-1.5 flex-wrap">'
+          + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border ' + meta.badge + '">'
+          + escapeHouseworkHtml(t.category) + '</span>'
+          + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
+          + (pendingCount > 0
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] leading-none font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
+            : '')
+          + '</div>'
+          + '<h4 class="text-xs sm:text-sm font-black leading-tight mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
+          + (t.memo ? '<p class="text-[10px] housework-muted font-bold leading-tight truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
+          + '</div>'
+          + '</div>'
+          + '<div class="flex items-center gap-1.5 shrink-0">'
+          + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
+          + 'class="hw-chore-complete-btn h-8 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-[11px] sm:text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1 whitespace-nowrap">'
+          + '<span>✓ 完了</span><span class="hidden sm:inline tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
+          + '<button type="button" onclick="openHouseworkTaskModal(\'' + safeId + '\')" title="編集" aria-label="編集" '
+          + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition">✏️</button>'
+          + '</div>'
+          + '</div>';
+      };
 
       if (!hwTasks.length) {
         listWrap.innerHTML =
@@ -1806,40 +1910,29 @@
           + '<button type="button" onclick="addStarterHouseworkTasks()" class="housework-card h-10 px-4 rounded-xl text-xs font-extrabold active:scale-95 transition">✨ サンプルを追加</button>'
           + '</div>'
           + '</div>';
-      } else if (!filteredTasks.length) {
+      } else if (!sortedTasks.length) {
         listWrap.innerHTML = '<div class="housework-subcard rounded-2xl p-4 text-center text-xs housework-muted font-bold">このカテゴリの家事はありません</div>';
-      } else {
-        listWrap.innerHTML = filteredTasks.map((t) => {
-          const meta = getChoreCatMeta(t.category);
-          const safeId = safeAttr(t.id);
-          const pendingTaskLogs = data.pendingLogs.filter((l) => l.taskId === t.id);
-          const pendingCount = pendingTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
-          return '<div class="housework-subcard rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">'
-            + '<div class="flex items-center gap-2 min-w-0 flex-1">'
-            + '<span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0">'
-            + escapeHouseworkHtml(t.emoji) + '</span>'
-            + '<div class="min-w-0 flex-1">'
-            + '<div class="flex items-center gap-1.5 flex-wrap">'
-            + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border ' + meta.badge + '">'
-            + escapeHouseworkHtml(t.category) + '</span>'
-            + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
-            + (pendingCount > 0
-              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] leading-none font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
-              : '')
+      } else if (hwTaskSort === 'category' && hwChoreCategoryFilter === 'すべて') {
+        const groups = new Map();
+        sortedTasks.forEach((t) => {
+          const cat = t.category || 'その他';
+          if (!groups.has(cat)) groups.set(cat, []);
+          groups.get(cat).push(t);
+        });
+        listWrap.innerHTML = Array.from(groups.entries()).map(([cat, items]) => {
+          const meta = getChoreCatMeta(cat);
+          return '<div class="space-y-1.5 pt-1 first:pt-0">'
+            + '<div class="flex items-center justify-between gap-2 px-1">'
+            + '<span class="inline-flex items-center gap-1 text-[11px] font-black housework-muted">'
+            + '<span>' + meta.emoji + '</span><span>' + escapeHouseworkHtml(cat) + '</span>'
+            + '</span>'
+            + '<span class="text-[10px] font-black housework-subtle tabular-nums">' + items.length + '件</span>'
             + '</div>'
-            + '<h4 class="text-xs sm:text-sm font-black leading-tight mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
-            + (t.memo ? '<p class="text-[10px] housework-muted font-bold leading-tight truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
-            + '</div>'
-            + '</div>'
-            + '<div class="flex items-center gap-1.5 shrink-0">'
-            + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
-            + 'class="hw-chore-complete-btn h-8 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-[11px] sm:text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1 whitespace-nowrap">'
-            + '<span>✓ 完了</span><span class="hidden sm:inline tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
-            + '<button type="button" onclick="openHouseworkTaskModal(\'' + safeId + '\')" title="編集" aria-label="編集" '
-            + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition">✏️</button>'
-            + '</div>'
+            + '<div class="space-y-2">' + items.map(renderTaskCard).join('') + '</div>'
             + '</div>';
         }).join('');
+      } else {
+        listWrap.innerHTML = sortedTasks.map(renderTaskCard).join('');
       }
     }
 
@@ -2728,6 +2821,7 @@
   window.setHouseworkPeriod = setHouseworkPeriod;
   window.shiftHouseworkMonth = shiftHouseworkMonth;
   window.setHouseworkChoreCategoryFilter = setHouseworkChoreCategoryFilter;
+  window.setHouseworkTaskSort = setHouseworkTaskSort;
   window.setHouseworkExpenseCategoryFilter = setHouseworkExpenseCategoryFilter;
   window.setHouseworkLogViewFilter = setHouseworkLogViewFilter;
   window.openPendingChoresReview = openPendingChoresReview;

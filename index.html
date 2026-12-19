@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v639';
+    window.__DUMP_BUILD__ = 'v640';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -17666,6 +17666,17 @@
                 <h3 class="text-xs sm:text-sm font-black">登録済みの家事（タップで完了）</h3>
                 <button type="button" onclick="openHouseworkLogModal()"
                   class="housework-subcard h-7 px-2.5 rounded-lg text-[10px] font-black active:scale-95">＋ 日時指定</button>
+              </div>
+              <div class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-black" role="group" aria-label="家事の並び替え">
+                <button type="button" id="hw-task-sort-newest" onclick="setHouseworkTaskSort('newest')"
+                  aria-pressed="true"
+                  class="housework-seg-btn is-active flex-1 py-1.5 rounded-lg transition-all">🆕 新しい順</button>
+                <button type="button" id="hw-task-sort-az" onclick="setHouseworkTaskSort('az')"
+                  aria-pressed="false"
+                  class="housework-seg-btn flex-1 py-1.5 rounded-lg transition-all">🔤 A-Z順</button>
+                <button type="button" id="hw-task-sort-category" onclick="setHouseworkTaskSort('category')"
+                  aria-pressed="false"
+                  class="housework-seg-btn flex-1 py-1.5 rounded-lg transition-all">🗂️ カテゴリ別</button>
               </div>
               <div id="hw-task-category-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
               <div id="hw-task-list" class="space-y-2"></div>

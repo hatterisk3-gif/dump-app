@@ -39020,6 +39020,7 @@
               }
               return;
             }
+            markDumpFolderPhotosSaved(imagesToUpload, [replaceJob.newContent]);
             if (lastHistoryId && typeof patchLoggedOperationPayload === 'function') {
               const savedMatch = replaceResult && replaceResult.savedMatch;
               const resolvedId = (savedMatch && savedMatch.id && !isTempId(savedMatch.id))
@@ -42466,14 +42467,30 @@
     function pickDumpComposeImages() {
       const input = document.getElementById('dump-compose-image-input');
       if (!input) return;
+      if (navigator.userAgent.includes('DumpAndroid/')) {
+        window.dumpFolderSelection = [];
+        input.accept = 'image/*,application/x-dump-folder';
+      }
       input.value = '';
       input.click();
     }
 
     function onDumpComposeImageInputChange(input) {
       const files = input && input.files ? Array.from(input.files) : [];
-      if (files.length) void addDumpComposeImageFiles(files);
+      const ids = window.dumpFolderSelection;
+      delete window.dumpFolderSelection;
+      if (files.length) void addDumpComposeImageFiles(files, Array.isArray(ids) && ids.length === files.length ? ids : []);
       if (input) input.value = '';
+    }
+
+    // Draft preuploads and cancelled or dropped attachments must not hide originals.
+    function markDumpFolderPhotosSaved(images, contents) {
+      const ids = images.filter(img => img.folderPhotoId && img.remoteUrl &&
+        contents.some(content => String(content).includes(img.remoteUrl)))
+        .map(img => img.folderPhotoId);
+      if (!ids.length || !navigator.userAgent.includes('DumpAndroid/')) return;
+      try { window.prompt('DUMP:photosSaved', ids.join(',')); }
+      catch (err) { console.warn('写真の送信履歴を保存できませんでした', err); }
     }
 
     const DUMP_JSON_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
@@ -43290,8 +43307,9 @@
       }
     }
 
-    async function addDumpComposeImageFiles(files) {
+    async function addDumpComposeImageFiles(files, folderIds = []) {
       scrubDumpImageArtifactsFromInput();
+      const folderIdByFile = new Map(folderIds.map((id, index) => [files[index], id]));
       const list = Array.from(files || []).filter((f) => f && String(f.type || '').indexOf('image/') === 0);
       if (!list.length) return;
       const room = DUMP_COMPOSE_IMAGE_MAX - dumpComposeImages.length;
@@ -43310,6 +43328,7 @@
           try { blobUrl = URL.createObjectURL(file); } catch (_) { }
           dumpComposeImages.push({
             id: makeDumpComposeImageId(),
+            folderPhotoId: folderIdByFile.get(file),
             blobUrl: blobUrl || compressed.dataUrl,
             dataUrl: compressed.dataUrl,
             remoteUrl: '',
@@ -43921,6 +43940,9 @@
         pendingWriteRunningIds.add(dumpJob.id);
         try {
           const result = await executeDumpAddJob(dumpJob);
+          if (!result?.cancelled && !cancelledDumpHistoryIds.has(lastHistoryId)) {
+            markDumpFolderPhotosSaved(imagesToUpload, dumpJob.addedChunks);
+          }
           removePendingInboxWrite(dumpJob.id);
           const purgedInboxCount = (result && result.purgedInboxCount) || 0;
           const replacedDupCount = (result && result.replacedDupCount) || replacedDupChunks.length;

@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-18T13:12:32+09:00",
+  "updatedAt": "2026-12-19T10:43:51+09:00",
   "notes": [
+    {
+      "build": "v634",
+      "date": "2026-12-19",
+      "time": "10:43",
+      "title": "Android版APKの配布と送信済み写真の非表示",
+      "items": [
+        "設定に「DUMP Android版」のダウンロード欄を追加（Android 10以上・APK配布）",
+        "Android版で、この端末から送信済みの写真を次回の写真選択から隠す機能を追加（元の写真は残し、送信済みも表示で再選択可）",
+        "Geminiフォールバックモデル候補に gemini-helium を先頭追加（Worker）"
+      ],
+      "targets": [
+        "Pages,R2 Worker"
+      ]
+    },
     {
       "build": "v633",
       "date": "2026-12-18",

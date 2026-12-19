@@ -1,7 +1,10 @@
 package dev.dumpapp.mobile;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.*;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.net.Uri;
 import android.graphics.Insets;
 import android.os.Build;
@@ -15,7 +18,8 @@ import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
     private static final String HOME = "https://dump-app.pages.dev/";
-    private static final int FILES = 1, FOLDER = 2;
+    private static final int FILES = 1, FOLDER = 2, CAMERA = 3;
+    private PermissionRequest cameraRequest;
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private PhotoPicker picker;
@@ -72,6 +76,27 @@ public final class MainActivity extends Activity {
                 return true;
             }
 
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                String[] wanted = request.getResources();
+                boolean cameraOnly = wanted.length == 1
+                        && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(wanted[0]);
+                if (!cameraOnly || !request.getOrigin().toString().startsWith(HOME) || !trusted()) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(wanted);
+                    return;
+                }
+                if (cameraRequest != null) cameraRequest.deny();
+                cameraRequest = request;
+                requestPermissions(new String[] { android.Manifest.permission.CAMERA }, CAMERA);
+            }
+
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == cameraRequest) cameraRequest = null;
+            }
+
             // Only accept opaque IDs, never filesystem paths or commands from page scripts.
             @Override public boolean onJsPrompt(WebView view, String url, String message,
                                                 String value, JsPromptResult result) {
@@ -86,6 +111,34 @@ public final class MainActivity extends Activity {
             }
         });
         if (!handleLogin(getIntent())) web.loadUrl(HOME);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != CAMERA || cameraRequest == null) return;
+        PermissionRequest request = cameraRequest;
+        cameraRequest = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && trusted()) {
+            request.grant(request.getResources());
+            return;
+        }
+        request.deny();
+        // After "don't ask again" Android denies instantly without UI, so explain every time.
+        if (!shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("カメラの許可が必要です")
+                    .setMessage("QRコードを読み取るには、DUMPのカメラ権限を許可してください。\n\n設定 → 権限 → カメラ →「アプリの使用中のみ許可」")
+                    .setPositiveButton("設定を開く", (d, w) -> {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", getPackageName(), null)));
+                        } catch (ActivityNotFoundException e) { toast("設定画面を開けません"); }
+                    })
+                    .setNegativeButton("閉じる", null)
+                    .show();
+        } else {
+            toast("カメラが許可されなかったため、QRコードを読み取れません");
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -136,7 +189,7 @@ public final class MainActivity extends Activity {
 
     private void launch(Intent intent, int code) {
         try { startActivityForResult(intent, code); }
-        catch (ActivityNotFoundException e) {
+        catch (ActivityNotFoundException | SecurityException e) {
             toast("ファイル選択画面を開けません");
             complete(null);
         }

@@ -33,6 +33,52 @@
   let legacyPromptDismissedThisSession = false;
   let lastAuthMsg = { text: '', tone: '' };
 
+  // WebView: keep Supabase's session outside the app's localStorage cache.
+  // Only import on database creation, never fall back to a stale session after logout.
+  function createAndroidAuthStorage() {
+    const storeName = 'auth';
+    let opening;
+    function open() {
+      if (!opening) opening = new Promise((resolve, reject) => {
+        const request = indexedDB.open('dump-android-auth', 1);
+        request.onupgradeneeded = () => {
+          const store = request.result.createObjectStore(storeName);
+          try {
+            const previous = localStorage.getItem(AUTH_STORAGE_KEY);
+            if (previous) store.put(previous, AUTH_STORAGE_KEY);
+          } catch (_) { }
+        };
+        request.onerror = () => { opening = null; reject(request.error); };
+        request.onsuccess = () => {
+          const db = request.result;
+          db.onversionchange = () => db.close();
+          db.onclose = () => { opening = null; };
+          try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) { }
+          resolve(db);
+        };
+      });
+      return opening;
+    }
+    async function transact(mode, operation) {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, mode, { durability: 'strict' });
+        const request = operation(tx.objectStore(storeName));
+        tx.oncomplete = () => resolve(request.result ?? null);
+        tx.onabort = () => reject(tx.error || new Error('認証情報を保存できませんでした'));
+      });
+    }
+    return {
+      getItem: key => transact('readonly', store => store.get(key)),
+      setItem: (key, value) => transact('readwrite', store => store.put(value, key)),
+      removeItem: key => transact('readwrite', store => store.delete(key)),
+      clear: () => transact('readwrite', store => store.clear())
+    };
+  }
+
+  const androidAuthStorage = navigator.userAgent.includes('DumpAndroid/') && window.indexedDB
+    ? createAndroidAuthStorage() : null;
+
   function getAuthRedirectUrl() {
     try {
       const origin = String(window.location.origin || '');
@@ -55,6 +101,7 @@
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        ...(androidAuthStorage ? { storage: androidAuthStorage } : {}),
         storageKey: AUTH_STORAGE_KEY
       }
     });
@@ -400,7 +447,12 @@
       let session = null;
       let initError = '';
       try {
-        const res = await client.auth.getSession();
+        let res = await client.auth.getSession();
+        if (androidAuthStorage && res.error?.name === 'AuthRetryableFetchError') {
+          // Android can resume the WebView before its network is ready.
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          res = await client.auth.getSession();
+        }
         if (res && res.error) {
           initError = translateAuthError(res.error);
         } else if (res && res.data && res.data.session) {
@@ -862,6 +914,15 @@
         await client.auth.signOut().catch(() => { });
       }
     } catch (_) { }
+    if (androidAuthStorage) {
+      try {
+        await androidAuthStorage.clear();
+      } catch (_) {
+        if (typeof hideLoader === 'function') hideLoader();
+        alert('端末のログイン情報を消去できませんでした。もう一度ログアウトしてください。');
+        return;
+      }
+    }
     currentSession = null;
     recoveryMode = false;
     authenticatedFiredForBoot = false;

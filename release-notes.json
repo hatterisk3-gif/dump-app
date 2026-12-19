@@ -1,6 +1,19 @@
 {
-  "updatedAt": "2026-12-19T10:43:51+09:00",
+  "updatedAt": "2026-12-19T14:01:52+09:00",
   "notes": [
+    {
+      "build": "v635",
+      "date": "2026-12-19",
+      "time": "14:01",
+      "title": "Android版のログイン維持を安定化",
+      "items": [
+        "Android版WebViewでSupabaseの認証セッションをIndexedDBへ保存し、ログアウト時に確実に消去するよう改善",
+        "Android版起動直後のネットワーク未準備時にセッション取得を自動リトライ"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
     {
       "build": "v634",
       "date": "2026-12-19",

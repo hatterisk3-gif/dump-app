@@ -3,7 +3,10 @@ package dev.dumpapp.mobile;
 import android.app.Activity;
 import android.content.*;
 import android.net.Uri;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
+import android.widget.FrameLayout;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
@@ -22,11 +25,24 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         history = getSharedPreferences("photos", MODE_PRIVATE);
         web = new WebView(this);
-        setContentView(web);
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets.consumeSystemWindowInsets();
+        // WebView ignores its own padding when drawing page content, so inset a parent instead.
+        // Android 15 forces edge-to-edge, and adjustResize no longer shrinks the window for the keyboard.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff0b0e14);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        getWindow().setStatusBarColor(0xff0b0e14);
+        getWindow().setNavigationBarColor(0xff0b0e14);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return WindowInsets.CONSUMED;
         });
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);

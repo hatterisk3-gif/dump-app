@@ -37,7 +37,7 @@
       document.getElementById('status').textContent =
         'インストール済みのアプリが古いため、ログインを引き継げません。最新版をインストール（上書き更新）してから、アプリでもう一度Googleログインしてください。';
       resume.textContent = '最新版をダウンロード（APK）';
-      resume.href = '/dump.apk?v=2';
+      resume.href = '/dump.apk?v=3';
       resume.hidden = false;
     } else if (code && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) {
       resume.href = 'intent://dump-app.pages.dev/android-login?code=' + encodeURIComponent(code)

@@ -1,5 +1,6 @@
 package dev.dumpapp.mobile;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.*;
@@ -24,19 +25,34 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> pending;
     private PhotoPicker picker;
     private SharedPreferences history;
+    private LaunchOpening opening;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         history = getSharedPreferences("photos", MODE_PRIVATE);
+        int background = getColor(R.color.launch_background);
         web = new WebView(this);
+        web.setBackgroundColor(background);
         // WebView ignores its own padding when drawing page content, so inset a parent instead.
         // Android 15 forces edge-to-edge, and adjustResize no longer shrinks the window for the keyboard.
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xff0b0e14);
+        root.setBackgroundColor(background);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        Intent launch = getIntent();
+        if (state == null && launch != null && Intent.ACTION_MAIN.equals(launch.getAction())
+                && launch.hasCategory(Intent.CATEGORY_LAUNCHER) && ValueAnimator.areAnimatorsEnabled()) {
+            opening = new LaunchOpening(this, () -> opening = null);
+            root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
+            if (Build.VERSION.SDK_INT >= 31) {
+                getSplashScreen().setOnExitAnimationListener(splash -> {
+                    splash.remove();
+                    if (opening != null) opening.start();
+                });
+            }
+        }
         setContentView(root);
-        getWindow().setStatusBarColor(0xff0b0e14);
-        getWindow().setNavigationBarColor(0xff0b0e14);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -143,7 +159,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        handleLogin(intent);
+        if (handleLogin(intent) && opening != null) opening.dismiss();
     }
 
     // Only pass the one-time PKCE code to the original WebView origin.
@@ -238,6 +254,11 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    @Override protected void onStop() {
+        if (opening != null) opening.dismiss();
+        super.onStop();
     }
 
     @Override protected void onDestroy() {

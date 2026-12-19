@@ -1,0 +1,5 @@
+<resources>
+    <style name="DumpTheme" parent="@style/DumpTheme.Base">
+        <item name="android:windowSplashScreenBackground">@color/launch_background</item>
+    </style>
+</resources>

@@ -11,13 +11,15 @@ function Run($exe) {
     & $exe @args
     if ($LASTEXITCODE -ne 0) { throw "$exe failed: $LASTEXITCODE" }
 }
-New-Item -ItemType Directory -Force -Path "$work\res\drawable-nodpi","$work\classes",$keys | Out-Null
+New-Item -ItemType Directory -Force -Path "$work\res\drawable-nodpi","$work\classes","$work\generated",$keys | Out-Null
 Push-Location $work
 try {
     Copy-Item "$root\icon-512.png" res\drawable-nodpi\icon.png
+    Copy-Item "$PSScriptRoot\res\*" res -Recurse
     Run "$tools\aapt2.exe" compile --dir res -o res.zip
-    Run "$tools\aapt2.exe" link -o base.apk -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" res.zip
-    Run javac -encoding UTF-8 --release 11 -classpath $platform -d classes "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\PhotoPicker.java"
+    Run "$tools\aapt2.exe" link -o base.apk -I $platform --java generated --manifest "$PSScriptRoot\AndroidManifest.xml" res.zip
+    Run javac -encoding UTF-8 --release 11 -classpath $platform -d classes generated\dev\dumpapp\mobile\R.java `
+        "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\PhotoPicker.java" "$PSScriptRoot\LaunchOpening.java"
     Run jar cf classes.jar -C classes .
     Run "$tools\d8.bat" --lib $platform --min-api 29 --output . classes.jar
     Run jar uf base.apk classes.dex

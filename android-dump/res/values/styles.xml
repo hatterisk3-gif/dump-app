@@ -1,0 +1,7 @@
+<resources>
+    <color name="launch_background">#0b0e14</color>
+    <style name="DumpTheme.Base" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
+    <style name="DumpTheme" parent="@style/DumpTheme.Base"/>
+</resources>

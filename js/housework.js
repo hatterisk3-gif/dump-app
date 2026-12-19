@@ -130,10 +130,15 @@
     return Math.abs(n).toLocaleString('ja-JP') + 'P';
   }
 
+  function formatCurrencyYen(amount) {
+    const n = Math.round(Number(amount) || 0);
+    return '￥' + Math.abs(n).toLocaleString('ja-JP');
+  }
+
   function formatSignedYen(amount) {
     const n = Math.round(Number(amount) || 0);
     if (n > 0) return '+' + n.toLocaleString('ja-JP') + 'P';
-    if (n < 0) return '-' + Math.abs(n).toLocaleString('ja-JP') + 'P';
+    if (n < 0) return '-￥' + Math.abs(n).toLocaleString('ja-JP');
     return '0P';
   }
 
@@ -1681,7 +1686,7 @@
         pendingBanner.classList.add('hidden');
       }
     }
-    if (spentEl) spentEl.textContent = formatYen(data.expenseTotal);
+    if (spentEl) spentEl.textContent = formatCurrencyYen(data.expenseTotal);
     if (spentCntEl) spentCntEl.textContent = data.expenseCount + '件';
 
     const sum = data.houseworkTotal + data.expenseTotal;
@@ -2053,7 +2058,7 @@
     const totalEl = document.getElementById('hw-expenses-total');
     const countBadge = document.getElementById('hw-expenses-count-badge');
     const todayEl = document.getElementById('hw-expenses-today-total');
-    if (totalEl) totalEl.textContent = formatYen(data.expenseTotal);
+    if (totalEl) totalEl.textContent = formatCurrencyYen(data.expenseTotal);
     if (countBadge) countBadge.textContent = data.info.label + ' · ' + data.expenseCount + '件';
     if (todayEl) todayEl.textContent = formatYen(todayTotal);
 

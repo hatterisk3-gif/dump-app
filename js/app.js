@@ -22713,8 +22713,9 @@
       if (!fortuneHubInitializedOnce) {
         fortuneHubInitializedOnce = true;
         hydrateFortuneActiveInputFromSaved({ syncUI: false });
+        // closeFortuneFeature の描画後に初回データを読み込むため、初回だけ再反映する
+        refreshFortuneHome();
       }
-      refreshFortuneHome();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
       if (typeof refreshUnifiedSourceChips === 'function') refreshUnifiedSourceChips();
     }
@@ -31594,6 +31595,7 @@
     let treeInitSyncGen = 0;
     let treeLastRulerKey = '';
     let treeBound = false;
+    let treeModeInitialized = false;
     let treeLastTap = { id: '', at: 0 };
     let treeEditTargetId = null;
     let treeInlineEdit = null; // { nodeId, input, labelEl }
@@ -36797,17 +36799,20 @@
 
     function initTreeMode(opts) {
       opts = opts || {};
-      treeState = loadTreeState();
-      treeResetHistory();
-      if (!treeState.linkStyle) treeState.linkStyle = 'arrow';
-      if (!treeState.dashStyle) treeState.dashStyle = 'solid';
-      if (treeState.zoom == null) treeState.zoom = 1;
-      treeRenderPaletteSelect();
-      bindTreeEvents();
-      // 端末内データを先に描画し、クラウド同期完了後に差し替える
-      renderTree();
-      treeOpenAtOrigin();
-      treeUpdateLinkStyleButton();
+      if (!treeModeInitialized) {
+        treeModeInitialized = true;
+        treeState = loadTreeState();
+        treeResetHistory();
+        if (!treeState.linkStyle) treeState.linkStyle = 'arrow';
+        if (!treeState.dashStyle) treeState.dashStyle = 'solid';
+        if (treeState.zoom == null) treeState.zoom = 1;
+        treeRenderPaletteSelect();
+        bindTreeEvents();
+        // 初回だけ端末内データを描画。再訪時は既存DOMを維持して同期結果だけ反映する
+        renderTree();
+        treeOpenAtOrigin();
+        treeUpdateLinkStyleButton();
+      }
       const startTreeCloudSync = () => {
         if (typeof startTreeLibraryPoll === 'function') startTreeLibraryPoll();
         const gen = ++treeInitSyncGen;
@@ -37313,10 +37318,19 @@
       }
       if (subTabId === 'blocks-mode') {
         switchTab('blocks-mode');
-        initCheckBlocksMode();
         return;
       }
       switchTab(subTabId);
+    }
+
+    let tabActivationToken = 0;
+    function runAfterTabPaint(callback) {
+      const run = () => setTimeout(callback, 0);
+      if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') {
+        requestAnimationFrame(run);
+      } else {
+        run();
+      }
     }
 
     function switchTab(tabId, options = {}) {
@@ -37351,6 +37365,11 @@
         targetTab = 'housework-mode';
       }
       const mainTab = getMainTabId(targetTab);
+      const currentTarget = document.getElementById(targetTab);
+      if (!options.isBoot && currentTarget && currentTarget.classList.contains('active')) {
+        window.scrollTo(0, 0);
+        return;
+      }
 
       // タブ移動時は関連モーダル・FAB・同期ボタンを即座に同期
       try {
@@ -37462,6 +37481,11 @@
         activeTab.classList.add('text-cyan-300', 'drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]', 'is-active');
         activeTab.setAttribute('aria-current', 'page');
       }
+      window.scrollTo(0, 0);
+      const activationToken = ++tabActivationToken;
+      runAfterTabPaint(() => {
+        // 連打中に古いタブの重い初期化を走らせない
+        if (activationToken !== tabActivationToken) return;
       if (mainTab !== 'memo-mode') {
         if (mainTab === 'settings-mode') {
           loadSettings();
@@ -37499,15 +37523,6 @@
             _syncBtn.style.removeProperty('display');
           }
         }
-        if (targetTab !== 'supplement-mode') {
-          if (typeof closeSuppleAllModals === 'function') {
-            closeSuppleAllModals();
-          } else {
-            if (typeof closeSuppleIntakeModal === 'function') closeSuppleIntakeModal();
-            if (typeof closeSuppleMasterModal === 'function') closeSuppleMasterModal();
-            if (typeof closeSupplementBarcodeScanner === 'function') closeSupplementBarcodeScanner();
-          }
-        }
         if (targetTab === 'supplement-mode') {
           try {
             if (typeof initSupplementTab === 'function') initSupplementTab();
@@ -37517,9 +37532,6 @@
           const sm = document.getElementById('supplement-mode');
           if (sm) sm.scrollTop = 0;
         }
-        if (targetTab !== 'sleep-mode') {
-          if (typeof closeSleepAllModals === 'function') closeSleepAllModals();
-        }
         if (targetTab === 'sleep-mode') {
           try {
             if (typeof initSleepTab === 'function') initSleepTab();
@@ -37528,9 +37540,6 @@
           }
           const slm = document.getElementById('sleep-mode');
           if (slm) slm.scrollTop = 0;
-        }
-        if (targetTab !== 'workout-mode') {
-          if (typeof closeWorkoutAllModals === 'function') closeWorkoutAllModals();
         }
         if (targetTab === 'workout-mode') {
           try {
@@ -37545,7 +37554,6 @@
           if (typeof startQrScanner === 'function') startQrScanner();
         }
       }
-      window.scrollTo(0, 0);
       if (targetTab === 'search-mode') {
         const kw = document.getElementById('search-keyword');
         const keyword = kw ? kw.value.trim() : '';
@@ -37560,6 +37568,9 @@
       }
       if (targetTab === 'favorites-mode') {
         renderFavoritesList();
+      }
+      if (targetTab === 'blocks-mode' && typeof initCheckBlocksMode === 'function') {
+        initCheckBlocksMode();
       }
       if (targetTab === 'blocks-mode' && typeof restoreCheckBlocksScrollTop === 'function') {
         restoreCheckBlocksScrollTop();
@@ -37584,6 +37595,7 @@
           paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], { force: true });
         }
       }
+      });
       if (prevLoc && typeof pushAppNavLocation === 'function') {
         const nextLoc = typeof getAppLocationKey === 'function' ? getAppLocationKey() : '';
         if (nextLoc && nextLoc !== prevLoc) pushAppNavLocation(prevLoc);
@@ -49398,13 +49410,6 @@
     const GANTT_GENRES_UPDATED_AT_KEY = 'gantt_genres_updated_at_v1';
     const GANTT_SUBTAB_KEY = 'gantt_active_subtab_v1';
     const GANTT_PRIO_CATEGORY_KEY = 'gantt_prio_category_v1';
-    const GANTT_THINK_FILE = 'gantt_think';
-    const GANTT_THINK_CACHE_KEY = 'gantt_think_v1';
-    const GANTT_THINK_FOLD_KEY = 'gantt_think_folds_v1';
-    const GANTT_THINK_FILTER_KEY = 'gantt_think_filter_v1';
-    const GANTT_THINK_NONE_KEY = '__none__';
-    const GANTT_THINK_SYNC_MIN_GAP_MS = 8000;
-    const GANTT_THINK_ICONS = ['🧠', '💡', '📚', '🎯', '🌱', '🔥', '🧭', '🛠️', '❤️', '💰', '🤝', '📝'];
     const GANTT_DEFAULT_GENRES = ['仕事', '生活', '勉強', '個人'];
     const GANTT_GENRE_COLORS = ['#22d3ee', '#34d399', '#a78bfa', '#fbbf24', '#fb7185', '#60a5fa', '#f97316', '#e879f9'];
     const GANTT_VIEW_DAYS = 21;
@@ -49413,24 +49418,6 @@
 
     let ganttTasks = [];
     let ganttPriorityTasks = [];
-    let ganttThinkCats = [];
-    let ganttThinkNotes = [];
-    let ganttThinkCatTombs = [];
-    let ganttThinkNoteTombs = [];
-    let ganttThinkUpdatedAt = 0;
-    let ganttThinkSearch = '';
-    let ganttThinkOpenId = '';
-    let ganttThinkEditingId = '';
-    let ganttThinkFilter = '__ALL__';
-    let ganttThinkFolds = {};
-    let ganttThinkRenderPending = false;
-    let ganttThinkDirty = false;
-    let ganttThinkStoreReady = false;
-    let ganttThinkPublishing = false;
-    let ganttThinkPublishAgain = false;
-    let ganttThinkCloudTimer = null;
-    let ganttThinkSyncPromise = null;
-    let ganttThinkLastSyncAt = 0;
     let ganttGenres = [];
     let ganttGenresUpdatedAt = '';
     let ganttActiveSubTab = 'chart';
@@ -49439,15 +49426,14 @@
     let ganttGenreModalTargetSelectId = '';
     try {
       const savedSubTab = localStorage.getItem(GANTT_SUBTAB_KEY);
-      if (savedSubTab === 'priority' || savedSubTab === 'chart' || savedSubTab === 'think') ganttActiveSubTab = savedSubTab;
+      if (savedSubTab === 'priority' || savedSubTab === 'chart') ganttActiveSubTab = savedSubTab;
       const savedCat = localStorage.getItem(GANTT_PRIO_CATEGORY_KEY);
       if (savedCat) ganttSelectedCategory = String(savedCat);
-      const savedThinkFilter = localStorage.getItem(GANTT_THINK_FILTER_KEY);
-      if (savedThinkFilter) ganttThinkFilter = String(savedThinkFilter);
     } catch (e) { }
     let ganttViewStart = '';
     let ganttDirty = false;
     try { ganttDirty = localStorage.getItem(GANTT_DIRTY_KEY) === '1'; } catch (e) { }
+    let ganttModeInitialized = false;
     let ganttSyncing = false;
     let ganttSyncPromise = null;
     let ganttCloudTimer = null;
@@ -50117,7 +50103,6 @@
     async function syncGanttLibrary(options) {
       options = options || {};
       const wantRender = options.render !== false;
-      syncGanttThink({ render: wantRender }).catch(() => { });
       if (ganttSyncPromise) {
         try { await ganttSyncPromise; } catch (_) { }
         if (wantRender) renderGanttAll();
@@ -50172,10 +50157,9 @@
         if (document.visibilityState !== 'visible') return;
         if (ganttPollChecking || ganttSyncing) return;
         const onGantt = ganttTabIsActive();
-        if (!onGantt && !ganttDirty && !ganttThinkDirty) return;
+        if (!onGantt && !ganttDirty) return;
         if ((ganttBarDrag && ganttBarDrag.started) || !onGantt) {
           if (ganttDirty) queueGanttCloudSync();
-          if (ganttThinkDirty) queueGanttThinkCloudSync();
           return;
         }
         ganttPollChecking = true;
@@ -50198,7 +50182,7 @@
     function setGanttSyncStatus(text, cls) {
       const msg = text || '';
       const fullCls = 'text-[10px] font-bold min-h-[14px] ' + (cls || 'text-cyan-600/80');
-      ['gantt-sync-status', 'gantt-prio-sync-status', 'gantt-think-sync-status'].forEach((id) => {
+      ['gantt-sync-status', 'gantt-prio-sync-status'].forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.textContent = msg;
@@ -50207,23 +50191,25 @@
     }
     function initGanttMode(opts) {
       opts = opts || {};
-      ganttTasks = loadGanttCache();
-      ganttTombstones = loadGanttTombstones();
-      ganttPriorityTasks = loadGanttPriorityCache();
-      ganttPriorityTombstones = loadGanttPriorityTombstones();
-      loadGanttGenresCache();
-      loadGanttThinkFolds();
-      loadGanttThinkCache();
-      if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
-      const startEl = document.getElementById('gantt-new-start');
-      const endEl = document.getElementById('gantt-new-end');
-      const today = ganttTodayStr();
-      if (startEl && !startEl.value) startEl.value = today;
-      if (endEl && !endEl.value) endEl.value = ganttAddDays(today, 2);
-      const gcalToggle = document.getElementById('gantt-gcal-sync-toggle');
-      if (gcalToggle) gcalToggle.checked = isGanttGCalSyncEnabled();
-      bindGanttNewTitleTodoTracker();
-      renderGanttAll();
+      if (!ganttModeInitialized) {
+        ganttModeInitialized = true;
+        ganttTasks = loadGanttCache();
+        ganttTombstones = loadGanttTombstones();
+        ganttPriorityTasks = loadGanttPriorityCache();
+        ganttPriorityTombstones = loadGanttPriorityTombstones();
+        loadGanttGenresCache();
+        if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
+        const startEl = document.getElementById('gantt-new-start');
+        const endEl = document.getElementById('gantt-new-end');
+        const today = ganttTodayStr();
+        if (startEl && !startEl.value) startEl.value = today;
+        if (endEl && !endEl.value) endEl.value = ganttAddDays(today, 2);
+        const gcalToggle = document.getElementById('gantt-gcal-sync-toggle');
+        if (gcalToggle) gcalToggle.checked = isGanttGCalSyncEnabled();
+        bindGanttNewTitleTodoTracker();
+        // 再訪時は既存DOMをそのまま表示し、同期で変更があった場合だけ再描画する
+        renderGanttAll();
+      }
       const startGanttCloudSync = () => {
         setGanttSyncStatus('同期中…');
         runInBackground(async () => {
@@ -50264,820 +50250,6 @@
       ganttViewStart = ganttAddDays(ganttViewStart, days);
       renderGanttChart();
     }
-    // ========== シンクホルダー（考え方ノート：カテゴリ別に考え方をまとめる） ==========
-    function ganttThinkNewId(prefix) {
-      return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    }
-    function ganttThinkCleanId(raw, prefix) {
-      const s = String(raw == null ? '' : raw).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-      return s || ganttThinkNewId(prefix);
-    }
-    function ganttThinkIso(v) {
-      const ms = ganttStampMs(v);
-      return ms > 0 ? new Date(ms).toISOString() : '';
-    }
-    function ganttThinkNowIso() {
-      return new Date().toISOString();
-    }
-    function normalizeGanttThinkCat(raw) {
-      if (!raw || typeof raw !== 'object') return null;
-      const name = String(raw.name || '').trim().slice(0, 24);
-      const order = Number(raw.order);
-      const color = /^#[0-9a-fA-F]{6}$/.test(String(raw.color || '')) ? String(raw.color) : '';
-      return {
-        id: ganttThinkCleanId(raw.id, 'tc'),
-        name: name || '無題',
-        icon: String(raw.icon || '🧠').slice(0, 4),
-        color,
-        order: Number.isFinite(order) ? order : 0,
-        updatedAt: ganttThinkIso(raw.updatedAt)
-      };
-    }
-    function normalizeGanttThinkCats(list) {
-      return (Array.isArray(list) ? list : []).map(normalizeGanttThinkCat).filter(Boolean)
-        .sort((a, b) => (a.order - b.order) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-    }
-    function normalizeGanttThinkNote(raw) {
-      if (!raw || typeof raw !== 'object') return null;
-      const order = Number(raw.order);
-      return {
-        id: ganttThinkCleanId(raw.id, 'tn'),
-        catId: raw.catId ? String(raw.catId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) : '',
-        title: String(raw.title == null ? '' : raw.title).slice(0, 80),
-        body: String(raw.body == null ? '' : raw.body).slice(0, 20000),
-        pinned: !!raw.pinned,
-        order: Number.isFinite(order) ? order : 0,
-        updatedAt: ganttThinkIso(raw.updatedAt)
-      };
-    }
-    function normalizeGanttThinkNotes(list) {
-      return (Array.isArray(list) ? list : []).map(normalizeGanttThinkNote).filter(Boolean)
-        .sort((a, b) => {
-          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-          return (a.order - b.order) || a.id.localeCompare(b.id);
-        });
-    }
-    function loadGanttThinkFolds() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(GANTT_THINK_FOLD_KEY) || '{}');
-        ganttThinkFolds = raw && typeof raw === 'object' ? raw : {};
-      } catch (e) { ganttThinkFolds = {}; }
-    }
-    function persistGanttThinkFolds() {
-      try { localStorage.setItem(GANTT_THINK_FOLD_KEY, JSON.stringify(ganttThinkFolds)); } catch (e) { }
-    }
-    function loadGanttThinkCache() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(GANTT_THINK_CACHE_KEY) || 'null') || {};
-        ganttThinkCats = normalizeGanttThinkCats(raw.cats);
-        ganttThinkNotes = normalizeGanttThinkNotes(raw.notes);
-        ganttThinkCatTombs = pruneGanttTombstones(raw.catTombs);
-        ganttThinkNoteTombs = pruneGanttTombstones(raw.noteTombs);
-        ganttThinkUpdatedAt = ganttStampMs(raw.updatedAt);
-      } catch (e) {
-        ganttThinkCats = [];
-        ganttThinkNotes = [];
-        ganttThinkCatTombs = [];
-        ganttThinkNoteTombs = [];
-        ganttThinkUpdatedAt = 0;
-      }
-    }
-    function persistGanttThinkLocal() {
-      ganttThinkCatTombs = pruneGanttTombstones(ganttThinkCatTombs);
-      ganttThinkNoteTombs = pruneGanttTombstones(ganttThinkNoteTombs);
-      try {
-        localStorage.setItem(GANTT_THINK_CACHE_KEY, JSON.stringify({
-          cats: ganttThinkCats,
-          notes: ganttThinkNotes,
-          catTombs: ganttThinkCatTombs,
-          noteTombs: ganttThinkNoteTombs,
-          updatedAt: ganttThinkUpdatedAt
-        }));
-      } catch (e) { }
-    }
-    function saveGanttThink() {
-      ganttThinkDirty = true;
-      ganttThinkUpdatedAt = Date.now();
-      persistGanttThinkLocal();
-      renderGanttThinkBadge();
-      queueGanttThinkCloudSync();
-    }
-    function ganttThinkSignature(cats, notes, catTombs, noteTombs) {
-      return JSON.stringify([
-        normalizeGanttThinkCats(cats),
-        normalizeGanttThinkNotes(notes),
-        pruneGanttTombstones(catTombs),
-        pruneGanttTombstones(noteTombs)
-      ]);
-    }
-    function currentGanttThinkSide() {
-      return {
-        cats: ganttThinkCats,
-        notes: ganttThinkNotes,
-        catTombs: ganttThinkCatTombs,
-        noteTombs: ganttThinkNoteTombs,
-        updatedAt: ganttThinkUpdatedAt
-      };
-    }
-    function mergeGanttThinkSides(local, cloud) {
-      const cats = mergeGanttSideRecords(
-        local.cats, cloud && cloud.cats, local.catTombs, cloud && cloud.catTombs,
-        local.updatedAt, cloud && cloud.updatedAt, normalizeGanttThinkCat, normalizeGanttThinkCats
-      );
-      const notes = mergeGanttSideRecords(
-        local.notes, cloud && cloud.notes, local.noteTombs, cloud && cloud.noteTombs,
-        local.updatedAt, cloud && cloud.updatedAt, normalizeGanttThinkNote, normalizeGanttThinkNotes
-      );
-      const updatedAt = Math.max(
-        local.updatedAt || 0, cloud && cloud.updatedAt || 0, cats.maxTs || 0, notes.maxTs || 0
-      ) || Date.now();
-      return {
-        cats: cats.items,
-        notes: notes.items,
-        catTombs: cats.tombstones,
-        noteTombs: notes.tombstones,
-        updatedAt,
-        updatedAtIso: new Date(updatedAt).toISOString()
-      };
-    }
-    function parseGanttThinkSnapshot(row) {
-      if (!row || row.content == null) return null;
-      try {
-        const p = JSON.parse(row.content);
-        const updatedAt = ganttStampMs(p && p.updatedAt);
-        if (!updatedAt) return null;
-        return {
-          cloudId: row.id != null ? String(row.id) : '',
-          cats: normalizeGanttThinkCats(p.cats),
-          notes: normalizeGanttThinkNotes(p.notes),
-          catTombs: pruneGanttTombstones(p.catTombstones),
-          noteTombs: pruneGanttTombstones(p.noteTombstones),
-          updatedAt
-        };
-      } catch (e) {
-        return null;
-      }
-    }
-    async function fetchCloudGanttThinkSnapshot() {
-      const items = await callAPI('getFolderFileItems', {
-        folder: GANTT_FOLDER,
-        file: GANTT_THINK_FILE
-      }, { silent: true });
-      if (!Array.isArray(items) || !items.length) return null;
-      const list = items.map(parseGanttThinkSnapshot).filter(Boolean)
-        .sort((a, b) => b.updatedAt - a.updatedAt);
-      if (!list.length) return null;
-      list[0].extraIds = list.slice(1).map((x) => x.cloudId).filter(Boolean);
-      return list[0];
-    }
-    async function ensureGanttThinkStore() {
-      if (ganttThinkStoreReady) return;
-      await callAPI('addConfigRecord', { folder: GANTT_FOLDER, file: GANTT_THINK_FILE }, { silent: true });
-      ganttThinkStoreReady = true;
-    }
-    function applyGanttThinkMerged(merged) {
-      ganttThinkCats = normalizeGanttThinkCats(merged.cats);
-      ganttThinkNotes = normalizeGanttThinkNotes(merged.notes);
-      ganttThinkCatTombs = pruneGanttTombstones(merged.catTombs);
-      ganttThinkNoteTombs = pruneGanttTombstones(merged.noteTombs);
-      ganttThinkUpdatedAt = merged.updatedAt || ganttThinkUpdatedAt;
-      persistGanttThinkLocal();
-    }
-    async function publishGanttThink(prefetched, opts) {
-      if (ganttThinkPublishing) {
-        ganttThinkPublishAgain = true;
-        return false;
-      }
-      ganttThinkPublishing = true;
-      try {
-        const existing = prefetched === undefined ? await fetchCloudGanttThinkSnapshot() : prefetched;
-        const beforeSig = ganttThinkSignature(ganttThinkCats, ganttThinkNotes, ganttThinkCatTombs, ganttThinkNoteTombs);
-        const merged = mergeGanttThinkSides(currentGanttThinkSide(), existing);
-        const mergedSig = ganttThinkSignature(merged.cats, merged.notes, merged.catTombs, merged.noteTombs);
-        const cloudSig = existing ? ganttThinkSignature(existing.cats, existing.notes, existing.catTombs, existing.noteTombs) : '';
-        const changedLocal = beforeSig !== mergedSig;
-        if (changedLocal) applyGanttThinkMerged(merged);
-        const nothingToStore = !merged.cats.length && !merged.notes.length && !merged.catTombs.length && !merged.noteTombs.length;
-        if ((existing && cloudSig === mergedSig) || (!existing && nothingToStore)) {
-          ganttThinkDirty = false;
-          if (changedLocal && ganttTabIsActive() && ganttActiveSubTab === 'think') {
-            setGanttSyncStatus('他端末の考え方を反映しました', 'text-emerald-500/80');
-          }
-          return changedLocal;
-        }
-        await ensureGanttThinkStore();
-        await upsertSystemSnapshotRecord({
-          cloudId: existing && existing.cloudId,
-          extraIds: existing && existing.extraIds,
-          folder: GANTT_FOLDER,
-          file: GANTT_THINK_FILE,
-          keepalive: !!(opts && opts.keepalive),
-          content: JSON.stringify({
-            v: 1,
-            updatedAt: merged.updatedAtIso,
-            cats: merged.cats,
-            notes: merged.notes,
-            catTombstones: merged.catTombs,
-            noteTombstones: merged.noteTombs
-          })
-        });
-        ganttThinkDirty = false;
-        if (ganttTabIsActive() && ganttActiveSubTab === 'think') {
-          setGanttSyncStatus(changedLocal ? '他端末の考え方を反映しました' : '端末間で同期済み', 'text-emerald-500/80');
-        }
-        return changedLocal;
-      } finally {
-        ganttThinkPublishing = false;
-        if (ganttThinkPublishAgain) {
-          ganttThinkPublishAgain = false;
-          queueGanttThinkCloudSync();
-        }
-      }
-    }
-    function flushGanttThinkOnLeave() {
-      if (ganttThinkCloudTimer) {
-        clearTimeout(ganttThinkCloudTimer);
-        ganttThinkCloudTimer = null;
-      }
-      if (!ganttThinkDirty) return;
-      publishGanttThink(undefined, { keepalive: true }).catch(() => { });
-    }
-    function queueGanttThinkCloudSync() {
-      if (ganttThinkCloudTimer) clearTimeout(ganttThinkCloudTimer);
-      ganttThinkCloudTimer = setTimeout(() => {
-        syncGanttThink({ force: true, render: true }).catch(() => { });
-      }, 800);
-    }
-    async function syncGanttThink(opts) {
-      opts = opts || {};
-      if (ganttThinkSyncPromise) return ganttThinkSyncPromise;
-      if (!opts.force && (Date.now() - ganttThinkLastSyncAt) < GANTT_THINK_SYNC_MIN_GAP_MS) return false;
-      ganttThinkLastSyncAt = Date.now();
-      ganttThinkSyncPromise = (async () => {
-        const changed = await publishGanttThink();
-        if (changed && opts.render !== false) renderGanttThinkView();
-        return changed;
-      })();
-      try {
-        return await ganttThinkSyncPromise;
-      } finally {
-        ganttThinkSyncPromise = null;
-      }
-    }
-    function renderGanttThinkBadge() {
-      const el = document.getElementById('gantt-subtab-think-count');
-      if (el) el.textContent = String(ganttThinkNotes.length);
-    }
-    function ganttThinkCatColor(id) {
-      let hash = 0;
-      const s = String(id || '');
-      for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-      return GANTT_GENRE_COLORS[hash % GANTT_GENRE_COLORS.length];
-    }
-    function ganttThinkGetCatColor(cat) {
-      return (cat && cat.color) || ganttThinkCatColor(cat && cat.id);
-    }
-    function ganttThinkIsOpen(key) {
-      if (String(ganttThinkSearch || '').trim()) return true;
-      if (ganttThinkFilter === key) return true;
-      return !ganttThinkFolds[key];
-    }
-    function ganttThinkLinkifyEscaped(escaped) {
-      return String(escaped || '').replace(/https?:\/\/[^\s<>"']+/g, (url) =>
-        '<a class="think-md-link" href="' + url + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' + url + '</a>'
-      );
-    }
-    function renderGanttThinkMarkdownHtml(body, noteId) {
-      const esc = escapeHtmlText;
-      const nid = esc(noteId);
-      const text = String(body == null ? '' : body);
-      if (!text.trim()) {
-        return '<div class="think-note-doc-empty">本文はまだありません。「✎ 編集」から考え方を書き留められます</div>';
-      }
-      const lines = text.split(/\r?\n/);
-      const html = lines.map((line, lineIdx) => {
-        const checkM = line.match(/^(\s*)[-*・]\s+\[([ xX])\]\s*(.*)$/);
-        if (checkM) {
-          const checked = checkM[2].toLowerCase() === 'x';
-          return '<label class="think-md-check' + (checked ? ' is-checked' : '') + '" onclick="event.stopPropagation()">'
-            + '<input type="checkbox"' + (checked ? ' checked' : '') + ' onchange="toggleGanttThinkCheckbox(\'' + nid + '\',' + lineIdx + ',this.checked)">'
-            + '<span>' + ganttThinkLinkifyEscaped(esc(checkM[3] || '')) + '</span></label>';
-        }
-        const h1M = line.match(/^#\s+(.+)$/);
-        if (h1M) return '<div class="think-md-h1">' + ganttThinkLinkifyEscaped(esc(h1M[1])) + '</div>';
-        const h2M = line.match(/^#{2,3}\s+(.+)$/);
-        if (h2M) return '<div class="think-md-h2">' + ganttThinkLinkifyEscaped(esc(h2M[1])) + '</div>';
-        const liM = line.match(/^\s*[-*・]\s+(.+)$/);
-        if (liM) {
-          return '<div class="think-md-li"><span class="think-md-li-bullet">•</span><span>' + ganttThinkLinkifyEscaped(esc(liM[1])) + '</span></div>';
-        }
-        const quoteM = line.match(/^>\s*(.*)$/);
-        if (quoteM) return '<div class="think-md-quote">' + ganttThinkLinkifyEscaped(esc(quoteM[1])) + '</div>';
-        if (/^-{3,}\s*$/.test(line)) return '<hr class="think-md-hr">';
-        if (!line.trim()) return '<div class="think-md-spacer"></div>';
-        return '<div class="think-md-p">' + ganttThinkLinkifyEscaped(esc(line)) + '</div>';
-      }).join('');
-      return '<div class="think-note-doc">' + html + '</div>';
-    }
-    function formatGanttThinkUpdatedLabel(iso) {
-      const ms = ganttStampMs(iso);
-      if (!ms) return '';
-      const d = new Date(ms);
-      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    }
-    function buildGanttThinkNoteHtml(n, cats, noteIdx, groupLen) {
-      const esc = escapeHtmlText;
-      const editing = ganttThinkEditingId === n.id;
-      const open = editing || ganttThinkOpenId === n.id;
-      const id = esc(n.id);
-      const canUp = typeof noteIdx === 'number' && noteIdx > 0;
-      const canDown = typeof noteIdx === 'number' && typeof groupLen === 'number' && noteIdx < groupLen - 1;
-      const updatedLabel = formatGanttThinkUpdatedLabel(n.updatedAt);
-      const options = ['<option value="">未分類</option>'].concat(cats.map((c) =>
-        '<option value="' + esc(c.id) + '"' + (c.id === n.catId ? ' selected' : '') + '>' + esc(c.icon + ' ' + c.name) + '</option>'
-      )).join('');
-      return '<article class="think-note' + (n.pinned ? ' is-pinned' : '') + (open ? ' is-open' : '') + (editing ? ' is-editing' : '') + '" data-think-note="' + id + '">'
-        + '<div class="think-note-head" onclick="toggleGanttThinkOpen(\'' + id + '\')">'
-        + (n.pinned ? '<span class="text-sm shrink-0">📌</span>' : '')
-        + '<div class="min-w-0 flex-1">'
-        + '<div class="think-note-title">' + esc(n.title || '（無題）') + '</div>'
-        + (n.body ? '<div class="think-note-preview">' + esc(n.body) + '</div>' : '')
-        + '</div>'
-        + '<span class="think-note-chevron">' + (open ? '▾' : '▸') + '</span>'
-        + '</div>'
-        + '<div class="think-note-view">'
-        + renderGanttThinkMarkdownHtml(n.body, n.id)
-        + (updatedLabel ? '<div class="think-note-meta">更新: ' + esc(updatedLabel) + '</div>' : '')
-        + '<div class="think-note-actions">'
-        + '<button type="button" class="think-mini-btn" onclick="startGanttThinkEdit(\'' + id + '\')">✎ 編集</button>'
-        + '<button type="button" class="think-mini-btn" onclick="toggleGanttThinkPin(\'' + id + '\')">' + (n.pinned ? '📌 解除' : '📌 固定') + '</button>'
-        + '<button type="button" class="think-mini-btn" onclick="copyGanttThinkNote(\'' + id + '\',this)">📋 コピー</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkNote(\'' + id + '\',-1)"' + (canUp ? '' : ' disabled') + ' aria-label="上へ">↑</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkNote(\'' + id + '\',1)"' + (canDown ? '' : ' disabled') + ' aria-label="下へ">↓</button>'
-        + '<button type="button" class="think-mini-btn" onclick="toggleGanttThinkOpen(\'' + id + '\')">閉じる</button>'
-        + '</div></div>'
-        + '<div class="think-note-edit">'
-        + '<input type="text" class="think-input" maxlength="80" placeholder="考え方のタイトル（例：迷ったら小さく試す）" value="' + esc(n.title) + '"'
-        + ' data-think-field="title" oninput="updateGanttThinkNoteField(\'' + id + '\',\'title\',this.value)">'
-        + '<div class="think-format-bar">'
-        + '<button type="button" class="think-format-btn" onclick="insertGanttThinkSyntax(\'' + id + '\',\'# \')">H 見出し</button>'
-        + '<button type="button" class="think-format-btn" onclick="insertGanttThinkSyntax(\'' + id + '\',\'- \')">・ 箇条</button>'
-        + '<button type="button" class="think-format-btn" onclick="insertGanttThinkSyntax(\'' + id + '\',\'- [ ] \')">☑ チェック</button>'
-        + '<button type="button" class="think-format-btn" onclick="insertGanttThinkSyntax(\'' + id + '\',\'> \')">❝ ポイント</button>'
-        + '<button type="button" class="think-format-btn" onclick="insertGanttThinkSyntax(\'' + id + '\',\'\\n---\\n\')">― 区切り</button>'
-        + '</div>'
-        + '<textarea class="think-textarea" maxlength="20000" placeholder="理由・具体例・使いどころなど、考え方を詳しく書き留める（# 見出し / - 箇条書き / - [ ] チェック / > ポイント）" data-think-field="body"'
-        + ' oninput="updateGanttThinkNoteField(\'' + id + '\',\'body\',this.value)">\n' + esc(n.body) + '</textarea>'
-        + '<div class="think-note-actions">'
-        + '<select class="think-select" style="width:auto;flex:1;min-width:7rem" aria-label="カテゴリ" onchange="moveGanttThinkNoteToCategory(\'' + id + '\',this.value)">' + options + '</select>'
-        + '<button type="button" class="think-mini-btn" onclick="toggleGanttThinkPin(\'' + id + '\')">' + (n.pinned ? '📌 解除' : '📌 固定') + '</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkNote(\'' + id + '\',-1)"' + (canUp ? '' : ' disabled') + ' aria-label="上へ">↑</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkNote(\'' + id + '\',1)"' + (canDown ? '' : ' disabled') + ' aria-label="下へ">↓</button>'
-        + '<button type="button" class="think-mini-btn" onclick="finishGanttThinkEdit(\'' + id + '\')">✓ 完了</button>'
-        + '<button type="button" class="think-mini-btn is-danger" onclick="deleteGanttThinkNote(\'' + id + '\')" aria-label="削除">🗑</button>'
-        + '</div></div></article>';
-    }
-    function buildGanttThinkSectionHtml(cat, notes, cats, idx, total) {
-      const esc = escapeHtmlText;
-      const isNone = !cat;
-      const key = isNone ? GANTT_THINK_NONE_KEY : cat.id;
-      const open = ganttThinkIsOpen(key);
-      const color = isNone ? '#94a3b8' : ganttThinkGetCatColor(cat);
-      const cid = esc(isNone ? '' : cat.id);
-      const head = '<div class="think-cat-head">'
-        + '<button type="button" class="think-fold-btn" onclick="toggleGanttThinkFold(\'' + esc(key) + '\')" aria-label="開閉">▶</button>'
-        + (isNone
-          ? '<span class="think-icon-btn inline-flex items-center justify-center">🗂</span>'
-            + '<span class="think-cat-name flex items-center">未分類</span>'
-          : '<button type="button" class="think-icon-btn" onclick="cycleGanttThinkCatIcon(\'' + cid + '\')" aria-label="アイコン変更">' + esc(cat.icon) + '</button>'
-            + '<input type="text" class="think-cat-name" maxlength="24" value="' + esc(cat.name) + '" aria-label="カテゴリ名"'
-            + ' onchange="renameGanttThinkCategory(\'' + cid + '\',this.value)"'
-            + ' onkeydown="if(event.key===\'Enter\'&&!event.isComposing&&event.keyCode!==229){event.preventDefault();this.blur();}">')
-        + '<span class="think-count">' + notes.length + '</span>'
-        + '<button type="button" class="think-mini-btn" onclick="addGanttThinkNote(\'' + cid + '\')">＋ 考え方</button>'
-        + '</div>';
-      const pinnedNotes = notes.filter((n) => n.pinned);
-      const unpinnedNotes = notes.filter((n) => !n.pinned);
-      const noteParts = pinnedNotes.map((n, i) => buildGanttThinkNoteHtml(n, cats, i, pinnedNotes.length))
-        .concat(unpinnedNotes.map((n, i) => buildGanttThinkNoteHtml(n, cats, i, unpinnedNotes.length)));
-      const body = noteParts.length
-        ? noteParts.join('')
-        : '<div class="think-empty">まだ考え方がありません。「＋ 考え方」で追加できます</div>';
-      const foot = isNone ? '' : '<div class="think-note-actions" style="justify-content:flex-end">'
-        + '<button type="button" class="think-mini-btn" onclick="cycleGanttThinkCatColor(\'' + cid + '\')" aria-label="色を変更">🎨 色</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkCategory(\'' + cid + '\',-1)"' + (idx <= 0 ? ' disabled' : '') + '>↑ 上へ</button>'
-        + '<button type="button" class="think-mini-btn" onclick="moveGanttThinkCategory(\'' + cid + '\',1)"' + (idx >= total - 1 ? ' disabled' : '') + '>↓ 下へ</button>'
-        + '<button type="button" class="think-mini-btn is-danger" onclick="deleteGanttThinkCategory(\'' + cid + '\')">🗑 カテゴリ削除</button>'
-        + '</div>';
-      return '<section class="think-cat' + (open ? ' is-open' : '') + '" data-think-cat="' + esc(key) + '" style="--think-color:' + color + '">'
-        + head + '<div class="think-cat-body">' + body + foot + '</div></section>';
-    }
-    function selectGanttThinkFilter(key) {
-      ganttThinkFilter = String(key || '__ALL__');
-      try { localStorage.setItem(GANTT_THINK_FILTER_KEY, ganttThinkFilter); } catch (e) { }
-      if (ganttThinkFilter !== '__ALL__' && ganttThinkFilter !== '__PINNED__') {
-        delete ganttThinkFolds[ganttThinkFilter];
-        persistGanttThinkFolds();
-      }
-      renderGanttThinkView(true);
-    }
-    function renderGanttThinkCatBar(cats, byCatAll, looseAll, pinnedCount) {
-      const bar = document.getElementById('gantt-think-catbar');
-      if (!bar) return;
-      const esc = escapeHtmlText;
-      const chips = [];
-      const makeChip = (key, label, count, dotColor) => {
-        const active = ganttThinkFilter === key;
-        return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '"'
-          + ' class="think-cat-chip' + (active ? ' is-active' : '') + '"'
-          + ' onclick="selectGanttThinkFilter(\'' + esc(key) + '\')">'
-          + (dotColor ? '<span class="think-cat-dot" style="background:' + esc(dotColor) + '"></span>' : '')
-          + '<span>' + esc(label) + '</span>'
-          + '<span class="think-cat-chip-count">' + count + '</span>'
-          + '</button>';
-      };
-      chips.push(makeChip('__ALL__', 'すべて', ganttThinkNotes.length, ''));
-      if (pinnedCount > 0 || ganttThinkFilter === '__PINNED__') {
-        chips.push(makeChip('__PINNED__', '📌 ピン留め', pinnedCount, ''));
-      }
-      cats.forEach((c) => {
-        chips.push(makeChip(c.id, c.icon + ' ' + c.name, (byCatAll.get(c.id) || []).length, ganttThinkGetCatColor(c)));
-      });
-      if (looseAll.length > 0 || ganttThinkFilter === GANTT_THINK_NONE_KEY) {
-        chips.push(makeChip(GANTT_THINK_NONE_KEY, '🗂 未分類', looseAll.length, '#94a3b8'));
-      }
-      bar.innerHTML = chips.join('');
-    }
-    function renderGanttThinkView(force) {
-      renderGanttThinkBadge();
-      const board = document.getElementById('gantt-think-board');
-      if (!board) return;
-      const ae = document.activeElement;
-      if (!force && ae && board.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) {
-        ganttThinkRenderPending = true;
-        return;
-      }
-      ganttThinkRenderPending = false;
-      const q = String(ganttThinkSearch || '').trim().toLowerCase();
-      const cats = ganttThinkCats.slice();
-      const catName = new Map(cats.map((c) => [c.id, c.name]));
-      const knownIds = new Set(cats.map((c) => c.id));
-      if (ganttThinkFilter !== '__ALL__' && ganttThinkFilter !== '__PINNED__'
-        && ganttThinkFilter !== GANTT_THINK_NONE_KEY && !knownIds.has(ganttThinkFilter)) {
-        ganttThinkFilter = '__ALL__';
-        try { localStorage.setItem(GANTT_THINK_FILTER_KEY, ganttThinkFilter); } catch (e) { }
-      }
-      const byCatAll = new Map();
-      cats.forEach((c) => byCatAll.set(c.id, []));
-      const looseAll = [];
-      let pinnedCount = 0;
-      ganttThinkNotes.forEach((n) => {
-        if (n.pinned) pinnedCount++;
-        if (n.catId && knownIds.has(n.catId)) byCatAll.get(n.catId).push(n);
-        else looseAll.push(n);
-      });
-      renderGanttThinkCatBar(cats, byCatAll, looseAll, pinnedCount);
-      const match = (n) => {
-        if (!q) {
-          if (ganttThinkFilter === '__PINNED__') return !!n.pinned;
-          return true;
-        }
-        return (n.title + '\n' + n.body + '\n' + (catName.get(n.catId) || '')).toLowerCase().includes(q);
-      };
-      const byCat = new Map();
-      cats.forEach((c) => byCat.set(c.id, []));
-      const loose = [];
-      ganttThinkNotes.forEach((n) => {
-        if (!match(n)) return;
-        if (n.catId && knownIds.has(n.catId)) byCat.get(n.catId).push(n);
-        else loose.push(n);
-      });
-      const parts = [];
-      const filterSpecificCat = !q && ganttThinkFilter !== '__ALL__' && ganttThinkFilter !== '__PINNED__';
-      cats.forEach((c, idx) => {
-        if (filterSpecificCat && ganttThinkFilter !== c.id) return;
-        const list = byCat.get(c.id) || [];
-        if (q && !list.length && !c.name.toLowerCase().includes(q)) return;
-        if (!q && ganttThinkFilter === '__PINNED__' && !list.length) return;
-        parts.push(buildGanttThinkSectionHtml(c, list, cats, idx, cats.length));
-      });
-      if ((!filterSpecificCat || ganttThinkFilter === GANTT_THINK_NONE_KEY) && (loose.length || (!q && ganttThinkFilter === GANTT_THINK_NONE_KEY))) {
-        parts.push(buildGanttThinkSectionHtml(null, loose, cats, 0, 0));
-      }
-      if (!parts.length) {
-        if (q) {
-          board.innerHTML = '<div class="think-empty">「' + escapeHtmlText(ganttThinkSearch) + '」に一致する考え方はありません</div>';
-        } else if (ganttThinkFilter === '__PINNED__') {
-          board.innerHTML = '<div class="think-empty">ピン留めされた考え方はまだありません。考え方の詳細から「📌 固定」を押すとここに集まります。</div>';
-        } else {
-          board.innerHTML = '<div class="think-empty">まだ何もありません。下のフォームでカテゴリ（ホルダー）を作って、考え方を書き溜めましょう。'
-            + '<div class="mt-3"><button type="button" class="think-mini-btn" onclick="addGanttThinkSuggestedCategories()">おすすめのカテゴリを作成</button></div></div>';
-        }
-      } else {
-        board.innerHTML = parts.join('');
-      }
-      const foldBtn = document.getElementById('gantt-think-fold-btn');
-      if (foldBtn) {
-        const anyOpen = board.querySelector('.think-cat.is-open');
-        foldBtn.textContent = anyOpen ? '全て閉じる' : '全て開く';
-      }
-    }
-    function ganttThinkFindNote(id) {
-      return ganttThinkNotes.find((n) => n.id === id) || null;
-    }
-    function ganttThinkFindCat(id) {
-      return ganttThinkCats.find((c) => c.id === id) || null;
-    }
-    function setGanttThinkSearch(value) {
-      ganttThinkSearch = String(value || '');
-      renderGanttThinkView(true);
-    }
-    function toggleGanttThinkFold(key) {
-      key = String(key || '');
-      if (ganttThinkFolds[key]) delete ganttThinkFolds[key];
-      else ganttThinkFolds[key] = 1;
-      persistGanttThinkFolds();
-      const el = document.querySelector('[data-think-cat="' + key + '"]');
-      if (el) el.classList.toggle('is-open', ganttThinkIsOpen(key));
-      const foldBtn = document.getElementById('gantt-think-fold-btn');
-      const board = document.getElementById('gantt-think-board');
-      if (foldBtn && board) foldBtn.textContent = board.querySelector('.think-cat.is-open') ? '全て閉じる' : '全て開く';
-    }
-    function toggleGanttThinkAllFolds() {
-      const board = document.getElementById('gantt-think-board');
-      const anyOpen = !!(board && board.querySelector('.think-cat.is-open'));
-      const keys = ganttThinkCats.map((c) => c.id).concat([GANTT_THINK_NONE_KEY]);
-      ganttThinkFolds = {};
-      if (anyOpen) keys.forEach((k) => { ganttThinkFolds[k] = 1; });
-      persistGanttThinkFolds();
-      renderGanttThinkView(true);
-    }
-    function addGanttThinkCategory(name, icon) {
-      const clean = String(name || '').trim().slice(0, 24);
-      if (!clean) return null;
-      const dup = ganttThinkCats.find((c) => c.name === clean);
-      if (dup) return dup;
-      const maxOrder = ganttThinkCats.reduce((m, c) => Math.max(m, c.order), -1);
-      const cat = normalizeGanttThinkCat({
-        id: ganttThinkNewId('tc'), name: clean, icon: icon || '🧠', order: maxOrder + 1, updatedAt: ganttThinkNowIso()
-      });
-      ganttThinkCats = normalizeGanttThinkCats(ganttThinkCats.concat([cat]));
-      return cat;
-    }
-    function addGanttThinkCategoryFromInput() {
-      const input = document.getElementById('gantt-think-new-cat');
-      if (!input) return;
-      const cat = addGanttThinkCategory(input.value);
-      if (!cat) return;
-      input.value = '';
-      delete ganttThinkFolds[cat.id];
-      persistGanttThinkFolds();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function addGanttThinkSuggestedCategories() {
-      [['判断基準', '🧭'], ['習慣・ルール', '🔥'], ['失敗から学んだこと', '💡'], ['好きな言葉', '📝']]
-        .forEach(([name, icon]) => addGanttThinkCategory(name, icon));
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function renameGanttThinkCategory(id, value) {
-      const cat = ganttThinkFindCat(id);
-      if (!cat) return;
-      const name = String(value || '').trim().slice(0, 24);
-      if (!name || name === cat.name) {
-        renderGanttThinkView(true);
-        return;
-      }
-      cat.name = name;
-      cat.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function cycleGanttThinkCatIcon(id) {
-      const cat = ganttThinkFindCat(id);
-      if (!cat) return;
-      const idx = GANTT_THINK_ICONS.indexOf(cat.icon);
-      cat.icon = GANTT_THINK_ICONS[(idx + 1) % GANTT_THINK_ICONS.length];
-      cat.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function cycleGanttThinkCatColor(id) {
-      const cat = ganttThinkFindCat(id);
-      if (!cat) return;
-      const cur = ganttThinkGetCatColor(cat);
-      const idx = GANTT_GENRE_COLORS.indexOf(cur);
-      cat.color = GANTT_GENRE_COLORS[(idx + 1) % GANTT_GENRE_COLORS.length];
-      cat.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function moveGanttThinkCategory(id, dir) {
-      const list = ganttThinkCats.slice();
-      const idx = list.findIndex((c) => c.id === id);
-      const to = idx + (dir < 0 ? -1 : 1);
-      if (idx < 0 || to < 0 || to >= list.length) return;
-      const tmp = list[idx];
-      list[idx] = list[to];
-      list[to] = tmp;
-      const nowIso = ganttThinkNowIso();
-      list.forEach((c, i) => {
-        if (c.order !== i) {
-          c.order = i;
-          c.updatedAt = nowIso;
-        }
-      });
-      ganttThinkCats = normalizeGanttThinkCats(list);
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function deleteGanttThinkCategory(id) {
-      const cat = ganttThinkFindCat(id);
-      if (!cat) return;
-      const affected = ganttThinkNotes.filter((n) => n.catId === id);
-      const msg = affected.length
-        ? '「' + cat.name + '」を削除します。中の考え方 ' + affected.length + ' 件は「未分類」へ移動します。よろしいですか？'
-        : '「' + cat.name + '」を削除しますか？';
-      if (!confirm(msg)) return;
-      const nowIso = ganttThinkNowIso();
-      ganttThinkNotes = normalizeGanttThinkNotes(ganttThinkNotes.map((n) =>
-        n.catId === id ? { ...n, catId: '', updatedAt: nowIso } : n
-      ));
-      ganttThinkCats = ganttThinkCats.filter((c) => c.id !== id);
-      ganttThinkCatTombs.push({ id, updatedAt: nowIso });
-      delete ganttThinkFolds[id];
-      persistGanttThinkFolds();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function addGanttThinkNote(catId) {
-      catId = String(catId || '');
-      if (catId && !ganttThinkFindCat(catId)) catId = '';
-      const note = normalizeGanttThinkNote({
-        id: ganttThinkNewId('tn'), catId, title: '', body: '', pinned: false, order: Date.now(), updatedAt: ganttThinkNowIso()
-      });
-      ganttThinkNotes = normalizeGanttThinkNotes(ganttThinkNotes.concat([note]));
-      ganttThinkOpenId = note.id;
-      ganttThinkEditingId = note.id;
-      delete ganttThinkFolds[catId || GANTT_THINK_NONE_KEY];
-      persistGanttThinkFolds();
-      const targetFilter = catId || GANTT_THINK_NONE_KEY;
-      if (ganttThinkFilter !== '__ALL__' && ganttThinkFilter !== targetFilter) {
-        ganttThinkFilter = targetFilter;
-        try { localStorage.setItem(GANTT_THINK_FILTER_KEY, ganttThinkFilter); } catch (e) { }
-      }
-      ganttThinkSearch = '';
-      const searchEl = document.getElementById('gantt-think-search');
-      if (searchEl) searchEl.value = '';
-      saveGanttThink();
-      renderGanttThinkView(true);
-      const titleEl = document.querySelector('[data-think-note="' + note.id + '"] [data-think-field="title"]');
-      if (titleEl) titleEl.focus();
-    }
-    function toggleGanttThinkOpen(id) {
-      const isCurrentlyOpen = ganttThinkOpenId === id || ganttThinkEditingId === id;
-      if (isCurrentlyOpen) {
-        ganttThinkOpenId = '';
-        ganttThinkEditingId = '';
-      } else {
-        ganttThinkOpenId = id;
-        ganttThinkEditingId = '';
-      }
-      renderGanttThinkView(true);
-    }
-    function startGanttThinkEdit(id) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      ganttThinkOpenId = id;
-      ganttThinkEditingId = id;
-      renderGanttThinkView(true);
-      const sel = '[data-think-note="' + id + '"] [data-think-field="' + (n.title ? 'body' : 'title') + '"]';
-      const el = document.querySelector(sel);
-      if (el) el.focus();
-    }
-    function finishGanttThinkEdit(id) {
-      ganttThinkEditingId = '';
-      ganttThinkOpenId = id;
-      renderGanttThinkView(true);
-    }
-    function toggleGanttThinkEdit(id) {
-      if (ganttThinkEditingId === id) finishGanttThinkEdit(id);
-      else startGanttThinkEdit(id);
-    }
-    function insertGanttThinkSyntax(id, token) {
-      const ta = document.querySelector('[data-think-note="' + id + '"] [data-think-field="body"]');
-      if (!ta) return;
-      const val = ta.value || '';
-      const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : val.length;
-      const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : val.length;
-      let nextVal = val;
-      let nextCaret = start + token.length;
-      if (token === '\n---\n') {
-        nextVal = val.slice(0, start) + token + val.slice(end);
-        nextCaret = start + token.length;
-      } else {
-        const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-        nextVal = val.slice(0, lineStart) + token + val.slice(lineStart);
-        nextCaret = start + token.length;
-      }
-      ta.value = nextVal;
-      ta.focus();
-      if (typeof ta.setSelectionRange === 'function') {
-        try { ta.setSelectionRange(nextCaret, nextCaret); } catch (e) { }
-      }
-      updateGanttThinkNoteField(id, 'body', nextVal);
-    }
-    function toggleGanttThinkCheckbox(id, lineIdx, checked) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      const lines = String(n.body || '').split(/\r?\n/);
-      if (lineIdx < 0 || lineIdx >= lines.length) return;
-      lines[lineIdx] = lines[lineIdx].replace(/^(\s*[-*・]\s+\[)[ xX](\])/, '$1' + (checked ? 'x' : ' ') + '$2');
-      n.body = lines.join('\n');
-      n.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function moveGanttThinkNote(id, dir) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      const group = ganttThinkNotes.filter((x) => x.catId === n.catId && !!x.pinned === !!n.pinned);
-      const idx = group.findIndex((x) => x.id === id);
-      const to = idx + (dir < 0 ? -1 : 1);
-      if (idx < 0 || to < 0 || to >= group.length) return;
-      const tmp = group[idx];
-      group[idx] = group[to];
-      group[to] = tmp;
-      const nowIso = ganttThinkNowIso();
-      group.forEach((item, i) => {
-        if (item.order !== i) {
-          item.order = i;
-          item.updatedAt = nowIso;
-        }
-      });
-      ganttThinkNotes = normalizeGanttThinkNotes(ganttThinkNotes);
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function copyGanttThinkNote(id, btn) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      const text = (n.title ? n.title + '\n\n' : '') + (n.body || '');
-      copyTextToClipboard(text, btn);
-    }
-    function updateGanttThinkNoteField(id, field, value) {
-      const n = ganttThinkFindNote(id);
-      if (!n || (field !== 'title' && field !== 'body')) return;
-      n[field] = field === 'title' ? String(value).slice(0, 80) : String(value).slice(0, 20000);
-      n.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      const root = document.querySelector('[data-think-note="' + id + '"]');
-      if (!root) return;
-      const titleEl = root.querySelector('.think-note-title');
-      if (titleEl) titleEl.textContent = n.title || '（無題）';
-      let prev = root.querySelector('.think-note-preview');
-      if (n.body && !prev) {
-        prev = document.createElement('div');
-        prev.className = 'think-note-preview';
-        titleEl.parentNode.appendChild(prev);
-      }
-      if (prev) {
-        if (n.body) prev.textContent = n.body;
-        else prev.remove();
-      }
-    }
-    function moveGanttThinkNoteToCategory(id, catId) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      n.catId = String(catId || '');
-      n.updatedAt = ganttThinkNowIso();
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function toggleGanttThinkPin(id) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      n.pinned = !n.pinned;
-      n.updatedAt = ganttThinkNowIso();
-      ganttThinkNotes = normalizeGanttThinkNotes(ganttThinkNotes);
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    function deleteGanttThinkNote(id) {
-      const n = ganttThinkFindNote(id);
-      if (!n) return;
-      const label = n.title || '（無題）';
-      if ((n.title || n.body) && !confirm('「' + label + '」を削除しますか？')) return;
-      ganttThinkNotes = ganttThinkNotes.filter((x) => x.id !== id);
-      ganttThinkNoteTombs.push({ id, updatedAt: ganttThinkNowIso() });
-      if (ganttThinkOpenId === id) ganttThinkOpenId = '';
-      if (ganttThinkEditingId === id) ganttThinkEditingId = '';
-      saveGanttThink();
-      renderGanttThinkView(true);
-    }
-    loadGanttThinkFolds();
-    loadGanttThinkCache();
 
     function renderGanttAll() {
       renderGanttSubTabs();
@@ -51087,7 +50259,6 @@
       renderGanttPriorityView();
       renderGanttGenreModal();
       renderGanttTodoCandidates();
-      renderGanttThinkView();
     }
     let ganttBarDrag = null;
     let ganttBarScrollLockBound = false;
@@ -51572,11 +50743,8 @@
       const prioPanel = document.getElementById('gantt-panel-priority');
       const todayBtn = document.getElementById('gantt-today-btn');
       const countEl = document.getElementById('gantt-subtab-priority-count');
-      const thinkBtn = document.getElementById('gantt-subtab-think');
-      const thinkPanel = document.getElementById('gantt-panel-think');
       const isPrio = ganttActiveSubTab === 'priority';
-      const isThink = ganttActiveSubTab === 'think';
-      const isChart = !isPrio && !isThink;
+      const isChart = !isPrio;
       if (chartBtn) {
         chartBtn.classList.toggle('is-active', isChart);
         chartBtn.setAttribute('aria-selected', isChart ? 'true' : 'false');
@@ -51585,13 +50753,8 @@
         prioBtn.classList.toggle('is-active', isPrio);
         prioBtn.setAttribute('aria-selected', isPrio ? 'true' : 'false');
       }
-      if (thinkBtn) {
-        thinkBtn.classList.toggle('is-active', isThink);
-        thinkBtn.setAttribute('aria-selected', isThink ? 'true' : 'false');
-      }
       if (chartPanel) chartPanel.classList.toggle('hidden', !isChart);
       if (prioPanel) prioPanel.classList.toggle('hidden', !isPrio);
-      if (thinkPanel) thinkPanel.classList.toggle('hidden', !isThink);
       if (todayBtn) todayBtn.classList.toggle('hidden', !isChart);
       if (countEl) {
         const activeCount = ganttPriorityTasks.filter((t) => t && !t.done).length;
@@ -51600,16 +50763,13 @@
     }
 
     function switchGanttSubTab(tab) {
-      const next = tab === 'priority' ? 'priority' : tab === 'think' ? 'think' : 'chart';
+      const next = tab === 'priority' ? 'priority' : 'chart';
       ganttActiveSubTab = next;
       try { localStorage.setItem(GANTT_SUBTAB_KEY, next); } catch (e) { }
       renderGanttSubTabs();
       if (next === 'priority') {
         renderGanttGenreSelects();
         renderGanttPriorityView();
-      } else if (next === 'think') {
-        renderGanttThinkView(true);
-        syncGanttThink({ force: true, render: true }).catch(() => { });
       } else {
         renderGanttChart();
         renderGanttTaskList();

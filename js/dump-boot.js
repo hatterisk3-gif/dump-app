@@ -1568,9 +1568,6 @@
           if (typeof publishGanttLibrary === 'function') {
             publishGanttLibrary().catch(() => { });
           }
-          if (typeof flushGanttThinkOnLeave === 'function') {
-            flushGanttThinkOnLeave();
-          }
         }
       });
       window.addEventListener('focus', () => {
@@ -1602,7 +1599,6 @@
           publishTreeLibrary().catch(() => { });
         }
         if (typeof publishGanttLibrary === 'function') publishGanttLibrary().catch(() => { });
-        if (typeof flushGanttThinkOnLeave === 'function') flushGanttThinkOnLeave();
         if (typeof publishFavorites === 'function') publishFavorites().catch(() => { });
       });
       // Page Lifecycle: フリーズ／閉じる直前にも送出

@@ -49,6 +49,7 @@
   let workoutChartMode = 'reps';
   let workoutChartPeriod = 7;
   let workoutChartInstance = null;
+  let workoutTabInitialized = false;
 
   // モーダル編集用の一時状態
   let workoutModalCategory = '胸';
@@ -1068,7 +1069,10 @@
   // ==========================================
   function initWorkoutTab() {
     if (!workoutLoaded) loadWorkoutFromLocal();
-    renderWorkoutAll();
+    if (!workoutTabInitialized) {
+      workoutTabInitialized = true;
+      renderWorkoutAll();
+    }
     syncWorkoutData({ render: true });
   }
 

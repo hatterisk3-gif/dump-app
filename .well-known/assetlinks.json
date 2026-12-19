@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.dumpapp.mobile",
+      "sha256_cert_fingerprints": [
+        "B6:6D:61:50:33:46:16:EC:17:64:33:8B:D0:24:60:B2:75:6E:C1:CF:01:E6:B3:74:4F:B5:BF:35:EA:3D:97:2D"
+      ]
+    }
+  }
+]

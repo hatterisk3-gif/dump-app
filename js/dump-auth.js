@@ -606,8 +606,9 @@
     setAuthMessage('');
     setAuthLoading(true);
     try {
+      const androidApp = navigator.userAgent.includes('DumpAndroid/2');
       const options = {
-        redirectTo: getAuthRedirectUrl()
+        redirectTo: androidApp ? 'https://dump-app.pages.dev/android-login' : getAuthRedirectUrl()
       };
       if (provider === 'google') {
         options.queryParams = { prompt: 'select_account' };
@@ -619,6 +620,9 @@
       if (error) {
         setAuthLoading(false);
         setAuthMessage(translateAuthError(error), 'error');
+      } else if (androidApp) {
+        // If the user cancels in the external browser, the WebView never navigates.
+        setAuthLoading(false);
       }
     } catch (e) {
       setAuthLoading(false);

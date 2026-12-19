@@ -32,7 +32,7 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " DumpAndroid/1");
+        settings.setUserAgentString(settings.getUserAgentString() + " DumpAndroid/2");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (!req.isForMainFrame()) return false;
@@ -69,7 +69,30 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        web.loadUrl(HOME);
+        if (!handleLogin(getIntent())) web.loadUrl(HOME);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleLogin(intent);
+    }
+
+    // Only pass the one-time PKCE code to the original WebView origin.
+    // Supabase JS completes the exchange using the verifier stored before opening Chrome.
+    private boolean handleLogin(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return false;
+        Uri uri = intent.getData();
+        if (uri == null || !"https".equals(uri.getScheme())
+                || !"dump-app.pages.dev".equals(uri.getEncodedAuthority())
+                || !"/android-login".equals(uri.getEncodedPath())) return false;
+        setIntent(new Intent(this, MainActivity.class));
+        String code = uri.getQueryParameter("code");
+        if (code == null || !code.matches("[a-zA-Z0-9_-]{16,256}")) {
+            toast("ログインを完了できませんでした。もう一度お試しください。");
+            return false;
+        }
+        web.loadUrl(HOME + "?code=" + Uri.encode(code));
+        return true;
     }
 
     private boolean trusted() {

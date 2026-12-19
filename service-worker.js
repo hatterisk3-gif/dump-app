@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v635';
+const CACHE_NAME = 'dump-app-v636';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -674,7 +674,7 @@ async function handleAsset(request) {
 self.addEventListener('fetch', (e) => {
   const request = e.request;
   if (!request || request.method === 'POST') return;
-  if (new URL(request.url).pathname === '/dump.apk') return;
+  if (['/dump.apk', '/android-login'].includes(new URL(request.url).pathname)) return;
   if (String(request.url || '').includes('script.google.com') || String(request.url || '').includes('.supabase.co') || String(request.url || '').includes('dump-media.hatterisk3.workers.dev')) return;
 
   const url = String(request.url || '');

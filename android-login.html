@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>DUMP に戻る</title>
+  <style>
+    body { margin:0; min-height:100svh; display:grid; place-items:center; background:#0b0e14;
+      color:#e2e8f0; font:16px/1.7 system-ui,sans-serif; }
+    main { width:min(360px,86vw); }
+    img { border-radius:14px; }
+    h1 { font-size:1.4rem; margin:16px 0 8px; }
+    p { margin:0 0 24px; }
+    a { display:block; padding:12px; border-radius:12px; background:#67e8f9; color:#083344;
+      text-align:center; text-decoration:none; font-weight:700; }
+    a:hover, a:focus-visible { background:#a5f3fc; }
+    [hidden] { display:none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icon-192.png" width="56" height="56" alt="DUMP">
+    <h1>アプリでログインを完了</h1>
+    <p id="status">DUMPに戻ると、次回からアプリでログイン状態を引き継げます。</p>
+    <a id="resume" hidden>DUMPアプリに戻る</a>
+  </main>
+  <script>
+    // Browser fallback when Android does not automatically open the verified link.
+    const code = new URLSearchParams(location.search || location.hash.slice(1)).get('code');
+    history.replaceState(null, '', location.pathname);
+    const resume = document.getElementById('resume');
+    if (code && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) {
+      resume.href = 'intent://dump-app.pages.dev/android-login?code=' + encodeURIComponent(code)
+        + '#Intent;scheme=https;package=dev.dumpapp.mobile;end';
+      resume.hidden = false;
+    } else {
+      document.querySelector('h1').textContent = 'ログインを完了できませんでした';
+      document.getElementById('status').textContent = 'DUMPアプリに戻り、もう一度ログインしてください。';
+    }
+  </script>
+</body>
+</html>

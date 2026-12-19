@@ -32,7 +32,6 @@
   let sleepTimerInterval = null;
   let sleepSyncPromise = null;
   let sleepEditQuality = null;
-  let sleepTabInitialized = false;
 
   try {
     const savedMode = localStorage.getItem(SLEEP_CHART_MODE_KEY);
@@ -799,10 +798,7 @@
         applySleepPayload(cached);
       }
     }
-    if (!sleepTabInitialized) {
-      sleepTabInitialized = true;
-      renderSleepAll();
-    }
+    renderSleepAll();
     syncSleepData({ force: false, render: true });
   }
 

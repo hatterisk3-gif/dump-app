@@ -62,7 +62,6 @@
   let hwLocalEditGen = 0;
   let hwCloudTimer = null;
   let hwSyncPromise = null;
-  let hwTabInitialized = false;
 
   let hwSubTab = 'overview'; // 'overview' | 'chores' | 'expenses'
   let hwPeriod = 'all'; // 'all' | 'month' | 'week'
@@ -2154,10 +2153,7 @@
 
   function initHouseworkTab() {
     if (!hwLoaded) loadHouseworkFromLocal();
-    if (!hwTabInitialized) {
-      hwTabInitialized = true;
-      renderHouseworkAll();
-    }
+    renderHouseworkAll();
     syncHouseworkData({ render: true });
     if (hwSubTab === 'expenses') {
       refreshShoppingEmailSyncStatus(false);

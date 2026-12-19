@@ -1183,7 +1183,6 @@ function initSupplementTab() {
   const _syncBtn = document.getElementById('cross-device-sync-btn');
   if (_syncBtn) _syncBtn.style.setProperty('display', 'none', 'important');
 
-  const firstOpen = !suppleTabInitialized;
   if (!suppleTabInitialized) {
     initSuppleCategorySelector();
     initSupplePresetIcons();
@@ -1198,7 +1197,7 @@ function initSupplementTab() {
   }
   syncSuppleContentViewControls();
   syncSuppleChartControls();
-  if (firstOpen) renderSuppleAll();
+  renderSuppleAll();
   syncSuppleData({ render: true }).catch(() => { });
 }
 

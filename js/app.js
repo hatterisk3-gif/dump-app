@@ -31595,7 +31595,6 @@
     let treeInitSyncGen = 0;
     let treeLastRulerKey = '';
     let treeBound = false;
-    let treeModeInitialized = false;
     let treeLastTap = { id: '', at: 0 };
     let treeEditTargetId = null;
     let treeInlineEdit = null; // { nodeId, input, labelEl }
@@ -36799,20 +36798,17 @@
 
     function initTreeMode(opts) {
       opts = opts || {};
-      if (!treeModeInitialized) {
-        treeModeInitialized = true;
-        treeState = loadTreeState();
-        treeResetHistory();
-        if (!treeState.linkStyle) treeState.linkStyle = 'arrow';
-        if (!treeState.dashStyle) treeState.dashStyle = 'solid';
-        if (treeState.zoom == null) treeState.zoom = 1;
-        treeRenderPaletteSelect();
-        bindTreeEvents();
-        // 初回だけ端末内データを描画。再訪時は既存DOMを維持して同期結果だけ反映する
-        renderTree();
-        treeOpenAtOrigin();
-        treeUpdateLinkStyleButton();
-      }
+      treeState = loadTreeState();
+      treeResetHistory();
+      if (!treeState.linkStyle) treeState.linkStyle = 'arrow';
+      if (!treeState.dashStyle) treeState.dashStyle = 'solid';
+      if (treeState.zoom == null) treeState.zoom = 1;
+      treeRenderPaletteSelect();
+      bindTreeEvents();
+      // 端末内データを先に描画し、クラウド同期完了後に差し替える
+      renderTree();
+      treeOpenAtOrigin();
+      treeUpdateLinkStyleButton();
       const startTreeCloudSync = () => {
         if (typeof startTreeLibraryPoll === 'function') startTreeLibraryPoll();
         const gen = ++treeInitSyncGen;
@@ -37323,16 +37319,6 @@
       switchTab(subTabId);
     }
 
-    let tabActivationToken = 0;
-    function runAfterTabPaint(callback) {
-      const run = () => setTimeout(callback, 0);
-      if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') {
-        requestAnimationFrame(run);
-      } else {
-        run();
-      }
-    }
-
     function switchTab(tabId, options = {}) {
       const prevLoc = (!options.fromBack && typeof getAppLocationKey === 'function')
         ? getAppLocationKey()
@@ -37365,11 +37351,6 @@
         targetTab = 'housework-mode';
       }
       const mainTab = getMainTabId(targetTab);
-      const currentTarget = document.getElementById(targetTab);
-      if (!options.isBoot && currentTarget && currentTarget.classList.contains('active')) {
-        window.scrollTo(0, 0);
-        return;
-      }
 
       // タブ移動時は関連モーダル・FAB・同期ボタンを即座に同期
       try {
@@ -37482,10 +37463,6 @@
         activeTab.setAttribute('aria-current', 'page');
       }
       window.scrollTo(0, 0);
-      const activationToken = ++tabActivationToken;
-      runAfterTabPaint(() => {
-        // 連打中に古いタブの重い初期化を走らせない
-        if (activationToken !== tabActivationToken) return;
       if (mainTab !== 'memo-mode') {
         if (mainTab === 'settings-mode') {
           loadSettings();
@@ -37595,7 +37572,6 @@
           paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], { force: true });
         }
       }
-      });
       if (prevLoc && typeof pushAppNavLocation === 'function') {
         const nextLoc = typeof getAppLocationKey === 'function' ? getAppLocationKey() : '';
         if (nextLoc && nextLoc !== prevLoc) pushAppNavLocation(prevLoc);
@@ -49433,7 +49409,6 @@
     let ganttViewStart = '';
     let ganttDirty = false;
     try { ganttDirty = localStorage.getItem(GANTT_DIRTY_KEY) === '1'; } catch (e) { }
-    let ganttModeInitialized = false;
     let ganttSyncing = false;
     let ganttSyncPromise = null;
     let ganttCloudTimer = null;
@@ -50191,25 +50166,21 @@
     }
     function initGanttMode(opts) {
       opts = opts || {};
-      if (!ganttModeInitialized) {
-        ganttModeInitialized = true;
-        ganttTasks = loadGanttCache();
-        ganttTombstones = loadGanttTombstones();
-        ganttPriorityTasks = loadGanttPriorityCache();
-        ganttPriorityTombstones = loadGanttPriorityTombstones();
-        loadGanttGenresCache();
-        if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
-        const startEl = document.getElementById('gantt-new-start');
-        const endEl = document.getElementById('gantt-new-end');
-        const today = ganttTodayStr();
-        if (startEl && !startEl.value) startEl.value = today;
-        if (endEl && !endEl.value) endEl.value = ganttAddDays(today, 2);
-        const gcalToggle = document.getElementById('gantt-gcal-sync-toggle');
-        if (gcalToggle) gcalToggle.checked = isGanttGCalSyncEnabled();
-        bindGanttNewTitleTodoTracker();
-        // 再訪時は既存DOMをそのまま表示し、同期で変更があった場合だけ再描画する
-        renderGanttAll();
-      }
+      ganttTasks = loadGanttCache();
+      ganttTombstones = loadGanttTombstones();
+      ganttPriorityTasks = loadGanttPriorityCache();
+      ganttPriorityTombstones = loadGanttPriorityTombstones();
+      loadGanttGenresCache();
+      if (!ganttViewStart) ganttViewStart = ganttMondayOf(ganttTodayStr());
+      const startEl = document.getElementById('gantt-new-start');
+      const endEl = document.getElementById('gantt-new-end');
+      const today = ganttTodayStr();
+      if (startEl && !startEl.value) startEl.value = today;
+      if (endEl && !endEl.value) endEl.value = ganttAddDays(today, 2);
+      const gcalToggle = document.getElementById('gantt-gcal-sync-toggle');
+      if (gcalToggle) gcalToggle.checked = isGanttGCalSyncEnabled();
+      bindGanttNewTitleTodoTracker();
+      renderGanttAll();
       const startGanttCloudSync = () => {
         setGanttSyncStatus('同期中…');
         runInBackground(async () => {
@@ -51847,32 +51818,6 @@
     window.focusGanttTaskInList = focusGanttTaskInList;
     window.updateGanttTaskField = updateGanttTaskField;
     window.switchGanttSubTab = switchGanttSubTab;
-    window.setGanttThinkSearch = setGanttThinkSearch;
-    window.selectGanttThinkFilter = selectGanttThinkFilter;
-    window.toggleGanttThinkFold = toggleGanttThinkFold;
-    window.toggleGanttThinkAllFolds = toggleGanttThinkAllFolds;
-    window.addGanttThinkCategoryFromInput = addGanttThinkCategoryFromInput;
-    window.addGanttThinkSuggestedCategories = addGanttThinkSuggestedCategories;
-    window.renameGanttThinkCategory = renameGanttThinkCategory;
-    window.cycleGanttThinkCatIcon = cycleGanttThinkCatIcon;
-    window.cycleGanttThinkCatColor = cycleGanttThinkCatColor;
-    window.moveGanttThinkCategory = moveGanttThinkCategory;
-    window.deleteGanttThinkCategory = deleteGanttThinkCategory;
-    window.addGanttThinkNote = addGanttThinkNote;
-    window.toggleGanttThinkOpen = toggleGanttThinkOpen;
-    window.startGanttThinkEdit = startGanttThinkEdit;
-    window.finishGanttThinkEdit = finishGanttThinkEdit;
-    window.toggleGanttThinkEdit = toggleGanttThinkEdit;
-    window.insertGanttThinkSyntax = insertGanttThinkSyntax;
-    window.toggleGanttThinkCheckbox = toggleGanttThinkCheckbox;
-    window.moveGanttThinkNote = moveGanttThinkNote;
-    window.copyGanttThinkNote = copyGanttThinkNote;
-    window.updateGanttThinkNoteField = updateGanttThinkNoteField;
-    window.moveGanttThinkNoteToCategory = moveGanttThinkNoteToCategory;
-    window.toggleGanttThinkPin = toggleGanttThinkPin;
-    window.deleteGanttThinkNote = deleteGanttThinkNote;
-    window.publishGanttThink = publishGanttThink;
-    window.flushGanttThinkOnLeave = flushGanttThinkOnLeave;
     window.selectGanttPriorityCategory = selectGanttPriorityCategory;
     window.toggleGanttGenreRankPanel = toggleGanttGenreRankPanel;
     window.reorderGanttGenreRank = reorderGanttGenreRank;

@@ -15,6 +15,9 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.SoundPool;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,6 +41,9 @@ final class LaunchOpening extends View {
     private final ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable startAfterDraw = this::start;
     private final Runnable onFinished;
+    private final AudioManager audio;
+    private SoundPool sounds;
+    private int sweepSound, glintSound;
     private SweepGradient orbitLight;
     private boolean firstDraw = true;
     private boolean started;
@@ -46,6 +52,16 @@ final class LaunchOpening extends View {
     LaunchOpening(Context context, Runnable onFinished) {
         super(context);
         this.onFinished = onFinished;
+        audio = context.getSystemService(AudioManager.class);
+        if (soundEnabled()) {
+            sounds = new SoundPool.Builder().setMaxStreams(2)
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .build();
+            sweepSound = sounds.load(context, R.raw.chrome_sweep, 1);
+            glintSound = sounds.load(context, R.raw.chrome_glint, 1);
+        }
         icon = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
         setBackgroundColor(context.getColor(R.color.launch_background));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -68,6 +84,15 @@ final class LaunchOpening extends View {
         animation.setInterpolator(new LinearInterpolator());
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
+            // Trigger from the visual timeline, including when Android scales animation speed.
+            if (sounds != null && progress >= .06f && sweepSound != 0) {
+                if (progress < .13f) playCue(sweepSound, .48f);
+                sweepSound = 0;
+            }
+            if (sounds != null && progress >= ORBIT_END && glintSound != 0) {
+                if (progress < .80f) playCue(glintSound, .36f);
+                glintSound = 0;
+            }
             setAlpha(Math.min(1f, (1f - progress) / .14f));
             invalidate();
         });
@@ -76,6 +101,16 @@ final class LaunchOpening extends View {
                 removeOpening();
             }
         });
+    }
+
+    private boolean soundEnabled() {
+        return audio != null && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL
+                && audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0
+                && !audio.isMusicActive();
+    }
+
+    private void playCue(int sound, float volume) {
+        if (soundEnabled()) sounds.play(sound, volume, volume, 1, 0, 1f);
     }
 
     void start() {
@@ -92,6 +127,10 @@ final class LaunchOpening extends View {
 
     private void removeOpening() {
         removeCallbacks(startAfterDraw);
+        if (sounds != null) {
+            sounds.release();
+            sounds = null;
+        }
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).removeView(this);
             onFinished.run();

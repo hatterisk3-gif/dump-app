@@ -27,14 +27,14 @@
   const WORKOUT_WEEKDAY_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
 
   const WORKOUT_PRESETS = [
-    { name: '腕立て伏せ', category: '胸', freqType: 'weekdays', weekdays: [1, 3, 5], targetReps: 15, unit: '回', targetSets: 3, weight: null },
-    { name: 'スクワット', category: '脚', freqType: 'weekdays', weekdays: [2, 4, 6], targetReps: 20, unit: '回', targetSets: 3, weight: null },
-    { name: '腹筋クランチ', category: '腹・体幹', freqType: 'daily', weekdays: [1, 3, 5], targetReps: 20, unit: '回', targetSets: 3, weight: null },
-    { name: 'プランク', category: '腹・体幹', freqType: 'daily', weekdays: [1, 3, 5], targetReps: 60, unit: '秒', targetSets: 3, weight: null },
-    { name: '懸垂', category: '背中', freqType: 'weekly', weeklyTarget: 3, targetReps: 8, unit: '回', targetSets: 3, weight: null },
-    { name: 'ダンベルカール', category: '肩・腕', freqType: 'weekly', weeklyTarget: 3, targetReps: 12, unit: '回', targetSets: 3, weight: 10 },
-    { name: 'ランジ', category: '脚', freqType: 'interval', intervalDays: 2, targetReps: 15, unit: '回', targetSets: 3, weight: null },
-    { name: 'バーピー', category: '全身・有酸素', freqType: 'weekly', weeklyTarget: 2, targetReps: 15, unit: '回', targetSets: 3, weight: null }
+    { name: '腕立て伏せ', category: '胸', freqType: 'weekdays', weekdays: [1, 3, 5], unit: '回', weight: null },
+    { name: 'スクワット', category: '脚', freqType: 'weekdays', weekdays: [2, 4, 6], unit: '回', weight: null },
+    { name: '腹筋クランチ', category: '腹・体幹', freqType: 'daily', weekdays: [1, 3, 5], unit: '回', weight: null },
+    { name: 'プランク', category: '腹・体幹', freqType: 'daily', weekdays: [1, 3, 5], unit: '秒', weight: null },
+    { name: '懸垂', category: '背中', freqType: 'weekly', weeklyTarget: 3, unit: '回', weight: null },
+    { name: 'ダンベルカール', category: '肩・腕', freqType: 'weekly', weeklyTarget: 3, unit: '回', weight: 10 },
+    { name: 'ランジ', category: '脚', freqType: 'interval', intervalDays: 2, unit: '回', weight: null },
+    { name: 'バーピー', category: '全身・有酸素', freqType: 'weekly', weeklyTarget: 2, unit: '回', weight: null }
   ];
 
   let workoutExercises = [];
@@ -184,8 +184,10 @@
     const freqType = ['daily', 'weekdays', 'weekly', 'interval', 'free'].includes(raw.freqType)
       ? raw.freqType
       : 'weekdays';
-    const targetReps = Math.max(1, Math.min(9999, parseInt(raw.targetReps, 10) || 10));
-    const targetSets = Math.max(1, Math.min(99, parseInt(raw.targetSets, 10) || 3));
+    const rawReps = parseInt(raw.targetReps, 10);
+    const rawSets = parseInt(raw.targetSets, 10);
+    const targetReps = Number.isFinite(rawReps) && rawReps >= 1 ? Math.min(9999, rawReps) : null;
+    const targetSets = Number.isFinite(rawSets) && rawSets >= 1 ? Math.min(99, rawSets) : null;
     const weeklyTarget = Math.max(1, Math.min(7, parseInt(raw.weeklyTarget, 10) || 3));
     const intervalDays = Math.max(2, Math.min(14, parseInt(raw.intervalDays, 10) || 2));
     const nowIso = new Date().toISOString();
@@ -484,11 +486,20 @@
     return '不定期';
   }
 
-  function formatTargetSpec(ex) {
-    const repsText = ex.targetReps + ex.unit;
-    const setsText = ex.targetSets + 'セット';
-    const weightText = ex.weight ? (' · ' + ex.weight + 'kg') : '';
-    return repsText + ' × ' + setsText + weightText;
+  function getLastLogForExercise(exerciseId) {
+    if (!exerciseId) return null;
+    return workoutLogs.find((l) => l.exerciseId === exerciseId) || null;
+  }
+
+  function formatLastLogSpec(ex, lastLog) {
+    if (lastLog) {
+      const repsText = lastLog.reps + lastLog.unit;
+      const setsText = lastLog.sets + 'セット';
+      const weightText = lastLog.weight ? (' · ' + lastLog.weight + 'kg') : '';
+      return '前回: ' + repsText + ' × ' + setsText + weightText;
+    }
+    if (ex && ex.weight) return ex.weight + 'kg · 未記録';
+    return '未記録';
   }
 
   function getNextWeekdayLabel(weekdays, todayDow) {
@@ -632,7 +643,7 @@
         + '  <div class="text-2xl">🏋️</div>'
         + '  <div class="space-y-1">'
         + '    <p class="text-xs sm:text-sm font-black">まだ種目が登録されていません</p>'
-        + '    <p class="workout-muted text-[11px] font-medium">頻度（毎日・曜日指定・週N回など）と種類・回数を登録しましょう</p>'
+        + '    <p class="workout-muted text-[11px] font-medium">種目と頻度（毎日・曜日指定・週N回など）を登録しましょう</p>'
         + '  </div>'
         + '  <div class="flex flex-wrap items-center justify-center gap-2 pt-1">'
         + '    <button type="button" onclick="openWorkoutExerciseModal()" class="h-9 px-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white text-xs font-black shadow-sm active:scale-95 transition">＋ 種目を登録</button>'
@@ -683,6 +694,9 @@
         ? ('今日 ' + st.todayLogs[0].reps + st.todayLogs[0].unit + ' × ' + todaySetsSum + 'セット済')
         : '';
 
+      const lastLog = getLastLogForExercise(ex.id);
+      const specLabel = formatLastLogSpec(ex, lastLog);
+
       return ''
         + '<div class="workout-subcard rounded-2xl p-3 flex items-center justify-between gap-2.5 ' + (st.doneToday ? 'opacity-80' : '') + '">'
         + '  <div class="min-w-0 flex-1 space-y-1">'
@@ -695,16 +709,15 @@
         + '    </div>'
         + '    <div class="flex items-baseline gap-2 flex-wrap">'
         + '      <span class="text-sm font-black truncate" data-no-i18n="1">' + escapeWorkoutHtml(ex.name) + '</span>'
-        + '      <span class="text-xs font-bold workout-muted tabular-nums">' + escapeWorkoutHtml(formatTargetSpec(ex)) + '</span>'
+        + '      <span class="text-xs font-bold workout-muted tabular-nums">' + escapeWorkoutHtml(specLabel) + '</span>'
         + '    </div>'
         + '  </div>'
         + '  <div class="flex items-center gap-1.5 shrink-0">'
-        + '    <button type="button" onclick="openWorkoutLogModal(null, \'' + safeId + '\')" class="workout-card h-8 px-2.5 rounded-xl text-[11px] font-bold active:scale-95 transition">調整</button>'
-        + '    <button type="button" onclick="quickLogWorkoutExercise(\'' + safeId + '\')" class="h-8 px-3 rounded-xl text-[11px] font-black active:scale-95 transition '
+        + '    <button type="button" onclick="openWorkoutLogModal(null, \'' + safeId + '\')" class="h-8 px-3 rounded-xl text-[11px] font-black active:scale-95 transition '
         + (st.doneToday
           ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-400'
           : 'bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-sm')
-        + '">' + (st.doneToday ? '＋1回' : '✓ 記録') + '</button>'
+        + '">' + (st.doneToday ? '＋ 追加記録' : '✓ 記録') + '</button>'
         + '  </div>'
         + '</div>';
     }).join('');
@@ -754,6 +767,9 @@
           ? 'bg-orange-500/15 text-orange-400 border-orange-500/40'
           : 'workout-card workout-muted';
 
+      const lastLog = getLastLogForExercise(ex.id);
+      const specLabel = formatLastLogSpec(ex, lastLog);
+
       return ''
         + '<div class="workout-subcard rounded-2xl p-3.5 space-y-2.5">'
         + '  <div class="flex items-start justify-between gap-2">'
@@ -768,12 +784,11 @@
         + '  </div>'
         + '  <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-500/15 flex-wrap">'
         + '    <div class="text-xs font-extrabold tabular-nums">'
-        + '      <span>目標: ' + escapeWorkoutHtml(formatTargetSpec(ex)) + '</span>'
+        + '      <span class="' + (lastLog ? '' : 'workout-muted') + '">' + escapeWorkoutHtml(specLabel) + '</span>'
         + (ex.memo ? '<span class="workout-muted font-medium ml-2 text-[11px]" data-no-i18n="1">· ' + escapeWorkoutHtml(ex.memo) + '</span>' : '')
         + '    </div>'
         + '    <div class="flex items-center gap-1.5 shrink-0">'
-        + '      <button type="button" onclick="openWorkoutLogModal(null, \'' + safeId + '\')" class="workout-card h-8 px-2.5 rounded-xl text-[11px] font-bold active:scale-95 transition">回数変更</button>'
-        + '      <button type="button" onclick="quickLogWorkoutExercise(\'' + safeId + '\')" class="h-8 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">✓ 記録</button>'
+        + '      <button type="button" onclick="openWorkoutLogModal(null, \'' + safeId + '\')" class="h-8 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">＋ 記録</button>'
         + '    </div>'
         + '  </div>'
         + '</div>';
@@ -1091,28 +1106,7 @@
   }
 
   function quickLogWorkoutExercise(exerciseId) {
-    const ex = workoutExercises.find((e) => e.id === exerciseId);
-    if (!ex) return;
-    const log = normalizeWorkoutLog({
-      id: genWorkoutId('wlog'),
-      exerciseId: ex.id,
-      exerciseName: ex.name,
-      category: ex.category,
-      date: getWorkoutDateStr(0),
-      time: getWorkoutNowTimeStr(),
-      reps: ex.targetReps,
-      unit: ex.unit,
-      sets: ex.targetSets,
-      weight: ex.weight,
-      memo: '',
-      createdAt: new Date().toISOString()
-    });
-    if (!log) return;
-    workoutLogs.unshift(log);
-    workoutLogs = sortWorkoutLogsDesc(workoutLogs).slice(0, 1000);
-    saveWorkoutToLocal();
-    renderWorkoutAll();
-    notifyWorkoutToast(ex.name + ' (' + ex.targetReps + ex.unit + '×' + ex.targetSets + ') を記録しました');
+    openWorkoutLogModal(null, exerciseId);
   }
 
   function addStarterWorkoutPack() {
@@ -1196,7 +1190,8 @@
   function adjustWorkoutNumberField(inputId, delta, minVal, maxVal) {
     const el = document.getElementById(inputId);
     if (!el) return;
-    const cur = parseInt(el.value || String(minVal), 10) || minVal;
+    const parsed = parseInt(el.value, 10);
+    const cur = Number.isFinite(parsed) ? parsed : 0;
     const next = Math.max(minVal, Math.min(maxVal, cur + delta));
     el.value = String(next);
   }
@@ -1205,17 +1200,13 @@
     const p = WORKOUT_PRESETS[parseInt(presetIndex, 10)];
     if (!p) return;
     const nameEl = document.getElementById('workout-ex-name');
-    const repsEl = document.getElementById('workout-ex-reps');
     const unitEl = document.getElementById('workout-ex-unit');
-    const setsEl = document.getElementById('workout-ex-sets');
     const weightEl = document.getElementById('workout-ex-weight');
     const weeklyEl = document.getElementById('workout-ex-weekly-target');
     const intervalEl = document.getElementById('workout-ex-interval-days');
 
     if (nameEl) nameEl.value = p.name;
-    if (repsEl) repsEl.value = String(p.targetReps || 15);
     if (unitEl) unitEl.value = p.unit || '回';
-    if (setsEl) setsEl.value = String(p.targetSets || 3);
     if (weightEl) weightEl.value = p.weight ? String(p.weight) : '';
     if (weeklyEl) weeklyEl.value = String(p.weeklyTarget || 3);
     if (intervalEl) intervalEl.value = String(p.intervalDays || 2);
@@ -1236,9 +1227,7 @@
     const nameEl = document.getElementById('workout-ex-name');
     const weeklyEl = document.getElementById('workout-ex-weekly-target');
     const intervalEl = document.getElementById('workout-ex-interval-days');
-    const repsEl = document.getElementById('workout-ex-reps');
     const unitEl = document.getElementById('workout-ex-unit');
-    const setsEl = document.getElementById('workout-ex-sets');
     const weightEl = document.getElementById('workout-ex-weight');
     const memoEl = document.getElementById('workout-ex-memo');
     const delBtn = document.getElementById('workout-ex-delete-btn');
@@ -1267,9 +1256,7 @@
       workoutModalWeekdays = normalizeWeekdaysArray(existing.weekdays);
       if (weeklyEl) weeklyEl.value = String(existing.weeklyTarget || 3);
       if (intervalEl) intervalEl.value = String(existing.intervalDays || 2);
-      if (repsEl) repsEl.value = String(existing.targetReps);
       if (unitEl) unitEl.value = existing.unit;
-      if (setsEl) setsEl.value = String(existing.targetSets);
       if (weightEl) weightEl.value = existing.weight ? String(existing.weight) : '';
       if (memoEl) memoEl.value = existing.memo || '';
       if (delBtn) delBtn.classList.remove('hidden');
@@ -1283,9 +1270,7 @@
       workoutModalWeekdays = [1, 3, 5];
       if (weeklyEl) weeklyEl.value = '3';
       if (intervalEl) intervalEl.value = '2';
-      if (repsEl) repsEl.value = '15';
       if (unitEl) unitEl.value = '回';
-      if (setsEl) setsEl.value = '3';
       if (weightEl) weightEl.value = '';
       if (memoEl) memoEl.value = '';
       if (delBtn) delBtn.classList.add('hidden');
@@ -1311,9 +1296,7 @@
     const name = String((document.getElementById('workout-ex-name') || {}).value || '').trim();
     const weeklyTarget = parseInt((document.getElementById('workout-ex-weekly-target') || {}).value || '3', 10);
     const intervalDays = parseInt((document.getElementById('workout-ex-interval-days') || {}).value || '2', 10);
-    const targetReps = parseInt((document.getElementById('workout-ex-reps') || {}).value || '0', 10);
     const unit = String((document.getElementById('workout-ex-unit') || {}).value || '回');
-    const targetSets = parseInt((document.getElementById('workout-ex-sets') || {}).value || '0', 10);
     const weight = (document.getElementById('workout-ex-weight') || {}).value;
     const memo = String((document.getElementById('workout-ex-memo') || {}).value || '').trim();
     const errEl = document.getElementById('workout-ex-error');
@@ -1327,14 +1310,6 @@
 
     if (!name) {
       showErr('種目名を入力してください');
-      return;
-    }
-    if (!Number.isFinite(targetReps) || targetReps < 1) {
-      showErr('目標回数・時間は1以上を入力してください');
-      return;
-    }
-    if (!Number.isFinite(targetSets) || targetSets < 1) {
-      showErr('目標セット数は1以上を入力してください');
       return;
     }
     if (workoutModalFreqType === 'weekdays' && !workoutModalWeekdays.length) {
@@ -1352,9 +1327,7 @@
       weekdays: workoutModalWeekdays,
       weeklyTarget,
       intervalDays,
-      targetReps,
       unit,
-      targetSets,
       weight,
       memo,
       createdAt: existingIdx >= 0 ? workoutExercises[existingIdx].createdAt : nowIso,
@@ -1411,6 +1384,30 @@
     updateWorkoutLogPreview();
   }
 
+  function fillWorkoutLogDefaultsForExercise(ex) {
+    const repsEl = document.getElementById('workout-log-reps');
+    const unitEl = document.getElementById('workout-log-unit');
+    const setsEl = document.getElementById('workout-log-sets');
+    const weightEl = document.getElementById('workout-log-weight');
+    const lastLog = ex ? getLastLogForExercise(ex.id) : null;
+    if (lastLog) {
+      if (repsEl) repsEl.value = String(lastLog.reps);
+      if (unitEl) unitEl.value = lastLog.unit;
+      if (setsEl) setsEl.value = String(lastLog.sets);
+      if (weightEl) weightEl.value = lastLog.weight ? String(lastLog.weight) : '';
+    } else if (ex) {
+      if (repsEl) repsEl.value = ex.targetReps ? String(ex.targetReps) : '';
+      if (unitEl) unitEl.value = ex.unit || '回';
+      if (setsEl) setsEl.value = ex.targetSets ? String(ex.targetSets) : '1';
+      if (weightEl) weightEl.value = ex.weight ? String(ex.weight) : '';
+    } else {
+      if (repsEl) repsEl.value = '';
+      if (unitEl) unitEl.value = '回';
+      if (setsEl) setsEl.value = '1';
+      if (weightEl) weightEl.value = '';
+    }
+  }
+
   function onWorkoutLogExerciseChange(isInitialPopulate) {
     const sel = document.getElementById('workout-log-exercise-select');
     const customBox = document.getElementById('workout-log-custom-fields');
@@ -1419,18 +1416,9 @@
     const isCustom = !exId || exId === '__custom__';
     customBox.classList.toggle('hidden', !isCustom);
 
-    if (!isCustom && !isInitialPopulate) {
-      const ex = workoutExercises.find((e) => e.id === exId);
-      if (ex) {
-        const repsEl = document.getElementById('workout-log-reps');
-        const unitEl = document.getElementById('workout-log-unit');
-        const setsEl = document.getElementById('workout-log-sets');
-        const weightEl = document.getElementById('workout-log-weight');
-        if (repsEl) repsEl.value = String(ex.targetReps);
-        if (unitEl) unitEl.value = ex.unit;
-        if (setsEl) setsEl.value = String(ex.targetSets);
-        if (weightEl) weightEl.value = ex.weight ? String(ex.weight) : '';
-      }
+    if (!isInitialPopulate) {
+      const ex = !isCustom ? workoutExercises.find((e) => e.id === exId) : null;
+      fillWorkoutLogDefaultsForExercise(ex);
     }
     updateWorkoutLogPreview();
   }
@@ -1500,10 +1488,7 @@
       if (customCatEl) customCatEl.value = '胸';
       if (dateEl) dateEl.value = getWorkoutDateStr(0);
       if (timeEl) timeEl.value = getWorkoutNowTimeStr();
-      if (repsEl) repsEl.value = targetEx ? String(targetEx.targetReps) : '15';
-      if (unitEl) unitEl.value = targetEx ? targetEx.unit : '回';
-      if (setsEl) setsEl.value = targetEx ? String(targetEx.targetSets) : '3';
-      if (weightEl) weightEl.value = (targetEx && targetEx.weight) ? String(targetEx.weight) : '';
+      fillWorkoutLogDefaultsForExercise(targetEx);
       if (memoEl) memoEl.value = '';
       if (delBtn) delBtn.classList.add('hidden');
       onWorkoutLogExerciseChange(true);
@@ -1513,6 +1498,14 @@
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     modal.style.display = 'flex';
+    if (!existing && repsEl) {
+      setTimeout(() => {
+        try {
+          repsEl.focus();
+          if (repsEl.value) repsEl.select();
+        } catch (_) { }
+      }, 60);
+    }
   }
 
   function closeWorkoutLogModal() {

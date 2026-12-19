@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v653';
+    window.__DUMP_BUILD__ = 'v654';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13986,7 +13986,7 @@
     /* ===== ガント：優先順位サブタブ ===== */
     .gantt-subtabs {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.35rem;
       padding: 0.25rem;
       border-radius: 0.9rem;
@@ -14040,19 +14040,6 @@
 
     html[data-theme-tone="light"] .gantt-subtab-btn.is-active .gantt-subtab-badge {
       color: #ffffff;
-    }
-
-    .gantt-subtab-btn {
-      min-width: 0;
-      padding: 0 0.3rem;
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    .gantt-subtab-btn > span:nth-child(2) {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .gantt-star-btn {
@@ -14564,7 +14551,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=9" download="dump.apk"
+        <a href="/dump.apk?v=10" download="dump.apk"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -18251,9 +18238,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。入力欄の「＋」→「写真」でフォルダを選ぶと、この端末から送信済みの写真を次回から隠します。元の写真は残り、「送信済みも表示」で再選択できます。
           </p>
-          <a href="/dump.apk?v=9" download="dump.apk"
+          <a href="/dump.apk?v=10" download="dump.apk"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.8 をダウンロード（APK）
+            Android版 1.9 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。Googleログイン後にブラウザが表示されたら「DUMPアプリに戻る」を押してください。
@@ -24063,42 +24050,25 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
-            <label for="workout-ex-reps" class="block text-xs font-black">目標回数・時間</label>
-            <div class="flex gap-1.5">
-              <input type="number" id="workout-ex-reps" min="1" max="9999" value="15"
-                class="workout-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-bold font-mono">
-              <select id="workout-ex-unit" class="workout-input w-16 h-11 rounded-xl px-2 text-xs font-black">
-                <option value="回">回</option>
-                <option value="秒">秒</option>
-                <option value="分">分</option>
-                <option value="m">m</option>
-              </select>
-            </div>
+            <label for="workout-ex-unit" class="block text-xs font-black">記録の単位</label>
+            <select id="workout-ex-unit" class="workout-input w-full h-11 rounded-xl px-3 text-sm font-black">
+              <option value="回">回</option>
+              <option value="秒">秒</option>
+              <option value="分">分</option>
+              <option value="m">m</option>
+            </select>
           </div>
-          <div class="space-y-1.5">
-            <label for="workout-ex-sets" class="block text-xs font-black">目標セット数</label>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-sets', -1, 1, 99)"
-                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">－</button>
-              <input type="number" id="workout-ex-sets" min="1" max="99" value="3"
-                class="workout-input flex-1 min-w-0 h-11 rounded-xl text-center text-sm font-bold font-mono">
-              <button type="button" onclick="adjustWorkoutNumberField('workout-ex-sets', 1, 1, 99)"
-                class="workout-subcard w-10 h-11 rounded-xl text-sm font-black active:scale-95 shrink-0">＋</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <label for="workout-ex-weight" class="block text-xs font-black">負荷・重さ（任意 / kg）</label>
             <input type="number" id="workout-ex-weight" min="0" max="999" step="0.5" placeholder="自重なら空欄"
               class="workout-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
           </div>
-          <div class="space-y-1.5">
-            <label for="workout-ex-memo" class="block text-xs font-black">メモ（任意）</label>
-            <input type="text" id="workout-ex-memo" maxlength="100" placeholder="フォームの意識など"
-              class="workout-input w-full h-11 rounded-xl px-3 text-sm font-medium">
-          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="workout-ex-memo" class="block text-xs font-black">メモ（任意）</label>
+          <input type="text" id="workout-ex-memo" maxlength="100" placeholder="フォームの意識など"
+            class="workout-input w-full h-11 rounded-xl px-3 text-sm font-medium">
         </div>
 
         <p id="workout-ex-error" class="hidden text-xs font-bold text-rose-400"></p>
@@ -24191,7 +24161,7 @@
             </div>
           </div>
           <div class="flex gap-1.5">
-            <input type="number" id="workout-log-reps" min="1" max="9999" value="15" oninput="updateWorkoutLogPreview()"
+            <input type="number" id="workout-log-reps" min="1" max="9999" value="" placeholder="回数を入力" oninput="updateWorkoutLogPreview()"
               class="workout-input flex-1 min-w-0 h-11 rounded-xl px-3 text-sm font-bold font-mono">
             <select id="workout-log-unit" onchange="updateWorkoutLogPreview()"
               class="workout-input w-20 h-11 rounded-xl px-2 text-xs font-black">

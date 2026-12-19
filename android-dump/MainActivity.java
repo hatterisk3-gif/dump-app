@@ -19,6 +19,7 @@ import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
     private static final String HOME = "https://dump-app.pages.dev/";
+    private static final String OPENING_HASH = "#dump-native-opening";
     private static final int FILES = 1, FOLDER = 2, CAMERA = 3;
     private PermissionRequest cameraRequest;
     private WebView web;
@@ -39,9 +40,13 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(background);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         Intent launch = getIntent();
-        if (state == null && launch != null && Intent.ACTION_MAIN.equals(launch.getAction())
+        // A fresh launcher task has no saved state; resuming an existing task or a login does not replay this.
+        if (state == null && isTaskRoot() && launch != null && Intent.ACTION_MAIN.equals(launch.getAction())
                 && launch.hasCategory(Intent.CATEGORY_LAUNCHER) && ValueAnimator.areAnimatorsEnabled()) {
-            opening = new LaunchOpening(this, () -> opening = null);
+            opening = new LaunchOpening(this, () -> {
+                opening = null;
+                releaseWebOpening();
+            });
             root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
             if (Build.VERSION.SDK_INT >= 31) {
                 getSplashScreen().setOnExitAnimationListener(splash -> {
@@ -70,6 +75,11 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setUserAgentString(settings.getUserAgentString() + " DumpAndroid/2");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageCommitVisible(WebView view, String url) {
+                // Retry the handoff if the animation ended before WebView committed the document.
+                if (url.startsWith(HOME)) releaseWebOpening();
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (!req.isForMainFrame()) return false;
                 Uri uri = req.getUrl();
@@ -126,7 +136,16 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        if (!handleLogin(getIntent())) web.loadUrl(HOME);
+        if (!handleLogin(launch)) web.loadUrl(HOME + (opening == null ? "" : OPENING_HASH));
+    }
+
+    private void releaseWebOpening() {
+        if (opening != null || !trusted()) return;
+        // Clear this launch-only marker and unblock the web effect. The fragment doesn't change
+        // the HTTP request or the offline cache key, and will not persist across reloads.
+        web.evaluateJavascript("if (location.hash === '" + OPENING_HASH + "') {"
+                + "history.replaceState(history.state,'',location.pathname+location.search);"
+                + "window.dispatchEvent(new Event('dump:native-opening-end'));}", null);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
@@ -253,7 +272,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        // Keep Back consistent across Android versions: leaving the root just backgrounds the task.
+        else if (!moveTaskToBack(false)) super.onBackPressed();
     }
 
     @Override protected void onStop() {

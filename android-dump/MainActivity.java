@@ -3,30 +3,67 @@ package dev.dumpapp.mobile;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.content.*;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.provider.Settings;
 import android.net.Uri;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
 import android.widget.FrameLayout;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.*;
 import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
     private static final String HOME = "https://dump-app.pages.dev/";
     private static final String OPENING_HASH = "#dump-native-opening";
-    private static final int FILES = 1, FOLDER = 2, CAMERA = 3;
+    private static final String ACTION_INSTALL_RESULT = "dev.dumpapp.mobile.ACTION_INSTALL_RESULT";
+    private static final int FILES = 1, FOLDER = 2, CAMERA = 3, INSTALL_PERMISSION = 4;
     private PermissionRequest cameraRequest;
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private PhotoPicker picker;
     private SharedPreferences history;
     private LaunchOpening opening;
+    private long activeDownloadId = -1L;
+    private long pendingInstallDownloadId = -1L;
+    private boolean resumed;
+    private boolean downloadReceiverRegistered;
+    private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+            if (id == -1L || id != activeDownloadId) return;
+            activeDownloadId = -1L;
+            DownloadManager dm = getSystemService(DownloadManager.class);
+            if (dm == null) return;
+            int status = -1;
+            try (Cursor cursor = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int idx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                    if (idx >= 0) status = cursor.getInt(idx);
+                }
+            }
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                toast("APKのダウンロードに失敗しました");
+                return;
+            }
+            if (resumed && !isFinishing() && !isDestroyed()) {
+                startInstall(id);
+            }
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -83,12 +120,21 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (!req.isForMainFrame()) return false;
                 Uri uri = req.getUrl();
-                if (uri.toString().startsWith(HOME) && !uri.getPath().endsWith(".apk")) return false;
+                if (isAllowedApk(uri)) {
+                    downloadApk(uri);
+                    return true;
+                }
+                String path = uri.getPath();
+                if (uri.toString().startsWith(HOME) && (path == null || !path.endsWith(".apk"))) return false;
                 openExternal(uri);
                 return true;
             }
         });
-        web.setDownloadListener((url, agent, disposition, mime, length) -> openExternal(Uri.parse(url)));
+        web.setDownloadListener((url, agent, disposition, mime, length) -> {
+            Uri uri = Uri.parse(url);
+            if (isAllowedApk(uri)) downloadApk(uri);
+            else openExternal(uri);
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                                        FileChooserParams params) {
@@ -136,6 +182,14 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, downloadFilter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(downloadReceiver, downloadFilter);
+        }
+        downloadReceiverRegistered = true;
+        handleInstallResult(launch);
         if (!handleLogin(launch)) web.loadUrl(HOME + (opening == null ? "" : OPENING_HASH));
     }
 
@@ -176,9 +230,168 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (handleInstallResult(intent)) return;
         if (handleLogin(intent) && opening != null) opening.dismiss();
+    }
+
+    private boolean isAllowedApk(Uri uri) {
+        if (uri == null || !"https".equals(uri.getScheme())) return false;
+        String host = uri.getEncodedAuthority();
+        String path = uri.getEncodedPath();
+        if (host == null || path == null) return false;
+        if ("dump-app.pages.dev".equals(host) && "/dump.apk".equals(path)) return true;
+        return "github.com".equals(host)
+                && path.startsWith("/hatterisk3-gif/dump-app/releases/download/")
+                && path.endsWith(".apk")
+                && !path.contains("..")
+                && !path.toLowerCase(Locale.ROOT).contains("%2e");
+    }
+
+    private String apkFileName(Uri uri) {
+        String last = uri.getLastPathSegment();
+        if (last != null && last.matches("[a-zA-Z0-9._-]{1,80}") && last.endsWith(".apk")) return last;
+        return "dump.apk";
+    }
+
+    private void downloadApk(Uri uri) {
+        if (!trusted() || !isAllowedApk(uri)) return;
+        DownloadManager dm = getSystemService(DownloadManager.class);
+        if (dm == null) { openExternal(uri); return; }
+        if (activeDownloadId != -1L) {
+            boolean inProgress = false;
+            try (Cursor cursor = dm.query(new DownloadManager.Query().setFilterById(activeDownloadId))) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int idx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                    int status = idx >= 0 ? cursor.getInt(idx) : -1;
+                    inProgress = status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING;
+                }
+            }
+            if (inProgress) {
+                toast("APKをダウンロード中です…");
+                return;
+            }
+            activeDownloadId = -1L;
+        }
+        String filename = apkFileName(uri);
+        DownloadManager.Request req = new DownloadManager.Request(uri)
+                .setTitle(filename)
+                .setDescription("DUMP APKをダウンロード中…")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+        try {
+            activeDownloadId = dm.enqueue(req);
+            toast(filename + " のダウンロードを開始しました");
+        } catch (Exception e) {
+            openExternal(uri);
+        }
+    }
+
+    private void startInstall(long downloadId) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallDownloadId = downloadId;
+            new AlertDialog.Builder(this)
+                    .setTitle("インストールの許可が必要です")
+                    .setMessage("APKを「ダウンロード」フォルダに保存しました。\n\nDUMPアプリからそのままインストールするには「この提供元のアプリを許可」をオンにしてください。")
+                    .setPositiveButton("設定を開く", (d, w) -> {
+                        try {
+                            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.fromParts("package", getPackageName(), null)), INSTALL_PERMISSION);
+                        } catch (ActivityNotFoundException | SecurityException e) {
+                            pendingInstallDownloadId = -1L;
+                            toast("APKは「ダウンロード」フォルダに保存されました。ファイルアプリから開いてインストールしてください");
+                        }
+                    })
+                    .setNegativeButton("閉じる", (d, w) -> pendingInstallDownloadId = -1L)
+                    .setOnCancelListener(d -> pendingInstallDownloadId = -1L)
+                    .show();
+            return;
+        }
+        installDownloadedApk(downloadId);
+    }
+
+    private void installDownloadedApk(long downloadId) {
+        new Thread(() -> {
+            DownloadManager dm = getSystemService(DownloadManager.class);
+            if (dm == null) {
+                runOnUiThread(() -> toast("APKは「ダウンロード」フォルダに保存されました。ファイルアプリから開いてインストールしてください"));
+                return;
+            }
+            PackageInstaller.Session session = null;
+            boolean committed = false;
+            try (ParcelFileDescriptor pfd = dm.openDownloadedFile(downloadId)) {
+                if (pfd == null) {
+                    runOnUiThread(() -> toast("APKは「ダウンロード」フォルダに保存されました。ファイルアプリから開いてインストールしてください"));
+                    return;
+                }
+                long statSize = pfd.getStatSize();
+                long size = statSize > 0 ? statSize : -1L;
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                int sessionId = installer.createSession(params);
+                session = installer.openSession(sessionId);
+                try (FileInputStream in = new FileInputStream(pfd.getFileDescriptor());
+                     OutputStream out = session.openWrite("base.apk", 0, size)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                    }
+                    session.fsync(out);
+                }
+                Intent callback = new Intent(this, MainActivity.class).setAction(ACTION_INSTALL_RESULT);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                        | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                PendingIntent pi = PendingIntent.getActivity(this, sessionId, callback, flags);
+                session.commit(pi.getIntentSender());
+                committed = true;
+            } catch (IOException | SecurityException e) {
+                runOnUiThread(() -> toast("APKは「ダウンロード」フォルダに保存されました。ファイルアプリから開いてインストールしてください"));
+            } finally {
+                if (session != null) {
+                    if (!committed) {
+                        try { session.abandon(); } catch (Exception ignored) {}
+                    }
+                    session.close();
+                }
+            }
+        }).start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean handleInstallResult(Intent intent) {
+        if (intent == null || !ACTION_INSTALL_RESULT.equals(intent.getAction())) return false;
+        setIntent(new Intent(this, MainActivity.class));
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = Build.VERSION.SDK_INT >= 33
+                    ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                    : intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) {
+                try { startActivity(confirm); }
+                catch (ActivityNotFoundException | SecurityException e) {
+                    toast("インストール画面を開けませんでした。「ダウンロード」フォルダのAPKから再試行できます");
+                }
+            }
+        } else if (status == PackageInstaller.STATUS_SUCCESS) {
+            toast("APKをインストールしました");
+        } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            toast("インストールできませんでした。「ダウンロード」フォルダのAPKから再試行できます");
+        }
+        return true;
     }
 
     // Only pass the one-time PKCE code to the original WebView origin.
@@ -237,6 +450,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int status, Intent data) {
         super.onActivityResult(code, status, data);
+        if (code == INSTALL_PERMISSION) {
+            long id = pendingInstallDownloadId;
+            pendingInstallDownloadId = -1L;
+            if (id != -1L) {
+                if (getPackageManager().canRequestPackageInstalls()) installDownloadedApk(id);
+                else toast("APKは「ダウンロード」フォルダに保存されています");
+            }
+            return;
+        }
         if (pending == null) return;
         if (status != RESULT_OK || data == null || !trusted()) { complete(null); return; }
         if (code == FOLDER && data.getData() != null) {
@@ -282,6 +504,10 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (downloadReceiverRegistered) {
+            downloadReceiverRegistered = false;
+            try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
+        }
         if (picker != null) picker.dismiss();
         complete(null);
         web.destroy();

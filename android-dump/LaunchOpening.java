@@ -30,7 +30,7 @@ import android.view.animation.LinearInterpolator;
 /** Dramatic emergence from darkness with polished chrome reflections and radiant star glint. */
 final class LaunchOpening extends View {
     private static final float GLINT_ANGLE = -45f;
-    private static final float ORBIT_END = .50f;
+    private static final float ORBIT_END = .32f;
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -108,15 +108,15 @@ final class LaunchOpening extends View {
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
             // Trigger from the visual timeline, including when Android scales animation speed.
-            if (sounds != null && progress >= .03f && sweepSound != 0) {
-                if (progress < .10f) playCue(sweepSound, .48f);
+            if (sounds != null && progress >= .02f && sweepSound != 0) {
+                if (progress < .08f) playCue(sweepSound, .46f);
                 sweepSound = 0;
             }
             if (sounds != null && progress >= ORBIT_END && glintSound != 0) {
-                if (progress < .58f) playCue(glintSound, .40f);
+                if (progress < .40f) playCue(glintSound, .42f);
                 glintSound = 0;
             }
-            setAlpha(Math.min(1f, (1f - progress) / .20f));
+            setAlpha(Math.min(1f, (1f - progress) / .24f));
             invalidate();
         });
         animation.addListener(new AnimatorListenerAdapter() {
@@ -220,16 +220,16 @@ final class LaunchOpening extends View {
         if (radius <= 0f) return;
 
         // Smooth reveal from pitch obsidian darkness (#010205) to launch_background.
-        float bgReveal = smoothstep(0f, .55f, progress);
+        float bgReveal = smoothstep(0f, .42f, progress);
         int br = Math.round(1f + (Color.red(launchBg) - 1f) * bgReveal);
         int bg = Math.round(2f + (Color.green(launchBg) - 2f) * bgReveal);
         int bb = Math.round(5f + (Color.blue(launchBg) - 5f) * bgReveal);
         canvas.drawColor(Color.rgb(br, bg, bb));
 
-        float emerge = smoothstep(.03f, .34f, progress);
+        float emerge = smoothstep(.02f, .24f, progress);
         float lift = 1f - (1f - progress) * (1f - progress);
-        float glintRise = Math.min(1f, Math.max(0f, (progress - ORBIT_END) / .022f));
-        float glintFade = Math.min(1f, Math.max(0f, (.98f - progress) / .458f));
+        float glintRise = Math.min(1f, Math.max(0f, (progress - ORBIT_END) / .020f));
+        float glintFade = Math.min(1f, Math.max(0f, (.98f - progress) / .640f));
         float flash = progress > ORBIT_END && progress < .98f ? Math.min(glintRise, glintFade) : 0f;
         float burst = flash * flash;
         float flashSoft = flash > 0f ? (float) Math.pow(flash, .75) : 0f;
@@ -244,7 +244,7 @@ final class LaunchOpening extends View {
         canvas.drawCircle(cx, cy, radius * .905f, logo);
 
         // Anisotropic metallic bevel catches the rim slightly ahead of the logo in darkness.
-        float bevelAlpha = Math.min(1f, smoothstep(.01f, .24f, progress) * (.55f + .45f * flashSoft));
+        float bevelAlpha = Math.min(1f, smoothstep(.005f, .18f, progress) * (.55f + .45f * flashSoft));
         bevelMatrix.setRotate(-35f + 60f * lift, cx, cy);
         bevelLight.setLocalMatrix(bevelMatrix);
         bevel.setStrokeWidth(radius * .048f);
@@ -254,11 +254,11 @@ final class LaunchOpening extends View {
         bevel.setAlpha(Math.round(145f * bevelAlpha));
         canvas.drawCircle(cx, cy, radius * .664f, bevel);
 
-        if (progress < .58f) drawOrbit(canvas);
+        if (progress < .38f) drawOrbit(canvas);
 
         // Double-pass diagonal chrome sheen: crisp main sweep + softer lingering after-gleam.
-        if (progress > .08f && progress < .56f) {
-            float phase = (progress - .08f) / .48f;
+        if (progress > .05f && progress < .36f) {
+            float phase = (progress - .05f) / .31f;
             sheenMatrix.setTranslate((phase - .5f) * 2.8f * radius, 0f);
             sheenMatrix.postRotate(-22f);
             sheenMatrix.postTranslate(cx, cy);
@@ -266,13 +266,13 @@ final class LaunchOpening extends View {
             sheen.setAlpha(245);
             canvas.drawCircle(cx, cy, radius * .865f, sheen);
         }
-        if (progress > .50f && progress < .88f) {
-            float phase = (progress - .50f) / .38f;
+        if (progress > .34f && progress < .82f) {
+            float phase = (progress - .34f) / .48f;
             sheenMatrix.setTranslate((phase - .5f) * 2.8f * radius, 0f);
             sheenMatrix.postRotate(-22f);
             sheenMatrix.postTranslate(cx, cy);
             sheen.getShader().setLocalMatrix(sheenMatrix);
-            sheen.setAlpha(Math.round(135f * (1f - phase * .5f)));
+            sheen.setAlpha(Math.round(140f * (1f - phase * .55f)));
             canvas.drawCircle(cx, cy, radius * .865f, sheen);
         }
 
@@ -287,7 +287,7 @@ final class LaunchOpening extends View {
 
     private void drawOrbit(Canvas canvas) {
         float lap = Math.min(1f, progress / ORBIT_END);
-        float opacity = Math.min(1f, progress / .05f) * Math.min(1f, (.58f - progress) / .08f);
+        float opacity = Math.min(1f, progress / .04f) * Math.min(1f, (.38f - progress) / .06f);
         float turn = 215f * (1f - lap) * (1f - lap);
         trailMatrix.setRotate(GLINT_ANGLE - turn, cx, cy);
         orbitLight.setLocalMatrix(trailMatrix);

@@ -7,10 +7,10 @@ const path = require('path');
 const SAMPLE_RATE = 44100;
 const F0 = 293.665; // D4 (Hz) — pure Just-Intonation anchor
 const SWEEP_GAIN_IN_APP = 0.48;
-const GLINT_GAIN_IN_APP = 0.36;
+const GLINT_GAIN_IN_APP = 0.40;
 const LAUNCH_DURATION_SEC = 4.2;
-const SWEEP_START_SEC = LAUNCH_DURATION_SEC * 0.035; // 0.147s
-const GLINT_START_SEC = LAUNCH_DURATION_SEC * 0.72; // 3.024s
+const SWEEP_START_SEC = LAUNCH_DURATION_SEC * 0.03; // 0.126s
+const GLINT_START_SEC = LAUNCH_DURATION_SEC * 0.50; // 2.100s
 
 const OUT_DIR = path.join(__dirname, '..', 'android-dump', 'res', 'raw');
 
@@ -93,7 +93,7 @@ class BiquadBandpass {
 }
 
 function generateSweep() {
-  const duration = 2.93;
+  const duration = 2.03;
   const n = Math.round(duration * SAMPLE_RATE);
   const metal = new Float64Array(n);
   const tone = new Float64Array(n);
@@ -120,11 +120,11 @@ function generateSweep() {
 
   // Layer B: Cool silvery 1:1 integer-ratio FM harmonic swell (Dsus2/D5 -> pure D5)
   const fmPartials = [
-    { mult: 1.5, weight: 0.14, inStart: 0.10, inEnd: 2.30, outStart: 2.45, outEnd: 2.91, iStart: 0.15, iEnd: 0.15 }, // A4
-    { mult: 2.0, weight: 0.22, inStart: 0.28, inEnd: 2.45, outStart: 2.58, outEnd: 2.93, iStart: 0.25, iEnd: 0.45 }, // D5
-    { mult: 3.0, weight: 0.25, inStart: 0.62, inEnd: 2.58, outStart: 2.68, outEnd: 2.93, iStart: 0.25, iEnd: 0.55 }, // A5
-    { mult: 4.0, weight: 0.22, inStart: 1.15, inEnd: 2.70, outStart: 2.74, outEnd: 2.93, iStart: 0.20, iEnd: 0.55 }, // D6
-    { mult: 6.0, weight: 0.13, inStart: 1.70, inEnd: 2.76, outStart: 2.78, outEnd: 2.93, iStart: 0.15, iEnd: 0.40 }, // A6
+    { mult: 1.5, weight: 0.14, inStart: 0.08, inEnd: 1.55, outStart: 1.68, outEnd: 2.01, iStart: 0.15, iEnd: 0.15 }, // A4
+    { mult: 2.0, weight: 0.22, inStart: 0.20, inEnd: 1.68, outStart: 1.76, outEnd: 2.03, iStart: 0.25, iEnd: 0.45 }, // D5
+    { mult: 3.0, weight: 0.25, inStart: 0.42, inEnd: 1.78, outStart: 1.84, outEnd: 2.03, iStart: 0.25, iEnd: 0.55 }, // A5
+    { mult: 4.0, weight: 0.22, inStart: 0.78, inEnd: 1.86, outStart: 1.88, outEnd: 2.03, iStart: 0.20, iEnd: 0.55 }, // D6
+    { mult: 6.0, weight: 0.13, inStart: 1.15, inEnd: 1.90, outStart: 1.92, outEnd: 2.03, iStart: 0.15, iEnd: 0.40 }, // A6
   ];
 
   let metalPeak = 0;
@@ -135,11 +135,11 @@ function generateSweep() {
   for (let i = 0; i < n; i++) {
     const t = i / SAMPLE_RATE;
 
-    // Layer A: Resonant brushed-chrome metallic glide
+    // Layer A: Resonant brushed-chrome metallic glide emerging from darkness
     const noise = rng() * 2 - 1;
-    const spotPos = clamp(t / 2.75, 0, 1) * maxIdx;
-    const eFade = cosineFadeOut(t, 2.35, 2.82); // clear E before glint F#
-    const resEnv = smoothstep(0.0, 0.50, t) * cosineFadeOut(t, 2.58, 2.91);
+    const spotPos = clamp(t / 1.88, 0, 1) * maxIdx;
+    const eFade = cosineFadeOut(t, 1.60, 1.94); // clear E before glint F#
+    const resEnv = smoothstep(0.0, 0.42, t) * cosineFadeOut(t, 1.76, 2.01);
     let resSum = 0;
     for (let r = 0; r < resonators.length; r++) {
       const dist = r - spotPos;
@@ -149,11 +149,11 @@ function generateSweep() {
     }
 
     if ((i & 3) === 0) {
-      const sheenPos = clamp(t / 2.75, 0, 1);
+      const sheenPos = clamp(t / 1.88, 0, 1);
       const sheenFreq = 2400 * Math.pow(6200 / 2400, sheenPos);
       bpAirSheen.update(sheenFreq, 1.5);
     }
-    const sheenEnv = smoothstep(0.90, 2.25, t) * cosineFadeOut(t, 2.58, 2.91);
+    const sheenEnv = smoothstep(0.55, 1.55, t) * cosineFadeOut(t, 1.76, 2.01);
     const sheenVal = bpAirSheen.process(noise) * sheenEnv;
 
     const mVal = resSum * resEnv * 0.90 + sheenVal * 0.10;
@@ -183,7 +183,7 @@ function generateSweep() {
   const toneScale = tonePeak > 0 ? (1 - metalRatio) / tonePeak : 0;
   for (let i = 0; i < n; i++) {
     const t = i / SAMPLE_RATE;
-    const edge = cosineFadeIn(t, 0.015) * cosineFadeOut(t, duration - 0.040, duration);
+    const edge = cosineFadeIn(t, 0.020) * cosineFadeOut(t, duration - 0.035, duration);
     buf[i] = (metal[i] * metalScale + tone[i] * toneScale) * edge;
   }
 
@@ -191,7 +191,7 @@ function generateSweep() {
 }
 
 function generateGlint() {
-  const duration = 1.15;
+  const duration = 2.06;
   const n = Math.round(duration * SAMPLE_RATE);
   const strike = new Float64Array(n);
   const bell = new Float64Array(n);
@@ -205,19 +205,19 @@ function generateGlint() {
     return bp;
   });
 
-  // Layer B: Pure integer-harmonic D Major FM chrome bell core
+  // Layer B: Extended pure integer-harmonic D Major FM chrome bell core
   const bellVoices = [
-    { freq: F0 * 2, weight: 0.12, tau: 0.55, fmIdx: 0, fmTau: 0.04 },         // D5 (lean body)
-    { freq: F0 * 3, weight: 0.24, tau: 0.58, fmIdx: 0.95, fmTau: 0.055 },     // A5 -> A5, A6, E7, A7
-    { freq: F0 * 4, weight: 0.34, tau: 0.62, fmIdx: 1.15, fmTau: 0.060 },     // D6 -> D6, D7, A7, D8
-    { freq: F0 * 4 + 1.6, weight: 0.10, tau: 0.60, fmIdx: 0, fmTau: 0.04 },   // Liquid chrome shimmer (1.6 Hz)
-    { freq: F0 * 5, weight: 0.24, tau: 0.52, fmIdx: 0.65, fmTau: 0.038 },     // F#6 -> F#6, F#7
-    { freq: F0 * 6, weight: 0.20, tau: 0.46, fmIdx: 0, fmTau: 0.04 },         // A6
-    { freq: F0 * 6 - 1.4, weight: 0.06, tau: 0.44, fmIdx: 0, fmTau: 0.04 },   // Liquid chrome shimmer (1.4 Hz)
-    { freq: F0 * 8, weight: 0.14, tau: 0.30, fmIdx: 0, fmTau: 0.04 },         // D7
-    { freq: F0 * 10, weight: 0.09, tau: 0.20, fmIdx: 0, fmTau: 0.04 },        // F#7
-    { freq: F0 * 12, weight: 0.06, tau: 0.14, fmIdx: 0, fmTau: 0.04 },        // A7
-    { freq: F0 * 16, weight: 0.035, tau: 0.08, fmIdx: 0, fmTau: 0.04 },       // D8
+    { freq: F0 * 2, weight: 0.12, tau: 1.05, fmIdx: 0, fmTau: 0.04 },         // D5 (lean body)
+    { freq: F0 * 3, weight: 0.24, tau: 1.15, fmIdx: 0.95, fmTau: 0.065 },     // A5 -> A5, A6, E7, A7
+    { freq: F0 * 4, weight: 0.34, tau: 1.25, fmIdx: 1.15, fmTau: 0.070 },     // D6 -> D6, D7, A7, D8
+    { freq: F0 * 4 + 1.6, weight: 0.10, tau: 1.20, fmIdx: 0, fmTau: 0.04 },   // Liquid chrome shimmer (1.6 Hz)
+    { freq: F0 * 5, weight: 0.24, tau: 1.05, fmIdx: 0.65, fmTau: 0.045 },     // F#6 -> F#6, F#7
+    { freq: F0 * 6, weight: 0.20, tau: 0.92, fmIdx: 0, fmTau: 0.04 },         // A6
+    { freq: F0 * 6 - 1.4, weight: 0.06, tau: 0.88, fmIdx: 0, fmTau: 0.04 },   // Liquid chrome shimmer (1.4 Hz)
+    { freq: F0 * 8, weight: 0.14, tau: 0.55, fmIdx: 0, fmTau: 0.04 },         // D7
+    { freq: F0 * 10, weight: 0.09, tau: 0.36, fmIdx: 0, fmTau: 0.04 },        // F#7
+    { freq: F0 * 12, weight: 0.06, tau: 0.24, fmIdx: 0, fmTau: 0.04 },        // A7
+    { freq: F0 * 16, weight: 0.035, tau: 0.13, fmIdx: 0, fmTau: 0.04 },       // D8
   ];
 
   let strikePeak = 0;
@@ -226,8 +226,8 @@ function generateGlint() {
   for (let i = 0; i < n; i++) {
     const t = i / SAMPLE_RATE;
     const attack = cosineFadeIn(t, 0.0012);
-    // Gradual 1.00-second fade-out (glint t = 0.15s -> 1.15s, launch 3.174s -> 4.174s)
-    const fadeLastSec = Math.pow(cosineFadeOut(t, 0.15, duration), 1.35);
+    // Smooth gradual 1.80s fade-out (glint t = 0.26s -> 2.06s, launch 2.36s -> 4.16s)
+    const fadeOut = Math.pow(cosineFadeOut(t, 0.26, duration), 1.35);
 
     // Layer A: Steel-edge flash noise through high-Q sparkle resonators
     const noise = rng() * 2 - 1;
@@ -235,7 +235,7 @@ function generateGlint() {
     for (let f = 0; f < strikeFilters.length; f++) {
       sSum += strikeFilters[f].process(noise);
     }
-    const sVal = sSum * Math.exp(-t / 0.025) * attack * fadeLastSec;
+    const sVal = sSum * Math.exp(-t / 0.028) * attack * fadeOut;
     strike[i] = sVal;
     if (Math.abs(sVal) > strikePeak) strikePeak = Math.abs(sVal);
 
@@ -252,7 +252,7 @@ function generateGlint() {
         bVal += voice.weight * env * Math.sin(w * t);
       }
     }
-    bVal *= attack * fadeLastSec;
+    bVal *= attack * fadeOut;
     bell[i] = bVal;
     if (Math.abs(bVal) > bellPeak) bellPeak = Math.abs(bVal);
   }
@@ -395,18 +395,18 @@ function main() {
     }
   }
 
-  // Final 1.00-second RMS envelope (10 buckets of 0.1s from 3.174s -> 4.174s)
-  const fadeStartSec = GLINT_START_SEC + 0.15;
-  const bucketSamples = Math.round(0.1 * SAMPLE_RATE);
+  // Final 1.80-second RMS envelope (9 buckets of 0.2s from 2.36s -> 4.16s)
+  const fadeStartSec = GLINT_START_SEC + 0.26;
+  const bucketSamples = Math.round(0.2 * SAMPLE_RATE);
   const fadeRms = [];
-  for (let b = 0; b < 10; b++) {
+  for (let b = 0; b < 9; b++) {
     const start = Math.round(fadeStartSec * SAMPLE_RATE) + b * bucketSamples;
     const end = Math.min(mixLen, start + bucketSamples);
     let sumSq = 0;
     const count = Math.max(1, end - start);
     for (let i = start; i < end; i++) sumSq += mix[i] * mix[i];
     fadeRms.push({
-      range: `${(fadeStartSec + b * 0.1).toFixed(3)}-${(fadeStartSec + (b + 1) * 0.1).toFixed(3)}s`,
+      range: `${(fadeStartSec + b * 0.2).toFixed(2)}-${(fadeStartSec + (b + 1) * 0.2).toFixed(2)}s`,
       rms: +Math.sqrt(sumSq / count).toFixed(5),
     });
   }
@@ -426,7 +426,7 @@ function main() {
     mixPeakDb: +(20 * Math.log10(Math.max(1e-9, mixPeak))).toFixed(2),
     mixPeakAtSec: +mixPeakTime.toFixed(4),
   });
-  console.log('Final 1.0s RMS fade-out envelope:');
+  console.log('Final 1.80s RMS fade-out envelope:');
   for (const row of fadeRms) console.log(`  ${row.range}: rms=${row.rms}`);
 }
 

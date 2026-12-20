@@ -7,7 +7,11 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
+import android.graphics.BlendMode;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -23,13 +27,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
 
-/** Counter-rotating chrome reflections and a diagonal sweep across the badge. */
+/** Dramatic emergence from darkness with polished chrome reflections and radiant star glint. */
 final class LaunchOpening extends View {
     private static final float GLINT_ANGLE = -45f;
-    private static final float ORBIT_END = .72f;
+    private static final float ORBIT_END = .50f;
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint bevel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bloom = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,14 +43,17 @@ final class LaunchOpening extends View {
     private final Path star = new Path();
     private final Matrix trailMatrix = new Matrix();
     private final Matrix sheenMatrix = new Matrix();
+    private final Matrix bevelMatrix = new Matrix();
     private final Bitmap icon;
     private final ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable startAfterDraw = this::start;
     private final Runnable onFinished;
     private final AudioManager audio;
+    private final int launchBg;
     private SoundPool sounds;
     private int sweepSound, glintSound;
     private SweepGradient orbitLight;
+    private SweepGradient bevelLight;
     private boolean firstDraw = true;
     private boolean started;
     private float cx, cy, radius, rim, glintX, glintY, progress;
@@ -52,6 +61,7 @@ final class LaunchOpening extends View {
     LaunchOpening(Context context, Runnable onFinished) {
         super(context);
         this.onFinished = onFinished;
+        launchBg = context.getColor(R.color.launch_background);
         audio = context.getSystemService(AudioManager.class);
         if (soundEnabled()) {
             sounds = new SoundPool.Builder().setMaxStreams(2)
@@ -63,14 +73,27 @@ final class LaunchOpening extends View {
             glintSound = sounds.load(context, R.raw.chrome_glint, 1);
         }
         icon = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
-        setBackgroundColor(context.getColor(R.color.launch_background));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setClickable(true);
 
+        // Cool high-contrast chrome grade for stronger metallic luster on the badge.
+        logo.setColorFilter(new ColorMatrixColorFilter(new ColorMatrix(new float[] {
+                1.22f, 0f,    0f,    0f, -18f,
+                0f,    1.28f, 0f,    0f, -16f,
+                0f,    0f,    1.36f, 0f, -10f,
+                0f,    0f,    0f,    1f,   0f
+        })));
+        bevel.setStyle(Paint.Style.STROKE);
+        bevel.setBlendMode(BlendMode.SCREEN);
+        glow.setBlendMode(BlendMode.SCREEN);
+        halo.setBlendMode(BlendMode.SCREEN);
+        bloom.setBlendMode(BlendMode.PLUS);
+        ray.setBlendMode(BlendMode.PLUS);
+        glint.setBlendMode(BlendMode.PLUS);
         trail.setStyle(Paint.Style.STROKE);
-        ray.setShader(new LinearGradient(-1.16f, 0f, 1.16f, 0f,
-                new int[] {0x00aaccff, 0x9bbad6ff, 0xffffffff, 0x9bbad6ff, 0x00aaccff},
-                new float[] {0f, .34f, .5f, .66f, 1f}, Shader.TileMode.CLAMP));
+        ray.setShader(new LinearGradient(-1.65f, 0f, 1.65f, 0f,
+                new int[] {0x0099ccff, 0xbbc8e4ff, 0xffffffff, 0xbbc8e4ff, 0x0099ccff},
+                new float[] {0f, .32f, .5f, .68f, 1f}, Shader.TileMode.CLAMP));
         star.moveTo(0f, -1f);
         star.lineTo(.095f, -.11f);
         star.lineTo(.67f, 0f);
@@ -85,15 +108,15 @@ final class LaunchOpening extends View {
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
             // Trigger from the visual timeline, including when Android scales animation speed.
-            if (sounds != null && progress >= .035f && sweepSound != 0) {
+            if (sounds != null && progress >= .03f && sweepSound != 0) {
                 if (progress < .10f) playCue(sweepSound, .48f);
                 sweepSound = 0;
             }
             if (sounds != null && progress >= ORBIT_END && glintSound != 0) {
-                if (progress < .80f) playCue(glintSound, .36f);
+                if (progress < .58f) playCue(glintSound, .40f);
                 glintSound = 0;
             }
-            setAlpha(Math.min(1f, (1f - progress) / .18f));
+            setAlpha(Math.min(1f, (1f - progress) / .20f));
             invalidate();
         });
         animation.addListener(new AnimatorListenerAdapter() {
@@ -101,6 +124,11 @@ final class LaunchOpening extends View {
                 removeOpening();
             }
         });
+    }
+
+    private static float smoothstep(float e0, float e1, float x) {
+        float t = Math.min(1f, Math.max(0f, (x - e0) / (e1 - e0)));
+        return t * t * (3f - 2f * t);
     }
 
     private boolean soundEnabled() {
@@ -162,17 +190,25 @@ final class LaunchOpening extends View {
                         0xbaf4faff, 0x00daeaff, 0x00162030, 0x90162030, 0x00daeaff, 0xffffffff},
                 new float[] {0f, .014f, .09f, .19f, .37f, .5f, .58f, .73f, .85f, .95f, 1f});
         trail.setShader(orbitLight);
+        bevelLight = new SweepGradient(cx, cy,
+                new int[] {0x00ffffff, 0xdeffffff, 0x00b0d8ff, 0x00000000,
+                        0xb8dceeff, 0x00ffffff, 0x00000000, 0x00ffffff},
+                new float[] {0f, .09f, .20f, .38f, .56f, .68f, .86f, 1f});
+        bevel.setShader(bevelLight);
         sheen.setShader(new LinearGradient(-.48f * radius, 0f, .48f * radius, 0f,
-                new int[] {0x00060c16, 0x56060c16, 0x00dbeaff, 0x48c4dcff, 0xabffffff,
-                        0x47f4faff, 0x00dbeaff, 0x28ffffff, 0x00ffffff},
+                new int[] {0x00040812, 0x70040812, 0x00d4ecff, 0x74cce6ff, 0xf2ffffff,
+                        0x70e8f8ff, 0x00d4ecff, 0x40ffffff, 0x00ffffff},
                 new float[] {0f, .22f, .35f, .46f, .5f, .54f, .68f, .76f, 1f},
                 Shader.TileMode.CLAMP));
-        halo.setShader(new RadialGradient(cx, cy, radius * 1.75f,
-                new int[] {0x005777a0, 0x455777a0, 0x005777a0},
-                new float[] {0f, .49f, 1f}, Shader.TileMode.CLAMP));
-        bloom.setShader(new RadialGradient(glintX, glintY, radius * .59f,
-                new int[] {0xecffffff, 0x99d4e6ff, 0x3a9dbbe1, 0x009dbbe1},
-                new float[] {0f, .18f, .47f, 1f}, Shader.TileMode.CLAMP));
+        halo.setShader(new RadialGradient(cx, cy, radius * 2.05f,
+                new int[] {0x008ec8ff, 0x7a88c4ff, 0x2e5890d8, 0x005890d8},
+                new float[] {0f, .42f, .72f, 1f}, Shader.TileMode.CLAMP));
+        glow.setShader(new RadialGradient(cx, cy, radius * 1.18f,
+                new int[] {0xe0ffffff, 0x82c4e8ff, 0x266daaff, 0x006daaff},
+                new float[] {0f, .36f, .72f, 1f}, Shader.TileMode.CLAMP));
+        bloom.setShader(new RadialGradient(glintX, glintY, radius * .85f,
+                new int[] {0xffffffff, 0xcce2f2ff, 0x589ac8ff, 0x009ac8ff},
+                new float[] {0f, .20f, .52f, 1f}, Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -182,37 +218,85 @@ final class LaunchOpening extends View {
             if (!started) postDelayed(startAfterDraw, Build.VERSION.SDK_INT >= 31 ? 100 : 0);
         }
         if (radius <= 0f) return;
+
+        // Smooth reveal from pitch obsidian darkness (#010205) to launch_background.
+        float bgReveal = smoothstep(0f, .55f, progress);
+        int br = Math.round(1f + (Color.red(launchBg) - 1f) * bgReveal);
+        int bg = Math.round(2f + (Color.green(launchBg) - 2f) * bgReveal);
+        int bb = Math.round(5f + (Color.blue(launchBg) - 5f) * bgReveal);
+        canvas.drawColor(Color.rgb(br, bg, bb));
+
+        float emerge = smoothstep(.03f, .34f, progress);
         float lift = 1f - (1f - progress) * (1f - progress);
+        float glintRise = Math.min(1f, Math.max(0f, (progress - ORBIT_END) / .022f));
+        float glintFade = Math.min(1f, Math.max(0f, (.98f - progress) / .458f));
+        float flash = progress > ORBIT_END && progress < .98f ? Math.min(glintRise, glintFade) : 0f;
+        float burst = flash * flash;
+        float flashSoft = flash > 0f ? (float) Math.pow(flash, .75) : 0f;
+
         canvas.save();
-        canvas.scale(1f + .055f * lift, 1f + .055f * lift, cx, cy);
-        halo.setAlpha(Math.round(255f * Math.min(1f, progress / .35f)));
-        canvas.drawCircle(cx, cy, radius * 1.75f, halo);
+        canvas.scale(.93f + .125f * lift, .93f + .125f * lift, cx, cy);
+
+        halo.setAlpha(Math.round(255f * Math.min(1f, emerge * .55f + .45f * flashSoft)));
+        canvas.drawCircle(cx, cy, radius * 2.05f, halo);
+
+        logo.setAlpha(Math.round(255f * emerge));
         canvas.drawCircle(cx, cy, radius * .905f, logo);
-        if (progress < .80f) drawOrbit(canvas);
-        if (progress > .18f && progress < .86f) {
-            float phase = (progress - .18f) / .68f;
+
+        // Anisotropic metallic bevel catches the rim slightly ahead of the logo in darkness.
+        float bevelAlpha = Math.min(1f, smoothstep(.01f, .24f, progress) * (.55f + .45f * flashSoft));
+        bevelMatrix.setRotate(-35f + 60f * lift, cx, cy);
+        bevelLight.setLocalMatrix(bevelMatrix);
+        bevel.setStrokeWidth(radius * .048f);
+        bevel.setAlpha(Math.round(185f * bevelAlpha));
+        canvas.drawCircle(cx, cy, rim, bevel);
+        bevel.setStrokeWidth(radius * .022f);
+        bevel.setAlpha(Math.round(145f * bevelAlpha));
+        canvas.drawCircle(cx, cy, radius * .664f, bevel);
+
+        if (progress < .58f) drawOrbit(canvas);
+
+        // Double-pass diagonal chrome sheen: crisp main sweep + softer lingering after-gleam.
+        if (progress > .08f && progress < .56f) {
+            float phase = (progress - .08f) / .48f;
             sheenMatrix.setTranslate((phase - .5f) * 2.8f * radius, 0f);
             sheenMatrix.postRotate(-22f);
             sheenMatrix.postTranslate(cx, cy);
             sheen.getShader().setLocalMatrix(sheenMatrix);
+            sheen.setAlpha(245);
             canvas.drawCircle(cx, cy, radius * .865f, sheen);
         }
-        if (progress > ORBIT_END && progress < .96f) drawGlint(canvas);
+        if (progress > .50f && progress < .88f) {
+            float phase = (progress - .50f) / .38f;
+            sheenMatrix.setTranslate((phase - .5f) * 2.8f * radius, 0f);
+            sheenMatrix.postRotate(-22f);
+            sheenMatrix.postTranslate(cx, cy);
+            sheen.getShader().setLocalMatrix(sheenMatrix);
+            sheen.setAlpha(Math.round(135f * (1f - phase * .5f)));
+            canvas.drawCircle(cx, cy, radius * .865f, sheen);
+        }
+
+        // Full-badge radiant specular glow surge peaking at the glint.
+        float glowAlpha = emerge * .18f + .62f * burst + .24f * flashSoft;
+        glow.setAlpha(Math.round(255f * Math.min(1f, glowAlpha)));
+        canvas.drawCircle(cx, cy, radius * 1.18f, glow);
+
+        if (flash > 0f) drawGlint(canvas, flash);
         canvas.restore();
     }
 
     private void drawOrbit(Canvas canvas) {
         float lap = Math.min(1f, progress / ORBIT_END);
-        float opacity = Math.min(1f, progress / .06f) * Math.min(1f, (.80f - progress) / .08f);
+        float opacity = Math.min(1f, progress / .05f) * Math.min(1f, (.58f - progress) / .08f);
         float turn = 215f * (1f - lap) * (1f - lap);
         trailMatrix.setRotate(GLINT_ANGLE - turn, cx, cy);
         orbitLight.setLocalMatrix(trailMatrix);
-        paintRing(canvas, rim, .086f, 175f * opacity);
+        paintRing(canvas, rim, .086f, 185f * opacity);
         paintRing(canvas, rim + radius * .041f, .012f, 255f * opacity);
         trailMatrix.setRotate(GLINT_ANGLE + turn, cx, cy);
         orbitLight.setLocalMatrix(trailMatrix);
-        paintRing(canvas, radius * .664f, .065f, 160f * opacity);
-        paintRing(canvas, radius * .633f, .009f, 238f * opacity);
+        paintRing(canvas, radius * .664f, .065f, 170f * opacity);
+        paintRing(canvas, radius * .633f, .009f, 248f * opacity);
     }
 
     private void paintRing(Canvas canvas, float track, float width, float alpha) {
@@ -221,32 +305,32 @@ final class LaunchOpening extends View {
         canvas.drawCircle(cx, cy, track, trail);
     }
 
-    private void drawGlint(Canvas canvas) {
-        float flash = Math.min((progress - ORBIT_END) / .025f, (.96f - progress) / .215f);
-        float size = radius * (.10f + .34f * flash);
-        bloom.setAlpha(Math.round(200f * flash));
-        canvas.drawCircle(glintX, glintY, radius * .59f, bloom);
+    private void drawGlint(Canvas canvas, float flash) {
+        float linger = (float) Math.pow(flash, .72);
+        float size = radius * (.12f + .44f * linger);
+        bloom.setAlpha(Math.round(245f * linger));
+        canvas.drawCircle(glintX, glintY, radius * .85f, bloom);
 
         canvas.save();
         canvas.translate(glintX, glintY);
         canvas.rotate(18f);
         canvas.scale(size, size);
-        ray.setAlpha(Math.round(234f * flash));
-        canvas.drawRect(-1.16f, -.018f, 1.16f, .018f, ray);
-        glint.setColor(0xffc5deff);
-        glint.setAlpha(Math.round(228f * flash));
+        ray.setAlpha(Math.round(255f * linger));
+        canvas.drawRect(-1.65f, -.020f, 1.65f, .020f, ray);
+        glint.setColor(0xffd6ebff);
+        glint.setAlpha(Math.round(245f * linger));
         canvas.drawPath(star, glint);
         canvas.rotate(45f);
-        canvas.scale(.41f, .41f);
+        canvas.scale(.44f, .44f);
         canvas.drawPath(star, glint);
         canvas.restore();
 
         canvas.save();
         canvas.translate(glintX, glintY);
         canvas.rotate(18f);
-        canvas.scale(size * .83f, size * .83f);
-        glint.setColor(0xfff8fdff);
-        glint.setAlpha(Math.round(255f * flash));
+        canvas.scale(size * .86f, size * .86f);
+        glint.setColor(0xffffffff);
+        glint.setAlpha(Math.round(255f * linger));
         canvas.drawPath(star, glint);
         canvas.restore();
     }

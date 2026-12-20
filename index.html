@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v659';
+    window.__DUMP_BUILD__ = 'v661';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -14551,7 +14551,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=15"
+        <a href="/dump.apk?v=16"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -15401,7 +15401,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=15" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=16" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -16982,6 +16982,14 @@
                   </div>
                 </div>
               </div>
+              <div
+                class="abstinence-home-quote bg-slate-900/60 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200/90 font-bold leading-relaxed flex items-start gap-2 shadow-inner w-full max-w-sm">
+                <span class="text-amber-400 text-lg flex-shrink-0">📜</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] text-amber-400/80 font-extrabold tracking-wider mb-0.5">本日の自制格言</div>
+                  <div id="abstinence-quote-text" class="italic">「汝自身の欲望を支配せよ。さもなくば欲望が汝を支配する。」</div>
+                </div>
+              </div>
               <div class="abstinence-home-stats" aria-label="サマリー">
                 <div class="abstinence-home-stat">
                   <span class="abstinence-home-stat-label">閲覧クリーン</span>
@@ -17025,14 +17033,6 @@
                 <div id="abstinence-home-titles-badges" class="abstinence-home-titles-badges"></div>
                 <div id="abstinence-home-titles-next" class="abstinence-home-titles-next">次: 「七日の蓄積」まであと7日（累計7日）</div>
               </section>
-              <div
-                class="abstinence-home-quote bg-slate-900/60 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200/90 font-bold leading-relaxed flex items-start gap-2 shadow-inner w-full max-w-sm">
-                <span class="text-amber-400 text-lg flex-shrink-0">📜</span>
-                <div class="min-w-0">
-                  <div class="text-[10px] text-amber-400/80 font-extrabold tracking-wider mb-0.5">本日の自制格言</div>
-                  <div id="abstinence-quote-text" class="italic">「汝自身の欲望を支配せよ。さもなくば欲望が汝を支配する。」</div>
-                </div>
-              </div>
 
               <div class="abstinence-home-cta" role="navigation" aria-label="タイマーメニュー">
                 <button type="button" class="abstinence-hub-btn abstinence-hub-abstinence"
@@ -18218,9 +18218,9 @@
                 class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
                 🎙️ ネイティブ音声記録（DUMP記録）を開く
               </button>
-              <a id="assistant-android-apk-link" href="/dump.apk?v=15"
+              <a id="assistant-android-apk-link" href="/dump.apk?v=16"
                 class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
-                ⬇ DUMP Android版 1.14 をダウンロード（APK）
+                ⬇ DUMP Android版 1.15 をダウンロード（APK）
               </a>
             </div>
             <div class="pt-1">
@@ -18264,9 +18264,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、アプリ内APK更新に対応しています。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=15"
+          <a id="settings-android-apk-link" href="/dump.apk?v=16"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.14 をダウンロード（APK）
+            Android版 1.15 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -23931,14 +23931,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=15"
+              <a href="/dump.apk?v=16"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.14 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.15 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.14</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.15</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>

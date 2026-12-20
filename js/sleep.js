@@ -32,6 +32,139 @@
   let sleepTimerInterval = null;
   let sleepSyncPromise = null;
   let sleepEditQuality = null;
+  let nativeSleepStatus = null;
+
+  function isDumpNativeAndroid() {
+    return typeof navigator !== 'undefined' && String(navigator.userAgent || '').includes('DumpNative/');
+  }
+
+  function callDumpNativePrompt(cmd, value) {
+    if (!isDumpNativeAndroid()) return null;
+    try {
+      const res = window.prompt(cmd, value == null ? '' : String(value));
+      return res == null ? '' : String(res);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function parseNativeStatusJson(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatNativeLastSyncLabel(status) {
+    if (!status) return '';
+    const msg = String(status.lastSyncMessage || '').trim();
+    const at = Number(status.lastSyncAt || 0);
+    if (at > 0) {
+      const clock = formatSleepMonthDayClock(new Date(at));
+      return msg ? `${clock} / ${msg}` : clock;
+    }
+    return msg || 'まだ同期履歴がありません';
+  }
+
+  function pushSleepConfigToNative(settings) {
+    if (!isDumpNativeAndroid() || !settings || typeof settings !== 'object') return null;
+    const payload = {
+      token: String(settings.webhookToken || '').trim(),
+      endpoint: getSleepWorkerBaseUrl(),
+      minAutoMinutes: settings.minAutoMinutes,
+      mergeGapMinutes: settings.mergeGapMinutes,
+      startDelayMinutes: settings.startDelayMinutes
+    };
+    const raw = callDumpNativePrompt('DUMP:sleepConfig', JSON.stringify(payload));
+    const status = parseNativeStatusJson(raw);
+    if (status) {
+      nativeSleepStatus = status;
+      renderNativeSleepControls(status);
+    }
+    return status;
+  }
+
+  function readNativeSleepStatus() {
+    if (!isDumpNativeAndroid()) return null;
+    const status = parseNativeStatusJson(callDumpNativePrompt('DUMP:sleepStatus', ''));
+    if (status) nativeSleepStatus = status;
+    return status || nativeSleepStatus;
+  }
+
+  function renderNativeSleepControls(status) {
+    const controlsEl = document.getElementById('sleep-native-controls');
+    const externalEl = document.getElementById('sleep-external-apk-guide');
+    const isNative = isDumpNativeAndroid();
+    if (controlsEl) controlsEl.classList.toggle('hidden', !isNative);
+    if (externalEl) externalEl.classList.toggle('hidden', isNative);
+    if (!isNative) return;
+
+    const st = status || nativeSleepStatus || readNativeSleepStatus();
+    if (!st) return;
+
+    const permEl = document.getElementById('sleep-native-perm-status');
+    const permBtn = document.getElementById('sleep-native-perm-btn');
+    const autoToggle = document.getElementById('sleep-native-auto-sync-toggle');
+    const lastSyncEl = document.getElementById('sleep-native-last-sync');
+
+    if (permEl) {
+      if (st.hasPermission) {
+        permEl.textContent = '✓ 使用状況へのアクセスが許可されています';
+        permEl.className = 'text-[11px] font-bold text-emerald-400';
+      } else {
+        permEl.textContent = '未許可です。下のボタンから「DUMP」を許可すると自動検出できます';
+        permEl.className = 'text-[11px] font-bold text-amber-400';
+      }
+    }
+    if (permBtn) {
+      permBtn.classList.toggle('hidden', !!st.hasPermission);
+    }
+    if (autoToggle) {
+      autoToggle.checked = st.autoSyncEnabled !== false;
+    }
+    if (lastSyncEl) {
+      lastSyncEl.textContent = formatNativeLastSyncLabel(st);
+    }
+  }
+
+  function openNativeUsageSettings() {
+    if (!isDumpNativeAndroid()) return;
+    callDumpNativePrompt('DUMP:sleepOpenPermission', '');
+  }
+
+  function toggleNativeSleepAutoSync(enabled) {
+    if (!isDumpNativeAndroid()) return;
+    const status = parseNativeStatusJson(callDumpNativePrompt('DUMP:sleepSetAutoSync', enabled ? '1' : '0'));
+    if (status) {
+      nativeSleepStatus = status;
+      renderNativeSleepControls(status);
+      updateSleepTimerDisplay();
+    }
+  }
+
+  function syncNativeSleepNow() {
+    if (!isDumpNativeAndroid()) return;
+    const syncBtn = document.getElementById('sleep-native-sync-btn');
+    const resEl = document.getElementById('sleep-native-sync-result');
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.textContent = '検出・送信中...';
+    }
+    if (resEl) {
+      resEl.textContent = 'OS履歴から睡眠を検出して送信中...';
+      resEl.className = 'text-[11px] font-bold sleep-muted';
+      resEl.classList.remove('hidden');
+    }
+    callDumpNativePrompt('DUMP:sleepSyncNow', '');
+  }
+
+  function openNativeSleepSensorScreen() {
+    if (!isDumpNativeAndroid()) return;
+    callDumpNativePrompt('DUMP:sleepOpenNativeUI', '');
+  }
 
   try {
     const savedMode = localStorage.getItem(SLEEP_CHART_MODE_KEY);
@@ -154,6 +287,7 @@
     }
     sleepState.loaded = true;
     writeSleepCache();
+    pushSleepConfigToNative(sleepState.settings);
   }
 
   function upsertLocalSleepRecord(record) {
@@ -284,7 +418,18 @@
     }
 
     if (autoTextEl) {
-      if (cfg.lastScreenOffAt) {
+      if (isDumpNativeAndroid()) {
+        const st = nativeSleepStatus || readNativeSleepStatus();
+        if (st && !st.hasPermission) {
+          autoTextEl.textContent = '使用状況へのアクセスを許可してください →';
+        } else if (st && st.lastSyncMessage) {
+          autoTextEl.textContent = st.lastSyncMessage;
+        } else if (st && st.autoSyncEnabled !== false) {
+          autoTextEl.textContent = '内蔵センサー自動同期 ON（約2時間おき）';
+        } else {
+          autoTextEl.textContent = '内蔵センサー自動同期 OFF →';
+        }
+      } else if (cfg.lastScreenOffAt) {
         autoTextEl.textContent = '画面オフ検知中 (' + formatSleepMonthDayClock(cfg.lastScreenOffAt) + '〜)';
       } else if (cfg.lastEventDetail) {
         autoTextEl.textContent = cfg.lastEventDetail;
@@ -1089,6 +1234,7 @@
       testResEl.textContent = '';
       testResEl.classList.add('hidden');
     }
+    renderNativeSleepControls(nativeSleepStatus);
   }
 
   async function openSleepSettingsModal() {
@@ -1169,10 +1315,13 @@
       }
       if (res.settings) sleepState.settings = normalizeSleepSettings(res.settings);
       writeSleepCache();
+      pushSleepConfigToNative(sleepState.settings);
       populateSleepSettingsModal();
       renderSleepAll();
       if (resEl) {
-        resEl.textContent = '✓ 設定を保存しました（睡眠センサーの次回起動・同期時に自動反映されます）';
+        resEl.textContent = isDumpNativeAndroid()
+          ? '✓ 設定を保存し、内蔵睡眠センサーへ反映しました'
+          : '✓ 設定を保存しました';
         resEl.className = 'text-[11px] font-bold text-center text-emerald-400';
       }
       setSleepSyncStatus('睡眠設定を保存しました', 'ok');
@@ -1240,29 +1389,11 @@
   }
 
   async function openSleepSensorDeepLink() {
-    let token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
-    if (!token) {
-      await syncSleepData({ force: true, render: false });
-      populateSleepSettingsModal();
-      token = String((sleepState.settings && sleepState.settings.webhookToken) || '').trim();
-    }
-    if (!token) {
-      alert('トークンの取得に失敗しました。少し待ってから再度お試しください。');
+    if (isDumpNativeAndroid()) {
+      openNativeSleepSensorScreen();
       return;
     }
-    const endpoint = getSleepWorkerBaseUrl();
-    const rawMinAuto = parseInt(sleepState.settings && sleepState.settings.minAutoMinutes, 10);
-    const rawMergeGap = parseInt(sleepState.settings && sleepState.settings.mergeGapMinutes, 10);
-    const rawStartDelay = parseInt(sleepState.settings && sleepState.settings.startDelayMinutes, 10);
-    const minAutoMinutes = Math.max(30, Math.min(480, Number.isFinite(rawMinAuto) ? rawMinAuto : 120));
-    const mergeGapMinutes = Math.max(0, Math.min(120, Number.isFinite(rawMergeGap) ? rawMergeGap : 30));
-    const startDelayMinutes = Math.max(0, Math.min(60, Number.isFinite(rawStartDelay) ? rawStartDelay : 0));
-    const deepLink = 'dumpsleep://setup?token=' + encodeURIComponent(token)
-      + '&endpoint=' + encodeURIComponent(endpoint)
-      + '&minAutoMinutes=' + encodeURIComponent(String(minAutoMinutes))
-      + '&mergeGapMinutes=' + encodeURIComponent(String(mergeGapMinutes))
-      + '&startDelayMinutes=' + encodeURIComponent(String(startDelayMinutes));
-    window.location.href = deepLink;
+    openSleepSettingsModal();
   }
 
   async function testSleepWebhook() {
@@ -1316,6 +1447,7 @@
     }
     if (res.settings) sleepState.settings = normalizeSleepSettings(res.settings);
     writeSleepCache();
+    pushSleepConfigToNative(sleepState.settings);
     populateSleepSettingsModal();
     setSleepSyncStatus('連携トークンを再発行しました', 'ok');
   }
@@ -1345,6 +1477,49 @@
   window.copySleepWebhookUrl = copySleepWebhookUrl;
   window.copySleepWebhookToken = copySleepWebhookToken;
   window.openSleepSensorDeepLink = openSleepSensorDeepLink;
+  window.openNativeUsageSettings = openNativeUsageSettings;
+  window.toggleNativeSleepAutoSync = toggleNativeSleepAutoSync;
+  window.syncNativeSleepNow = syncNativeSleepNow;
+  window.openNativeSleepSensorScreen = openNativeSleepSensorScreen;
   window.testSleepWebhook = testSleepWebhook;
   window.rotateSleepWebhookTokenNow = rotateSleepWebhookTokenNow;
+
+  if (isDumpNativeAndroid()) {
+    const cached = readSleepCache();
+    if (cached && cached.settings && cached.settings.webhookToken) {
+      pushSleepConfigToNative(normalizeSleepSettings(cached.settings));
+    }
+    window.addEventListener('dump:native-sleep-status', (ev) => {
+      if (ev && ev.detail && typeof ev.detail === 'object') {
+        nativeSleepStatus = ev.detail;
+      }
+      renderNativeSleepControls(nativeSleepStatus);
+      updateSleepTimerDisplay();
+    });
+    window.addEventListener('dump:native-sleep-sync', (ev) => {
+      const detail = (ev && ev.detail && typeof ev.detail === 'object') ? ev.detail : null;
+      const syncBtn = document.getElementById('sleep-native-sync-btn');
+      const resEl = document.getElementById('sleep-native-sync-result');
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.textContent = '🔄 今すぐ検出・送信';
+      }
+      const st = readNativeSleepStatus();
+      renderNativeSleepControls(st);
+      updateSleepTimerDisplay();
+      if (detail && resEl) {
+        resEl.textContent = (detail.ok ? '✓ ' : '✕ ') + (detail.message || '');
+        resEl.className = 'text-[11px] font-bold ' + (detail.ok ? 'text-emerald-400' : 'text-rose-400');
+        resEl.classList.remove('hidden');
+      }
+      if (detail && Number(detail.sentCount) > 0) {
+        syncSleepData({ force: true, render: true });
+      }
+    });
+    setTimeout(() => {
+      if (!sleepState.loaded && typeof callAPI === 'function') {
+        syncSleepData({ force: false, render: false });
+      }
+    }, 2500);
+  }
 })();

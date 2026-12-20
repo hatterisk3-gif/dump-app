@@ -98,11 +98,29 @@
     }
   }
 
+  function isDumpNativeAndroid() {
+    return typeof navigator !== 'undefined' && String(navigator.userAgent || '').includes('DumpNative/');
+  }
+
+  function openNativeVoiceAssistant(opts = {}) {
+    if (!isDumpNativeAndroid()) return false;
+    try {
+      const payload = JSON.stringify({
+        text: typeof opts.text === 'string' ? opts.text : '',
+        autoMic: opts.autoMic !== false
+      });
+      window.prompt('DUMP:openVoiceAssistant', payload);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function updateMicButtonUI() {
     const btn = document.getElementById('dump-assistant-mic-btn');
     if (!btn) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
+    if (!SR && !isDumpNativeAndroid()) {
       btn.disabled = true;
       btn.textContent = tr('🎙️ 音声非対応');
       btn.title = tr('このブラウザはWeb音声認識に対応していません');
@@ -144,6 +162,13 @@
   function startMic() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
+      if (isDumpNativeAndroid()) {
+        const inputEl = document.getElementById('dump-assistant-input');
+        const currentText = inputEl ? inputEl.value.trim() : '';
+        closeDumpAssistantModal();
+        openNativeVoiceAssistant({ text: currentText, autoMic: true });
+        return;
+      }
       setStatus('このブラウザでは音声認識を利用できません。テキストを入力してください。', 'error');
       return;
     }
@@ -636,6 +661,11 @@
   }
 
   function openDumpAssistantModal(opts = {}) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (opts.autoMic && !SR && isDumpNativeAndroid()) {
+      openNativeVoiceAssistant({ text: typeof opts.initialText === 'string' ? opts.initialText : '', autoMic: true });
+      return;
+    }
     const modal = document.getElementById('dump-assistant-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
@@ -680,6 +710,11 @@
   async function refreshDumpAssistantSettingsCard() {
     const badge = document.getElementById('assistant-settings-engine-badge');
     const routineInput = document.getElementById('assistant-routine-url-input');
+    const nativeBtn = document.getElementById('assistant-android-native-btn');
+    const apkLink = document.getElementById('assistant-android-apk-link');
+    const isNative = isDumpNativeAndroid();
+    if (nativeBtn) nativeBtn.classList.toggle('hidden', !isNative);
+    if (apkLink) apkLink.classList.toggle('hidden', isNative);
     if (routineInput) routineInput.value = ASSISTANT_ROUTINE_URL;
     refreshDumpTasksBridgeStatus();
     if (!badge) return;
@@ -891,6 +926,11 @@
   window.runDumpTasksBridgeNow = runDumpTasksBridgeNow;
   window.copyDumpAssistantRoutineUrl = copyDumpAssistantRoutineUrl;
   window.copyDumpMcpUrl = copyDumpMcpUrl;
+  window.openNativeVoiceAssistant = openNativeVoiceAssistant;
+
+  window.addEventListener('dump:native-voice-committed', () => {
+    syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'checklist', 'sleep', 'inbox']));
+  });
 
   window.addEventListener('dump:language-changed', () => {
     updateMicButtonUI();

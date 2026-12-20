@@ -18,8 +18,8 @@ try {
     Copy-Item "$PSScriptRoot\res\*" res -Recurse
     Run "$tools\aapt2.exe" compile --dir res -o res.zip
     Run "$tools\aapt2.exe" link -o base.apk -I $platform --java generated --manifest "$PSScriptRoot\AndroidManifest.xml" res.zip
-    Run javac -encoding UTF-8 --release 11 -classpath $platform -d classes generated\dev\dumpapp\mobile\R.java `
-        "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\PhotoPicker.java" "$PSScriptRoot\LaunchOpening.java"
+    $javaFiles = Get-ChildItem "$PSScriptRoot\*.java" | ForEach-Object { $_.FullName }
+    Run javac -encoding UTF-8 --release 11 -classpath $platform -d classes generated\dev\dumpapp\mobile\R.java @javaFiles
     Run jar cf classes.jar -C classes .
     Run "$tools\d8.bat" --lib $platform --min-api 29 --output . classes.jar
     Run jar uf base.apk classes.dex

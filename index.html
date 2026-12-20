@@ -575,7 +575,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v656';
+    window.__DUMP_BUILD__ = 'v657';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -14551,7 +14551,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=12"
+        <a href="/dump.apk?v=13"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -15383,6 +15383,28 @@
           class="flex-1 px-3 py-2 rounded-xl text-[11px] font-extrabold text-rose-50 bg-rose-800/80 border border-rose-500/40">Geminiを開く</button>
         <button type="button" onclick="hideFortuneAiToast()"
           class="px-3 py-2 rounded-xl text-[11px] font-extrabold text-slate-300 bg-black/40 border border-slate-700/50">閉じる</button>
+      </div>
+    </div>
+  </div>
+  <div id="apk-update-banner" class="fixed left-3 right-3 z-[91] hidden"
+    style="bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));"
+    role="status" aria-live="polite">
+    <div
+      class="mx-auto max-w-md rounded-2xl border border-cyan-500/50 bg-[#07101f]/95 backdrop-blur-md px-4 py-3 shadow-[0_8px_32px_rgba(34,211,238,0.22)] space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">UPDATE</span>
+            <p id="apk-update-banner-title" class="text-xs font-extrabold text-cyan-100 truncate">Android版の最新版があります</p>
+          </div>
+          <p id="apk-update-banner-desc" class="text-[11px] text-slate-300 font-bold leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <a id="apk-update-banner-link" href="/dump.apk?v=13" onclick="onApkUpdateBannerDownloadClick()"
+          class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
+        <button type="button" onclick="dismissApkUpdateBanner()"
+          class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
       </div>
     </div>
   </div>
@@ -17736,7 +17758,7 @@
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm shrink-0">📱</span>
                 <div class="min-w-0">
-                  <div class="text-[10px] font-black tracking-wide">Android自動計測 (DUMP睡眠センサー)</div>
+                  <div class="text-[10px] font-black tracking-wide">Android自動計測 (DUMP内蔵睡眠センサー)</div>
                   <div id="sleep-auto-status-text" class="sleep-muted text-[11px] font-bold truncate">
                     画面オフ〜ロック解除の自動記録を設定 →
                   </div>
@@ -18187,20 +18209,19 @@
             <div id="assistant-tasks-recent-logs" class="space-y-1.5"></div>
           </div>
           <div class="rounded-xl border border-cyan-900/60 bg-black/30 p-3 space-y-2">
-            <div class="text-xs font-extrabold text-cyan-200">🤖 Android「OK Google、DUMP記録を開いて」連携</div>
+            <div class="text-xs font-extrabold text-cyan-200">🤖 Android ネイティブ音声記録（DUMP内蔵）</div>
             <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
-              DUMP睡眠センサーAPK（v1.3.0以降）をインストールして連携すると、端末に「DUMP記録」が追加され、Googleアシスタント / Gemini から声だけで記録画面を呼び出せます。
+              DUMP Android版（v1.12以降）にネイティブ音声記録「DUMP記録」が内蔵されています。DUMPアプリアイコンの長押しショートカットや端末のアシスタント起動（ACTION_ASSIST）から声だけで記録できます。
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <a href="https://github.com/hatterisk3-gif/dump-app/releases/download/sleep-apk-latest/dump-sleep-sensor.apk"
-                target="_blank" rel="noopener noreferrer"
-                class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
-                ⬇ Android APKをダウンロード
-              </a>
-              <button type="button" onclick="openSleepSensorDeepLink()"
-                class="h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
-                🔗 トークンを自動連携
+            <div class="grid grid-cols-1 gap-2">
+              <button type="button" id="assistant-android-native-btn" onclick="openNativeVoiceAssistant({ autoMic: true })"
+                class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
+                🎙️ ネイティブ音声記録（DUMP記録）を開く
               </button>
+              <a id="assistant-android-apk-link" href="/dump.apk?v=13"
+                class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
+                ⬇ DUMP Android版 1.12 をダウンロード（APK）
+              </a>
             </div>
             <div class="pt-1">
               <div class="text-[10px] font-bold text-slate-400 mb-1">Googleルーティン / ショートカット用 音声起動URL</div>
@@ -18234,16 +18255,21 @@
 
         <div id="settings-card-android"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 space-y-3">
-          <h3 class="text-base font-extrabold text-cyan-300">📱 DUMP Android版</h3>
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>📱 DUMP Android版</span>
+            <span id="android-apk-update-badge"
+              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-amber-500/20 border border-amber-400/50 text-amber-200">更新あり</span>
+          </h3>
+          <span id="android-apk-status" class="text-[11px] text-slate-400 font-bold block truncate"></span>
           <p class="text-sm text-cyan-100 leading-relaxed">
-            Android 10以上対応。入力欄の「＋」→「写真」でフォルダを選ぶと、この端末から送信済みの写真を次回から隠します。元の写真は残り、「送信済みも表示」で再選択できます。
+            Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、アプリ内APK更新に対応しています。
           </p>
-          <a href="/dump.apk?v=12"
+          <a id="settings-android-apk-link" href="/dump.apk?v=13"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.11 をダウンロード（APK）
+            Android版 1.12 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
-            APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。Googleログイン後にブラウザが表示されたら「DUMPアプリに戻る」を押してください。
+            APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
           </p>
         </div>
 
@@ -23851,10 +23877,10 @@
           </div>
         </section>
 
-        <!-- Android 自作アプリ & 外部連携 -->
+        <!-- Android 内蔵センサー & 外部連携 -->
         <section class="space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="text-xs font-black tracking-wide">📱 Android自動取得（DUMP睡眠センサー）</h4>
+            <h4 class="text-xs font-black tracking-wide">📱 Android自動取得（DUMP内蔵睡眠センサー）</h4>
             <button type="button" onclick="testSleepWebhook()"
               class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-400 text-[11px] font-black active:scale-95 transition">
               🧪 接続テスト
@@ -23862,44 +23888,80 @@
           </div>
 
           <div class="sleep-subcard rounded-2xl p-3.5 space-y-3">
-            <div class="text-[11px] font-bold space-y-1">
-              <div class="sleep-muted">最終受信状態:</div>
+            <!-- DUMP Androidアプリ内蔵コントロール -->
+            <div id="sleep-native-controls" class="hidden space-y-2.5">
+              <div class="rounded-xl bg-black/25 border border-slate-500/25 p-3 space-y-2">
+                <div id="sleep-native-perm-status" class="text-[11px] font-bold text-amber-400">確認中...</div>
+                <button type="button" id="sleep-native-perm-btn" onclick="openNativeUsageSettings()"
+                  class="hidden w-full h-9 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black active:scale-95 transition">
+                  使用状況へのアクセスを許可する
+                </button>
+              </div>
+
+              <label class="flex items-center justify-between gap-3 rounded-xl bg-black/25 border border-slate-500/25 px-3 py-2.5 cursor-pointer select-none">
+                <div>
+                  <div class="text-xs font-black">バックグラウンド自動同期</div>
+                  <div class="sleep-muted text-[10px] font-bold">約2時間おきに未送信の睡眠を自動送信</div>
+                </div>
+                <input type="checkbox" id="sleep-native-auto-sync-toggle"
+                  onchange="toggleNativeSleepAutoSync(this.checked)"
+                  class="w-4 h-4 accent-indigo-500 shrink-0">
+              </label>
+
+              <div class="text-[11px] font-bold space-y-1">
+                <div class="sleep-muted">内蔵センサー最終同期:</div>
+                <div id="sleep-native-last-sync" class="font-mono text-xs break-all">—</div>
+                <div id="sleep-native-sync-result" class="hidden text-[11px] font-bold"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" id="sleep-native-sync-btn" onclick="syncNativeSleepNow()"
+                  class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black active:scale-95 transition">
+                  🔄 今すぐ検出・送信
+                </button>
+                <button type="button" onclick="openNativeSleepSensorScreen()"
+                  class="h-10 px-3 rounded-xl bg-slate-700/70 hover:bg-slate-600/70 border border-slate-500/40 text-xs font-black active:scale-95 transition">
+                  📊 検出プレビュー・詳細
+                </button>
+              </div>
+              <p class="sleep-subtle text-[10px]">
+                ※ ログイン済みのDUMPアカウントと自動連携されています（トークンの手動入力や別アプリは不要です）。
+              </p>
+            </div>
+
+            <!-- ブラウザ / 旧版向け案内 -->
+            <div id="sleep-external-apk-guide" class="space-y-2.5">
+              <a href="/dump.apk?v=13"
+                class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
+                <span>⬇️</span><span>DUMP Android版 1.12 をダウンロード</span>
+              </a>
+              <div class="space-y-1 text-[11px] leading-relaxed">
+                <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
+                <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.12</span> をインストール</li>
+                  <li>DUMPにログイン（連携情報は自動で同期されます）</li>
+                  <li>睡眠設定から「使用状況へのアクセス」を許可</li>
+                </ol>
+                <p class="sleep-subtle text-[10px]">
+                  ※ OSが記録している画面オフ／ロック解除の履歴から約2時間おきに自動取得し、深夜の一時確認も自動結合します。
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-1 border-t border-slate-500/20 text-[11px] font-bold space-y-1">
+              <div class="sleep-muted">最終受信状態（サーバー）:</div>
               <div id="sleep-settings-last-event" class="font-mono text-xs break-all">—</div>
               <div id="sleep-webhook-test-result" class="hidden text-[11px] font-bold"></div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <a href="https://github.com/hatterisk3-gif/dump-app/releases/download/sleep-apk-latest/dump-sleep-sensor.apk"
-                target="_blank" rel="noopener"
-                class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>APKをダウンロード</span>
-              </a>
-              <button type="button" onclick="openSleepSensorDeepLink()"
-                class="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⚡</span><span>アプリへワンタップ設定</span>
-              </button>
-            </div>
-
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-black">🔑 専用トークン（手動入力する場合）</span>
+                <span class="text-xs font-black">🔑 専用トークン（外部ツール用）</span>
                 <button type="button" onclick="copySleepWebhookToken()"
                   class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black active:scale-95 transition">コピー</button>
               </div>
               <input type="text" id="sleep-webhook-token-view" readonly onclick="this.select()"
                 class="sleep-input w-full h-9 rounded-xl px-2.5 text-[11px] font-mono">
-            </div>
-
-            <div class="pt-1 border-t border-slate-500/20 space-y-1.5 text-[11px] leading-relaxed">
-              <div class="font-black">📋 導入手順（外部アプリ不要・常駐通知なし）</div>
-              <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                <li>上の <span class="font-bold">「⬇️ APKをダウンロード」</span> から Android にインストール</li>
-                <li>アプリを開いて「使用状況へのアクセス」を許可</li>
-                <li>上の <span class="font-bold">「⚡ アプリへワンタップ設定」</span> を押す（またはトークンを貼付）</li>
-              </ol>
-              <p class="sleep-subtle text-[10px]">
-                ※ OSが記録している画面オフ／ロック解除の履歴から約2時間おきに自動取得し、深夜の一時確認も自動結合します。上の「最小オフ時間」「結合間隔」もアプリの起動・同期・接続テスト時に自動で反映されます。
-              </p>
             </div>
 
             <details class="pt-1 border-t border-slate-500/20">

@@ -1,0 +1,4 @@
+<resources>
+    <string name="shortcut_voice_short">DUMP記録</string>
+    <string name="shortcut_voice_long">DUMP記録（音声入力）</string>
+</resources>

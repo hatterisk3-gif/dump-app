@@ -933,6 +933,9 @@
     recoveryMode = false;
     authenticatedFiredForBoot = false;
     clearUserLocalCaches({ keepAuth: false });
+    if (typeof navigator !== 'undefined' && String(navigator.userAgent || '').includes('DumpNative/')) {
+      try { window.prompt('DUMP:clearNativeSession', ''); } catch (_) { }
+    }
     try {
       localStorage.removeItem(ACTIVE_USER_KEY);
     } catch (_) { }

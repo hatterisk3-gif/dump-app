@@ -24431,7 +24431,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #color-theme-status, #screen-style-status, #app-font-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -24880,6 +24880,7 @@
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncZiweiLateRatSelect === 'function') syncZiweiLateRatSelect();
       if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
+      if (typeof checkDumpApkUpdate === 'function') checkDumpApkUpdate({ force: false });
       if (typeof window.refreshDumpAssistantSettingsCard === 'function') window.refreshDumpAssistantSettingsCard();
       if (window.dumpI18n && typeof window.dumpI18n.syncSelectorUIs === 'function') window.dumpI18n.syncSelectorUIs();
     }
@@ -61268,6 +61269,7 @@
       afterSplash(() => {
         migrateDraftsToInboxOnBoot();
         setupServiceWorkerUpdates();
+        initDumpApkUpdateChecker();
         // 古いキャッシュHTMLに日記ナビ／画面が残っていても強制撤去
         try {
           ['diary-mode', 'memo-sub-diary-mode'].forEach((id) => {
@@ -61547,6 +61549,161 @@
         return true;
       }
     }
+
+    // ========== Android APK 最新版チェック & 更新案内 ==========
+    const APK_UPDATE_DISMISS_KEY = 'dump_apk_update_dismissed_code';
+    const APK_UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
+    let apkUpdateLastCheckAt = 0;
+    let apkUpdateChecking = false;
+    let apkUpdateLatest = null;
+    let apkUpdateInitDone = false;
+
+    function getInstalledDumpApkInfo() {
+      const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      if (!ua.includes('DumpAndroid/')) return null;
+      const m = ua.match(/DumpApk\/(\d+)(?:\/([0-9A-Za-z._-]+))?/);
+      if (m) {
+        return { versionCode: Number(m[1]) || 0, versionName: m[2] || '' };
+      }
+      if (/DumpAndroid\/1(\D|$)/.test(ua)) {
+        return { versionCode: 1, versionName: '1.0' };
+      }
+      return { versionCode: 0, versionName: '' };
+    }
+
+    function sanitizeApkDownloadUrl(rawUrl, fallbackCode) {
+      const s = String(rawUrl || '').trim();
+      if (/^\/dump\.apk(\?v=\d+)?$/.test(s)) return s;
+      return `/dump.apk?v=${Number(fallbackCode) || 1}`;
+    }
+
+    function renderDumpApkUpdateUI(remote) {
+      if (!remote || !remote.versionCode) return;
+      const installed = getInstalledDumpApkInfo();
+      const settingsLink = document.getElementById('settings-android-apk-link');
+      const settingsBadge = document.getElementById('android-apk-update-badge');
+      const settingsStatus = document.getElementById('android-apk-status');
+      const banner = document.getElementById('apk-update-banner');
+      const bannerTitle = document.getElementById('apk-update-banner-title');
+      const bannerDesc = document.getElementById('apk-update-banner-desc');
+      const bannerLink = document.getElementById('apk-update-banner-link');
+
+      if (settingsLink) {
+        settingsLink.setAttribute('href', remote.url);
+        if (remote.versionName) {
+          settingsLink.textContent = `Android版 ${remote.versionName} をダウンロード（APK）`;
+        }
+      }
+
+      const hasUpdate = !!(installed && remote.versionCode > installed.versionCode);
+      if (settingsBadge) settingsBadge.classList.toggle('hidden', !hasUpdate);
+      if (settingsStatus) {
+        if (!installed) {
+          settingsStatus.textContent = remote.versionName ? `最新版 ${remote.versionName} 配布中` : '';
+        } else if (hasUpdate) {
+          settingsStatus.textContent = installed.versionName
+            ? `現在 ${installed.versionName} → 最新 ${remote.versionName}`
+            : `旧版を使用中 → 最新 ${remote.versionName}`;
+        } else {
+          const curLabel = installed.versionName || remote.versionName || '';
+          settingsStatus.textContent = curLabel ? `最新版を使用中（${curLabel}）` : '最新版を使用中';
+        }
+      }
+
+      if (!banner) return;
+      let dismissedCode = 0;
+      try {
+        dismissedCode = Number(sessionStorage.getItem(APK_UPDATE_DISMISS_KEY) || 0) || 0;
+      } catch (_) { }
+      const authScreen = document.getElementById('auth-screen');
+      const authVisible = !!(authScreen && !authScreen.classList.contains('hidden'));
+      const shouldShowBanner = hasUpdate && !authVisible && dismissedCode < remote.versionCode;
+
+      if (!shouldShowBanner) {
+        banner.classList.add('hidden');
+        return;
+      }
+      if (bannerTitle) {
+        bannerTitle.textContent = remote.versionName
+          ? `Android版 ${remote.versionName} が利用可能です`
+          : 'Android版の最新版が利用可能です';
+      }
+      if (bannerDesc) {
+        bannerDesc.textContent = installed.versionName
+          ? `現在 ${installed.versionName} → 最新 ${remote.versionName}（タップして更新できます）`
+          : '新しいバージョンが公開されています。タップして最新版へ更新できます';
+      }
+      if (bannerLink) {
+        bannerLink.setAttribute('href', remote.url);
+        bannerLink.textContent = '今すぐ更新（APK）';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function dismissApkUpdateBanner() {
+      if (apkUpdateLatest && apkUpdateLatest.versionCode) {
+        try {
+          sessionStorage.setItem(APK_UPDATE_DISMISS_KEY, String(apkUpdateLatest.versionCode));
+        } catch (_) { }
+      }
+      const banner = document.getElementById('apk-update-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function onApkUpdateBannerDownloadClick() {
+      const link = document.getElementById('apk-update-banner-link');
+      if (link) link.textContent = 'ダウンロードを開始中…';
+      setTimeout(() => {
+        const banner = document.getElementById('apk-update-banner');
+        if (banner) banner.classList.add('hidden');
+      }, 1500);
+    }
+
+    async function checkDumpApkUpdate(opts = {}) {
+      const force = !!(opts && opts.force);
+      const now = Date.now();
+      if (apkUpdateChecking) return;
+      if (!force && apkUpdateLastCheckAt && (now - apkUpdateLastCheckAt) < APK_UPDATE_CHECK_INTERVAL_MS) {
+        if (apkUpdateLatest) renderDumpApkUpdateUI(apkUpdateLatest);
+        return;
+      }
+      try {
+        if (typeof navigator.onLine === 'boolean' && !navigator.onLine) return;
+      } catch (_) { }
+      apkUpdateChecking = true;
+      try {
+        const res = await fetch('./version.json?ts=' + now, { cache: 'no-store' });
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        const code = Number(data && data.apkVersionCode);
+        if (!Number.isInteger(code) || code <= 0) return;
+        const name = data && data.apkVersionName ? String(data.apkVersionName).trim() : '';
+        const url = sanitizeApkDownloadUrl(data && data.apkUrl, code);
+        apkUpdateLatest = { versionCode: code, versionName: name, url };
+        apkUpdateLastCheckAt = Date.now();
+        renderDumpApkUpdateUI(apkUpdateLatest);
+      } catch (_) {
+      } finally {
+        apkUpdateChecking = false;
+      }
+    }
+
+    function initDumpApkUpdateChecker() {
+      if (apkUpdateInitDone) return;
+      apkUpdateInitDone = true;
+      setTimeout(() => {
+        checkDumpApkUpdate({ force: true }).catch(() => { });
+      }, 800);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkDumpApkUpdate({ force: false }).catch(() => { });
+        }
+      });
+    }
+
+    window.dismissApkUpdateBanner = dismissApkUpdateBanner;
+    window.onApkUpdateBannerDownloadClick = onApkUpdateBannerDownloadClick;
+    window.checkDumpApkUpdate = checkDumpApkUpdate;
 
     function setupServiceWorkerUpdates() {
       if (!('serviceWorker' in navigator)) return;

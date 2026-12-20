@@ -24,14 +24,20 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOME = "https://dump-app.pages.dev/";
     private static final String OPENING_HASH = "#dump-native-opening";
     private static final String ACTION_INSTALL_RESULT = "dev.dumpapp.mobile.ACTION_INSTALL_RESULT";
-    private static final int FILES = 1, FOLDER = 2, CAMERA = 3, INSTALL_PERMISSION = 4;
-    private PermissionRequest cameraRequest;
+    private static final int FILES = 1, FOLDER = 2, MEDIA_PERMISSION = 3, INSTALL_PERMISSION = 4;
+    private PermissionRequest mediaRequest;
+    private final ExecutorService nativeExecutor = Executors.newSingleThreadExecutor();
+    private long lastSeenVoiceCommitAt = 0L;
+    private long lastAutoSyncAttemptAt = 0L;
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private PhotoPicker picker;
@@ -110,7 +116,14 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " DumpAndroid/2");
+        String apkUa = "";
+        try {
+            android.content.pm.PackageInfo pkg = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long vCode = pkg.getLongVersionCode();
+            String vName = pkg.versionName != null ? pkg.versionName.replaceAll("[^0-9A-Za-z._-]", "") : "";
+            apkUa = " DumpApk/" + vCode + (vName.isEmpty() ? "" : "/" + vName);
+        } catch (Exception ignored) { }
+        settings.setUserAgentString(settings.getUserAgentString() + " DumpAndroid/2 DumpNative/1" + apkUa);
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageCommitVisible(WebView view, String url) {
                 // Retry the handoff if the animation ended before WebView committed the document.
@@ -150,36 +163,146 @@ public final class MainActivity extends Activity {
 
             @Override public void onPermissionRequest(PermissionRequest request) {
                 String[] wanted = request.getResources();
-                boolean cameraOnly = wanted.length == 1
-                        && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(wanted[0]);
-                if (!cameraOnly || !request.getOrigin().toString().startsWith(HOME) || !trusted()) {
+                if (!request.getOrigin().toString().startsWith(HOME) || !trusted() || wanted.length == 0) {
                     request.deny();
                     return;
                 }
-                if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                List<String> permsToRequest = new ArrayList<>();
+                for (String res : wanted) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                        if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                            permsToRequest.add(android.Manifest.permission.CAMERA);
+                        }
+                    } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            permsToRequest.add(android.Manifest.permission.RECORD_AUDIO);
+                        }
+                    } else {
+                        request.deny();
+                        return;
+                    }
+                }
+                if (permsToRequest.isEmpty()) {
                     request.grant(wanted);
                     return;
                 }
-                if (cameraRequest != null) cameraRequest.deny();
-                cameraRequest = request;
-                requestPermissions(new String[] { android.Manifest.permission.CAMERA }, CAMERA);
+                if (mediaRequest != null) mediaRequest.deny();
+                mediaRequest = request;
+                requestPermissions(permsToRequest.toArray(new String[0]), MEDIA_PERMISSION);
             }
 
             @Override public void onPermissionRequestCanceled(PermissionRequest request) {
-                if (request == cameraRequest) cameraRequest = null;
+                if (request == mediaRequest) mediaRequest = null;
             }
 
-            // Only accept opaque IDs, never filesystem paths or commands from page scripts.
+            // Only accept opaque IDs or structured native bridge commands from the trusted origin.
             @Override public boolean onJsPrompt(WebView view, String url, String message,
                                                 String value, JsPromptResult result) {
-                if (!"DUMP:photosSaved".equals(message) || !url.startsWith(HOME) || !trusted()) return false;
-                SharedPreferences.Editor edit = history.edit();
-                for (String id : value.split(",")) {
-                    if (id.matches("[0-9a-f]{64}")) edit.putBoolean(id, true);
+                if (!url.startsWith(HOME) || !trusted()) return false;
+                if ("DUMP:photosSaved".equals(message)) {
+                    SharedPreferences.Editor edit = history.edit();
+                    for (String id : (value == null ? "" : value).split(",")) {
+                        if (id.matches("[0-9a-f]{64}")) edit.putBoolean(id, true);
+                    }
+                    edit.apply();
+                    result.confirm("");
+                    return true;
                 }
-                edit.apply();
-                result.confirm("");
-                return true;
+                if ("DUMP:sleepConfig".equals(message)) {
+                    try {
+                        JSONObject json = new JSONObject(value == null ? "{}" : value);
+                        if (json.has("token") && !json.isNull("token")) {
+                            String tok = json.optString("token", "").trim();
+                            if (!tok.isEmpty()) SleepPrefs.setToken(MainActivity.this, tok);
+                        }
+                        if (json.has("endpoint") && !json.isNull("endpoint")) {
+                            String ep = json.optString("endpoint", "").trim();
+                            if (!ep.isEmpty()) SleepPrefs.setEndpointUrl(MainActivity.this, ep);
+                        }
+                        if (json.has("minAutoMinutes") && !json.isNull("minAutoMinutes")) {
+                            SleepPrefs.setMinSleepMinutes(MainActivity.this, json.optInt("minAutoMinutes", 120));
+                        }
+                        if (json.has("mergeGapMinutes") && !json.isNull("mergeGapMinutes")) {
+                            SleepPrefs.setMergeGapMinutes(MainActivity.this, json.optInt("mergeGapMinutes", 30));
+                        }
+                        if (json.has("startDelayMinutes") && !json.isNull("startDelayMinutes")) {
+                            SleepPrefs.setStartDelayMinutes(MainActivity.this, json.optInt("startDelayMinutes", 0));
+                        }
+                        SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);
+                        long now = System.currentTimeMillis();
+                        if (SleepUsageDetector.hasUsageStatsPermission(MainActivity.this)
+                                && !SleepPrefs.getToken(MainActivity.this).isEmpty()
+                                && now - lastAutoSyncAttemptAt > 15L * 60_000L) {
+                            lastAutoSyncAttemptAt = now;
+                            nativeExecutor.execute(() -> {
+                                SleepSyncManager.SyncSummary summary =
+                                        SleepSyncManager.syncNow(getApplicationContext(), true);
+                                if (summary.sentCount > 0) {
+                                    dispatchNativeSleepSync(summary);
+                                }
+                            });
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    result.confirm(SleepSyncManager.buildStatusJson(MainActivity.this).toString());
+                    return true;
+                }
+                if ("DUMP:sleepStatus".equals(message)) {
+                    result.confirm(SleepSyncManager.buildStatusJson(MainActivity.this).toString());
+                    return true;
+                }
+                if ("DUMP:sleepSetAutoSync".equals(message)) {
+                    boolean enabled = "1".equals(value);
+                    SleepPrefs.setAutoSyncEnabled(MainActivity.this, enabled);
+                    SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);
+                    SleepPrefs.appendLog(MainActivity.this, enabled ? "自動同期をONにしました" : "自動同期をOFFにしました");
+                    result.confirm(SleepSyncManager.buildStatusJson(MainActivity.this).toString());
+                    return true;
+                }
+                if ("DUMP:sleepOpenPermission".equals(message)) {
+                    openUsageAccessSettings();
+                    result.confirm("");
+                    return true;
+                }
+                if ("DUMP:sleepSyncNow".equals(message)) {
+                    nativeExecutor.execute(() -> {
+                        SleepSyncManager.SyncSummary summary =
+                                SleepSyncManager.syncNow(getApplicationContext(), false);
+                        dispatchNativeSleepSync(summary);
+                    });
+                    result.confirm("started");
+                    return true;
+                }
+                if ("DUMP:sleepOpenNativeUI".equals(message)) {
+                    startActivity(new Intent(MainActivity.this, SleepSensorActivity.class));
+                    result.confirm("");
+                    return true;
+                }
+                if ("DUMP:openVoiceAssistant".equals(message)) {
+                    Intent vi = new Intent(MainActivity.this, DumpVoiceActivity.class);
+                    try {
+                        if (value != null && !value.trim().isEmpty()) {
+                            JSONObject json = new JSONObject(value);
+                            if (json.has("text") && !json.isNull("text")) {
+                                vi.putExtra("text", json.optString("text", ""));
+                            }
+                            if (json.has("autoMic") && !json.isNull("autoMic")) {
+                                vi.putExtra("autoMic", json.optBoolean("autoMic", true));
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    startActivity(vi);
+                    result.confirm("");
+                    return true;
+                }
+                if ("DUMP:clearNativeSession".equals(message)) {
+                    SleepPrefs.clearSession(MainActivity.this);
+                    SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);
+                    result.confirm("");
+                    return true;
+                }
+                return false;
             }
         });
         IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
@@ -189,6 +312,7 @@ public final class MainActivity extends Activity {
             registerReceiver(downloadReceiver, downloadFilter);
         }
         downloadReceiverRegistered = true;
+        lastSeenVoiceCommitAt = SleepPrefs.getLastVoiceCommitAt(this);
         handleInstallResult(launch);
         if (!handleLogin(launch)) web.loadUrl(HOME + (opening == null ? "" : OPENING_HASH));
     }
@@ -204,35 +328,94 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code != CAMERA || cameraRequest == null) return;
-        PermissionRequest request = cameraRequest;
-        cameraRequest = null;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && trusted()) {
+        if (code != MEDIA_PERMISSION || mediaRequest == null) return;
+        PermissionRequest request = mediaRequest;
+        mediaRequest = null;
+        boolean allGranted = results.length > 0;
+        boolean deniedCamera = false;
+        boolean deniedAudio = false;
+        for (int i = 0; i < results.length; i++) {
+            if (results[i] != PackageManager.PERMISSION_GRANTED) {
+                allGranted = false;
+                if (i < permissions.length) {
+                    if (android.Manifest.permission.CAMERA.equals(permissions[i])) deniedCamera = true;
+                    if (android.Manifest.permission.RECORD_AUDIO.equals(permissions[i])) deniedAudio = true;
+                }
+            }
+        }
+        if (allGranted && trusted()) {
             request.grant(request.getResources());
             return;
         }
         request.deny();
         // After "don't ask again" Android denies instantly without UI, so explain every time.
-        if (!shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("カメラの許可が必要です")
-                    .setMessage("QRコードを読み取るには、DUMPのカメラ権限を許可してください。\n\n設定 → 権限 → カメラ →「アプリの使用中のみ許可」")
-                    .setPositiveButton("設定を開く", (d, w) -> {
-                        try {
-                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", getPackageName(), null)));
-                        } catch (ActivityNotFoundException e) { toast("設定画面を開けません"); }
-                    })
-                    .setNegativeButton("閉じる", null)
-                    .show();
-        } else {
+        if (deniedCamera && !shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA)) {
+            showPermissionSettingsDialog("カメラの許可が必要です",
+                    "QRコードを読み取るには、DUMPのカメラ権限を許可してください。\n\n設定 → 権限 → カメラ →「アプリの使用中のみ許可」");
+        } else if (deniedAudio && !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            showPermissionSettingsDialog("マイクの許可が必要です",
+                    "音声入力を使うには、DUMPのマイク権限を許可してください。\n\n設定 → 権限 → マイク →「アプリの使用中のみ許可」");
+        } else if (deniedCamera) {
             toast("カメラが許可されなかったため、QRコードを読み取れません");
+        } else if (deniedAudio) {
+            toast("マイクが許可されなかったため、音声入力を利用できません");
         }
+    }
+
+    private void showPermissionSettingsDialog(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("設定を開く", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", getPackageName(), null)));
+                    } catch (ActivityNotFoundException e) { toast("設定画面を開けません"); }
+                })
+                .setNegativeButton("閉じる", null)
+                .show();
+    }
+
+    private void openUsageAccessSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            } catch (Exception ignored) {
+                toast("設定画面を開けません");
+            }
+        }
+    }
+
+    private void dispatchNativeSleepSync(SleepSyncManager.SyncSummary summary) {
+        String detailJson = summary.toJson().toString();
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || !trusted()) return;
+            web.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('dump:native-sleep-sync',{detail:" + detailJson + "}));",
+                    null);
+        });
     }
 
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (trusted()) {
+            String statusJson = SleepSyncManager.buildStatusJson(this).toString();
+            web.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('dump:native-sleep-status',{detail:" + statusJson + "}));",
+                    null);
+            long commitAt = SleepPrefs.getLastVoiceCommitAt(this);
+            if (commitAt > lastSeenVoiceCommitAt) {
+                lastSeenVoiceCommitAt = commitAt;
+                web.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('dump:native-voice-committed'));",
+                        null);
+            }
+        }
     }
 
     @Override protected void onPause() {
@@ -251,12 +434,7 @@ public final class MainActivity extends Activity {
         String host = uri.getEncodedAuthority();
         String path = uri.getEncodedPath();
         if (host == null || path == null) return false;
-        if ("dump-app.pages.dev".equals(host) && "/dump.apk".equals(path)) return true;
-        return "github.com".equals(host)
-                && path.startsWith("/hatterisk3-gif/dump-app/releases/download/")
-                && path.endsWith(".apk")
-                && !path.contains("..")
-                && !path.toLowerCase(Locale.ROOT).contains("%2e");
+        return "dump-app.pages.dev".equals(host) && "/dump.apk".equals(path);
     }
 
     private String apkFileName(Uri uri) {
@@ -504,6 +682,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        nativeExecutor.shutdownNow();
         if (downloadReceiverRegistered) {
             downloadReceiverRegistered = false;
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}

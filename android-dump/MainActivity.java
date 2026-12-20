@@ -296,6 +296,37 @@ public final class MainActivity extends Activity {
                     result.confirm("");
                     return true;
                 }
+                if ("DUMP:launchSoundConfig".equals(message)) {
+                    try {
+                        JSONObject json = new JSONObject(value == null ? "{}" : value);
+                        String rawPreset = json.optString("preset", "piano_chord").trim();
+                        String preset;
+                        switch (rawPreset) {
+                            case "piano_chord":
+                            case "harp_dawn":
+                            case "wood_marimba":
+                            case "crystal_jingle":
+                            case "horizon_swell":
+                            case "soft_chime":
+                            case "off":
+                                preset = rawPreset;
+                                break;
+                            default:
+                                preset = "piano_chord";
+                                break;
+                        }
+                        double rawVol = json.optDouble("volume", 0.8);
+                        float vol = Double.isFinite(rawVol) ? (float) Math.max(0.0, Math.min(1.0, rawVol)) : 0.8f;
+                        getSharedPreferences("launch_sound", MODE_PRIVATE)
+                                .edit()
+                                .putString("preset", preset)
+                                .putFloat("volume", vol)
+                                .apply();
+                    } catch (Exception ignored) {
+                    }
+                    result.confirm("ok");
+                    return true;
+                }
                 if ("DUMP:clearNativeSession".equals(message)) {
                     SleepPrefs.clearSession(MainActivity.this);
                     SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);

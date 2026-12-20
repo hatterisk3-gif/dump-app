@@ -4,6 +4,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -21,7 +22,7 @@ import android.graphics.Shader;
 import android.graphics.SweepGradient;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
-import android.media.SoundPool;
+import android.media.MediaPlayer;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,8 +51,8 @@ final class LaunchOpening extends View {
     private final Runnable onFinished;
     private final AudioManager audio;
     private final int launchBg;
-    private SoundPool sounds;
-    private int sweepSound, glintSound;
+    private MediaPlayer launchPlayer;
+    private boolean soundTriggered;
     private SweepGradient orbitLight;
     private SweepGradient bevelLight;
     private boolean firstDraw = true;
@@ -64,13 +65,30 @@ final class LaunchOpening extends View {
         launchBg = context.getColor(R.color.launch_background);
         audio = context.getSystemService(AudioManager.class);
         if (soundEnabled()) {
-            sounds = new SoundPool.Builder().setMaxStreams(2)
-                    .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                    .build();
-            sweepSound = sounds.load(context, R.raw.chrome_sweep, 1);
-            glintSound = sounds.load(context, R.raw.chrome_glint, 1);
+            SharedPreferences prefs = context.getSharedPreferences("launch_sound", Context.MODE_PRIVATE);
+            String preset = prefs.getString("preset", "piano_chord");
+            float vol = Math.max(0f, Math.min(1f, prefs.getFloat("volume", 0.8f)));
+            int resId = resolveSoundResId(preset);
+            if (resId != 0 && vol > 0.01f) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+                try {
+                    launchPlayer = MediaPlayer.create(context, resId, attrs, AudioManager.AUDIO_SESSION_ID_GENERATE);
+                    if (launchPlayer != null) {
+                        float gain = vol * 0.88f;
+                        launchPlayer.setVolume(gain, gain);
+                        launchPlayer.setOnCompletionListener(mp -> releaseLaunchPlayer());
+                        launchPlayer.setOnErrorListener((mp, what, extra) -> {
+                            releaseLaunchPlayer();
+                            return true;
+                        });
+                    }
+                } catch (Exception ignored) {
+                    releaseLaunchPlayer();
+                }
+            }
         }
         icon = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -108,13 +126,17 @@ final class LaunchOpening extends View {
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
             // Trigger from the visual timeline, including when Android scales animation speed.
-            if (sounds != null && progress >= .02f && sweepSound != 0) {
-                if (progress < .08f) playCue(sweepSound, .46f);
-                sweepSound = 0;
-            }
-            if (sounds != null && progress >= ORBIT_END && glintSound != 0) {
-                if (progress < .40f) playCue(glintSound, .42f);
-                glintSound = 0;
+            if (launchPlayer != null && !soundTriggered && progress >= .02f) {
+                soundTriggered = true;
+                if (progress < .15f && soundEnabled()) {
+                    try {
+                        launchPlayer.start();
+                    } catch (Exception ignored) {
+                        releaseLaunchPlayer();
+                    }
+                } else {
+                    releaseLaunchPlayer();
+                }
             }
             setAlpha(Math.min(1f, (1f - progress) / .24f));
             invalidate();
@@ -131,14 +153,37 @@ final class LaunchOpening extends View {
         return t * t * (3f - 2f * t);
     }
 
+    static int resolveSoundResId(String preset) {
+        if (preset == null) return R.raw.launch_piano_chord;
+        switch (preset) {
+            case "piano_chord": return R.raw.launch_piano_chord;
+            case "harp_dawn": return R.raw.launch_harp_dawn;
+            case "wood_marimba": return R.raw.launch_wood_marimba;
+            case "crystal_jingle": return R.raw.launch_crystal_jingle;
+            case "horizon_swell": return R.raw.launch_horizon_swell;
+            case "soft_chime": return R.raw.launch_soft_chime;
+            case "off": return 0;
+            default: return R.raw.launch_piano_chord;
+        }
+    }
+
+    private void releaseLaunchPlayer() {
+        MediaPlayer mp = launchPlayer;
+        launchPlayer = null;
+        if (mp != null) {
+            try {
+                if (mp.isPlaying()) mp.stop();
+            } catch (Exception ignored) { }
+            try {
+                mp.release();
+            } catch (Exception ignored) { }
+        }
+    }
+
     private boolean soundEnabled() {
         return audio != null && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL
                 && audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0
                 && !audio.isMusicActive();
-    }
-
-    private void playCue(int sound, float volume) {
-        if (soundEnabled()) sounds.play(sound, volume, volume, 1, 0, 1f);
     }
 
     void start() {
@@ -155,10 +200,7 @@ final class LaunchOpening extends View {
 
     private void removeOpening() {
         removeCallbacks(startAfterDraw);
-        if (sounds != null) {
-            sounds.release();
-            sounds = null;
-        }
+        releaseLaunchPlayer();
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).removeView(this);
             onFinished.run();

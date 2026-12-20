@@ -522,12 +522,8 @@
 
     #app-bottom-nav > div {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       height: 5rem;
-    }
-
-    #app-bottom-nav[data-nav-cols="6"] > div {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
 
     #app-bottom-nav button.text-cyan-300,
@@ -575,7 +571,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v662';
+    window.__DUMP_BUILD__ = 'v666';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9140,6 +9136,551 @@
       overscroll-behavior: contain;
     }
 
+    /* ホームタブ：画面いっぱいのスクロールレイアウト */
+    #home-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #home-mode .home-shell-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      padding: 0.7rem 1rem;
+      padding-top: calc(0.7rem + env(safe-area-inset-top, 0px));
+      background: var(--t-nav-bg);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+    }
+
+    #home-mode .home-body {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 1.1rem 1rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .home-section-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--t-text-muted);
+      margin-bottom: 0.6rem;
+      display: block;
+    }
+
+    .home-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .home-tool-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      padding: 0.95rem 0.9rem;
+      border-radius: 1.1rem;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+      color: var(--t-text);
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .home-tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .home-tool-btn:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-tool-btn.is-full-row {
+      grid-column: 1 / -1;
+    }
+
+    .home-tool-icon {
+      width: 2.65rem;
+      height: 2.65rem;
+      border-radius: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent);
+    }
+
+    .home-tool-btn--qr .home-tool-icon {
+      background: rgba(34, 211, 238, 0.14);
+      border-color: rgba(34, 211, 238, 0.34);
+      color: #67e8f9;
+    }
+
+    .home-tool-btn--abstinence .home-tool-icon {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.34);
+      color: #fda4af;
+    }
+
+    .home-tool-btn--fortune .home-tool-icon {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.34);
+      color: #7dd3fc;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--qr .home-tool-icon {
+      background: rgba(8, 145, 178, 0.12);
+      border-color: rgba(8, 145, 178, 0.32);
+      color: #0e7490;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--abstinence .home-tool-icon {
+      background: rgba(225, 29, 72, 0.1);
+      border-color: rgba(225, 29, 72, 0.28);
+      color: #be123c;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--fortune .home-tool-icon {
+      background: rgba(2, 132, 199, 0.1);
+      border-color: rgba(2, 132, 199, 0.28);
+      color: #0369a1;
+    }
+
+    .home-tool-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .home-tool-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.25;
+    }
+
+    .home-tool-desc {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .home-tool-arrow {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      flex-shrink: 0;
+    }
+
+    .home-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .home-back-btn:active {
+      transform: scale(0.95);
+    }
+
+    .home-back-btn:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-card {
+      border-radius: 1.25rem;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      box-shadow: var(--t-shadow);
+      padding: 0.95rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .home-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .home-card-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: var(--t-text);
+    }
+
+    .home-card-link {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--t-accent);
+      background: transparent;
+      padding: 0.15rem 0.35rem;
+      border-radius: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .home-card-link:active {
+      opacity: 0.75;
+    }
+
+    .home-assistant-bar {
+      display: flex;
+      align-items: stretch;
+      gap: 0.55rem;
+    }
+
+    .home-assistant-main {
+      flex: 1;
+      min-width: 0;
+      background: linear-gradient(135deg, var(--t-accent-soft), var(--t-surface));
+      border: 1px solid var(--t-accent-border);
+      border-radius: 1.15rem;
+      padding: 0.85rem 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-align: left;
+      box-shadow: var(--t-shadow);
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+
+    .home-assistant-main:active,
+    .home-assistant-mic:active {
+      transform: scale(0.97);
+    }
+
+    .home-assistant-mic {
+      min-width: 4.5rem;
+      border-radius: 1.15rem;
+      background: var(--t-accent);
+      color: var(--t-accent-contrast, #0b1021);
+      font-weight: 900;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.1rem;
+      padding: 0.5rem 0.65rem;
+      box-shadow: var(--t-shadow);
+      transition: transform 0.14s ease, filter 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .home-health-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .home-metric-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 0;
+      text-align: left;
+      padding: 0.7rem 0.65rem;
+      border-radius: 0.95rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .home-metric-tile:active {
+      transform: scale(0.97);
+    }
+
+    .home-metric-tile:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-metric-kicker {
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .home-metric-val {
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--t-text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .home-metric-sub {
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .home-quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .home-quick-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .home-quick-pill:active {
+      transform: scale(0.95);
+    }
+
+    .home-quick-pill:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-hw-stats {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .home-hw-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .home-hw-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+      width: 100%;
+      padding: 0.6rem 0.65rem;
+      border-radius: 0.9rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      text-align: left;
+      color: var(--t-text);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .home-hw-chip:active {
+      transform: scale(0.96);
+    }
+
+    .home-hw-chip:hover {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .home-hw-pending-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: #fbbf24;
+      flex-shrink: 0;
+    }
+
+    html[data-theme-tone="light"] .home-hw-pending-badge {
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(217, 119, 6, 0.42);
+    }
+
+    .home-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .home-list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.85rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      font-size: 0.76rem;
+      font-weight: 700;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .home-list-row:active {
+      transform: scale(0.98);
+    }
+
+    .home-list-row:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-list-text {
+      min-width: 0;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .home-list-badge {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 0.12rem 0.45rem;
+      border-radius: 9999px;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .home-list-badge.is-urgent {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.4);
+    }
+
+    html[data-theme-tone="light"] .home-list-badge.is-urgent {
+      color: #be123c;
+      background: rgba(225, 29, 72, 0.1);
+      border-color: rgba(225, 29, 72, 0.32);
+    }
+
+    .home-sub-kicker {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .home-kanshi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .home-kanshi-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.5rem 0.35rem;
+      border-radius: 0.85rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .home-kanshi-cell.is-featured {
+      border-color: var(--t-accent-border);
+      background: var(--t-accent-soft);
+    }
+
+    .home-kanshi-quote {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.45;
+    }
+
+    .home-empty {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      padding: 0.3rem 0.2rem;
+    }
+
+    .home-val-pos {
+      color: #34d399 !important;
+    }
+
+    .home-val-neg {
+      color: #fb7185 !important;
+    }
+
+    html[data-theme-tone="light"] .home-val-pos {
+      color: #059669 !important;
+    }
+
+    html[data-theme-tone="light"] .home-val-neg {
+      color: #e11d48 !important;
+    }
+
+    .startup-tab-opt-btn.is-active {
+      background: var(--t-accent-soft) !important;
+      border-color: var(--t-accent-border) !important;
+      color: var(--t-accent) !important;
+    }
+
     /* 占いタブ：画面いっぱいのスクロールレイアウト */
     #fortune-mode.active {
       position: fixed;
@@ -14551,7 +15092,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=17"
+        <a href="/dump.apk?v=18"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -14690,6 +15231,7 @@
     (function () {
       // The APK loads this page in parallel but releases the web effect only after its own opening.
       var nativeOpeningPending = location.hash === '#dump-native-opening' && navigator.userAgent.includes('DumpAndroid/');
+      var playedNativeOpening = nativeOpeningPending;
       var currentSplashStyle = 'cyber-ring';
       try {
         var savedStyle = localStorage.getItem('dump_boot_splash_style');
@@ -15155,6 +15697,95 @@
         void s.offsetWidth;
       }
 
+      var bootSoundAttempted = false;
+      var pendingBootAudio = null;
+      var pendingBootUnlockTimer = null;
+      var pendingBootUnlockHandler = null;
+      var validBootSounds = {
+        piano_chord: true,
+        harp_dawn: true,
+        wood_marimba: true,
+        crystal_jingle: true,
+        horizon_swell: true,
+        soft_chime: true,
+        off: true
+      };
+
+      function clearPendingBootSound() {
+        if (pendingBootUnlockTimer) {
+          clearTimeout(pendingBootUnlockTimer);
+          pendingBootUnlockTimer = null;
+        }
+        if (pendingBootUnlockHandler) {
+          try { window.removeEventListener('pointerdown', pendingBootUnlockHandler, true); } catch (_) { }
+          try { window.removeEventListener('keydown', pendingBootUnlockHandler, true); } catch (_) { }
+          pendingBootUnlockHandler = null;
+        }
+        if (pendingBootAudio) {
+          try {
+            pendingBootAudio.pause();
+            pendingBootAudio.currentTime = 0;
+          } catch (_) { }
+          pendingBootAudio = null;
+        }
+      }
+      window.__stopPendingBootSound = clearPendingBootSound;
+
+      function playBootSoundOnLaunch() {
+        if (bootSoundAttempted || playedNativeOpening || skipRepeatSplash) return;
+        bootSoundAttempted = true;
+        try {
+          var preset = 'piano_chord';
+          var savedSound = localStorage.getItem('dump_boot_sound');
+          if (savedSound && validBootSounds[savedSound]) preset = savedSound;
+          if (preset === 'off') return;
+          var rawVol = parseInt(localStorage.getItem('dump_boot_sound_volume') || '80', 10);
+          if (!isFinite(rawVol)) rawVol = 80;
+          var vol = Math.max(10, Math.min(100, rawVol)) / 100;
+          var audio = new Audio('./sounds/launch_' + preset + '.wav');
+          audio.preload = 'auto';
+          audio.volume = vol;
+          pendingBootAudio = audio;
+          audio.addEventListener('ended', function () {
+            if (pendingBootAudio === audio) pendingBootAudio = null;
+          }, { once: true });
+          audio.addEventListener('error', function () {
+            if (pendingBootAudio === audio) clearPendingBootSound();
+          }, { once: true });
+          var playPromise = audio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(function () {
+              // Autoplay succeeded; clear any unlock listener if somehow attached.
+              if (pendingBootUnlockTimer) { clearTimeout(pendingBootUnlockTimer); pendingBootUnlockTimer = null; }
+            }).catch(function () {
+              if (pendingBootAudio !== audio) return;
+              pendingBootUnlockHandler = function () {
+                var target = pendingBootAudio;
+                if (pendingBootUnlockTimer) { clearTimeout(pendingBootUnlockTimer); pendingBootUnlockTimer = null; }
+                if (pendingBootUnlockHandler) {
+                  try { window.removeEventListener('pointerdown', pendingBootUnlockHandler, true); } catch (_) { }
+                  try { window.removeEventListener('keydown', pendingBootUnlockHandler, true); } catch (_) { }
+                  pendingBootUnlockHandler = null;
+                }
+                if (target) {
+                  try {
+                    var p2 = target.play();
+                    if (p2 && typeof p2.catch === 'function') p2.catch(function () { clearPendingBootSound(); });
+                  } catch (_) {
+                    clearPendingBootSound();
+                  }
+                }
+              };
+              window.addEventListener('pointerdown', pendingBootUnlockHandler, { once: true, capture: true });
+              window.addEventListener('keydown', pendingBootUnlockHandler, { once: true, capture: true });
+              pendingBootUnlockTimer = setTimeout(clearPendingBootSound, 15000);
+            });
+          }
+        } catch (_) {
+          clearPendingBootSound();
+        }
+      }
+
       function startSplashAnimation() {
         if (splashAnimStarted || hardRemoved) return;
         splashAnimStarted = true;
@@ -15172,6 +15803,7 @@
           try { sessionStorage.setItem('dump_splash_at', String(Date.now())); } catch (e) { }
           if (s.dataset) s.dataset.splashPlaying = '1';
         }
+        playBootSoundOnLaunch();
         minShowUntil = Date.now() + styleDuration;
         setTimeout(function () { scheduleReveal(false); }, styleDuration);
         setTimeout(bindSplashSkipListeners, 300);
@@ -15243,6 +15875,7 @@
         syncBootLayoutOnce();
         // 即時起動・再表示スキップはフェードせず、準備完了後に真っ黒から直行
         if (isInstantSplash) {
+          playBootSoundOnLaunch();
           removeSplashNow();
           return;
         }
@@ -15401,7 +16034,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=17" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=18" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -16461,6 +17094,167 @@
       </div>
     </div>
 
+    <div id="home-mode" class="tab-content home-shell">
+      <div class="home-shell-header flex justify-between items-center gap-3">
+        <div class="min-w-0">
+          <h2 class="text-base sm:text-lg font-black tracking-wide" style="color: var(--t-text);">ホーム</h2>
+          <p id="home-date-label" class="text-[10px] sm:text-[11px] font-bold mt-0.5 tracking-wide" style="color: var(--t-text-muted);"></p>
+        </div>
+        <button type="button" onclick="switchMemoSubTab('input-mode')" class="home-back-btn" aria-label="メモ入力を開く">📥 メモ</button>
+      </div>
+      <div class="home-body">
+        <!-- 1. AI音声・自然言語アシスタント起動バー -->
+        <section aria-label="AIアシスタント">
+          <div class="home-assistant-bar">
+            <button type="button" id="home-btn-assistant-text" onclick="openDumpAssistantModal({ autoMic: false })"
+              class="home-assistant-main">
+              <span class="home-tool-icon" aria-hidden="true">✨</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">AIでまとめて記録</span>
+                <span class="home-tool-desc">サプリ・食事・メモ・筋トレ・睡眠を自然言語で一括登録</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
+            <button type="button" id="home-btn-assistant-mic" onclick="openDumpAssistantModal({ autoMic: true })"
+              class="home-assistant-mic" aria-label="音声で記録を開始">
+              <span class="text-lg leading-none" aria-hidden="true">🎙️</span>
+              <span>音声</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. 今日のヘルスケアサマリー -->
+        <section id="home-health-card" class="home-card" aria-label="今日のヘルスケア">
+          <div class="home-card-head">
+            <h3 class="home-card-title"><span aria-hidden="true">🩺</span><span>今日のヘルスケア</span></h3>
+            <button type="button" onclick="switchTab('health-mode')" class="home-card-link">開く ›</button>
+          </div>
+          <div class="home-health-grid">
+            <button type="button" onclick="switchHealthSubTab('supplement-mode')" class="home-metric-tile">
+              <span class="home-metric-kicker">💊 サプリ・食事</span>
+              <span id="home-health-supple-val" class="home-metric-val">未記録</span>
+              <span id="home-health-supple-sub" class="home-metric-sub">サプリ・食事を記録</span>
+            </button>
+            <button type="button" onclick="switchHealthSubTab('sleep-mode')" class="home-metric-tile">
+              <span class="home-metric-kicker">🌙 昨夜の睡眠</span>
+              <span id="home-health-sleep-val" class="home-metric-val">未記録</span>
+              <span id="home-health-sleep-sub" class="home-metric-sub">睡眠を記録</span>
+            </button>
+            <button type="button" onclick="switchHealthSubTab('workout-mode')" class="home-metric-tile">
+              <span class="home-metric-kicker">💪 今日の筋トレ</span>
+              <span id="home-health-workout-val" class="home-metric-val">未実施</span>
+              <span id="home-health-workout-sub" class="home-metric-sub">タップして記録</span>
+            </button>
+          </div>
+          <div class="home-quick-pills">
+            <button type="button" onclick="homeQuickOpenHealthModal('supplement-mode', 'openSuppleIntakeModal')" class="home-quick-pill">＋ サプリ</button>
+            <button type="button" onclick="homeQuickOpenHealthModal('supplement-mode', 'openMealModal')" class="home-quick-pill">＋ 食事</button>
+            <button type="button" onclick="homeQuickOpenHealthModal('sleep-mode', 'openSleepEditModal')" class="home-quick-pill">＋ 睡眠</button>
+            <button type="button" onclick="homeQuickOpenHealthModal('workout-mode', 'openWorkoutLogModal')" class="home-quick-pill">＋ 筋トレ</button>
+          </div>
+        </section>
+
+        <!-- 3. 家事・収支スナップショット -->
+        <section id="home-housework-card" class="home-card" aria-label="今月の家事と収支">
+          <div class="home-card-head">
+            <h3 class="home-card-title"><span aria-hidden="true">🧹</span><span>今月の家事・収支</span></h3>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="home-hw-pending-badge" class="home-hw-pending-badge hidden" onclick="homeOpenPendingHousework()"></button>
+              <button type="button" onclick="switchTab('housework-mode')" class="home-card-link">開く ›</button>
+            </div>
+          </div>
+          <div class="home-hw-stats">
+            <div class="home-metric-tile">
+              <span class="home-metric-kicker">今月収支</span>
+              <span id="home-hw-balance" class="home-metric-val">¥0</span>
+            </div>
+            <div class="home-metric-tile">
+              <span class="home-metric-kicker">家事（承認済）</span>
+              <span id="home-hw-earned" class="home-metric-val">+¥0</span>
+            </div>
+            <div class="home-metric-tile">
+              <span class="home-metric-kicker">支出</span>
+              <span id="home-hw-spent" class="home-metric-val">¥0</span>
+            </div>
+          </div>
+          <div>
+            <div class="home-sub-kicker"><span>ワンタップ完了</span></div>
+            <div id="home-hw-quick-wrap"></div>
+          </div>
+        </section>
+
+        <!-- 4. メモ・タスクのハイライト -->
+        <section id="home-memo-card" class="home-card" aria-label="メモとタスクのハイライト">
+          <div class="home-card-head">
+            <h3 class="home-card-title"><span aria-hidden="true">📝</span><span>メモ・タスク</span></h3>
+            <button type="button" onclick="switchTab('memo-mode')" class="home-card-link">メモを開く ›</button>
+          </div>
+          <div>
+            <div class="home-sub-kicker">
+              <span>優先・期限が近いタスク</span>
+              <button type="button" onclick="switchMemoSubTab('gantt-mode')" class="home-card-link">すべて ›</button>
+            </div>
+            <div id="home-memo-tasks" class="home-list"></div>
+          </div>
+          <div>
+            <div class="home-sub-kicker">
+              <span>⭐ お気に入り</span>
+              <button type="button" onclick="switchMemoSubTab('favorites-mode')" class="home-card-link">一覧 ›</button>
+            </div>
+            <div id="home-memo-favorites" class="home-list"></div>
+          </div>
+          <div>
+            <div class="home-sub-kicker">
+              <span>📥 直近のメモ</span>
+              <button type="button" onclick="switchMemoSubTab('input-mode')" class="home-card-link">入力 ›</button>
+            </div>
+            <div id="home-memo-recent" class="home-list"></div>
+          </div>
+        </section>
+
+        <!-- 5. 今日の干支・道標ダイジェスト -->
+        <section id="home-fortune-card" class="home-card" aria-label="今日の干支と道標">
+          <div class="home-card-head">
+            <h3 class="home-card-title"><span aria-hidden="true">◇</span><span>今日の干支・道標</span></h3>
+            <button type="button" onclick="switchTab('fortune-mode')" class="home-card-link">鑑定を開く ›</button>
+          </div>
+          <div id="home-fortune-kanshi" class="home-kanshi-strip"></div>
+          <p id="home-fortune-insight" class="home-kanshi-quote"></p>
+        </section>
+
+        <!-- 6. ツール -->
+        <section aria-label="ツール">
+          <span class="home-section-label">ツール</span>
+          <div class="home-tool-grid">
+            <button type="button" id="home-btn-qr" onclick="switchTab('qr-mode')" class="home-tool-btn home-tool-btn--qr">
+              <span class="home-tool-icon" aria-hidden="true">▦</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">QR</span>
+                <span class="home-tool-desc">読み取り・コピー・保存</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
+            <button type="button" id="home-btn-abstinence" onclick="switchTab('abstinence-mode')" class="home-tool-btn home-tool-btn--abstinence">
+              <span class="home-tool-icon" aria-hidden="true">🛡️</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">禁欲</span>
+                <span id="home-abstinence-sub" class="home-tool-desc">継続日数と習慣化</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
+            <button type="button" id="home-btn-fortune" onclick="switchTab('fortune-mode')" class="home-tool-btn home-tool-btn--fortune is-full-row">
+              <span class="home-tool-icon" aria-hidden="true">◇</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">道標</span>
+                <span class="home-tool-desc">今日の干支・命式鑑定</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <div id="fortune-mode" class="tab-content fortune-shell">
       <div class="fortune-shell-header flex justify-between items-center gap-3">
         <div>
@@ -16469,6 +17263,7 @@
           <p class="text-[10px] sm:text-[11px] text-sky-300/70 font-bold mt-0.5 tracking-wide">命式で道を読む</p>
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
           <button type="button" onclick="openFortuneProfileModal()" aria-label="プロファイル・名前の管理" title="プロファイル・名前の管理"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sky-700/60 bg-sky-950/40 text-xs text-sky-200 hover:text-white hover:border-sky-400 transition font-bold shrink-0">
             <span>👤</span>
@@ -16911,10 +17706,13 @@
     </div>
 
     <div id="abstinence-mode" class="tab-content abstinence-shell">
-      <div class="abstinence-shell-header">
-        <h2 class="text-base sm:text-lg font-black text-rose-100 tracking-[0.14em]"
-            style="font-family:'Shippori Mincho',serif;">禁欲タイマー</h2>
-        <p class="text-[10px] sm:text-[11px] text-rose-300/70 font-bold mt-0.5 tracking-wide">継続日数と習慣化</p>
+      <div class="abstinence-shell-header flex justify-between items-center gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-rose-100 tracking-[0.14em]"
+              style="font-family:'Shippori Mincho',serif;">禁欲タイマー</h2>
+          <p class="text-[10px] sm:text-[11px] text-rose-300/70 font-bold mt-0.5 tracking-wide">継続日数と習慣化</p>
+        </div>
+        <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
       </div>
       <div class="abstinence-hub-wrap">
         <div id="abstinence-hub" class="abstinence-hub">
@@ -18000,6 +18798,7 @@
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="qr-torch-btn" onclick="toggleQrTorch()"
               class="hidden h-9 px-2.5 rounded-full border border-amber-700/50 bg-amber-950/40 text-amber-200 text-[11px] font-extrabold">ライト</button>
+            <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
           </div>
         </div>
         <div id="qr-video-wrap">
@@ -18126,6 +18925,31 @@
           <div id="settings-lang-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="表示言語の選択"></div>
         </div>
 
+        <div id="settings-card-startup-tab" data-settings-skip-acc="1"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">起動時に開くタブ</h3>
+              <span id="settings-startup-tab-status" class="text-[11px] text-slate-400 font-bold">現在: メモ（入力）</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
+            アプリを起動したときに最初に表示する画面を選べます。すぐメモを書きたい場合は「メモ」、今日の全体を見たい場合は「ホーム」がおすすめです（全端末同期対応）。
+          </p>
+          <div class="grid grid-cols-2 gap-2" role="group" aria-label="起動時に開くタブの選択">
+            <button type="button" id="setting-startup-tab-memo" data-startup-tab="memo-mode"
+              onclick="setStartupTab('memo-mode')"
+              class="startup-tab-opt-btn h-11 px-3 rounded-xl border border-cyan-900/60 bg-black/40 text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <span>📝</span><span>メモ（入力）</span>
+            </button>
+            <button type="button" id="setting-startup-tab-home" data-startup-tab="home-mode"
+              onclick="setStartupTab('home-mode')"
+              class="startup-tab-opt-btn h-11 px-3 rounded-xl border border-cyan-900/60 bg-black/40 text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <span>🏠</span><span>ホーム</span>
+            </button>
+          </div>
+        </div>
+
         <div data-settings-skip-acc="1"
           class="bg-black/40 border-2 border-amber-800/40 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between gap-3 mb-2">
@@ -18218,9 +19042,9 @@
                 class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
                 🎙️ ネイティブ音声記録（DUMP記録）を開く
               </button>
-              <a id="assistant-android-apk-link" href="/dump.apk?v=17"
+              <a id="assistant-android-apk-link" href="/dump.apk?v=18"
                 class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
-                ⬇ DUMP Android版 1.16 をダウンロード（APK）
+                ⬇ DUMP Android版 1.17 をダウンロード（APK）
               </a>
             </div>
             <div class="pt-1">
@@ -18264,9 +19088,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、アプリ内APK更新に対応しています。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=17"
+          <a id="settings-android-apk-link" href="/dump.apk?v=18"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.16 をダウンロード（APK）
+            Android版 1.17 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -18976,6 +19800,37 @@
           </div>
         </div>
 
+        <!-- 起動音（サウンド）設定 -->
+        <div id="settings-card-boot-sound"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between mb-3 gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">起動音（サウンド）</h3>
+              <span id="boot-sound-status" class="text-[11px] text-cyan-400 font-extrabold">グランドピアノ</span>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); previewCurrentBootSound()"
+              class="shrink-0 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-900/80 to-blue-900/80 border border-cyan-400/60 text-cyan-200 hover:text-white hover:border-cyan-300 text-xs font-black shadow-md shadow-cyan-950 active:scale-95 transition-all flex items-center gap-1.5">
+              <span>▶</span><span>選択中を試聴</span>
+            </button>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
+            ステレオ高音質の内蔵プリセットを試聴しながら選べます。設定は端末間で同期され、Android版・Web/PWA版の両方で再生されます。
+          </p>
+          <div class="mb-3.5 p-3 rounded-xl bg-slate-950/60 border border-cyan-900/40 flex items-center gap-3">
+            <label for="boot-sound-volume" class="shrink-0 text-xs font-black text-cyan-300">音量</label>
+            <input type="range" id="boot-sound-volume" min="10" max="100" step="5" value="80"
+              oninput="onBootSoundVolumeInput(this.value)" onchange="onBootSoundVolumeChange(this.value)"
+              class="flex-1 min-w-0 accent-cyan-400 cursor-pointer">
+            <span id="boot-sound-volume-label"
+              class="shrink-0 w-10 text-right text-xs font-black text-cyan-200 tabular-nums">80%</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="boot-sound-list">
+            <!-- JavaScript (updateBootSoundSettingsUI) で動的描画 -->
+          </div>
+          <p class="text-[11px] text-slate-400 font-bold leading-relaxed mt-3">
+            ※ Android版ではマナーモード・音量0・他アプリの音楽再生中は自動で無音になります。Web/PWA版はブラウザの自動再生制限により、初回タップ時に再生される場合があります。
+          </p>
+        </div>
 
         <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between mb-2">
@@ -22626,42 +23481,32 @@
 
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
-    <div class="w-full grid grid-cols-7 h-20">
-      <button type="button" onclick="switchTab('fortune-mode')" id="tab-fortune-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">◇</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">道標</span>
-      </button>
+    <div class="w-full grid grid-cols-5 h-20">
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
         aria-current="page"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">📝</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
+        <span class="text-lg sm:text-xl">📝</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('housework-mode')" id="tab-housework-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">🧹</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
+        <span class="text-lg sm:text-xl">🧹</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
+      </button>
+      <button type="button" onclick="switchTab('home-mode')" id="tab-home-mode"
+        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        <span class="text-lg sm:text-xl">🏠</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ホーム</span>
       </button>
       <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">🩺</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
-      </button>
-      <button type="button" onclick="switchTab('qr-mode')" id="tab-qr-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">▦</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">QR</span>
-      </button>
-      <button type="button" onclick="switchTab('abstinence-mode')" id="tab-abstinence-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">🛡️</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">禁欲</span>
+        <span class="text-lg sm:text-xl">🩺</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-base sm:text-xl">⚙️</span><span
-          class="text-[7.5px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
+        <span class="text-lg sm:text-xl">⚙️</span><span
+          class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
     </div>
   </nav>
@@ -22992,7 +23837,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" onclick="setMealSpanStartPreset('prev')"
-              class="px-2.5 py-1 rounded-lg bg-amber-900/60 border border-amber-600/50 text-[11px] font-extrabold text-amber-100 hover:bg-amber-800 active:scale-95 transition">前回の食事から</button>
+              class="px-2.5 py-1 rounded-lg bg-amber-900/60 border border-amber-600/50 text-[11px] font-extrabold text-amber-100 hover:bg-amber-800 active:scale-95 transition">前回の食事・飲料から</button>
             <button type="button" onclick="setMealSpanStartPreset(15)"
               class="px-2.5 py-1 rounded-lg bg-black/40 border border-amber-900/50 text-[11px] font-bold text-amber-200 hover:bg-black/60 active:scale-95 transition">15分前</button>
             <button type="button" onclick="setMealSpanStartPreset(30)"
@@ -23931,14 +24776,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=17"
+              <a href="/dump.apk?v=18"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.16 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.17 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.16</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.17</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>

@@ -1169,6 +1169,10 @@
       }
       if (tab === 'housework-mode' && typeof syncHouseworkData === 'function') {
         await syncHouseworkData({ render: true });
+        return;
+      }
+      if (tab === 'home-mode' && typeof renderHomeTab === 'function') {
+        renderHomeTab();
       }
     }
 
@@ -1220,6 +1224,9 @@
         }
       }
       await Promise.all(tasks);
+      if (tab === 'home-mode' && !silent && typeof renderHomeTab === 'function') {
+        renderHomeTab();
+      }
       if (tab === 'gantt-mode' && !silent && typeof syncGanttLibrary === 'function') {
         if (!(typeof ganttShouldProtectLocal === 'function' && ganttShouldProtectLocal())) {
           await syncGanttLibrary({ render: true });

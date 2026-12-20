@@ -176,13 +176,13 @@ function formatMealTimeRangeLabel(meal) {
   return startTime + '〜' + endTime;
 }
 
-// 指定日時より前の「食事」（食事項目あり）を優先して探す。なければ直前の記録へフォールバック。
+// 指定日時より前の「食事・飲料」（食事または飲料項目あり）を優先して探す。なければ直前の記録へフォールバック。
 function findPreviousMealForTimeSpan(beforeDate, beforeTime, excludeId) {
   const beforeMs = parseSuppleEventTimestampMs(beforeDate, beforeTime);
   if (!Number.isFinite(beforeMs)) return null;
   const exclude = String(excludeId || '');
-  let bestFood = null;
-  let bestFoodMs = -Infinity;
+  let bestMealOrDrink = null;
+  let bestMealOrDrinkMs = -Infinity;
   let bestAny = null;
   let bestAnyMs = -Infinity;
   (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
@@ -195,12 +195,12 @@ function findPreviousMealForTimeSpan(beforeDate, beforeTime, excludeId) {
       bestAnyMs = ms;
       bestAny = meal;
     }
-    if (mealHasFood(meal) && ms > bestFoodMs) {
-      bestFoodMs = ms;
-      bestFood = meal;
+    if ((mealHasFood(meal) || mealHasDrink(meal)) && ms > bestMealOrDrinkMs) {
+      bestMealOrDrinkMs = ms;
+      bestMealOrDrink = meal;
     }
   });
-  return bestFood || bestAny;
+  return bestMealOrDrink || bestAny;
 }
 
 function suppleIntakeSortKey(item) {
@@ -5193,7 +5193,7 @@ function syncMealTimeSpanUi(opts) {
   let startDate = String((startDateEl && startDateEl.value) || '').trim();
   const endMs = parseSuppleEventTimestampMs(date, time);
 
-  // 手動指定がない間は、終了時刻に合わせて「前回の食事」を開始に自動設定する
+  // 手動指定がない間は、終了時刻に合わせて「前回の食事・飲料」を開始に自動設定する
   const needAutoStart = !!options.forceResolve || !startTime || !mealSpanStartManual;
   if (needAutoStart) {
     const prev = findPreviousMealForTimeSpan(date, time, editId);
@@ -5202,7 +5202,7 @@ function syncMealTimeSpanUi(opts) {
       startDate = String(prev.date || date);
     } else if (!startTime) {
       clearMealTimeSpanFields();
-      setHint('前回の食事記録がありません。開始日時を入力してください', true);
+      setHint('前回の食事・飲料記録がありません。開始日時を入力してください', true);
       return null;
     }
   }
@@ -5225,7 +5225,7 @@ function syncMealTimeSpanUi(opts) {
   const startLbl = (startDate !== date)
     ? (startDate.slice(5).replace('-', '/') + ' ' + startTime)
     : startTime;
-  setHint(startLbl + ' 〜 ' + time + '（' + formatIntervalDurationJa(durMin) + '）' + (mealSpanStartManual ? '' : '・開始は前回の食事'), false);
+  setHint(startLbl + ' 〜 ' + time + '（' + formatIntervalDurationJa(durMin) + '）' + (mealSpanStartManual ? '' : '・開始は前回の食事・飲料'), false);
   return { dateStart: startDate, timeStart: startTime, date, time, durationMin: durMin };
 }
 

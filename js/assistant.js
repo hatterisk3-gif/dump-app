@@ -647,6 +647,9 @@
 
       const types = new Set(selected.map((a) => a.type));
       await syncAffectedModulesAfterCommit(types);
+      if (document.getElementById('home-mode')?.classList.contains('active') && typeof window.renderHomeTab === 'function') {
+        window.renderHomeTab();
+      }
       const count = Number(data.savedCount) || selected.length;
       if (typeof showToast === 'function') {
         showToast(`✓ ${count}件をDUMPに記録しました`);
@@ -930,6 +933,9 @@
 
   window.addEventListener('dump:native-voice-committed', () => {
     syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'checklist', 'sleep', 'inbox']));
+    if (document.getElementById('home-mode')?.classList.contains('active') && typeof window.renderHomeTab === 'function') {
+      window.renderHomeTab();
+    }
   });
 
   window.addEventListener('dump:language-changed', () => {

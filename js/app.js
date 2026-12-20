@@ -838,7 +838,8 @@
             && window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function') {
             syncAuthProfileToBirthProfile(window.dumpAuth.getUserProfile(), { touch: false });
           }
-          switchTab('memo-mode', {
+          const startupTab = typeof getStartupTab === 'function' ? getStartupTab() : 'memo-mode';
+          switchTab(startupTab, {
             skipHelp: true,
             skipAutoFocus: true,
             skipHistoryCloudSync: true,
@@ -22175,28 +22176,527 @@
     function syncAbstinenceTabVisibility() {
       const show = !!(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
         && window.dumpAuth.shouldShowAbstinenceTab());
-      const tabBtn = document.getElementById('tab-abstinence-mode');
-      const nav = document.getElementById('app-bottom-nav');
-      const navGrid = nav ? nav.firstElementChild : null;
-      if (tabBtn) {
-        tabBtn.classList.toggle('hidden', !show);
-        tabBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
+      const homeAbstBtn = document.getElementById('home-btn-abstinence');
+      const homeFortuneBtn = document.getElementById('home-btn-fortune');
+      if (homeAbstBtn) {
+        homeAbstBtn.classList.toggle('hidden', !show);
+        homeAbstBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
       }
-      if (nav) {
-        nav.setAttribute('data-nav-cols', show ? '7' : '6');
-      }
-      if (navGrid) {
-        navGrid.classList.toggle('grid-cols-7', show);
-        navGrid.classList.toggle('grid-cols-6', !show);
+      if (homeFortuneBtn) {
+        homeFortuneBtn.classList.toggle('is-full-row', show);
       }
       if (!show) {
         const abstSection = document.getElementById('abstinence-mode');
         if (abstSection && abstSection.classList.contains('active')) {
-          switchTab('memo-mode', { skipHelp: true });
+          switchTab('home-mode', { skipHelp: true });
         }
       }
       return show;
     }
+
+    function updateHomeAbstinenceBadge() {
+      const subEl = document.getElementById('home-abstinence-sub');
+      if (!subEl) return;
+      try {
+        if (typeof getAbstinenceStartDate === 'function'
+          && typeof getTimerSnapshot === 'function'
+          && typeof ABSTINENCE_RANKS !== 'undefined') {
+          const snap = getTimerSnapshot(getAbstinenceStartDate(), ABSTINENCE_RANKS);
+          if (snap && Number.isFinite(snap.days)) {
+            subEl.textContent = `継続 ${snap.days}日 · ${snap.rank}`;
+            return;
+          }
+        }
+      } catch (_) { }
+      subEl.textContent = '継続日数と習慣化';
+    }
+
+    function escapeHomeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getHomeTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getHomeShiftDateStr(baseDateStr, deltaDays) {
+      const m = String(baseDateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return baseDateStr;
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatHomeYen(num) {
+      const n = Math.round(Number(num) || 0);
+      return '¥' + Math.abs(n).toLocaleString('ja-JP');
+    }
+
+    function firstHomeLine(text, maxLen) {
+      const clean = String(text || '').replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).find(Boolean) || '';
+      if (!clean) return '（無題）';
+      const limit = maxLen || 60;
+      return clean.length > limit ? clean.slice(0, limit) + '…' : clean;
+    }
+
+    function renderHomeHealthWidget(todayStr) {
+      // 1. サプリ・食事
+      const supVal = document.getElementById('home-health-supple-val');
+      const supSub = document.getElementById('home-health-supple-sub');
+      if (supVal || supSub) {
+        let intakes = [];
+        let meals = [];
+        try {
+          if (typeof loadSuppleIntakes === 'function') {
+            intakes = loadSuppleIntakes();
+          } else {
+            const raw = localStorage.getItem('dump_supple_intakes_v1');
+            intakes = raw ? JSON.parse(raw) : [];
+          }
+          if (!Array.isArray(intakes)) intakes = [];
+        } catch (_) { intakes = []; }
+        try {
+          if (typeof loadSuppleMeals === 'function') {
+            meals = loadSuppleMeals();
+          } else {
+            const raw = localStorage.getItem('dump_supple_meals_v1');
+            meals = raw ? JSON.parse(raw) : [];
+          }
+          if (!Array.isArray(meals)) meals = [];
+        } catch (_) { meals = []; }
+        const todayIntakes = intakes.filter((it) => it && String(it.date || '') === todayStr);
+        const todayMeals = meals.filter((m) => m && String(m.date || '') === todayStr);
+        if (supVal) supVal.textContent = todayIntakes.length > 0 ? `${todayIntakes.length}回` : '未記録';
+        if (supSub) supSub.textContent = todayMeals.length > 0 ? `食事 ${todayMeals.length}件` : 'サプリ・食事を記録';
+      }
+
+      // 2. 睡眠
+      const slpVal = document.getElementById('home-health-sleep-val');
+      const slpSub = document.getElementById('home-health-sleep-sub');
+      if (slpVal || slpSub) {
+        let cache = null;
+        try {
+          const raw = localStorage.getItem('dump_sleep_cache_v1');
+          cache = raw ? JSON.parse(raw) : null;
+        } catch (_) { cache = null; }
+        const settings = cache && cache.settings && typeof cache.settings === 'object' ? cache.settings : null;
+        const records = cache && Array.isArray(cache.records)
+          ? cache.records.filter((r) => r && r.endAt).slice().sort((a, b) => new Date(b.endAt).getTime() - new Date(a.endAt).getTime())
+          : [];
+        if (settings && settings.activeSleepStart) {
+          let startLabel = '';
+          try {
+            const st = new Date(settings.activeSleepStart);
+            if (Number.isFinite(st.getTime())) {
+              startLabel = `${String(st.getHours()).padStart(2, '0')}:${String(st.getMinutes()).padStart(2, '0')}〜`;
+            }
+          } catch (_) { }
+          if (slpVal) slpVal.textContent = '計測中';
+          if (slpSub) slpSub.textContent = startLabel || '睡眠計測中';
+        } else if (records.length > 0) {
+          const latest = records[0];
+          const min = Math.max(0, parseInt(latest.durationMinutes, 10) || 0);
+          const h = Math.floor(min / 60);
+          const m = min % 60;
+          const yesterdayStr = getHomeShiftDateStr(todayStr, -1);
+          const wd = String(latest.wakeDate || '');
+          const dayLabel = wd === todayStr ? '今日' : (wd === yesterdayStr ? '昨日' : (wd.length >= 10 ? `${Number(wd.slice(5, 7))}/${Number(wd.slice(8, 10))}` : ''));
+          const qLabel = latest.quality ? `★${latest.quality}` : '';
+          const subText = [qLabel, dayLabel].filter(Boolean).join(' · ') || '記録あり';
+          if (slpVal) slpVal.textContent = min > 0 ? `${h}h${String(m).padStart(2, '0')}m` : '未記録';
+          if (slpSub) slpSub.textContent = subText;
+        } else {
+          if (slpVal) slpVal.textContent = '未記録';
+          if (slpSub) slpSub.textContent = '睡眠を記録';
+        }
+      }
+
+      // 3. 筋トレ
+      const woVal = document.getElementById('home-health-workout-val');
+      const woSub = document.getElementById('home-health-workout-sub');
+      if (woVal || woSub) {
+        let logs = [];
+        let exercises = [];
+        try {
+          const rawL = localStorage.getItem('dump_workout_logs_v1');
+          logs = rawL ? JSON.parse(rawL) : [];
+          if (!Array.isArray(logs)) logs = [];
+        } catch (_) { logs = []; }
+        try {
+          const rawE = localStorage.getItem('dump_workout_exercises_v1');
+          exercises = rawE ? JSON.parse(rawE) : [];
+          if (!Array.isArray(exercises)) exercises = [];
+        } catch (_) { exercises = []; }
+        const todayLogs = logs.filter((l) => l && String(l.date || '') === todayStr);
+        if (todayLogs.length > 0) {
+          const uniqueEx = new Set(todayLogs.map((l) => l.exerciseId || l.exerciseName)).size;
+          if (woVal) {
+            woVal.textContent = `${todayLogs.length}記録`;
+            woVal.classList.add('home-val-pos');
+          }
+          if (woSub) woSub.textContent = `${uniqueEx}種目完了`;
+        } else {
+          const todayDow = new Date().getDay();
+          const dueCount = exercises.filter((ex) => {
+            if (!ex) return false;
+            if (ex.freqType === 'daily') return true;
+            if (ex.freqType === 'weekdays' && Array.isArray(ex.weekdays)) {
+              return ex.weekdays.includes(todayDow);
+            }
+            return false;
+          }).length;
+          if (woVal) {
+            woVal.textContent = dueCount > 0 ? `予定 ${dueCount}種目` : '未実施';
+            woVal.classList.remove('home-val-pos');
+          }
+          if (woSub) woSub.textContent = 'タップして記録';
+        }
+      }
+    }
+
+    function renderHomeHouseworkWidget(todayStr) {
+      const balEl = document.getElementById('home-hw-balance');
+      const earnedEl = document.getElementById('home-hw-earned');
+      const spentEl = document.getElementById('home-hw-spent');
+      const pendingBadge = document.getElementById('home-hw-pending-badge');
+      const quickWrap = document.getElementById('home-hw-quick-wrap');
+      if (!balEl && !earnedEl && !spentEl && !quickWrap) return;
+
+      let data = { tasks: [], logs: [], expenses: [] };
+      try {
+        const raw = localStorage.getItem('dump_housework_data_v1');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === 'object') {
+          data.tasks = Array.isArray(parsed.tasks) ? parsed.tasks.filter(Boolean) : [];
+          data.logs = Array.isArray(parsed.logs) ? parsed.logs.filter(Boolean) : [];
+          data.expenses = Array.isArray(parsed.expenses) ? parsed.expenses.filter(Boolean) : [];
+        }
+      } catch (_) { }
+
+      const ym = todayStr.slice(0, 7);
+      let approvedTotal = 0;
+      let pendingCount = 0;
+      let expenseTotal = 0;
+      const taskCounts = new Map();
+
+      data.logs.forEach((l) => {
+        if (l.taskId) taskCounts.set(l.taskId, (taskCounts.get(l.taskId) || 0) + 1);
+        const dt = String(l.date || '');
+        if (!dt.startsWith(ym)) return;
+        const amt = Math.max(0, Number(l.amount) || 0);
+        if (l.approved === false) {
+          pendingCount += 1;
+        } else {
+          approvedTotal += amt;
+        }
+      });
+
+      data.expenses.forEach((e) => {
+        const dt = String(e.date || '');
+        if (!dt.startsWith(ym)) return;
+        expenseTotal += Math.max(0, Number(e.amount) || 0);
+      });
+
+      const balance = approvedTotal - expenseTotal;
+      if (balEl) {
+        const sign = balance > 0 ? '+' : (balance < 0 ? '-' : '');
+        balEl.textContent = sign + formatHomeYen(balance);
+        balEl.classList.toggle('home-val-pos', balance > 0);
+        balEl.classList.toggle('home-val-neg', balance < 0);
+      }
+      if (earnedEl) earnedEl.textContent = '+' + formatHomeYen(approvedTotal);
+      if (spentEl) spentEl.textContent = formatHomeYen(expenseTotal);
+      if (pendingBadge) {
+        if (pendingCount > 0) {
+          pendingBadge.textContent = `⏳ 未承認 ${pendingCount}件`;
+          pendingBadge.classList.remove('hidden');
+        } else {
+          pendingBadge.textContent = '';
+          pendingBadge.classList.add('hidden');
+        }
+      }
+
+      if (quickWrap) {
+        if (!data.tasks.length) {
+          quickWrap.innerHTML =
+            '<div class="home-empty flex items-center justify-between gap-2">'
+            + '<span>まだ家事が登録されていません</span>'
+            + '<button type="button" onclick="switchTab(\'housework-mode\')" class="home-card-link">家事タブで登録する ›</button>'
+            + '</div>';
+          return;
+        }
+        const topTasks = data.tasks
+          .map((t, idx) => ({ task: t, idx, count: taskCounts.get(t.id) || 0 }))
+          .sort((a, b) => (b.count - a.count) || (a.idx - b.idx))
+          .slice(0, 4)
+          .map((x) => x.task);
+
+        quickWrap.innerHTML = '<div class="home-hw-quick-grid">'
+          + topTasks.map((t) => {
+            const safeId = escapeHomeHtml(t.id);
+            const emoji = escapeHomeHtml(t.emoji || '🧹');
+            const name = escapeHomeHtml(t.name || '家事');
+            const price = formatHomeYen(t.unitPrice || 0);
+            return '<button type="button" data-hw-quick-btn-id="' + safeId + '" '
+              + 'onclick="homeCompleteHouseworkTask(this.dataset.hwQuickBtnId, this, event)" class="home-hw-chip">'
+              + '<span class="text-base shrink-0" aria-hidden="true">' + emoji + '</span>'
+              + '<span class="min-w-0 flex-1 flex flex-col">'
+              + '<span class="text-xs font-black truncate">' + name + '</span>'
+              + '<span class="text-[10px] font-extrabold home-val-pos tabular-nums">+' + price + '</span>'
+              + '</span>'
+              + '<span class="text-xs font-black home-val-pos shrink-0" aria-hidden="true">✓</span>'
+              + '</button>';
+          }).join('')
+          + '</div>';
+      }
+    }
+
+    function renderHomeMemoWidget(todayStr) {
+      // 1. 優先・期限が近いタスク
+      const tasksEl = document.getElementById('home-memo-tasks');
+      if (tasksEl) {
+        let ganttItems = [];
+        let prioItems = [];
+        try {
+          if (typeof loadGanttCache === 'function') ganttItems = loadGanttCache();
+        } catch (_) { ganttItems = []; }
+        try {
+          if (typeof loadGanttPriorityCache === 'function') prioItems = loadGanttPriorityCache();
+        } catch (_) { prioItems = []; }
+
+        const tomorrowStr = getHomeShiftDateStr(todayStr, 1);
+        const candidates = [];
+        (Array.isArray(ganttItems) ? ganttItems : []).forEach((t) => {
+          if (!t || t.done) return;
+          const due = String(t.end || t.start || '').slice(0, 10);
+          let rank = 3;
+          let badge = due && due.length >= 10 ? `${Number(due.slice(5, 7))}/${Number(due.slice(8, 10))}` : '予定';
+          let urgent = false;
+          if (due && due < todayStr) { rank = 0; badge = '期限切れ'; urgent = true; }
+          else if (due && due === todayStr) { rank = 1; badge = '今日'; urgent = true; }
+          else if (due && due === tomorrowStr) { rank = 2; badge = '明日'; }
+          candidates.push({
+            title: String(t.title || '').trim(),
+            sortKey: `${rank}|${due || '9999-12-31'}`,
+            badge,
+            urgent
+          });
+        });
+        (Array.isArray(prioItems) ? prioItems : []).forEach((t) => {
+          if (!t || t.done) return;
+          const rank = t.starred ? 1.5 : 2.5;
+          const orderStr = String(t.priorityOrder || 999).padStart(4, '0');
+          candidates.push({
+            title: String(t.title || '').trim(),
+            sortKey: `${rank}|${orderStr}`,
+            badge: t.starred ? '★優先' : '優先',
+            urgent: !!t.starred
+          });
+        });
+
+        candidates.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        const seen = new Set();
+        const top = [];
+        candidates.forEach((c) => {
+          const key = c.title.toLowerCase();
+          if (!key || seen.has(key) || top.length >= 3) return;
+          seen.add(key);
+          top.push(c);
+        });
+
+        if (!top.length) {
+          tasksEl.innerHTML = '<p class="home-empty">未完了の優先・期限タスクはありません</p>';
+        } else {
+          tasksEl.innerHTML = top.map((c) => (
+            '<button type="button" onclick="switchMemoSubTab(\'gantt-mode\')" class="home-list-row">'
+            + '<span class="home-list-text">' + escapeHomeHtml(c.title) + '</span>'
+            + '<span class="home-list-badge' + (c.urgent ? ' is-urgent' : '') + '">' + escapeHomeHtml(c.badge) + '</span>'
+            + '</button>'
+          )).join('');
+        }
+      }
+
+      // 2. お気に入り
+      const favEl = document.getElementById('home-memo-favorites');
+      if (favEl) {
+        let favs = [];
+        try {
+          if (typeof getFavorites === 'function') favs = getFavorites();
+        } catch (_) { favs = []; }
+        const topFavs = (Array.isArray(favs) ? favs : [])
+          .filter((f) => f && f.content)
+          .slice()
+          .sort((a, b) => String(b.favoritedAt || b.editedAt || '').localeCompare(String(a.favoritedAt || a.editedAt || '')))
+          .slice(0, 2);
+        if (!topFavs.length) {
+          favEl.innerHTML = '<p class="home-empty">お気に入りメモはまだありません</p>';
+        } else {
+          favEl.innerHTML = topFavs.map((f) => (
+            '<button type="button" onclick="switchMemoSubTab(\'favorites-mode\')" class="home-list-row">'
+            + '<span class="home-list-text">⭐ ' + escapeHomeHtml(firstHomeLine(f.content, 60)) + '</span>'
+            + '</button>'
+          )).join('');
+        }
+      }
+
+      // 3. 直近のメモ
+      const recEl = document.getElementById('home-memo-recent');
+      if (recEl) {
+        let hist = [];
+        try {
+          if (typeof getLocalInputHistory === 'function') hist = getLocalInputHistory();
+        } catch (_) { hist = []; }
+        const topHist = (Array.isArray(hist) ? hist : [])
+          .filter((e) => e && e.content)
+          .slice(0, 2);
+        if (!topHist.length) {
+          recEl.innerHTML = '<p class="home-empty">直近のメモはまだありません</p>';
+        } else {
+          recEl.innerHTML = topHist.map((e) => {
+            let stamp = '';
+            const rawDt = e.date || e.createdAt || e.updatedAt || '';
+            if (rawDt) {
+              const dt = new Date(rawDt);
+              if (Number.isFinite(dt.getTime())) {
+                stamp = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+              }
+            }
+            return '<button type="button" onclick="switchMemoSubTab(\'input-mode\')" class="home-list-row">'
+              + '<span class="home-list-text">' + escapeHomeHtml(firstHomeLine(e.content, 60)) + '</span>'
+              + (stamp ? '<span class="home-list-badge">' + escapeHomeHtml(stamp) + '</span>' : '')
+              + '</button>';
+          }).join('');
+        }
+      }
+    }
+
+    function renderHomeFortuneDigest() {
+      const cardEl = document.getElementById('home-fortune-card');
+      const stripEl = document.getElementById('home-fortune-kanshi');
+      const quoteEl = document.getElementById('home-fortune-insight');
+      if (!cardEl || !stripEl || !quoteEl) return;
+
+      let pack = null;
+      try {
+        pack = typeof getTodayKanshiPack === 'function' ? getTodayKanshiPack() : null;
+      } catch (_) { pack = null; }
+      if (!pack || !Array.isArray(pack.pillars) || !pack.pillars.length) {
+        cardEl.classList.add('hidden');
+        return;
+      }
+      cardEl.classList.remove('hidden');
+      stripEl.innerHTML = '';
+      pack.pillars.forEach((pillar) => {
+        const stemElem = typeof sanmeiStemElement === 'function'
+          ? sanmeiStemElement(pillar.stem)
+          : Math.floor((pillar.stem || 0) / 2);
+        const branchElem = typeof SANMEI_BRANCH_ELEMENT !== 'undefined'
+          ? SANMEI_BRANCH_ELEMENT[pillar.branch]
+          : 0;
+        const stemChar = typeof SANMEI_STEMS !== 'undefined' ? (SANMEI_STEMS[pillar.stem] || '') : '';
+        const branchChar = typeof SANMEI_BRANCHES !== 'undefined' ? (SANMEI_BRANCHES[pillar.branch] || '') : '';
+        const cell = document.createElement('div');
+        cell.className = 'home-kanshi-cell' + (pillar.featured ? ' is-featured' : '');
+        const role = document.createElement('span');
+        role.className = 'text-[10px] font-bold';
+        role.style.color = 'var(--t-text-muted)';
+        role.textContent = pillar.label;
+        const gz = document.createElement('div');
+        gz.className = 'text-sm font-black tracking-wide';
+        const wxFn = typeof fortuneWxClassForElem === 'function' ? fortuneWxClassForElem : () => '';
+        const sSpan = document.createElement('span');
+        sSpan.className = `sanmei-wx ${wxFn(stemElem)}`;
+        sSpan.textContent = stemChar;
+        const bSpan = document.createElement('span');
+        bSpan.className = `sanmei-wx ${wxFn(branchElem)}`;
+        bSpan.textContent = branchChar;
+        gz.appendChild(sSpan);
+        gz.appendChild(bSpan);
+        cell.appendChild(role);
+        cell.appendChild(gz);
+        stripEl.appendChild(cell);
+      });
+
+      const dayPillar = pack.pillars.find((p) => p.key === 'day') || pack.pillars[2];
+      const stemElemIdx = dayPillar ? Math.floor((dayPillar.stem || 0) / 2) : -1;
+      const elemThemes = [
+        '木気：芽吹き・アイデアを伸ばす日',
+        '火気：直感・熱量を言葉にする日',
+        '土気：整理・思考の輪郭を固める日',
+        '金気：決断・余分を削ぎ落とす日',
+        '水気：内省・柔軟に流れを読む日'
+      ];
+      let guide = elemThemes[stemElemIdx] || '';
+      const todayIso = getHomeTodayStr();
+      let quote = '';
+      try {
+        const rawPrev = localStorage.getItem('dump_daily_fortune_insight');
+        if (rawPrev) {
+          const prev = JSON.parse(rawPrev);
+          if (prev && prev.date === todayIso) {
+            if (typeof prev.quote === 'string' && prev.quote.trim()) quote = prev.quote.trim();
+            else if (typeof prev.text === 'string' && prev.text.trim() && !/^今日の干支：/.test(prev.text.trim())) {
+              quote = prev.text.trim();
+            }
+          }
+        }
+      } catch (_) { }
+      quoteEl.textContent = quote ? `${guide} — ${quote}` : guide;
+    }
+
+    function homeQuickOpenHealthModal(subTab, modalFnName) {
+      if (typeof switchHealthSubTab === 'function') {
+        switchHealthSubTab(subTab);
+      }
+      setTimeout(() => {
+        if (modalFnName && typeof window[modalFnName] === 'function') {
+          window[modalFnName]();
+        }
+      }, 45);
+    }
+
+    function homeCompleteHouseworkTask(taskId, triggerEl, ev) {
+      if (typeof completeHouseworkTask === 'function') {
+        completeHouseworkTask(taskId, triggerEl, ev);
+      }
+      renderHomeTab();
+    }
+
+    function homeOpenPendingHousework() {
+      if (typeof switchTab === 'function') {
+        switchTab('housework-mode');
+      }
+      setTimeout(() => {
+        if (typeof window.openPendingChoresReview === 'function') {
+          window.openPendingChoresReview();
+        }
+      }, 50);
+    }
+
+    function renderHomeTab() {
+      const todayStr = getHomeTodayStr();
+      const dateEl = document.getElementById('home-date-label');
+      if (dateEl) {
+        const now = new Date();
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        dateEl.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${weekdays[now.getDay()]}）`;
+      }
+      renderHomeHealthWidget(todayStr);
+      renderHomeHouseworkWidget(todayStr);
+      renderHomeMemoWidget(todayStr);
+      renderHomeFortuneDigest();
+      syncAbstinenceTabVisibility();
+      updateHomeAbstinenceBadge();
+    }
+    window.renderHomeTab = renderHomeTab;
+    window.homeQuickOpenHealthModal = homeQuickOpenHealthModal;
+    window.homeCompleteHouseworkTask = homeCompleteHouseworkTask;
+    window.homeOpenPendingHousework = homeOpenPendingHousework;
 
     function syncAuthProfileToBirthProfile(profile, options) {
       try {
@@ -22477,6 +22977,9 @@
       if (quoteEl && typeof ABSTINENCE_QUOTES !== 'undefined' && ABSTINENCE_QUOTES.length) {
         const quoteIndex = (abstSnap.days + new Date().getDate()) % ABSTINENCE_QUOTES.length;
         quoteEl.textContent = ABSTINENCE_QUOTES[quoteIndex];
+      }
+      if (typeof updateHomeAbstinenceBadge === 'function') {
+        updateHomeAbstinenceBadge();
       }
     }
 
@@ -24431,7 +24934,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #boot-sound-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -24541,12 +25044,15 @@
     const APP_PREFS_TS_PREFIX = 'app_prefs_ts:';
     const APP_PREFS_DEFAULTS = {
       setting_language: 'auto',
+      setting_startup_tab: 'memo-mode',
       setting_color_theme: 'dark',
       setting_ui_style: 'standard',
       setting_frame_style: 'standard',
       setting_lightweight_mode: 'false',
       setting_prevent_duplicates: 'true',
       dump_boot_splash_style: 'cyber-ring',
+      dump_boot_sound: 'piano_chord',
+      dump_boot_sound_volume: '80',
       setting_dump_lane_sparkle_style: 'starlight',
       dump_boot_mission_goal: '',
       dump_boot_mission_issue: '',
@@ -24565,6 +25071,9 @@
           ? window.dumpI18n.normalizePref(value)
           : (value || 'auto');
       }
+      if (key === 'setting_startup_tab') {
+        return value === 'home-mode' ? 'home-mode' : 'memo-mode';
+      }
       if (key === 'setting_color_theme') return normalizeColorTheme(value);
       if (key === 'setting_ui_style') return normalizeUiStyle(value);
       if (key === 'setting_frame_style') return normalizeFrameStyle(value);
@@ -24574,6 +25083,14 @@
       }
       if (key === 'dump_boot_splash_style') {
         return BOOT_SPLASH_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
+      }
+      if (key === 'dump_boot_sound') {
+        return BOOT_SOUND_PRESETS.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
+      }
+      if (key === 'dump_boot_sound_volume') {
+        const num = parseInt(value, 10);
+        if (!Number.isFinite(num)) return APP_PREFS_DEFAULTS[key];
+        return String(Math.max(10, Math.min(100, num)));
       }
       if (key === 'setting_dump_lane_sparkle_style') {
         return DUMP_SPARKLE_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
@@ -24664,9 +25181,12 @@
       applyUiStyle(readLocalAppPref('setting_ui_style'));
       applyFrameStyle(readLocalAppPref('setting_frame_style'));
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof updateBootSoundSettingsUI === 'function') updateBootSoundSettingsUI();
+      if (typeof syncBootSoundToNative === 'function') syncBootSoundToNative();
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (typeof updateStartupTabSettingsUI === 'function') updateStartupTabSettingsUI();
       if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
         window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
       }
@@ -24875,6 +25395,8 @@
       if (directDestEl) directDestEl.checked = isDirectDestinationEnabled();
       toggleDirectDestinationUI();
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
+      if (typeof updateBootSoundSettingsUI === 'function') updateBootSoundSettingsUI();
+      if (typeof syncBootSoundToNative === 'function') syncBootSoundToNative();
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI({ force: true });
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
@@ -24882,8 +25404,38 @@
       if (typeof loadReleaseNotes === 'function') loadReleaseNotes();
       if (typeof checkDumpApkUpdate === 'function') checkDumpApkUpdate({ force: false });
       if (typeof window.refreshDumpAssistantSettingsCard === 'function') window.refreshDumpAssistantSettingsCard();
+      if (typeof updateStartupTabSettingsUI === 'function') updateStartupTabSettingsUI();
       if (window.dumpI18n && typeof window.dumpI18n.syncSelectorUIs === 'function') window.dumpI18n.syncSelectorUIs();
     }
+    function getStartupTab() {
+      try {
+        return localStorage.getItem('setting_startup_tab') === 'home-mode' ? 'home-mode' : 'memo-mode';
+      } catch (_) {
+        return 'memo-mode';
+      }
+    }
+    function updateStartupTabSettingsUI() {
+      const current = getStartupTab();
+      const statusEl = document.getElementById('settings-startup-tab-status');
+      if (statusEl) {
+        statusEl.textContent = current === 'home-mode' ? '現在: ホーム' : '現在: メモ（入力）';
+      }
+      document.querySelectorAll('#settings-card-startup-tab [data-startup-tab]').forEach((btn) => {
+        const active = btn.getAttribute('data-startup-tab') === current;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    function setStartupTab(tabId) {
+      const normalized = tabId === 'home-mode' ? 'home-mode' : 'memo-mode';
+      try { localStorage.setItem('setting_startup_tab', normalized); } catch (_) { }
+      touchAppPrefKey('setting_startup_tab');
+      updateStartupTabSettingsUI();
+      if (typeof showToast === 'function') {
+        showToast(normalized === 'home-mode' ? '起動時のタブを「ホーム」に設定しました' : '起動時のタブを「メモ（入力）」に設定しました');
+      }
+    }
+    window.setStartupTab = setStartupTab;
     function saveKeepDirectDestination() {
       const keepDirect = document.getElementById('keep-direct-destination').checked;
       localStorage.setItem('setting_keep_direct_destination', keepDirect ? 'true' : 'false');
@@ -31145,11 +31697,15 @@
       document.body.appendChild(overlay);
       // 強制リフローしてアニメーションを最初から確実にスタートさせる
       void overlay.offsetWidth;
+      if (typeof getBootSound === 'function' && getBootSound() !== 'off') {
+        previewBootSound(getBootSound());
+      }
 
       let closed = false;
       function closePreview() {
         if (closed) return;
         closed = true;
+        if (typeof stopBootSoundPreview === 'function') stopBootSoundPreview();
         overlay.style.opacity = '0';
         overlay.style.transform = 'scale(1.02)';
         setTimeout(() => {
@@ -31223,6 +31779,236 @@
         `;
       }).join('');
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
+    }
+
+    // ========== 起動音（内蔵ステレオプリセット）設定 ==========
+    const BOOT_SOUND_STORAGE_KEY = 'dump_boot_sound';
+    const BOOT_SOUND_VOLUME_KEY = 'dump_boot_sound_volume';
+    const BOOT_SOUND_PRESETS = [
+      { id: 'piano_chord', name: 'グランドピアノ', icon: '🎹', tag: '生楽器', desc: 'Dmaj9 の温かなロール和音とホール残響', durationSec: 2.65, file: './sounds/launch_piano_chord.wav' },
+      { id: 'harp_dawn', name: 'ハープ＆チェレスタ', icon: '🪕', tag: '生楽器', desc: '夜明けのように広がる Fmaj9 のアルペジオ', durationSec: 2.55, file: './sounds/launch_harp_dawn.wav' },
+      { id: 'wood_marimba', name: 'ウッドマリンバ', icon: '🪵', tag: 'ジングル', desc: '木の温もりがある軽快な4音上昇ジングル', durationSec: 2.00, file: './sounds/launch_wood_marimba.wav' },
+      { id: 'crystal_jingle', name: 'クリスタル・ジングル', icon: '💎', tag: 'ジングル', desc: '澄んだガラスベルと柔らかなパッド和音', durationSec: 2.30, file: './sounds/launch_crystal_jingle.wav' },
+      { id: 'horizon_swell', name: 'ホライゾン・スウェル', icon: '🌅', tag: 'シネマ', desc: 'OS起動風 Ebmaj9 スウェルと繊細なチャイム', durationSec: 3.00, file: './sounds/launch_horizon_swell.wav' },
+      { id: 'soft_chime', name: '禅ベル・アンビエント', icon: '🔔', tag: '癒し', desc: '静かに響くシンギングボウルの深い余韻', durationSec: 2.80, file: './sounds/launch_soft_chime.wav' },
+      { id: 'off', name: 'オフ（無音）', icon: '🔇', tag: '無音', desc: '起動音を鳴らさずに静かに起動します', durationSec: 0, file: '' }
+    ];
+
+    let bootSoundPreviewAudio = null;
+    let bootSoundPlayingId = null;
+
+    function getBootSound() {
+      try {
+        const saved = localStorage.getItem(BOOT_SOUND_STORAGE_KEY);
+        if (saved && BOOT_SOUND_PRESETS.some(s => s.id === saved)) return saved;
+      } catch (_) { }
+      return 'piano_chord';
+    }
+
+    function getBootSoundVolume() {
+      try {
+        const raw = parseInt(localStorage.getItem(BOOT_SOUND_VOLUME_KEY) || '80', 10);
+        if (Number.isFinite(raw)) return Math.max(10, Math.min(100, raw));
+      } catch (_) { }
+      return 80;
+    }
+
+    function syncBootSoundToNative() {
+      try {
+        if (typeof navigator === 'undefined' || !String(navigator.userAgent || '').includes('DumpAndroid/')) return;
+        const payload = JSON.stringify({
+          preset: getBootSound(),
+          volume: getBootSoundVolume() / 100
+        });
+        window.prompt('DUMP:launchSoundConfig', payload);
+      } catch (_) { }
+    }
+
+    function stopBootSoundPreview() {
+      if (bootSoundPreviewAudio) {
+        try {
+          bootSoundPreviewAudio.pause();
+          bootSoundPreviewAudio.currentTime = 0;
+        } catch (_) { }
+        bootSoundPreviewAudio = null;
+      }
+      if (bootSoundPlayingId !== null) {
+        bootSoundPlayingId = null;
+        updateBootSoundPreviewButtons();
+      }
+    }
+
+    function updateBootSoundPreviewButtons() {
+      const listEl = document.getElementById('boot-sound-list');
+      if (!listEl) return;
+      listEl.querySelectorAll('[data-boot-sound-preview]').forEach((btn) => {
+        const id = btn.getAttribute('data-boot-sound-preview');
+        const playing = bootSoundPlayingId === id;
+        btn.innerHTML = playing ? '<span>⏹</span><span>停止</span>' : '<span>▶</span><span>試聴</span>';
+        btn.classList.toggle('border-rose-400/70', playing);
+        btn.classList.toggle('text-rose-200', playing);
+        btn.classList.toggle('border-cyan-500/50', !playing);
+        btn.classList.toggle('text-cyan-200', !playing);
+      });
+    }
+
+    function previewBootSound(soundId) {
+      if (typeof window.__stopPendingBootSound === 'function') {
+        try { window.__stopPendingBootSound(); } catch (_) { }
+      }
+      stopBootSoundPreview();
+      const targetId = soundId || getBootSound();
+      const preset = BOOT_SOUND_PRESETS.find(s => s.id === targetId);
+      if (!preset || preset.id === 'off' || !preset.file) return;
+      try {
+        const audio = new Audio(preset.file);
+        audio.preload = 'auto';
+        audio.volume = getBootSoundVolume() / 100;
+        bootSoundPreviewAudio = audio;
+        bootSoundPlayingId = preset.id;
+        updateBootSoundPreviewButtons();
+        const cleanup = () => {
+          if (bootSoundPreviewAudio === audio) {
+            bootSoundPreviewAudio = null;
+            bootSoundPlayingId = null;
+            updateBootSoundPreviewButtons();
+          }
+        };
+        audio.addEventListener('ended', cleanup, { once: true });
+        audio.addEventListener('error', () => {
+          cleanup();
+          if (typeof showToast === 'function') showToast('起動音の再生に失敗しました');
+        }, { once: true });
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            cleanup();
+          });
+        }
+      } catch (_) {
+        stopBootSoundPreview();
+      }
+    }
+
+    function toggleBootSoundPreview(soundId) {
+      if (bootSoundPlayingId && bootSoundPlayingId === soundId) {
+        stopBootSoundPreview();
+        return;
+      }
+      previewBootSound(soundId);
+    }
+
+    function previewCurrentBootSound() {
+      const current = getBootSound();
+      if (current === 'off') {
+        if (typeof showToast === 'function') showToast('起動音はオフ（無音）に設定されています');
+        return;
+      }
+      previewBootSound(current);
+    }
+
+    function setBootSound(soundId) {
+      const preset = BOOT_SOUND_PRESETS.find(s => s.id === soundId);
+      if (!preset) return;
+      try {
+        localStorage.setItem(BOOT_SOUND_STORAGE_KEY, preset.id);
+      } catch (_) { }
+      touchAppPrefKey(BOOT_SOUND_STORAGE_KEY);
+      syncBootSoundToNative();
+      updateBootSoundSettingsUI();
+      if (typeof showToast === 'function') {
+        showToast(`起動音を「${preset.name}」に設定しました`);
+      }
+      if (preset.id === 'off') {
+        stopBootSoundPreview();
+        return;
+      }
+      if (preset.file && typeof fetch === 'function') {
+        fetch(preset.file).catch(() => { });
+      }
+      previewBootSound(preset.id);
+    }
+
+    function onBootSoundVolumeInput(val) {
+      const num = parseInt(val, 10);
+      const clamped = Number.isFinite(num) ? Math.max(10, Math.min(100, num)) : 80;
+      const labelEl = document.getElementById('boot-sound-volume-label');
+      if (labelEl) labelEl.textContent = `${clamped}%`;
+      if (bootSoundPreviewAudio) {
+        try { bootSoundPreviewAudio.volume = clamped / 100; } catch (_) { }
+      }
+    }
+
+    function onBootSoundVolumeChange(val) {
+      const num = parseInt(val, 10);
+      const clamped = Number.isFinite(num) ? Math.max(10, Math.min(100, num)) : 80;
+      try {
+        localStorage.setItem(BOOT_SOUND_VOLUME_KEY, String(clamped));
+      } catch (_) { }
+      const sliderEl = document.getElementById('boot-sound-volume');
+      if (sliderEl) sliderEl.value = String(clamped);
+      onBootSoundVolumeInput(clamped);
+      touchAppPrefKey(BOOT_SOUND_VOLUME_KEY);
+      syncBootSoundToNative();
+    }
+
+    function updateBootSoundSettingsUI() {
+      const current = getBootSound();
+      const volume = getBootSoundVolume();
+      const currentItem = BOOT_SOUND_PRESETS.find(s => s.id === current) || BOOT_SOUND_PRESETS[0];
+      const statusEl = document.getElementById('boot-sound-status');
+      if (statusEl) {
+        statusEl.textContent = currentItem.id === 'off' ? currentItem.name : `${currentItem.name}（${volume}%）`;
+      }
+      const sliderEl = document.getElementById('boot-sound-volume');
+      if (sliderEl && document.activeElement !== sliderEl) sliderEl.value = String(volume);
+      const labelEl = document.getElementById('boot-sound-volume-label');
+      if (labelEl) labelEl.textContent = `${volume}%`;
+
+      const listEl = document.getElementById('boot-sound-list');
+      if (!listEl) return;
+      listEl.innerHTML = BOOT_SOUND_PRESETS.map(s => {
+        const isActive = s.id === current;
+        const isPlaying = bootSoundPlayingId === s.id;
+        return `
+          <div
+            onclick="setBootSound('${s.id}')"
+            class="group relative flex flex-col justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${isActive
+            ? 'bg-cyan-950/50 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.25)]'
+            : 'bg-black/40 border-cyan-900/40 hover:border-cyan-700/70 hover:bg-slate-900/40'
+          }"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0 p-1.5 rounded-xl bg-slate-900/80 border border-cyan-900/50">${s.icon}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-xs sm:text-sm font-black ${isActive ? 'text-cyan-200' : 'text-slate-200'} truncate">${s.name}</span>
+                    <span class="shrink-0 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-slate-900/90 border border-cyan-800/50 text-cyan-300/90">${s.tag}</span>
+                  </div>
+                  <div class="text-[10px] text-cyan-400/70 font-bold leading-tight mt-0.5 line-clamp-2">${s.desc}</div>
+                </div>
+              </div>
+              ${isActive ? '<span class="text-emerald-400 text-xs font-black shrink-0 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40">✓ 適用中</span>' : ''}
+            </div>
+            <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-cyan-900/30">
+              <span class="text-[10px] font-extrabold text-slate-400 tabular-nums">
+                ${s.durationSec > 0 ? `長さ: 約 ${s.durationSec.toFixed(1)} 秒` : '再生なし'}
+              </span>
+              ${s.id !== 'off' ? `
+              <button
+                type="button"
+                data-boot-sound-preview="${s.id}"
+                onclick="event.stopPropagation(); toggleBootSoundPreview('${s.id}')"
+                class="px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-950 to-blue-950 hover:from-cyan-900 hover:to-blue-900 ${isPlaying ? 'border-rose-400/70 text-rose-200' : 'border-cyan-500/50 text-cyan-200'} hover:text-white border text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"
+              >
+                <span>${isPlaying ? '⏹' : '▶'}</span><span>${isPlaying ? '停止' : '試聴'}</span>
+              </button>
+              ` : '<span class="text-[10px] font-black text-slate-500">無音</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     const BOOT_MISSION_FIELD_MAP = {
@@ -31479,7 +32265,8 @@
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
     const HEALTH_SUB_TABS = ['supplement-mode', 'sleep-mode', 'workout-mode'];
-    const MAIN_TAB_IDS = ['fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'settings-mode'];
+    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'settings-mode'];
+    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -37328,7 +38115,7 @@
       if (targetTab === 'abstinence-mode'
         && window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
         && !window.dumpAuth.shouldShowAbstinenceTab()) {
-        targetTab = 'memo-mode';
+        targetTab = 'home-mode';
       }
       if (targetTab === 'memo-mode') {
         try {
@@ -37456,7 +38243,9 @@
       });
       const navId = mainTab === 'memo-mode'
         ? 'tab-memo-mode'
-        : (mainTab === 'health-mode' ? 'tab-health-mode' : 'tab-' + mainTab);
+        : (mainTab === 'health-mode'
+          ? 'tab-health-mode'
+          : (HOME_LAUNCH_TABS.includes(mainTab) ? 'tab-home-mode' : 'tab-' + mainTab));
       const activeTab = document.getElementById(navId);
       if (activeTab) {
         activeTab.classList.remove('text-cyan-900/60');
@@ -37465,6 +38254,11 @@
       }
       window.scrollTo(0, 0);
       if (mainTab !== 'memo-mode') {
+        if (mainTab === 'home-mode') {
+          if (typeof renderHomeTab === 'function') renderHomeTab();
+          const hm = document.getElementById('home-mode');
+          if (hm) hm.scrollTop = 0;
+        }
         if (mainTab === 'settings-mode') {
           loadSettings();
         }

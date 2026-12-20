@@ -80,20 +80,20 @@ final class LaunchOpening extends View {
         star.lineTo(-.67f, 0f);
         star.lineTo(-.095f, -.11f);
         star.close();
-        animation.setDuration(2200);
+        animation.setDuration(4200);
         animation.setInterpolator(new LinearInterpolator());
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
             // Trigger from the visual timeline, including when Android scales animation speed.
-            if (sounds != null && progress >= .06f && sweepSound != 0) {
-                if (progress < .13f) playCue(sweepSound, .48f);
+            if (sounds != null && progress >= .035f && sweepSound != 0) {
+                if (progress < .10f) playCue(sweepSound, .48f);
                 sweepSound = 0;
             }
             if (sounds != null && progress >= ORBIT_END && glintSound != 0) {
                 if (progress < .80f) playCue(glintSound, .36f);
                 glintSound = 0;
             }
-            setAlpha(Math.min(1f, (1f - progress) / .14f));
+            setAlpha(Math.min(1f, (1f - progress) / .18f));
             invalidate();
         });
         animation.addListener(new AnimatorListenerAdapter() {
@@ -197,7 +197,7 @@ final class LaunchOpening extends View {
             sheen.getShader().setLocalMatrix(sheenMatrix);
             canvas.drawCircle(cx, cy, radius * .865f, sheen);
         }
-        if (progress > ORBIT_END && progress < .95f) drawGlint(canvas);
+        if (progress > ORBIT_END && progress < .96f) drawGlint(canvas);
         canvas.restore();
     }
 
@@ -222,7 +222,7 @@ final class LaunchOpening extends View {
     }
 
     private void drawGlint(Canvas canvas) {
-        float flash = Math.min((progress - ORBIT_END) / .037f, (.95f - progress) / .193f);
+        float flash = Math.min((progress - ORBIT_END) / .025f, (.96f - progress) / .215f);
         float size = radius * (.10f + .34f * flash);
         bloom.setAlpha(Math.round(200f * flash));
         canvas.drawCircle(glintX, glintY, radius * .59f, bloom);

@@ -1,6 +1,19 @@
 {
-  "updatedAt": "2026-12-21T12:45:49+09:00",
+  "updatedAt": "2026-12-21T12:49:25+09:00",
   "notes": [
+    {
+      "build": "v668",
+      "date": "2026-12-21",
+      "time": "12:49",
+      "title": "Googleフォト連携をAndroidアプリで利用可能に",
+      "items": [
+        "Androidアプリ版(1.18)でGoogleフォトを選ぶと、外部ブラウザでGoogleログインし、アプリに戻って写真を選択できるように改善",
+        "APKの更新（v1.18）が必要です"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
     {
       "build": "v667",
       "date": "2026-12-21",
@@ -1335,19 +1348,6 @@
         "R2 Worker"
       ],
       "commit": "8e74ac5"
-    },
-    {
-      "build": "v500",
-      "date": "2026-12-01",
-      "time": "20:22",
-      "title": "Add login screen (Google/LINE/Email) and per-account DB isolation",
-      "items": [],
-      "targets": [
-        "Pages",
-        "Supabase",
-        "R2 Worker"
-      ],
-      "commit": "aea5202"
     }
   ]
 }

@@ -43450,10 +43450,65 @@
       return googleIdentityScriptPromise;
     }
 
+    // Android app (WebView) cannot run Google OAuth popups, so sign-in happens in the external browser
+    // (gphotos-auth.html) and the token comes back through the App Link (MainActivity.deliverGphotosToken).
+    const GOOGLE_PHOTOS_ANDROID_MIN_APK_VERSION_CODE = 19;
+    let googlePhotosAndroidWaiter = null;
+
+    function getDumpAndroidApkVersionCode() {
+      const m = String((typeof navigator !== 'undefined' && navigator.userAgent) || '').match(/DumpApk\/(\d+)/);
+      return m ? (Number(m[1]) || 0) : 0;
+    }
+
+    function requestGooglePhotosTokenViaAndroidBrowser(clientId) {
+      return new Promise((resolve, reject) => {
+        if (getDumpAndroidApkVersionCode() < GOOGLE_PHOTOS_ANDROID_MIN_APK_VERSION_CODE) {
+          reject(new Error('gphotos_android_update'));
+          return;
+        }
+        const bytes = new Uint8Array(24);
+        crypto.getRandomValues(bytes);
+        const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const finish = () => {
+          clearTimeout(timer);
+          if (googlePhotosAndroidWaiter === waiter) googlePhotosAndroidWaiter = null;
+        };
+        const timer = setTimeout(() => {
+          finish();
+          reject(new Error('gphotos_timeout'));
+        }, 2 * 60 * 1000);
+        const waiter = {
+          state,
+          receive: (token, expiresSec) => {
+            finish();
+            googlePhotosAccessToken = token;
+            googlePhotosTokenExpiresAt = Date.now() + expiresSec * 1000;
+            googlePhotosHadTokenOnce = true;
+            resolve(token);
+          }
+        };
+        googlePhotosAndroidWaiter = waiter;
+        // WebView routes this path to the external browser (MainActivity.shouldOverrideUrlLoading).
+        location.href = 'https://dump-app.pages.dev/gphotos-auth.html?client_id='
+          + encodeURIComponent(clientId) + '&state=' + state;
+      });
+    }
+
+    // Called by MainActivity when the App Link returns from the external browser.
+    window.dumpGphotosAndroidReceive = function (token, expiresSec, state) {
+      const waiter = googlePhotosAndroidWaiter;
+      if (!waiter || waiter.state !== state) return;
+      if (!/^[A-Za-z0-9._-]{20,2048}$/.test(String(token || ''))) return;
+      waiter.receive(String(token), Number(expiresSec) || 3600);
+    };
+
     async function getGooglePhotosAccessToken(clientId) {
       const now = Date.now();
       if (googlePhotosAccessToken && now < googlePhotosTokenExpiresAt - 60000) {
         return googlePhotosAccessToken;
+      }
+      if (navigator.userAgent.includes('DumpAndroid/')) {
+        return requestGooglePhotosTokenViaAndroidBrowser(clientId);
       }
       await loadGoogleIdentityScript();
       if (!googlePhotosTokenClient || googlePhotosTokenClientId !== clientId) {
@@ -43566,10 +43621,6 @@
 
     async function pickFromGooglePhotos(maxCount) {
       if (googlePhotosPickerBusy) return [];
-      if (navigator.userAgent.includes('DumpAndroid/')) {
-        alert('Androidアプリ内ではGoogleの仕様によりGoogleフォト認証を利用できません。\n「📷 写真」から標準の写真選択（Googleフォト連携含む）を使うか、Chrome等のブラウザ版からご利用ください。');
-        return [];
-      }
       const limit = Math.max(1, Number(maxCount) || DUMP_COMPOSE_IMAGE_MAX);
       const clientId = getGooglePhotosClientId();
       if (!clientId) return [];
@@ -43776,6 +43827,8 @@
         console.warn('pickFromGooglePhotos failed:', err);
         if (msg === 'popup_failed_to_open') {
           alert('Googleログインのポップアップを開けませんでした。ブラウザのポップアップ許可を確認してください');
+        } else if (msg === 'gphotos_android_update') {
+          alert('Googleフォト連携にはDUMPアプリの更新が必要です。最新版APKをインストールしてから、もう一度お試しください');
         } else if (msg === 'gphotos_timeout') {
           alert('Googleフォトの選択がタイムアウトしました。もう一度お試しください');
         } else if (msg === 'gphotos_unauthorized') {

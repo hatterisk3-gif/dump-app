@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Googleフォト連携 | DUMP</title>
+  <style>
+    body { margin:0; min-height:100svh; display:grid; place-items:center; background:#0b0e14;
+      color:#e2e8f0; font:16px/1.7 system-ui,sans-serif; }
+    main { width:min(360px,86vw); }
+    h1 { font-size:1.3rem; margin:0 0 8px; }
+    p { margin:0 0 20px; }
+    button, a { display:block; width:100%; box-sizing:border-box; padding:12px; border:0; border-radius:12px;
+      background:#67e8f9; color:#083344; text-align:center; text-decoration:none; font:700 16px system-ui,sans-serif; cursor:pointer; }
+    button:hover, a:hover, button:focus-visible, a:focus-visible { background:#a5f3fc; }
+    button:disabled { opacity:.5; cursor:default; }
+    [hidden] { display:none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Googleフォトを連携</h1>
+    <p id="status">下のボタンからGoogleアカウントで許可すると、DUMPアプリに戻ります。</p>
+    <button id="start" type="button">Googleで許可する</button>
+    <a id="resume" hidden>DUMPアプリに戻る</a>
+  </main>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    (() => {
+      // Opened from the DUMP Android app. The app passes a one-time state; only that state is accepted back.
+      const params = new URLSearchParams(location.search);
+      const clientId = params.get('client_id') || '';
+      const state = params.get('state') || '';
+      const SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+      const statusEl = document.getElementById('status');
+      const startBtn = document.getElementById('start');
+      const resume = document.getElementById('resume');
+      let tokenClient = null;
+
+      function fail(message) {
+        statusEl.textContent = message;
+        startBtn.disabled = false;
+      }
+
+      if (!/^[0-9]+-[A-Za-z0-9]+\.apps\.googleusercontent\.com$/.test(clientId) || !/^[a-f0-9]{48}$/.test(state)) {
+        fail('連携情報が不足しています。DUMPアプリに戻り、もう一度「Googleフォト」を押してください。');
+        startBtn.disabled = true;
+        return;
+      }
+
+      function backToApp(token, expiresSec) {
+        const fallback = 'https://dump-app.pages.dev/';
+        const intentUrl = 'intent://dump-app.pages.dev/android-login'
+          + '?gphotos_token=' + encodeURIComponent(token)
+          + '&gphotos_exp=' + encodeURIComponent(String(expiresSec))
+          + '&gphotos_state=' + encodeURIComponent(state)
+          + '#Intent;scheme=https;package=dev.dumpapp.mobile;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+        resume.href = intentUrl;
+        resume.hidden = false;
+        statusEl.textContent = '認証できました。DUMPアプリに戻ります。開かない場合は下のボタンを押してください。';
+        location.href = intentUrl;
+      }
+
+      startBtn.addEventListener('click', () => {
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+          fail('Googleログインの読み込み中です。少し待ってからもう一度押してください。');
+          return;
+        }
+        startBtn.disabled = true;
+        if (!tokenClient) {
+          tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: SCOPE,
+            callback: (resp) => {
+              if (resp && resp.access_token) {
+                backToApp(String(resp.access_token), Number(resp.expires_in) || 3600);
+              } else {
+                fail('認証できませんでした。もう一度お試しください。');
+              }
+            },
+            error_callback: (err) => {
+              const type = err && err.type ? String(err.type) : '';
+              fail(type === 'popup_closed' ? '認証がキャンセルされました。もう一度お試しください。' : '認証に失敗しました。もう一度お試しください。');
+            }
+          });
+        }
+        try {
+          tokenClient.requestAccessToken({ prompt: 'consent' });
+        } catch (_) {
+          fail('認証を開始できませんでした。もう一度お試しください。');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

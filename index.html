@@ -607,7 +607,7 @@
       -webkit-user-select: none;
     }
 
-    #app-topbar-notif-btn {
+    #app-topbar-sync-btn {
       position: relative;
       width: 38px;
       height: 38px;
@@ -621,24 +621,18 @@
       transition: background 0.15s ease, transform 0.12s ease;
     }
 
-    #app-topbar-notif-btn:hover {
+    #app-topbar-sync-btn:hover {
       background: var(--t-accent-soft);
     }
 
-    #app-topbar-notif-btn:active {
+    #app-topbar-sync-btn:active {
       transform: scale(0.92);
     }
 
-    #app-topbar-notif-dot {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 8px;
-      height: 8px;
-      border-radius: 9999px;
-      background: #f43f5e;
-      box-shadow: 0 0 0 2px var(--t-nav-bg, #0d111a);
-      pointer-events: none;
+    #app-topbar-sync-btn .sync-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     #app-topbar-account-btn {
@@ -866,7 +860,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v672';
+    window.__DUMP_BUILD__ = 'v673';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9594,6 +9588,18 @@
       color: #0369a1;
     }
 
+    .home-tool-btn--metronome .home-tool-icon {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.34);
+      color: #fcd34d;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--metronome .home-tool-icon {
+      background: rgba(217, 119, 6, 0.12);
+      border-color: rgba(217, 119, 6, 0.32);
+      color: #b45309;
+    }
+
     .home-tool-meta {
       min-width: 0;
       flex: 1;
@@ -12185,6 +12191,224 @@
       flex-direction: column;
     }
 
+    #metronome-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: var(--app-topbar-h);
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow: hidden;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+    }
+
+    body:has(#metronome-mode.active) #cross-device-sync-btn {
+      display: none !important;
+    }
+
+    #metronome-mode .metronome-shell {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 0.85rem 1rem 1rem;
+      gap: 0.85rem;
+    }
+
+    #metronome-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 38%, rgba(34, 211, 238, 0.72), rgba(8, 145, 178, 0.28) 58%, transparent 78%);
+    }
+
+    #metronome-flash.is-accent {
+      background: radial-gradient(circle at 50% 38%, rgba(251, 191, 36, 0.82), rgba(217, 119, 6, 0.34) 58%, transparent 78%);
+    }
+
+    #metronome-flash.is-on {
+      animation: metronomeFlashPulse 90ms ease-out forwards;
+    }
+
+    @keyframes metronomeFlashPulse {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    #metronome-mode.is-beat-flash {
+      background: rgba(8, 47, 73, 0.96) !important;
+    }
+
+    #metronome-mode.is-accent-flash {
+      background: rgba(69, 26, 3, 0.96) !important;
+    }
+
+    .metronome-top,
+    .metronome-stage,
+    .metronome-controls {
+      position: relative;
+      z-index: 2;
+    }
+
+    .metronome-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      border-radius: 1.4rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      box-shadow: var(--t-shadow);
+    }
+
+    .metronome-beat-label {
+      font-size: 4.4rem;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: var(--t-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #metronome-mode.is-accent-flash .metronome-beat-label {
+      color: #fbbf24;
+    }
+
+    .metronome-beat-dots {
+      display: flex;
+      gap: 0.7rem;
+    }
+
+    .metronome-beat-dot {
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+    }
+
+    .metronome-beat-dot.is-active {
+      color: #082f49;
+      background: #67e8f9;
+      border-color: #22d3ee;
+    }
+
+    .metronome-beat-dot[data-beat="4"].is-active,
+    .metronome-beat-dot.is-accent {
+      color: #451a03;
+      background: #fbbf24;
+      border-color: #f59e0b;
+    }
+
+    .metronome-status {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+    }
+
+    .metronome-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.9rem 0.95rem 0.2rem;
+      border-radius: 1.25rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+    }
+
+    .metronome-bpm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .metronome-bpm-value {
+      font-size: 1.7rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text);
+    }
+
+    .metronome-bpm-unit {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      margin-left: 0.3rem;
+    }
+
+    .metronome-nudge {
+      width: 2.6rem;
+      height: 2.6rem;
+      border-radius: 0.85rem;
+      font-size: 1.2rem;
+      font-weight: 900;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    .metronome-nudge:active {
+      transform: scale(0.95);
+    }
+
+    #metronome-bpm-slider {
+      width: 100%;
+      accent-color: #22d3ee;
+    }
+
+    .metronome-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .metronome-actions button {
+      height: 2.85rem;
+      border-radius: 0.95rem;
+      font-size: 0.92rem;
+      font-weight: 900;
+    }
+
+    .metronome-actions button:disabled {
+      opacity: 0.45;
+    }
+
+    #metronome-start-btn {
+      background: linear-gradient(90deg, #0891b2, #1d4ed8);
+      color: #fff;
+      border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+
+    #metronome-stop-btn {
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      border: 1px solid var(--t-border-strong);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #metronome-flash.is-on {
+        animation: none;
+        opacity: 0.38;
+      }
+    }
+
     #qr-video-wrap {
       position: relative;
       flex: 1;
@@ -14436,6 +14660,7 @@
       bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     }
 
+    #app-topbar-sync-btn.is-syncing .sync-icon,
     #cross-device-sync-btn.is-syncing .sync-icon,
     #capture-sync-btn.is-syncing .sync-icon,
     #supple-sync-btn.is-syncing .sync-icon,
@@ -16516,14 +16741,15 @@
       </button>
     </div>
     <div class="app-topbar-right">
-      <button type="button" id="app-topbar-notif-btn" onclick="openAppNotifModal()"
-        title="通知・更新情報" aria-label="通知・更新情報">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-        <span id="app-topbar-notif-dot" class="hidden" aria-hidden="true"></span>
+      <button type="button" id="app-topbar-sync-btn" onclick="updateDumpToLatest()"
+        title="アプリを最新に更新" aria-label="アプリを最新に更新">
+        <span class="sync-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+        </span>
       </button>
       <button type="button" id="app-topbar-account-btn" onclick="openAppAccountModal()"
         title="アカウント" aria-label="アカウント">
@@ -17384,7 +17610,15 @@
               </span>
               <span class="home-tool-arrow" aria-hidden="true">›</span>
             </button>
-            <button type="button" id="home-btn-fortune" onclick="switchTab('fortune-mode')" class="home-tool-btn home-tool-btn--fortune is-full-row">
+            <button type="button" id="home-btn-metronome" onclick="switchTab('metronome-mode')" class="home-tool-btn home-tool-btn--metronome">
+              <span class="home-tool-icon" aria-hidden="true">♩</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">メトロノーム</span>
+                <span class="home-tool-desc">4拍子フラッシュとBPM</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
+            <button type="button" id="home-btn-fortune" onclick="switchTab('fortune-mode')" class="home-tool-btn home-tool-btn--fortune">
               <span class="home-tool-icon" aria-hidden="true">◇</span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">道標</span>
@@ -18816,6 +19050,42 @@
             <div id="workout-history-list" class="space-y-2.5"></div>
           </section>
 
+        </div>
+      </div>
+    </div>
+
+    <div id="metronome-mode" class="tab-content">
+      <div class="metronome-shell">
+        <div id="metronome-flash" aria-hidden="true"></div>
+        <div class="metronome-top flex items-center justify-between gap-2">
+          <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+          <span class="text-sm font-black">メトロノーム</span>
+        </div>
+        <div class="metronome-stage" aria-live="off">
+          <div id="metronome-beat-label" class="metronome-beat-label">–</div>
+          <div class="metronome-beat-dots" role="group" aria-label="4拍子">
+            <span class="metronome-beat-dot" data-beat="1">1</span>
+            <span class="metronome-beat-dot" data-beat="2">2</span>
+            <span class="metronome-beat-dot" data-beat="3">3</span>
+            <span class="metronome-beat-dot" data-beat="4">4</span>
+          </div>
+          <p id="metronome-status" class="metronome-status">停止中</p>
+        </div>
+        <div class="metronome-controls">
+          <div class="metronome-bpm-row">
+            <button type="button" class="metronome-nudge" onclick="nudgeMetronomeBpm(-1)" aria-label="BPMを1下げる">−</button>
+            <div>
+              <span id="metronome-bpm-value" class="metronome-bpm-value">120</span>
+              <span class="metronome-bpm-unit">BPM</span>
+            </div>
+            <button type="button" class="metronome-nudge" onclick="nudgeMetronomeBpm(1)" aria-label="BPMを1上げる">＋</button>
+          </div>
+          <input type="range" id="metronome-bpm-slider" min="40" max="240" step="1" value="120"
+            aria-label="BPM" oninput="setMetronomeBpm(this.value)">
+          <div class="metronome-actions">
+            <button type="button" id="metronome-start-btn" onclick="startMetronome()">開始</button>
+            <button type="button" id="metronome-stop-btn" onclick="stopMetronome()" disabled>停止</button>
+          </div>
         </div>
       </div>
     </div>
@@ -25546,17 +25816,11 @@
           メモ・タスク・家事・ヘルスケア・命式鑑定をひとつにまとめて記録・同期するパーソナルワークスペースです。
         </p>
         <div class="space-y-2">
-          <button type="button" class="app-topbar-modal-btn is-primary"
-            onclick="closeAppInfoModal(); if(typeof updateDumpToLatest==='function') updateDumpToLatest();">
-            ↻ 最新に更新・同期
-          </button>
           <button type="button" class="app-topbar-modal-btn"
             onclick="closeAppInfoModal(); openAppNotifModal();">
-            🔔 お知らせ・リリースノート
-          </button>
-          <button type="button" class="app-topbar-modal-btn"
-            onclick="closeAppInfoModal(); switchTab('settings-mode');">
-            ⚙️ 設定を開く
+            <span>📋 リリースノート</span>
+            <span id="app-info-release-notes-new-badge"
+              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">NEW</span>
           </button>
         </div>
         <div class="flex items-center justify-center gap-4 pt-2 border-t text-[11px] font-bold app-topbar-modal-muted"

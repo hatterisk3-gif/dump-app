@@ -22187,7 +22187,7 @@
         homeAbstBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
       }
       if (homeFortuneBtn) {
-        homeFortuneBtn.classList.toggle('is-full-row', show);
+        homeFortuneBtn.classList.toggle('is-full-row', !show);
       }
       if (!show) {
         const abstSection = document.getElementById('abstinence-mode');
@@ -32017,8 +32017,8 @@
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
     const HEALTH_SUB_TABS = ['supplement-mode', 'sleep-mode', 'workout-mode'];
-    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'settings-mode'];
-    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode'];
+    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'metronome-mode', 'settings-mode'];
+    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode', 'metronome-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -37799,6 +37799,250 @@
       }
     });
 
+    const METRONOME_BPM_KEY = 'dump_metronome_bpm';
+    const METRONOME_BPM_MIN = 40;
+    const METRONOME_BPM_MAX = 240;
+    const METRONOME_BPM_DEFAULT = 120;
+    const METRONOME_BEATS = 4;
+    const METRONOME_LOOKAHEAD_MS = 25;
+    const METRONOME_SCHEDULE_AHEAD_S = 0.12;
+    const METRONOME_FLASH_MS = 90;
+
+    let metronomeBpm = METRONOME_BPM_DEFAULT;
+    let metronomeRunning = false;
+    let metronomeAudioCtx = null;
+    let metronomeNextNoteTime = 0;
+    let metronomeBeatIndex = 0;
+    let metronomeSchedulerTimer = null;
+    let metronomeFlashTimers = [];
+    let metronomeFlashOffTimer = null;
+    let metronomeWakeLock = null;
+    let metronomeFallbackNextAt = 0;
+
+    function clampMetronomeBpm(value) {
+      const n = Math.round(Number(value));
+      if (!Number.isFinite(n)) return METRONOME_BPM_DEFAULT;
+      return Math.min(METRONOME_BPM_MAX, Math.max(METRONOME_BPM_MIN, n));
+    }
+
+    function loadMetronomeBpm() {
+      try {
+        const stored = localStorage.getItem(METRONOME_BPM_KEY);
+        if (stored == null || stored === '') return METRONOME_BPM_DEFAULT;
+        return clampMetronomeBpm(stored);
+      } catch (_) {
+        return METRONOME_BPM_DEFAULT;
+      }
+    }
+
+    function saveMetronomeBpm(bpm) {
+      try { localStorage.setItem(METRONOME_BPM_KEY, String(bpm)); } catch (_) { }
+    }
+
+    function getMetronomeAudioCtx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!metronomeAudioCtx || metronomeAudioCtx.state === 'closed') {
+        metronomeAudioCtx = new AudioCtx();
+      }
+      return metronomeAudioCtx;
+    }
+
+    function playMetronomeClick(time, accent) {
+      const ctx = metronomeAudioCtx;
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(accent ? 1480 : 880, time);
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.exponentialRampToValueAtTime(accent ? 0.26 : 0.16, time + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(time);
+        osc.stop(time + 0.08);
+      } catch (_) { }
+    }
+
+    function clearMetronomeFlashTimers() {
+      metronomeFlashTimers.forEach((id) => clearTimeout(id));
+      metronomeFlashTimers = [];
+      if (metronomeFlashOffTimer) {
+        clearTimeout(metronomeFlashOffTimer);
+        metronomeFlashOffTimer = null;
+      }
+    }
+
+    function rememberMetronomeTimer(timerId) {
+      metronomeFlashTimers.push(timerId);
+    }
+
+    function resetMetronomeFlashUi() {
+      const root = document.getElementById('metronome-mode');
+      const flash = document.getElementById('metronome-flash');
+      if (root) root.classList.remove('is-beat-flash', 'is-accent-flash');
+      if (flash) flash.classList.remove('is-on', 'is-accent');
+      document.querySelectorAll('.metronome-beat-dot').forEach((el) => {
+        el.classList.remove('is-active', 'is-accent');
+      });
+      const label = document.getElementById('metronome-beat-label');
+      if (label) label.textContent = '–';
+    }
+
+    function flashMetronomeBeat(beatNumber) {
+      const root = document.getElementById('metronome-mode');
+      const flash = document.getElementById('metronome-flash');
+      const accent = beatNumber === 4;
+      if (root) {
+        root.classList.remove('is-beat-flash', 'is-accent-flash');
+        void root.offsetWidth;
+        root.classList.add(accent ? 'is-accent-flash' : 'is-beat-flash');
+      }
+      if (flash) {
+        flash.classList.remove('is-on', 'is-accent');
+        void flash.offsetWidth;
+        if (accent) flash.classList.add('is-accent');
+        flash.classList.add('is-on');
+      }
+      document.querySelectorAll('.metronome-beat-dot').forEach((el) => {
+        const n = Number(el.getAttribute('data-beat'));
+        el.classList.toggle('is-active', n === beatNumber);
+        el.classList.toggle('is-accent', accent && n === 4);
+      });
+      const label = document.getElementById('metronome-beat-label');
+      if (label) label.textContent = String(beatNumber);
+      const holdMs = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        ? 160
+        : METRONOME_FLASH_MS;
+      if (metronomeFlashOffTimer) clearTimeout(metronomeFlashOffTimer);
+      metronomeFlashOffTimer = setTimeout(() => {
+        metronomeFlashOffTimer = null;
+        if (root) root.classList.remove('is-beat-flash', 'is-accent-flash');
+        if (flash) flash.classList.remove('is-on');
+      }, holdMs);
+    }
+
+    function scheduleMetronomeFlash(beatNumber, audioTime) {
+      const ctx = metronomeAudioCtx;
+      const delayMs = ctx ? Math.max(0, (audioTime - ctx.currentTime) * 1000) : 0;
+      const timerId = setTimeout(() => {
+        metronomeFlashTimers = metronomeFlashTimers.filter((id) => id !== timerId);
+        if (metronomeRunning) flashMetronomeBeat(beatNumber);
+      }, delayMs);
+      rememberMetronomeTimer(timerId);
+    }
+
+    function metronomeScheduler() {
+      if (!metronomeRunning) return;
+      const ctx = metronomeAudioCtx;
+      const secondsPerBeat = 60 / metronomeBpm;
+      if (ctx) {
+        while (metronomeNextNoteTime < ctx.currentTime + METRONOME_SCHEDULE_AHEAD_S) {
+          const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
+          playMetronomeClick(metronomeNextNoteTime, beatNumber === 4);
+          scheduleMetronomeFlash(beatNumber, metronomeNextNoteTime);
+          metronomeNextNoteTime += secondsPerBeat;
+          metronomeBeatIndex += 1;
+        }
+        return;
+      }
+      const now = performance.now();
+      while (metronomeFallbackNextAt <= now + (METRONOME_SCHEDULE_AHEAD_S * 1000)) {
+        const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
+        const delayMs = Math.max(0, metronomeFallbackNextAt - now);
+        const timerId = setTimeout(() => {
+          metronomeFlashTimers = metronomeFlashTimers.filter((id) => id !== timerId);
+          if (metronomeRunning) flashMetronomeBeat(beatNumber);
+        }, delayMs);
+        rememberMetronomeTimer(timerId);
+        metronomeFallbackNextAt += secondsPerBeat * 1000;
+        metronomeBeatIndex += 1;
+      }
+    }
+
+    async function requestMetronomeWakeLock() {
+      try {
+        if (!navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+        metronomeWakeLock = await navigator.wakeLock.request('screen');
+        metronomeWakeLock.addEventListener('release', () => {
+          metronomeWakeLock = null;
+        });
+      } catch (_) {
+        metronomeWakeLock = null;
+      }
+    }
+
+    function releaseMetronomeWakeLock() {
+      if (!metronomeWakeLock) return;
+      try { metronomeWakeLock.release(); } catch (_) { }
+      metronomeWakeLock = null;
+    }
+
+    function renderMetronomeUi() {
+      const bpmEl = document.getElementById('metronome-bpm-value');
+      const slider = document.getElementById('metronome-bpm-slider');
+      const startBtn = document.getElementById('metronome-start-btn');
+      const stopBtn = document.getElementById('metronome-stop-btn');
+      const status = document.getElementById('metronome-status');
+      if (bpmEl) bpmEl.textContent = String(metronomeBpm);
+      if (slider && Number(slider.value) !== metronomeBpm) slider.value = String(metronomeBpm);
+      if (startBtn) startBtn.disabled = !!metronomeRunning;
+      if (stopBtn) stopBtn.disabled = !metronomeRunning;
+      if (status) status.textContent = metronomeRunning ? '再生中' : '停止中';
+    }
+
+    function setMetronomeBpm(value) {
+      metronomeBpm = clampMetronomeBpm(value);
+      saveMetronomeBpm(metronomeBpm);
+      renderMetronomeUi();
+    }
+
+    function nudgeMetronomeBpm(delta) {
+      setMetronomeBpm(metronomeBpm + Number(delta || 0));
+    }
+
+    function initMetronomeTab() {
+      metronomeBpm = loadMetronomeBpm();
+      renderMetronomeUi();
+    }
+
+    async function startMetronome() {
+      if (metronomeRunning) return;
+      const ctx = getMetronomeAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        try { await ctx.resume(); } catch (_) { }
+      }
+      metronomeRunning = true;
+      metronomeBeatIndex = 0;
+      metronomeNextNoteTime = ctx ? (ctx.currentTime + 0.06) : 0;
+      metronomeFallbackNextAt = performance.now() + 60;
+      if (metronomeSchedulerTimer) clearInterval(metronomeSchedulerTimer);
+      metronomeScheduler();
+      metronomeSchedulerTimer = setInterval(metronomeScheduler, METRONOME_LOOKAHEAD_MS);
+      renderMetronomeUi();
+      requestMetronomeWakeLock();
+    }
+
+    function stopMetronome() {
+      metronomeRunning = false;
+      if (metronomeSchedulerTimer) {
+        clearInterval(metronomeSchedulerTimer);
+        metronomeSchedulerTimer = null;
+      }
+      clearMetronomeFlashTimers();
+      resetMetronomeFlashUi();
+      releaseMetronomeWakeLock();
+      renderMetronomeUi();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && metronomeRunning) {
+        stopMetronome();
+      }
+    });
+
     function getMainTabId(tabId) {
       if (MEMO_SUB_TABS.includes(tabId) || tabId === 'memo-mode' || RETIRED_MEMO_SUB_TABS.includes(tabId)) return 'memo-mode';
       if (HEALTH_SUB_TABS.includes(tabId) || tabId === 'health-mode') return 'health-mode';
@@ -37949,6 +38193,9 @@
       if (mainTab !== 'qr-mode' && typeof stopQrScanner === 'function') {
         stopQrScanner({ silent: true });
       }
+      if (mainTab !== 'metronome-mode' && typeof stopMetronome === 'function') {
+        stopMetronome();
+      }
       if (isReviewSelectMode && targetTab !== 'confirm-mode') toggleReviewSelectMode(false);
       if (isSearchSelectMode && targetTab !== 'search-mode') toggleSearchSelectMode(false);
       document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -38076,6 +38323,9 @@
         }
         if (mainTab === 'qr-mode') {
           if (typeof startQrScanner === 'function') startQrScanner();
+        }
+        if (mainTab === 'metronome-mode') {
+          if (typeof initMetronomeTab === 'function') initMetronomeTab();
         }
       }
       if (targetTab === 'search-mode') {
@@ -63267,6 +63517,7 @@
     function openAppInfoModal() {
       closeAppTopbarModals();
       renderAppBuildTag();
+      updateAppTopbarNotifDot();
       setAppTopbarModalOpen('app-info-modal', true);
     }
 
@@ -63291,9 +63542,11 @@
     }
 
     function updateAppTopbarNotifDot() {
+      const hasUnread = hasUnreadAppNotification();
       const dot = document.getElementById('app-topbar-notif-dot');
-      if (!dot) return;
-      dot.classList.toggle('hidden', !hasUnreadAppNotification());
+      if (dot) dot.classList.toggle('hidden', !hasUnread);
+      const infoBadge = document.getElementById('app-info-release-notes-new-badge');
+      if (infoBadge) infoBadge.classList.toggle('hidden', !hasUnread);
     }
 
     function renderAppNotifList(notesInput, errorMsg) {

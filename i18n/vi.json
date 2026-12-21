@@ -44,6 +44,7 @@
   },
   "strings": {
     "アカウントごとにデータベースを分離して安全に同期": "Tách riêng cơ sở dữ liệu theo tài khoản để đồng bộ an toàn",
+    "メモ・予定・健康・くらしの記録をまとめて扱うアプリ": "Ứng dụng gom ghi chú, kế hoạch, sức khỏe và nhật ký đời sống",
     "Googleで続ける": "Tiếp tục với Google",
     "LINEで続ける": "Tiếp tục với LINE",
     "またはメールアドレスで続ける": "Hoặc tiếp tục bằng email",

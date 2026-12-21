@@ -1050,6 +1050,16 @@
     }
   }
 
+  function hasPendingLegacyClaim() {
+    return !!(legacyClaimStatusCache && legacyClaimStatusCache.hasUnclaimed && legacyClaimStatusCache.canClaim);
+  }
+
+  function notifyLegacyClaimStatusChanged() {
+    if (typeof window.updateAppTopbarNotifDot === 'function') {
+      try { window.updateAppTopbarNotifDot(); } catch (_) { }
+    }
+  }
+
   function openLegacyClaimModal(status) {
     const st = status || legacyClaimStatusCache;
     if (!st || !st.hasUnclaimed || !st.canClaim) return;
@@ -1094,6 +1104,7 @@
       if (!res || res.error) return null;
       legacyClaimStatusCache = res;
       renderAccountCard();
+      notifyLegacyClaimStatusChanged();
       if (res.hasUnclaimed && res.canClaim && !legacyPromptDismissedThisSession) {
         openLegacyClaimModal(res);
       }
@@ -1131,6 +1142,7 @@
       }
 
       legacyClaimStatusCache = { hasUnclaimed: false, canClaim: false, claimed: true };
+      notifyLegacyClaimStatusChanged();
       renderAccountCard();
       if (statusTextEl) {
         statusTextEl.className = 'text-xs font-bold text-emerald-300 text-center min-h-[1rem]';
@@ -1182,6 +1194,7 @@
     signOut,
     renderAccountCard,
     checkAndPromptLegacyClaim,
+    hasPendingLegacyClaim,
     openLegacyClaimModal,
     closeLegacyClaimModal,
     claimLegacyDataNow,

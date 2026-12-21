@@ -44,6 +44,7 @@
   },
   "strings": {
     "アカウントごとにデータベースを分離して安全に同期": "Sincronización segura con bases de datos separadas por cuenta",
+    "メモ・予定・健康・くらしの記録をまとめて扱うアプリ": "Una app para reunir notas, planes, salud y registros de la vida diaria",
     "Googleで続ける": "Continuar con Google",
     "LINEで続ける": "Continuar con LINE",
     "またはメールアドレスで続ける": "O continuar con correo electrónico",

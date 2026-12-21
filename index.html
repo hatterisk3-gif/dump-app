@@ -269,7 +269,7 @@
       letter-spacing: 0.04em;
       padding-left: 0;
       font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
-      background: linear-gradient(90deg, #6ea8fe 0%, #eef2f7 100%);
+      background: linear-gradient(90deg, var(--dump-logo-grad-from, #6ea8fe) 0%, var(--dump-logo-grad-to, #eef2f7) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -305,6 +305,21 @@
       background: rgba(17, 22, 33, 0.94);
       border: 1px solid rgba(110, 168, 254, 0.24);
       box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+    }
+
+    #auth-screen .auth-brand-icon {
+      width: 68px;
+      height: 68px;
+      display: block;
+      margin: 0 auto 10px;
+      border-radius: 20px;
+      object-fit: cover;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    #auth-screen .auth-brand-logo {
+      display: inline-block;
+      font-size: 1.75rem;
     }
 
     html.theme-soft #auth-screen {
@@ -516,6 +531,18 @@
 
     :root {
       --app-topbar-h: calc(3.5rem + env(safe-area-inset-top, 0px));
+      --dump-logo-grad-from: var(--t-accent, #6ea8fe);
+      --dump-logo-grad-to: var(--t-text, #eef2f7);
+    }
+
+    html.theme-titanium {
+      --dump-logo-grad-from: #8ea0b6;
+      --dump-logo-grad-to: #f8fafc;
+    }
+
+    html.theme-chrome {
+      --dump-logo-grad-from: #8b97a8;
+      --dump-logo-grad-to: #ffffff;
     }
 
     #app-top-bar {
@@ -607,7 +634,7 @@
       letter-spacing: 0.04em;
       padding-left: 0;
       line-height: 1;
-      background: linear-gradient(90deg, var(--t-accent, #6ea8fe) 0%, var(--t-text, #eef2f7) 100%);
+      background: linear-gradient(90deg, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 0%, var(--dump-logo-grad-to, var(--t-text, #eef2f7)) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -623,6 +650,40 @@
     html[data-app-font] #app-topbar-logo-btn,
     html[data-app-font] .app-topbar-logo-text {
       font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif !important;
+    }
+
+    #app-topbar-notif-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--t-text);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    #app-topbar-notif-btn:hover {
+      background: var(--t-accent-soft);
+    }
+
+    #app-topbar-notif-btn:active {
+      transform: scale(0.92);
+    }
+
+    #app-topbar-notif-dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #f43f5e;
+      box-shadow: 0 0 0 2px var(--t-nav-bg, #0d111a);
+      pointer-events: none;
     }
 
     #app-topbar-sync-btn {
@@ -878,7 +939,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v678';
+    window.__DUMP_BUILD__ = 'v682';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -9752,14 +9813,8 @@
       opacity: 0.75;
     }
 
-    .home-assistant-bar {
-      display: flex;
-      align-items: stretch;
-      gap: 0.55rem;
-    }
-
     .home-assistant-main {
-      flex: 1;
+      width: 100%;
       min-width: 0;
       background: linear-gradient(135deg, var(--t-accent-soft), var(--t-surface));
       border: 1px solid var(--t-accent-border);
@@ -9773,27 +9828,8 @@
       transition: transform 0.14s ease, border-color 0.15s ease;
     }
 
-    .home-assistant-main:active,
-    .home-assistant-mic:active {
+    .home-assistant-main:active {
       transform: scale(0.97);
-    }
-
-    .home-assistant-mic {
-      min-width: 4.5rem;
-      border-radius: 1.15rem;
-      background: var(--t-accent);
-      color: var(--t-accent-contrast, #0b1021);
-      font-weight: 900;
-      font-size: 0.78rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 0.1rem;
-      padding: 0.5rem 0.65rem;
-      box-shadow: var(--t-shadow);
-      transition: transform 0.14s ease, filter 0.15s ease;
-      flex-shrink: 0;
     }
 
     .home-health-grid {
@@ -12262,6 +12298,7 @@
       padding: 0;
     }
 
+    body:has(#home-mode.active) #cross-device-sync-btn,
     body:has(#metronome-mode.active) #cross-device-sync-btn {
       display: none !important;
     }
@@ -15615,11 +15652,9 @@
         </select>
       </div>
       <div class="text-center space-y-1.5">
-        <div
-          class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-black text-xl shadow-[0_0_24px_rgba(34,211,238,0.2)] mb-1">
-          D</div>
-        <h1 class="text-2xl font-black tracking-[0.28em] pl-[0.28em] text-cyan-300">DUMP</h1>
-        <p class="auth-muted text-xs font-bold text-slate-400">アカウントごとにデータベースを分離して安全に同期</p>
+        <img class="auth-brand-icon" src="icon-192.png?v=612" width="68" height="68" alt="">
+        <h1 class="auth-brand-logo app-topbar-logo-text">DUMP</h1>
+        <p class="auth-muted text-xs font-bold text-slate-400">メモ・予定・健康・くらしの記録をまとめて扱うアプリ</p>
       </div>
 
       <div id="auth-android-update" hidden
@@ -16731,8 +16766,8 @@
   </div>
   <header id="app-top-bar" aria-label="アプリ上部バー">
     <div class="app-topbar-left">
-      <button type="button" id="app-topbar-info-btn" onclick="openAppInfoModal()"
-        title="アプリ情報" aria-label="アプリ情報">
+      <button type="button" id="app-topbar-info-btn" onclick="openAppNotifModal()"
+        title="リリースノート" aria-label="リリースノート">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9.5"></circle>
@@ -16748,6 +16783,15 @@
       </button>
     </div>
     <div class="app-topbar-right">
+      <button type="button" id="app-topbar-notif-btn" onclick="openAppAlertModal()"
+        title="通知" aria-label="通知">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span id="app-topbar-notif-dot" class="hidden" aria-hidden="true"></span>
+      </button>
       <button type="button" id="app-topbar-sync-btn" onclick="updateDumpToLatest()"
         title="アプリを最新に更新" aria-label="アプリを最新に更新">
         <span class="sync-icon" aria-hidden="true">
@@ -17575,27 +17619,7 @@
 
     <div id="home-mode" class="tab-content home-shell">
       <div class="home-body">
-        <!-- 1. AI音声・自然言語アシスタント起動バー -->
-        <section aria-label="AIアシスタント">
-          <div class="home-assistant-bar">
-            <button type="button" id="home-btn-assistant-text" onclick="openDumpAssistantModal({ autoMic: false })"
-              class="home-assistant-main">
-              <span class="home-tool-icon" aria-hidden="true">✨</span>
-              <span class="home-tool-meta">
-                <span class="home-tool-title">AIでまとめて記録</span>
-                <span class="home-tool-desc">サプリ・食事・メモ・筋トレ・睡眠を自然言語で一括登録</span>
-              </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
-            </button>
-            <button type="button" id="home-btn-assistant-mic" onclick="openDumpAssistantModal({ autoMic: true })"
-              class="home-assistant-mic" aria-label="音声で記録を開始">
-              <span class="text-lg leading-none" aria-hidden="true">🎙️</span>
-              <span>音声</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- 2. 今日の干支・道標ダイジェスト -->
+        <!-- 1. 今日の干支・道標ダイジェスト -->
         <section id="home-fortune-card" class="home-card" aria-label="今日の干支と道標">
           <div class="home-card-head">
             <h3 class="home-card-title"><span aria-hidden="true">◇</span><span>今日の干支・道標</span></h3>
@@ -17603,6 +17627,19 @@
           </div>
           <div id="home-fortune-kanshi" class="home-kanshi-strip"></div>
           <p id="home-fortune-insight" class="home-kanshi-quote"></p>
+        </section>
+
+        <!-- 2. AI音声・自然言語アシスタント起動 -->
+        <section aria-label="AIアシスタント">
+          <button type="button" id="home-btn-assistant" onclick="openDumpAssistantModal({ autoMic: true })"
+            class="home-assistant-main" aria-label="AIでまとめて記録。タップで音声入力を開始">
+            <span class="home-tool-icon" aria-hidden="true">🎙️</span>
+            <span class="home-tool-meta">
+              <span class="home-tool-title">AIでまとめて記録</span>
+              <span class="home-tool-desc">話して、サプリ・食事・メモ・筋トレ・睡眠を一括登録</span>
+            </span>
+            <span class="home-tool-arrow" aria-hidden="true">›</span>
+          </button>
         </section>
 
         <!-- 6. ツール -->
@@ -25755,50 +25792,15 @@
     </div>
   </div>
 
-  <!-- ===== 上部バー用モーダル（情報・通知・アカウント） ===== -->
-  <div id="app-info-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
-    aria-labelledby="app-info-modal-title" aria-hidden="true" inert
-    onclick="if(event.target===this)closeAppInfoModal()">
-    <div class="app-topbar-modal-card">
-      <div class="app-topbar-modal-head">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <img src="icon-192.png?v=612" alt="" class="w-9 h-9 rounded-xl border border-cyan-500/30 shrink-0">
-          <div class="min-w-0">
-            <h2 id="app-info-modal-title" class="text-sm font-black tracking-wider truncate">DUMP</h2>
-            <p id="app-info-build-tag" class="app-topbar-modal-muted text-[11px] font-mono font-bold truncate"></p>
-          </div>
-        </div>
-        <button type="button" class="app-topbar-modal-close" onclick="closeAppInfoModal()" aria-label="閉じる">✕</button>
-      </div>
-      <div class="app-topbar-modal-body space-y-3">
-        <p class="app-topbar-modal-muted text-xs font-bold leading-relaxed">
-          メモ・タスク・家事・ヘルスケア・命式鑑定をひとつにまとめて記録・同期するパーソナルワークスペースです。
-        </p>
-        <div class="space-y-2">
-          <button type="button" class="app-topbar-modal-btn"
-            onclick="closeAppInfoModal(); openAppNotifModal();">
-            <span>📋 リリースノート</span>
-            <span id="app-info-release-notes-new-badge"
-              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">NEW</span>
-          </button>
-        </div>
-        <div class="flex items-center justify-center gap-4 pt-2 border-t text-[11px] font-bold app-topbar-modal-muted"
-          style="border-color: var(--t-border);">
-          <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">プライバシーポリシー</a>
-          <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">利用規約</a>
-        </div>
-      </div>
-    </div>
-  </div>
-
+  <!-- ===== 上部バー用モーダル（リリースノート・通知・アカウント） ===== -->
   <div id="app-notif-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
     aria-labelledby="app-notif-modal-title" aria-hidden="true" inert
     onclick="if(event.target===this)closeAppNotifModal()">
     <div class="app-topbar-modal-card">
       <div class="app-topbar-modal-head">
         <div class="min-w-0">
-          <h2 id="app-notif-modal-title" class="text-sm font-black tracking-wide truncate">通知・更新情報</h2>
-          <p class="app-topbar-modal-muted text-[10px] font-bold mt-0.5">アプリの更新履歴とお知らせ</p>
+          <h2 id="app-notif-modal-title" class="text-sm font-black tracking-wide truncate">リリースノート</h2>
+          <p class="app-topbar-modal-muted text-[10px] font-bold mt-0.5">アプリの更新履歴</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button type="button" id="app-notif-refresh-btn" onclick="refreshAppNotifModal()"
@@ -25807,22 +25809,31 @@
         </div>
       </div>
       <div class="app-topbar-modal-body space-y-3">
-        <div id="app-notif-apk-wrap" class="hidden rounded-2xl p-3 space-y-2 border"
-          style="background: var(--t-accent-soft); border-color: var(--t-accent-border);">
-          <div class="flex items-center gap-1.5">
-            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">UPDATE</span>
-            <p id="app-notif-apk-title" class="text-xs font-extrabold truncate">Android版の最新版があります</p>
-          </div>
-          <p id="app-notif-apk-desc" class="app-topbar-modal-muted text-[11px] font-bold leading-relaxed"></p>
-          <a id="app-notif-apk-link" href="/dump.apk?v=22"
-            class="app-topbar-modal-btn is-primary">今すぐ更新（APK）</a>
-        </div>
         <div id="app-notif-list" class="space-y-2.5">
           <div class="app-topbar-modal-subcard p-3 text-center text-xs font-bold app-topbar-modal-muted">読み込み中...</div>
         </div>
         <button type="button" class="app-topbar-modal-btn" onclick="openReleaseNotesFromNotifModal()">
           📋 設定ですべて見る
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-alert-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="app-alert-modal-title" aria-hidden="true" inert
+    onclick="if(event.target===this)closeAppAlertModal()">
+    <div class="app-topbar-modal-card">
+      <div class="app-topbar-modal-head">
+        <div class="min-w-0">
+          <h2 id="app-alert-modal-title" class="text-sm font-black tracking-wide truncate">通知</h2>
+          <p class="app-topbar-modal-muted text-[10px] font-bold mt-0.5">今すぐ確認してほしいこと</p>
+        </div>
+        <button type="button" class="app-topbar-modal-close" onclick="closeAppAlertModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div class="app-topbar-modal-body space-y-3">
+        <div id="app-alert-list" class="space-y-2.5">
+          <div class="app-topbar-modal-subcard p-3 text-center text-xs font-bold app-topbar-modal-muted">通知はありません</div>
+        </div>
       </div>
     </div>
   </div>
@@ -25900,6 +25911,11 @@
             onclick="closeAppAccountModal(); window.dumpAuth && window.dumpAuth.signOut();">
             ログアウト
           </button>
+        </div>
+        <div class="flex items-center justify-center gap-4 pt-2 border-t text-[11px] font-bold app-topbar-modal-muted"
+          style="border-color: var(--t-border);">
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">プライバシーポリシー</a>
+          <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">利用規約</a>
         </div>
       </div>
     </div>

@@ -44,6 +44,7 @@
   },
   "strings": {
     "アカウントごとにデータベースを分離して安全に同期": "Ihiwalay ang database bawat account at ligtas na i-sync",
+    "メモ・予定・健康・くらしの記録をまとめて扱うアプリ": "App para pagsama-samahin ang mga tala, plano, kalusugan, at tala ng pamumuhay",
     "Googleで続ける": "Magpatuloy gamit ang Google",
     "LINEで続ける": "Magpatuloy gamit ang LINE",
     "またはメールアドレスで続ける": "O magpatuloy gamit ang email",

@@ -1715,6 +1715,9 @@
       } catch (e) {
         console.warn('savePendingInboxWrites failed', e);
       }
+      if (typeof updateAppTopbarNotifDot === 'function') {
+        try { updateAppTopbarNotifDot(); } catch (_) { }
+      }
     }
 
     function addPendingInboxWrite(job) {

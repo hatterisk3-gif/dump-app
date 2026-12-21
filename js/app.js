@@ -38167,7 +38167,7 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (mainTab === 'health-mode' || mainTab === 'housework-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
@@ -38308,10 +38308,10 @@
           if (hwm) hwm.scrollTop = 0;
         }
 
-        // ヘルスケア・家事タブ時はくるくるボタン（同期ボタン）を非表示
+        // ホーム・ヘルスケア・家事タブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'health-mode' || mainTab === 'housework-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
@@ -63098,7 +63098,7 @@
 
     const APP_BUILD = window.__DUMP_BUILD__ || 'v456';
     function renderAppBuildTag() {
-      ['app-build-tag', 'app-info-build-tag'].forEach((id) => {
+      ['app-build-tag'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = APP_BUILD;
       });
@@ -63524,7 +63524,7 @@
     window.checkDumpApkUpdate = checkDumpApkUpdate;
 
     // ===== 常駐上部バー（情報・ロゴ・通知・アカウント） =====
-    const APP_TOPBAR_MODAL_IDS = ['app-info-modal', 'app-notif-modal', 'app-account-modal'];
+    const APP_TOPBAR_MODAL_IDS = ['app-notif-modal', 'app-alert-modal', 'app-account-modal'];
 
     function setAppTopbarModalOpen(id, open) {
       const el = document.getElementById(id);
@@ -63564,63 +63564,100 @@
       if (typeof switchTab === 'function') switchTab('home-mode');
     }
 
-    function openAppInfoModal() {
-      closeAppTopbarModals();
-      renderAppBuildTag();
-      updateAppTopbarNotifDot();
-      setAppTopbarModalOpen('app-info-modal', true);
+    function hasDumpApkUpdateAvailable() {
+      const installed = typeof getInstalledDumpApkInfo === 'function' ? getInstalledDumpApkInfo() : null;
+      return !!(installed && apkUpdateLatest && Number(apkUpdateLatest.versionCode) > Number(installed.versionCode));
     }
 
-    function closeAppInfoModal() {
-      setAppTopbarModalOpen('app-info-modal', false);
+    function hasPendingInboxWritesAlert() {
+      return typeof countPendingInboxWrites === 'function' && countPendingInboxWrites() > 0;
+    }
+
+    function hasPendingLegacyClaimAlert() {
+      return !!(window.dumpAuth && typeof window.dumpAuth.hasPendingLegacyClaim === 'function'
+        && window.dumpAuth.hasPendingLegacyClaim());
     }
 
     function hasUnreadAppNotification() {
-      const apkBanner = document.getElementById('apk-update-banner');
-      const hasApkUpdate = !!(apkBanner && !apkBanner.classList.contains('hidden'));
-      if (hasApkUpdate) return true;
-      const notes = Array.isArray(releaseNotesCache) ? releaseNotesCache : [];
-      if (notes.length > 0) {
-        const latestBuild = String((notes[0] && notes[0].build) || '').trim();
-        let seenBuild = '';
-        try {
-          seenBuild = String(localStorage.getItem(RELEASE_NOTES_SEEN_KEY) || '').trim();
-        } catch (_) { }
-        if (latestBuild && latestBuild.toLowerCase() !== seenBuild.toLowerCase()) return true;
-      }
-      return false;
+      return hasDumpApkUpdateAvailable() || hasPendingInboxWritesAlert() || hasPendingLegacyClaimAlert();
     }
 
     function updateAppTopbarNotifDot() {
       const hasUnread = hasUnreadAppNotification();
       const dot = document.getElementById('app-topbar-notif-dot');
       if (dot) dot.classList.toggle('hidden', !hasUnread);
-      const infoBadge = document.getElementById('app-info-release-notes-new-badge');
-      if (infoBadge) infoBadge.classList.toggle('hidden', !hasUnread);
+      const alertModal = document.getElementById('app-alert-modal');
+      if (alertModal && !alertModal.classList.contains('hidden')) renderAppAlertList();
+    }
+
+    function renderAppAlertList() {
+      const listEl = document.getElementById('app-alert-list');
+      if (!listEl) return;
+      const items = [];
+      if (hasDumpApkUpdateAvailable()) {
+        const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
+          ? `Android版 ${apkUpdateLatest.versionName} があります`
+          : 'Android版の最新版があります';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=22';
+        items.push(`
+          <div class="app-topbar-modal-subcard p-3 space-y-2">
+            <p class="text-xs font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>
+            <p class="app-topbar-modal-muted text-[11px] font-bold leading-relaxed">新しいAndroid版が公開されています。タップして更新できます。</p>
+            <a href="${escapeHtmlText(href)}" class="app-topbar-modal-btn is-primary" onclick="onApkUpdateBannerDownloadClick()">今すぐ更新（APK）</a>
+          </div>
+        `);
+      }
+      if (hasPendingInboxWritesAlert()) {
+        const pendingCount = countPendingInboxWrites();
+        items.push(`
+          <button type="button" class="app-topbar-modal-btn" onclick="retryPendingInboxWritesFromAlert()">
+            未送信の保存が ${pendingCount}件あります
+          </button>
+        `);
+      }
+      if (hasPendingLegacyClaimAlert()) {
+        items.push(`
+          <button type="button" class="app-topbar-modal-btn" onclick="openLegacyClaimFromAlert()">
+            移行前の未割り当てデータがあります
+          </button>
+        `);
+      }
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="app-topbar-modal-subcard px-3.5 py-3 text-xs font-bold app-topbar-modal-muted text-center">通知はありません</div>';
+        return;
+      }
+      listEl.innerHTML = items.join('');
+    }
+
+    function openAppAlertModal() {
+      closeAppTopbarModals();
+      renderAppAlertList();
+      setAppTopbarModalOpen('app-alert-modal', true);
+      updateAppTopbarNotifDot();
+    }
+
+    function closeAppAlertModal() {
+      setAppTopbarModalOpen('app-alert-modal', false);
+    }
+
+    function retryPendingInboxWritesFromAlert() {
+      closeAppAlertModal();
+      if (typeof resumePendingInboxWrites === 'function') {
+        resumePendingInboxWrites({ silent: false });
+      } else if (typeof updateDumpToLatest === 'function') {
+        updateDumpToLatest();
+      }
+      updateAppTopbarNotifDot();
+    }
+
+    function openLegacyClaimFromAlert() {
+      closeAppAlertModal();
+      if (window.dumpAuth && typeof window.dumpAuth.openLegacyClaimModal === 'function') {
+        window.dumpAuth.openLegacyClaimModal();
+      }
     }
 
     function renderAppNotifList(notesInput, errorMsg) {
-      const apkWrap = document.getElementById('app-notif-apk-wrap');
-      const apkTitle = document.getElementById('app-notif-apk-title');
-      const apkDesc = document.getElementById('app-notif-apk-desc');
-      const apkLink = document.getElementById('app-notif-apk-link');
-      const bannerTitle = document.getElementById('apk-update-banner-title');
-      const bannerDesc = document.getElementById('apk-update-banner-desc');
-      const bannerLink = document.getElementById('apk-update-banner-link');
-      const bannerEl = document.getElementById('apk-update-banner');
-      if (apkWrap) {
-        const showApk = !!(bannerEl && !bannerEl.classList.contains('hidden'));
-        apkWrap.classList.toggle('hidden', !showApk);
-        if (showApk) {
-          if (apkTitle && bannerTitle) apkTitle.textContent = bannerTitle.textContent || 'Android版の最新版があります';
-          if (apkDesc && bannerDesc) apkDesc.textContent = bannerDesc.textContent || '';
-          if (apkLink && bannerLink) {
-            const href = bannerLink.getAttribute('href');
-            if (href) apkLink.setAttribute('href', href);
-          }
-        }
-      }
-
       const listEl = document.getElementById('app-notif-list');
       if (!listEl) return;
       const list = Array.isArray(notesInput)
@@ -63743,12 +63780,14 @@
     });
 
     window.onAppTopbarLogoClick = onAppTopbarLogoClick;
-    window.openAppInfoModal = openAppInfoModal;
-    window.closeAppInfoModal = closeAppInfoModal;
     window.openAppNotifModal = openAppNotifModal;
     window.closeAppNotifModal = closeAppNotifModal;
     window.refreshAppNotifModal = refreshAppNotifModal;
     window.renderAppNotifList = renderAppNotifList;
+    window.openAppAlertModal = openAppAlertModal;
+    window.closeAppAlertModal = closeAppAlertModal;
+    window.retryPendingInboxWritesFromAlert = retryPendingInboxWritesFromAlert;
+    window.openLegacyClaimFromAlert = openLegacyClaimFromAlert;
     window.updateAppTopbarNotifDot = updateAppTopbarNotifDot;
     window.openAppAccountModal = openAppAccountModal;
     window.closeAppAccountModal = closeAppAccountModal;

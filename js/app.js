@@ -556,6 +556,9 @@
       if (panel) panel.classList.toggle('hidden', currentSearchTabMode !== 'similar');
       const cleanupPanel = document.getElementById('cleanup-candidates-panel');
       if (cleanupPanel) cleanupPanel.classList.toggle('hidden', currentSearchTabMode !== 'cleanup');
+      const searchMode = document.getElementById('search-mode');
+      if (searchMode) searchMode.classList.toggle('is-cleanup-mode', currentSearchTabMode === 'cleanup');
+      if (currentSearchTabMode === 'cleanup') syncCleanupFilterControlsVisibility();
       const cleanupBtn = document.getElementById('search-cleanup-toggle-btn');
       if (cleanupBtn) {
         cleanupBtn.classList.toggle('ring-2', currentSearchTabMode === 'cleanup');
@@ -37884,11 +37887,6 @@
       const flash = document.getElementById('metronome-flash');
       if (root) root.classList.remove('is-beat-flash', 'is-accent-flash');
       if (flash) flash.classList.remove('is-on', 'is-accent');
-      document.querySelectorAll('.metronome-beat-dot').forEach((el) => {
-        el.classList.remove('is-active', 'is-accent');
-      });
-      const label = document.getElementById('metronome-beat-label');
-      if (label) label.textContent = '–';
     }
 
     function flashMetronomeBeat(beatNumber) {
@@ -37906,13 +37904,6 @@
         if (accent) flash.classList.add('is-accent');
         flash.classList.add('is-on');
       }
-      document.querySelectorAll('.metronome-beat-dot').forEach((el) => {
-        const n = Number(el.getAttribute('data-beat'));
-        el.classList.toggle('is-active', n === beatNumber);
-        el.classList.toggle('is-accent', accent && n === 4);
-      });
-      const label = document.getElementById('metronome-beat-label');
-      if (label) label.textContent = String(beatNumber);
       const holdMs = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         ? 160
         : METRONOME_FLASH_MS;
@@ -37990,7 +37981,10 @@
       if (slider && Number(slider.value) !== metronomeBpm) slider.value = String(metronomeBpm);
       if (startBtn) startBtn.disabled = !!metronomeRunning;
       if (stopBtn) stopBtn.disabled = !metronomeRunning;
-      if (status) status.textContent = metronomeRunning ? '再生中' : '停止中';
+      if (status) {
+        status.textContent = '停止中';
+        status.classList.toggle('is-hidden', !!metronomeRunning);
+      }
     }
 
     function setMetronomeBpm(value) {
@@ -61957,20 +61951,47 @@
       renderCleanupCandidatesView();
     }
 
+    function cleanupFiltersShouldStartCollapsed() {
+      if (typeof window === 'undefined') return false;
+      return (window.innerHeight > 0 && window.innerHeight < 720)
+        || (window.innerWidth > 0 && window.innerWidth < 640);
+    }
+
+    function syncCleanupFilterControlsVisibility(forceOpen) {
+      const wrap = document.getElementById('cleanup-filter-controls');
+      const toggle = document.getElementById('cleanup-filters-toggle');
+      if (!wrap) return;
+      let open = wrap.dataset.open;
+      if (forceOpen === true || forceOpen === false) open = forceOpen ? '1' : '0';
+      else if (open !== '0' && open !== '1') open = cleanupFiltersShouldStartCollapsed() ? '0' : '1';
+      wrap.dataset.open = open;
+      wrap.classList.toggle('hidden', open !== '1');
+      if (toggle) {
+        toggle.setAttribute('aria-expanded', open === '1' ? 'true' : 'false');
+        toggle.textContent = open === '1' ? '条件を隠す' : '条件';
+      }
+    }
+
+    function toggleCleanupFilterControls() {
+      const wrap = document.getElementById('cleanup-filter-controls');
+      const currentlyOpen = !(wrap && wrap.dataset.open === '0');
+      syncCleanupFilterControlsVisibility(!currentlyOpen);
+    }
+
     function updateCleanupPanelControlsUI() {
       const mode = cleanupCandidateState.mode;
       const scope = cleanupCandidateState.scope;
       document.querySelectorAll('.cleanup-mode-btn').forEach((btn) => {
         const active = btn.getAttribute('data-cleanup-mode') === mode;
         btn.className = active
-          ? 'cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-400 bg-emerald-900/60 text-emerald-100 transition active:scale-95'
-          : 'cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+          ? 'cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-400 bg-emerald-900/60 text-emerald-100 transition active:scale-95'
+          : 'cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
       });
       document.querySelectorAll('.cleanup-scope-btn').forEach((btn) => {
         const active = btn.getAttribute('data-cleanup-scope') === scope;
         btn.className = active
-          ? 'cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-cyan-400 bg-cyan-900/60 text-cyan-100 transition active:scale-95'
-          : 'cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+          ? 'cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-cyan-400 bg-cyan-900/60 text-cyan-100 transition active:scale-95'
+          : 'cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
       });
       const staleSel = document.getElementById('cleanup-stale-days');
       if (staleSel) staleSel.value = String(cleanupCandidateState.staleDays);
@@ -62003,13 +62024,13 @@
       const isCandTab = cleanupCandidateState.subTab !== 'trash_list';
       if (candTab) {
         candTab.className = isCandTab
-          ? 'text-xs font-black py-2 px-3 rounded-xl border border-emerald-400 bg-emerald-900/55 text-emerald-100 transition active:scale-95'
-          : 'text-xs font-black py-2 px-3 rounded-xl border border-emerald-900/50 bg-black/30 text-emerald-400/80 hover:text-emerald-200 transition active:scale-95';
+          ? 'text-xs font-black py-1.5 px-3 rounded-xl border border-emerald-400 bg-emerald-900/55 text-emerald-100 transition active:scale-95'
+          : 'text-xs font-black py-1.5 px-3 rounded-xl border border-emerald-900/50 bg-black/30 text-emerald-400/80 hover:text-emerald-200 transition active:scale-95';
       }
       if (trashTab) {
         trashTab.className = !isCandTab
-          ? 'text-xs font-black py-2 px-3 rounded-xl border border-rose-400 bg-rose-900/55 text-rose-100 transition active:scale-95'
-          : 'text-xs font-black py-2 px-3 rounded-xl border border-rose-900/50 bg-black/30 text-rose-300/80 hover:text-rose-200 transition active:scale-95';
+          ? 'text-xs font-black py-1.5 px-3 rounded-xl border border-rose-400 bg-rose-900/55 text-rose-100 transition active:scale-95'
+          : 'text-xs font-black py-1.5 px-3 rounded-xl border border-rose-900/50 bg-black/30 text-rose-300/80 hover:text-rose-200 transition active:scale-95';
       }
 
       const keptBar = document.getElementById('cleanup-kept-bar');
@@ -62231,8 +62252,8 @@
 
       const card = document.createElement('div');
       card.className = isTrashTab
-        ? 'p-4 border-2 border-rose-800/60 bg-rose-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-2.5'
-        : 'p-4 border-2 border-emerald-900/45 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2.5';
+        ? 'p-3 border-2 border-rose-800/60 bg-rose-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-2'
+        : 'p-3 border-2 border-emerald-900/45 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2';
 
       const header = document.createElement('div');
       header.className = 'flex justify-between items-start gap-2';
@@ -62281,7 +62302,7 @@
       }
 
       const contentEl = document.createElement('div');
-      contentEl.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-3 rounded-xl border border-cyan-900/30 max-h-44 overflow-y-auto';
+      contentEl.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-28 overflow-y-auto';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
       else contentEl.textContent = item.content || '';
       card.appendChild(contentEl);

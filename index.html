@@ -264,12 +264,15 @@
     }
 
     .boot-logo {
-      font-size: 26px;
-      font-weight: 900;
-      letter-spacing: 0.45em;
-      padding-left: 0.45em;
-      color: #6ea8fe;
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding-left: 0;
+      font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
+      background: linear-gradient(90deg, #6ea8fe 0%, #eef2f7 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
 
     html:not([data-boot-surface="ready"]) body > :not(#boot-splash) {
@@ -592,19 +595,34 @@
       opacity: 0.85;
     }
 
-    .app-topbar-logo-text {
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-weight: 900;
-      font-size: 1.3rem;
-      letter-spacing: 0.2em;
-      padding-left: 0.2em;
+    .dump-wordmark,
+    .app-topbar-logo-text,
+    .boot-logo,
+    .splash-neon-logo,
+    .splash-zoom-logo,
+    .splash-minimal-logo,
+    .splash-ripple-logo {
+      font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif !important;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding-left: 0;
       line-height: 1;
-      background: linear-gradient(90deg, var(--t-text) 0%, var(--t-accent) 100%);
+      background: linear-gradient(90deg, var(--t-accent, #6ea8fe) 0%, var(--t-text, #eef2f7) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .app-topbar-logo-text {
+      font-size: 1.4rem;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    html[data-app-font] #app-topbar-logo-btn,
+    html[data-app-font] .app-topbar-logo-text {
+      font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif !important;
     }
 
     #app-topbar-sync-btn {
@@ -860,7 +878,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v673';
+    window.__DUMP_BUILD__ = 'v677';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1019,12 +1037,15 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link id="dump-logo-font-link"
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap"
+    rel="stylesheet">
   <link id="dump-google-fonts-link"
     href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
     rel="stylesheet" media="print">
   <noscript>
     <link
-      href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
       rel="stylesheet">
   </noscript>
   <style>
@@ -2006,7 +2027,6 @@
     }
 
     .boot-logo {
-      color: var(--t-accent);
       text-shadow: none;
     }
 
@@ -4444,6 +4464,55 @@
 
     #search-results .has-image .dump-content-image {
       max-height: 160px;
+    }
+
+    #search-mode.tab-content.active.is-cleanup-mode {
+      display: flex;
+      flex-direction: column;
+      height: calc(100dvh - var(--app-topbar-h) - 0.75rem - 9rem - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - var(--app-topbar-h) - 0.75rem - 9rem - env(safe-area-inset-bottom, 0px));
+      min-height: 0;
+      overflow: hidden;
+      padding: 0.55rem 0.75rem 0.45rem;
+    }
+
+    #search-mode.is-cleanup-mode #search-mode-heading {
+      display: none;
+    }
+
+    #search-mode.is-cleanup-mode #search-keyword-row {
+      display: none;
+    }
+
+    #search-mode.is-cleanup-mode #search-mode-actions {
+      margin-bottom: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    #search-mode.is-cleanup-mode #search-mode-actions button {
+      padding: 0.3rem 0.65rem;
+    }
+
+    #search-mode.is-cleanup-mode #cleanup-candidates-panel {
+      flex-shrink: 0;
+      margin-bottom: 0.4rem;
+    }
+
+    #search-mode.is-cleanup-mode #search-results {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none !important;
+      padding-bottom: 0.4rem !important;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    #search-mode.is-cleanup-mode #search-results.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 0.5rem;
+    }
+
+    #search-mode.is-cleanup-mode #search-results .has-image .dump-content-image {
+      max-height: 96px;
     }
 
     .dump-content-image-fallback {
@@ -7982,16 +8051,8 @@
 
     .boot-logo {
       margin-top: 34px;
-      font-size: 26px;
-      font-weight: 900;
-      letter-spacing: 0.45em;
-      padding-left: 0.45em;
-      background: linear-gradient(90deg, #67e8f9, #a5b4fc, #67e8f9);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      text-shadow: 0 0 22px rgba(34, 211, 238, 0.45);
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 30px;
+      filter: drop-shadow(0 0 16px rgba(110, 168, 254, 0.35));
     }
 
     @keyframes boot-spin {
@@ -8032,11 +8093,7 @@
     /* 1. neon-glitch */
     .splash-neon-logo {
       font-size: 38px;
-      font-weight: 900;
-      letter-spacing: 0.35em;
-      padding-left: 0.35em;
-      color: #fff;
-      text-shadow: 0 0 10px #22d3ee, 0 0 25px #06b6d4, 0 0 50px #0891b2, -2px 0 #f43f5e, 2px 0 #06b6d4;
+      filter: drop-shadow(0 0 12px rgba(110, 168, 254, 0.7));
       will-change: opacity, transform;
       backface-visibility: hidden;
       animation: neonFlicker 1.4s ease-in-out infinite alternate;
@@ -8169,11 +8226,7 @@
     /* 4. zoom-through（GPUコンポジット専用・カクつき防止） */
     .splash-zoom-logo {
       font-size: 42px;
-      font-weight: 900;
-      letter-spacing: 0.3em;
-      padding-left: 0.3em;
-      color: #67e8f9;
-      text-shadow: 0 0 28px rgba(34, 211, 238, 0.75);
+      filter: drop-shadow(0 0 22px rgba(110, 168, 254, 0.55));
       will-change: transform, opacity;
       animation: zoomThroughAnim 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
@@ -8285,11 +8338,14 @@
     }
 
     .splash-minimal-logo {
+      font-size: 30px;
+    }
+
+    .splash-ripple-logo {
+      position: relative;
+      z-index: 2;
       font-size: 28px;
-      font-weight: 800;
-      letter-spacing: 0.4em;
-      padding-left: 0.4em;
-      color: #f8fafc;
+      filter: drop-shadow(0 0 14px rgba(110, 168, 254, 0.45));
     }
 
     .splash-minimal-progress-track {
@@ -12270,55 +12326,14 @@
       box-shadow: var(--t-shadow);
     }
 
-    .metronome-beat-label {
-      font-size: 4.4rem;
-      line-height: 1;
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      color: var(--t-text);
-      font-variant-numeric: tabular-nums;
-    }
-
-    #metronome-mode.is-accent-flash .metronome-beat-label {
-      color: #fbbf24;
-    }
-
-    .metronome-beat-dots {
-      display: flex;
-      gap: 0.7rem;
-    }
-
-    .metronome-beat-dot {
-      width: 2.4rem;
-      height: 2.4rem;
-      border-radius: 9999px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.85rem;
-      font-weight: 900;
-      color: var(--t-text-muted);
-      background: var(--t-surface-2);
-      border: 1px solid var(--t-border-strong);
-    }
-
-    .metronome-beat-dot.is-active {
-      color: #082f49;
-      background: #67e8f9;
-      border-color: #22d3ee;
-    }
-
-    .metronome-beat-dot[data-beat="4"].is-active,
-    .metronome-beat-dot.is-accent {
-      color: #451a03;
-      background: #fbbf24;
-      border-color: #f59e0b;
-    }
-
     .metronome-status {
       font-size: 0.75rem;
       font-weight: 800;
       color: var(--t-text-muted);
+    }
+
+    .metronome-status.is-hidden {
+      visibility: hidden;
     }
 
     .metronome-controls {
@@ -15581,7 +15596,13 @@
 
 <body class="bg-[#030509] min-h-screen text-white pb-36 selection:bg-cyan-500/30 overflow-x-hidden">
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
-  <div id="boot-splash" data-splash-playing="0"></div>
+  <div id="boot-splash" data-splash-playing="1">
+    <div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+      <div class="boot-ring"><div class="boot-core"></div></div>
+      <div class="boot-logo">DUMP</div>
+      <div id="boot-build" style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:0.12em;color:rgba(34,211,238,0.75);font-family:ui-monospace,monospace;">v677</div>
+    </div>
+  </div>
   <!-- ログイン画面（アカウントごとにDB分離） -->
   <section id="auth-screen" aria-label="DUMP ログイン" aria-hidden="true" inert
     class="hidden flex min-h-screen items-center justify-center">
@@ -15975,7 +15996,7 @@
         } else if (style === 'terminal-boot') {
           target.innerHTML = '<div class="splash-fade-in splash-terminal-box"><div style="color:#67e8f9;font-weight:bold;margin-bottom:6px;border-bottom:1px solid rgba(34,211,238,0.25);padding-bottom:4px;">[DUMP SYSTEM ' + b + ']</div><div>&gt; INITIATING KERNEL... <span style="color:#a7f3d0">OK</span></div><div>&gt; MOUNTING INBOX &amp; CACHE... <span style="color:#a7f3d0">SYNCED</span></div><div>&gt; SECURITY LEVEL: OPERATOR</div><div style="color:#38bdf8">&gt; SYSTEM STANDBY READY<span class="splash-term-cursor"></span></div></div>';
         } else if (style === 'ripple-warp') {
-          target.innerHTML = '<div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;"><div class="splash-ripple-wrap"><div class="splash-ripple-wave"></div><div class="splash-ripple-wave"></div><div class="splash-ripple-wave"></div><div style="font-size:24px;font-weight:900;letter-spacing:0.35em;padding-left:0.35em;color:#fff;text-shadow:0 0 15px #22d3ee;z-index:2;">DUMP</div></div><div style="margin-top:20px;font-size:10px;font-weight:800;letter-spacing:0.2em;color:rgba(129,140,248,0.7);font-family:ui-monospace,monospace;">WARP SYNC ' + b + '</div></div>';
+          target.innerHTML = '<div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;"><div class="splash-ripple-wrap"><div class="splash-ripple-wave"></div><div class="splash-ripple-wave"></div><div class="splash-ripple-wave"></div><div class="splash-ripple-logo">DUMP</div></div><div style="margin-top:20px;font-size:10px;font-weight:800;letter-spacing:0.2em;color:rgba(129,140,248,0.7);font-family:ui-monospace,monospace;">WARP SYNC ' + b + '</div></div>';
         } else if (style === 'zoom-through') {
           target.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;"><div class="splash-zoom-logo">DUMP</div><div style="margin-top:16px;font-size:11px;font-weight:800;letter-spacing:0.25em;color:rgba(34,211,238,0.7);font-family:ui-monospace,monospace;">' + b + '</div></div>';
         } else if (style === 'daily-insight') {
@@ -16058,7 +16079,7 @@
         } else if (style === 'minimal-bar') {
           target.innerHTML = '<div class="splash-fade-in splash-minimal-wrap"><div class="splash-minimal-logo">DUMP</div><div class="splash-minimal-progress-track"><div class="splash-minimal-progress-bar"></div></div><div style="margin-top:14px;font-size:10px;font-weight:800;letter-spacing:0.15em;color:rgba(255,255,255,0.4);font-family:ui-monospace,monospace;">' + b + '</div></div>';
         } else if (style === 'instant') {
-          target.innerHTML = '';
+          target.innerHTML = '<div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;"><div class="boot-ring"><div class="boot-core"></div></div><div class="boot-logo">DUMP</div><div id="boot-build" style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:0.12em;color:rgba(34,211,238,0.75);font-family:ui-monospace,monospace;">' + b + '</div></div>';
         } else {
           // cyber-ring (default)
           target.innerHTML = '<div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;"><div class="boot-ring"><div class="boot-core"></div></div><div class="boot-logo">DUMP</div><div id="boot-build" style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:0.12em;color:rgba(34,211,238,0.75);font-family:ui-monospace,monospace;">' + b + '</div></div>';
@@ -16097,15 +16118,12 @@
 
       var styleDuration = splashDurations[currentSplashStyle];
       if (styleDuration === undefined) styleDuration = 1000;
+      if (currentSplashStyle === 'instant' || skipRepeatSplash) styleDuration = 0;
       var isInstantSplash = (currentSplashStyle === 'instant' || skipRepeatSplash);
-      var splashAnimStarted = isInstantSplash;
+      var splashAnimStarted = false;
       var splashStartPending = false;
       var minShowUntil = 0;
       var splashStartFallbackTimer = null;
-
-      // 即時起動／再表示スキップでも、また通常演出でも、初期ロード中は単色カバーを保ち
-      // ロード完了・メインスレッド解放後に演出を再生する（デモ再生と同等の滑らかさを維持）
-      if (s0) s0.innerHTML = '';
 
       var twReadyCached = false;
       function utilitiesReady() {
@@ -16202,13 +16220,12 @@
 
       var splashContentMounted = false;
       function ensureSplashContentMounted() {
-        if (splashContentMounted || isInstantSplash) return;
+        if (splashContentMounted || nativeOpeningPending) return;
         var s = document.getElementById('boot-splash');
         if (!s) return;
         splashContentMounted = true;
-        if (s.dataset) s.dataset.splashPlaying = '0';
-        window.__renderSplashContent(s, currentSplashStyle);
-        void s.offsetWidth;
+        window.__renderSplashContent(s, isInstantSplash ? 'instant' : currentSplashStyle);
+        if (s.dataset) s.dataset.splashPlaying = '1';
       }
 
       function startSplashAnimation() {
@@ -16235,26 +16252,15 @@
 
       function tryStartSplashAnimation(forceStart) {
         if (nativeOpeningPending || splashAnimStarted || hardRemoved) return;
-        if (!forceStart && (!bootLayoutReady || !utilitiesReady() || !pageLoaded)) {
-          setTimeout(function () { tryStartSplashAnimation(false); }, 50);
-          return;
-        }
-        if (splashStartPending && !forceStart) return;
         splashStartPending = true;
-        // 演出中は背面UIを非表示に保ち、スプラッシュ DOM 解析・Tailwind 安定後に再生開始する
-        if (bootLayoutReady && utilitiesReady()) {
-          syncBootLayoutOnce();
-        }
         ensureSplashContentMounted();
-        setTimeout(function () {
-          waitForIdleFrames(startSplashAnimation, 700);
-        }, 140);
+        startSplashAnimation();
       }
 
-      if (!isInstantSplash) {
-        splashStartFallbackTimer = setTimeout(function () {
-          tryStartSplashAnimation(true);
-        }, 5000);
+      // ロード画面は最初の描画から出し、JS起動完了を待たない
+      if (!nativeOpeningPending) {
+        ensureSplashContentMounted();
+        tryStartSplashAnimation(true);
       }
 
       var fadingStarted = false;
@@ -16396,6 +16402,7 @@
           if (location.hash === '#dump-native-opening') {
             try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) { }
           }
+          tryStartSplashAnimation(true);
           if (readyToDismiss) scheduleReveal(false);
         }
         // Normally the APK signals completion; this fallback gives the 3s animation time to finish.
@@ -17046,15 +17053,15 @@
     </div>
     <div id="search-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50">
-      <h2 class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
-      <div class="flex gap-2 mb-3">
+      <h2 id="search-mode-heading" class="mb-4 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
+      <div id="search-keyword-row" class="flex gap-2 mb-3">
         <input type="text" id="search-keyword"
           class="flex-1 p-4 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 focus:outline-none text-base h-14 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]"
           placeholder="キーワードを入力...">
         <button onclick="executeSearch()"
           class="bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-500 hover:to-purple-600 text-white font-extrabold px-6 rounded-xl transition duration-150 text-base h-14 border border-indigo-400/30 shadow-[0_0_15px_rgba(99,102,241,0.3)]">検索</button>
       </div>
-      <div class="flex justify-end gap-2 mb-5 flex-wrap">
+      <div id="search-mode-actions" class="flex justify-end gap-2 mb-5 flex-wrap">
         <button onclick="toggleSearchSelectMode()" id="search-select-toggle-btn"
           class="text-xs text-rose-300 font-bold hover:text-rose-200 bg-rose-950/40 px-4 py-2 rounded-lg border border-rose-800/50 shadow-sm transition active:scale-95 flex items-center gap-1.5">☑️
           まとめて選択</button>
@@ -17083,39 +17090,44 @@
         <p class="text-[10px] text-slate-500 font-bold leading-relaxed">1〜99% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
       </div>
       <div id="cleanup-candidates-panel"
-        class="hidden mb-4 rounded-2xl border border-emerald-800/50 bg-emerald-950/15 px-3.5 py-3 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
+        class="hidden mb-2 rounded-xl border border-emerald-800/50 bg-emerald-950/15 px-2.5 py-2 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
             <span class="text-xs font-black text-emerald-200 tracking-wide">🧹 不要メモの削除候補</span>
             <span id="cleanup-engine-badge"
               class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200">⚡ ルール判定</span>
           </div>
-          <button type="button" id="cleanup-rescan-btn" onclick="runCleanupCandidateScan({ forceRefresh: true })"
-            class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-emerald-700/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 transition active:scale-95">🔄 再スキャン</button>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="判定ロジック">
-          <span class="text-[10px] font-bold text-slate-400 mr-1">ロジック:</span>
-          <button type="button" data-cleanup-mode="hybrid" onclick="setCleanupCandidateMode('hybrid')"
-            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-500 bg-emerald-900/60 text-emerald-100 transition active:scale-95">✨ ハイブリッド</button>
-          <button type="button" data-cleanup-mode="rules" onclick="setCleanupCandidateMode('rules')"
-            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">⚡ ルールのみ</button>
-          <button type="button" data-cleanup-mode="ai" onclick="setCleanupCandidateMode('ai')"
-            class="cleanup-mode-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">🤖 AI重視</button>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="スキャン範囲">
-            <span class="text-[10px] font-bold text-slate-400 mr-1">対象:</span>
-            <button type="button" data-cleanup-scope="all" onclick="setCleanupCandidateScope('all')"
-              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-cyan-500 bg-cyan-900/60 text-cyan-100 transition active:scale-95">すべて</button>
-            <button type="button" data-cleanup-scope="inbox" onclick="setCleanupCandidateScope('inbox')"
-              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOXのみ</button>
-            <button type="button" data-cleanup-scope="folders" onclick="setCleanupCandidateScope('folders')"
-              class="cleanup-scope-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダのみ</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="cleanup-filters-toggle" onclick="toggleCleanupFilterControls()"
+              class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-800/60 bg-black/30 hover:bg-emerald-950/70 text-emerald-200 transition active:scale-95">条件</button>
+            <button type="button" id="cleanup-rescan-btn" onclick="runCleanupCandidateScan({ forceRefresh: true })"
+              class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-700/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 transition active:scale-95">🔄 再スキャン</button>
           </div>
-          <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
+        </div>
+        <div id="cleanup-filter-controls" class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="判定ロジック">
+            <span class="text-[10px] font-bold text-slate-400 mr-0.5">ロジック:</span>
+            <button type="button" data-cleanup-mode="hybrid" onclick="setCleanupCandidateMode('hybrid')"
+              class="cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-500 bg-emerald-900/60 text-emerald-100 transition active:scale-95">✨ ハイブリッド</button>
+            <button type="button" data-cleanup-mode="rules" onclick="setCleanupCandidateMode('rules')"
+              class="cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">⚡ ルールのみ</button>
+            <button type="button" data-cleanup-mode="ai" onclick="setCleanupCandidateMode('ai')"
+              class="cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">🤖 AI重視</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="スキャン範囲">
+            <span class="text-[10px] font-bold text-slate-400 mr-0.5">対象:</span>
+            <button type="button" data-cleanup-scope="all" onclick="setCleanupCandidateScope('all')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-cyan-500 bg-cyan-900/60 text-cyan-100 transition active:scale-95">すべて</button>
+            <button type="button" data-cleanup-scope="inbox" onclick="setCleanupCandidateScope('inbox')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOXのみ</button>
+            <button type="button" data-cleanup-scope="folders" onclick="setCleanupCandidateScope('folders')"
+              class="cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダのみ</button>
+          </div>
+          <label class="flex items-center gap-1 text-[11px] font-bold text-slate-300">
             <span>放置基準:</span>
             <select id="cleanup-stale-days" onchange="setCleanupStaleDays(this.value)"
-              class="bg-black/50 border border-emerald-800/60 rounded-lg px-2 py-1 text-[11px] font-bold text-emerald-100 focus:outline-none focus:border-emerald-400">
+              class="bg-black/50 border border-emerald-800/60 rounded-lg px-2 py-0.5 text-[11px] font-bold text-emerald-100 focus:outline-none focus:border-emerald-400">
               <option value="14">14日以上</option>
               <option value="30" selected>30日以上</option>
               <option value="60">60日以上</option>
@@ -17123,14 +17135,17 @@
             </select>
           </label>
         </div>
-        <div id="cleanup-summary-note" class="text-[11px] font-bold text-slate-400 leading-relaxed">
-          ⭐ お気に入り登録済みは自動で保護されます。
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div id="cleanup-summary-note" class="text-[10px] font-bold text-slate-400 leading-snug min-w-0">
+            ⭐ お気に入り登録済みは自動で保護されます。
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-0.5">
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
           <button type="button" id="cleanup-subtab-candidates" onclick="setCleanupSubTab('candidates')"
-            class="text-xs font-black py-2 px-3 rounded-xl border border-emerald-400 bg-emerald-900/50 text-emerald-100 transition active:scale-95">🧹 削除候補 (<span id="cleanup-candidates-count">0</span>)</button>
+            class="text-xs font-black py-1.5 px-3 rounded-xl border border-emerald-400 bg-emerald-900/50 text-emerald-100 transition active:scale-95">🧹 削除候補 (<span id="cleanup-candidates-count">0</span>)</button>
           <button type="button" id="cleanup-subtab-trash" onclick="setCleanupSubTab('trash_list')"
-            class="text-xs font-black py-2 px-3 rounded-xl border border-rose-800/60 bg-rose-950/30 text-rose-300 transition active:scale-95">🗑️ 削除リスト (<span id="cleanup-delete-list-count">0</span>)</button>
+            class="text-xs font-black py-1.5 px-3 rounded-xl border border-rose-800/60 bg-rose-950/30 text-rose-300 transition active:scale-95">🗑️ 削除リスト (<span id="cleanup-delete-list-count">0</span>)</button>
         </div>
         <div id="cleanup-kept-bar" class="hidden flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400 pt-1 border-t border-emerald-900/40">
           <span>そのまま: <span id="cleanup-kept-count">0</span>件（今回のリストから除外中）</span>
@@ -19061,14 +19076,7 @@
           <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
           <span class="text-sm font-black">メトロノーム</span>
         </div>
-        <div class="metronome-stage" aria-live="off">
-          <div id="metronome-beat-label" class="metronome-beat-label">–</div>
-          <div class="metronome-beat-dots" role="group" aria-label="4拍子">
-            <span class="metronome-beat-dot" data-beat="1">1</span>
-            <span class="metronome-beat-dot" data-beat="2">2</span>
-            <span class="metronome-beat-dot" data-beat="3">3</span>
-            <span class="metronome-beat-dot" data-beat="4">4</span>
-          </div>
+        <div class="metronome-stage" aria-live="polite">
           <p id="metronome-status" class="metronome-status">停止中</p>
         </div>
         <div class="metronome-controls">

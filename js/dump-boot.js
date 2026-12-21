@@ -1440,11 +1440,11 @@
         sessionStorage.setItem('dump_force_splash', '1');
       } catch (_) { }
 
-      // reg.update() を await すると返ってこずリロード不能になる端末があるので待たない
+      // SW更新は裏で始め、画面の再起動は待たない
       try {
         if ('serviceWorker' in navigator) {
-          const reg = await raceTimeout(navigator.serviceWorker.getRegistration(), 400);
-          if (reg) {
+          navigator.serviceWorker.getRegistration().then((reg) => {
+            if (!reg) return;
             const worker = reg.waiting || reg.installing || null;
             if (worker) {
               try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) { }
@@ -1452,7 +1452,7 @@
             try {
               if (typeof reg.update === 'function') void reg.update();
             } catch (_) { }
-          }
+          }).catch(() => { });
         }
       } catch (_) { }
 
@@ -1473,14 +1473,6 @@
         return;
       }
       if (!(options && options.skipConfirm) && !confirm('リロードしますか？')) return;
-      // 自動同期中でも止めてしまわず、短く待ってから続行（以前は return だけでリロードされなかった）
-      if (crossDeviceSyncing) {
-        setCrossDeviceSyncStatus('更新中…', 'busy');
-        const waitStart = Date.now();
-        while (crossDeviceSyncing && Date.now() - waitStart < 4000) {
-          await new Promise((r) => setTimeout(r, 120));
-        }
-      }
       dumpLatestUpdateRunning = true;
       const status = document.getElementById('input-status');
       const paint = (text, kind) => {
@@ -1490,16 +1482,15 @@
         status.className = 'text-sm sm:text-base mt-1 text-center font-bold min-h-[18px] '
           + (kind === 'error' ? 'text-rose-300' : kind === 'busy' ? 'text-amber-300' : 'text-cyan-300');
       };
-      paint('リロード準備中…', 'busy');
+      paint('アプリをリロードします…', 'busy');
       try {
-        await raceTimeout(pullCrossDeviceSync({ force: true, reason: 'manual' }), 12000);
-        if (typeof syncFavorites === 'function') {
-          try { await raceTimeout(syncFavorites(), 4000); } catch (_) { }
-        }
-        if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
-        // 版の差が無くても、毎回アプリを再起動して表示・SWを立て直す
-        paint('アプリをリロードします…', 'busy');
-        try { await raceTimeout(applyLatestAppBuildIfAny(), 1500); } catch (_) { }
+        if (typeof showLoader === 'function') showLoader('アプリをリロードします…');
+      } catch (_) { }
+      try {
+        if (typeof flushLiveInputDraftOnLeave === 'function') flushLiveInputDraftOnLeave();
+      } catch (_) { }
+      try {
+        // 同期と版チェックは再起動後の起動処理に任せ、ここでは待たない
         await hardRestartDumpApp();
       } catch (_) {
         paint('準備に失敗したため、リロードします…', 'error');

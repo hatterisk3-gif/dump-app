@@ -939,7 +939,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v683';
+    window.__DUMP_BUILD__ = 'v684';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -14449,7 +14449,8 @@
 
     .abstinence-jump {
       position: sticky;
-      top: calc(6.15rem + env(safe-area-inset-top, 0px));
+      /* 戻るバーが top:0 で貼り付いたときの高さ。余白8pxはスクロールで消える */
+      top: 2.725rem;
       z-index: 24;
       display: flex;
       flex-wrap: wrap;
@@ -14481,7 +14482,7 @@
     #abstinence-sec-counter,
     #abstinence-sec-slip,
     #abstinence-sec-wet {
-      scroll-margin-top: calc(8.6rem + env(safe-area-inset-top, 0px));
+      scroll-margin-top: 5.75rem;
     }
 
     #abstinence-sec-counter[data-buff-stage="1"] {
@@ -14588,7 +14589,8 @@
     .abstinence-feature-back {
       display: block;
       position: sticky;
-      top: calc(3.6rem + env(safe-area-inset-top, 0px));
+      /* #abstinence-mode は top: var(--app-topbar-h) なので、ここでは 0 がトップバー直下 */
+      top: 0;
       z-index: 26;
       width: calc(100% - 1.3rem);
       max-width: 720px;

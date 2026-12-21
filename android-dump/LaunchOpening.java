@@ -4,7 +4,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -20,9 +19,6 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
-import android.media.AudioAttributes;
-import android.media.AudioManager;
-import android.media.MediaPlayer;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -49,10 +45,7 @@ final class LaunchOpening extends View {
     private final ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable startAfterDraw = this::start;
     private final Runnable onFinished;
-    private final AudioManager audio;
     private final int launchBg;
-    private MediaPlayer launchPlayer;
-    private boolean soundTriggered;
     private SweepGradient orbitLight;
     private SweepGradient bevelLight;
     private boolean firstDraw = true;
@@ -63,33 +56,6 @@ final class LaunchOpening extends View {
         super(context);
         this.onFinished = onFinished;
         launchBg = context.getColor(R.color.launch_background);
-        audio = context.getSystemService(AudioManager.class);
-        if (soundEnabled()) {
-            SharedPreferences prefs = context.getSharedPreferences("launch_sound", Context.MODE_PRIVATE);
-            String preset = prefs.getString("preset", "piano_chord");
-            float vol = Math.max(0f, Math.min(1f, prefs.getFloat("volume", 0.8f)));
-            int resId = resolveSoundResId(preset);
-            if (resId != 0 && vol > 0.01f) {
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build();
-                try {
-                    launchPlayer = MediaPlayer.create(context, resId, attrs, AudioManager.AUDIO_SESSION_ID_GENERATE);
-                    if (launchPlayer != null) {
-                        float gain = vol * 0.88f;
-                        launchPlayer.setVolume(gain, gain);
-                        launchPlayer.setOnCompletionListener(mp -> releaseLaunchPlayer());
-                        launchPlayer.setOnErrorListener((mp, what, extra) -> {
-                            releaseLaunchPlayer();
-                            return true;
-                        });
-                    }
-                } catch (Exception ignored) {
-                    releaseLaunchPlayer();
-                }
-            }
-        }
         icon = BitmapFactory.decodeResource(getResources(), R.drawable.icon);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setClickable(true);
@@ -125,19 +91,6 @@ final class LaunchOpening extends View {
         animation.setInterpolator(new LinearInterpolator());
         animation.addUpdateListener(value -> {
             progress = value.getAnimatedFraction();
-            // Trigger from the visual timeline, including when Android scales animation speed.
-            if (launchPlayer != null && !soundTriggered && progress >= .02f) {
-                soundTriggered = true;
-                if (progress < .15f && soundEnabled()) {
-                    try {
-                        launchPlayer.start();
-                    } catch (Exception ignored) {
-                        releaseLaunchPlayer();
-                    }
-                } else {
-                    releaseLaunchPlayer();
-                }
-            }
             setAlpha(Math.min(1f, (1f - progress) / .24f));
             invalidate();
         });
@@ -151,39 +104,6 @@ final class LaunchOpening extends View {
     private static float smoothstep(float e0, float e1, float x) {
         float t = Math.min(1f, Math.max(0f, (x - e0) / (e1 - e0)));
         return t * t * (3f - 2f * t);
-    }
-
-    static int resolveSoundResId(String preset) {
-        if (preset == null) return R.raw.launch_piano_chord;
-        switch (preset) {
-            case "piano_chord": return R.raw.launch_piano_chord;
-            case "harp_dawn": return R.raw.launch_harp_dawn;
-            case "wood_marimba": return R.raw.launch_wood_marimba;
-            case "crystal_jingle": return R.raw.launch_crystal_jingle;
-            case "horizon_swell": return R.raw.launch_horizon_swell;
-            case "soft_chime": return R.raw.launch_soft_chime;
-            case "off": return 0;
-            default: return R.raw.launch_piano_chord;
-        }
-    }
-
-    private void releaseLaunchPlayer() {
-        MediaPlayer mp = launchPlayer;
-        launchPlayer = null;
-        if (mp != null) {
-            try {
-                if (mp.isPlaying()) mp.stop();
-            } catch (Exception ignored) { }
-            try {
-                mp.release();
-            } catch (Exception ignored) { }
-        }
-    }
-
-    private boolean soundEnabled() {
-        return audio != null && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL
-                && audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0
-                && !audio.isMusicActive();
     }
 
     void start() {
@@ -200,7 +120,6 @@ final class LaunchOpening extends View {
 
     private void removeOpening() {
         removeCallbacks(startAfterDraw);
-        releaseLaunchPlayer();
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).removeView(this);
             onFinished.run();

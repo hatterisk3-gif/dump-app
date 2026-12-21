@@ -1,5 +1,4 @@
-const CACHE_NAME = 'dump-app-v668';
-const LAUNCH_SOUNDS_CACHE = 'dump-launch-sounds-v1';
+const CACHE_NAME = 'dump-app-v671';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -229,7 +228,8 @@ self.addEventListener('activate', (e) => {
       const keys = await caches.keys();
       await Promise.all(
         keys.map((key) => {
-          if (key === CACHE_NAME || key === LAUNCH_SOUNDS_CACHE || key === PENDING_WRITES_CACHE || key === LIVE_INPUT_DRAFT_CACHE) return null;
+          if (key === CACHE_NAME || key === PENDING_WRITES_CACHE || key === LIVE_INPUT_DRAFT_CACHE) return null;
+          if (String(key).indexOf('dump-launch-sounds') === 0) return caches.delete(key);
           if (String(key).indexOf('dump-app-') !== 0) return null;
           if (!hasIndex) return null;
           const keyNum = parseBuildNum(key);
@@ -672,26 +672,10 @@ async function handleAsset(request) {
   return fallback;
 }
 
-async function handleLaunchSound(request) {
-  const fallback = new Response('', { status: 504, statusText: 'Offline' });
-  try {
-    const cache = await caches.open(LAUNCH_SOUNDS_CACHE);
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const net = await fetch(request);
-    if (net && net.ok && request.method === 'GET') {
-      cache.put(request, net.clone()).catch(() => { });
-      return net;
-    }
-    if (net) return net;
-  } catch (_) { }
-  return fallback;
-}
-
 self.addEventListener('fetch', (e) => {
   const request = e.request;
   if (!request || request.method === 'POST') return;
-  if (['/dump.apk', '/android-login'].includes(new URL(request.url).pathname)) return;
+  if (['/dump.apk', '/android-login', '/gphotos-auth.html'].includes(new URL(request.url).pathname)) return;
   if (String(request.url || '').includes('script.google.com') || String(request.url || '').includes('.supabase.co') || String(request.url || '').includes('dump-media.hatterisk3.workers.dev')) return;
 
   const url = String(request.url || '');
@@ -743,16 +727,6 @@ self.addEventListener('fetch', (e) => {
         }))
     );
     return;
-  }
-
-  if (request.method === 'GET') {
-    try {
-      const reqPath = new URL(request.url).pathname;
-      if (/\/sounds\/launch_[a-z0-9_]+\.wav$/i.test(reqPath)) {
-        e.respondWith(handleLaunchSound(request).catch(() => new Response('', { status: 504 })));
-        return;
-      }
-    } catch (_) { }
   }
 
   if (request.method === 'GET' && isResilientCdnRequest(request)) {

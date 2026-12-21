@@ -14,6 +14,8 @@
     let reviewFavAutosaveTimer = null;
     let reviewEditSaveBusy = false;
     let reviewEditSaveQueued = false;
+    let reviewFavEditSession = null;
+    let reviewFavHistoryChain = Promise.resolve();
     const REVIEW_FAV_AUTOSAVE_MS = 900;
     let inputHistoryView = [];
     let inputHistorySimilarMap = [];
@@ -24930,7 +24932,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #boot-sound-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -25047,8 +25049,6 @@
       setting_lightweight_mode: 'false',
       setting_prevent_duplicates: 'true',
       dump_boot_splash_style: 'cyber-ring',
-      dump_boot_sound: 'piano_chord',
-      dump_boot_sound_volume: '80',
       setting_dump_lane_sparkle_style: 'starlight',
       dump_boot_mission_goal: '',
       dump_boot_mission_issue: '',
@@ -25079,14 +25079,6 @@
       }
       if (key === 'dump_boot_splash_style') {
         return BOOT_SPLASH_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
-      }
-      if (key === 'dump_boot_sound') {
-        return BOOT_SOUND_PRESETS.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
-      }
-      if (key === 'dump_boot_sound_volume') {
-        const num = parseInt(value, 10);
-        if (!Number.isFinite(num)) return APP_PREFS_DEFAULTS[key];
-        return String(Math.max(10, Math.min(100, num)));
       }
       if (key === 'setting_dump_lane_sparkle_style') {
         return DUMP_SPARKLE_STYLES.some((s) => s.id === value) ? value : APP_PREFS_DEFAULTS[key];
@@ -25177,8 +25169,6 @@
       applyUiStyle(readLocalAppPref('setting_ui_style'));
       applyFrameStyle(readLocalAppPref('setting_frame_style'));
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
-      if (typeof updateBootSoundSettingsUI === 'function') updateBootSoundSettingsUI();
-      if (typeof syncBootSoundToNative === 'function') syncBootSoundToNative();
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
@@ -25391,8 +25381,6 @@
       if (directDestEl) directDestEl.checked = isDirectDestinationEnabled();
       toggleDirectDestinationUI();
       if (typeof updateBootSplashSettingsUI === 'function') updateBootSplashSettingsUI();
-      if (typeof updateBootSoundSettingsUI === 'function') updateBootSoundSettingsUI();
-      if (typeof syncBootSoundToNative === 'function') syncBootSoundToNative();
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI({ force: true });
       if (typeof updateDumpSparkleSettingsUI === 'function') updateDumpSparkleSettingsUI();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
@@ -31693,15 +31681,11 @@
       document.body.appendChild(overlay);
       // 強制リフローしてアニメーションを最初から確実にスタートさせる
       void overlay.offsetWidth;
-      if (typeof getBootSound === 'function' && getBootSound() !== 'off') {
-        previewBootSound(getBootSound());
-      }
 
       let closed = false;
       function closePreview() {
         if (closed) return;
         closed = true;
-        if (typeof stopBootSoundPreview === 'function') stopBootSoundPreview();
         overlay.style.opacity = '0';
         overlay.style.transform = 'scale(1.02)';
         setTimeout(() => {
@@ -31775,236 +31759,6 @@
         `;
       }).join('');
       if (typeof loadBootMissionSettingsUI === 'function') loadBootMissionSettingsUI();
-    }
-
-    // ========== 起動音（内蔵ステレオプリセット）設定 ==========
-    const BOOT_SOUND_STORAGE_KEY = 'dump_boot_sound';
-    const BOOT_SOUND_VOLUME_KEY = 'dump_boot_sound_volume';
-    const BOOT_SOUND_PRESETS = [
-      { id: 'piano_chord', name: 'グランドピアノ', icon: '🎹', tag: '生楽器', desc: 'Dmaj9 の温かなロール和音とホール残響', durationSec: 2.65, file: './sounds/launch_piano_chord.wav' },
-      { id: 'harp_dawn', name: 'ハープ＆チェレスタ', icon: '🪕', tag: '生楽器', desc: '夜明けのように広がる Fmaj9 のアルペジオ', durationSec: 2.55, file: './sounds/launch_harp_dawn.wav' },
-      { id: 'wood_marimba', name: 'ウッドマリンバ', icon: '🪵', tag: 'ジングル', desc: '木の温もりがある軽快な4音上昇ジングル', durationSec: 2.00, file: './sounds/launch_wood_marimba.wav' },
-      { id: 'crystal_jingle', name: 'クリスタル・ジングル', icon: '💎', tag: 'ジングル', desc: '澄んだガラスベルと柔らかなパッド和音', durationSec: 2.30, file: './sounds/launch_crystal_jingle.wav' },
-      { id: 'horizon_swell', name: 'ホライゾン・スウェル', icon: '🌅', tag: 'シネマ', desc: 'OS起動風 Ebmaj9 スウェルと繊細なチャイム', durationSec: 3.00, file: './sounds/launch_horizon_swell.wav' },
-      { id: 'soft_chime', name: '禅ベル・アンビエント', icon: '🔔', tag: '癒し', desc: '静かに響くシンギングボウルの深い余韻', durationSec: 2.80, file: './sounds/launch_soft_chime.wav' },
-      { id: 'off', name: 'オフ（無音）', icon: '🔇', tag: '無音', desc: '起動音を鳴らさずに静かに起動します', durationSec: 0, file: '' }
-    ];
-
-    let bootSoundPreviewAudio = null;
-    let bootSoundPlayingId = null;
-
-    function getBootSound() {
-      try {
-        const saved = localStorage.getItem(BOOT_SOUND_STORAGE_KEY);
-        if (saved && BOOT_SOUND_PRESETS.some(s => s.id === saved)) return saved;
-      } catch (_) { }
-      return 'piano_chord';
-    }
-
-    function getBootSoundVolume() {
-      try {
-        const raw = parseInt(localStorage.getItem(BOOT_SOUND_VOLUME_KEY) || '80', 10);
-        if (Number.isFinite(raw)) return Math.max(10, Math.min(100, raw));
-      } catch (_) { }
-      return 80;
-    }
-
-    function syncBootSoundToNative() {
-      try {
-        if (typeof navigator === 'undefined' || !String(navigator.userAgent || '').includes('DumpAndroid/')) return;
-        const payload = JSON.stringify({
-          preset: getBootSound(),
-          volume: getBootSoundVolume() / 100
-        });
-        window.prompt('DUMP:launchSoundConfig', payload);
-      } catch (_) { }
-    }
-
-    function stopBootSoundPreview() {
-      if (bootSoundPreviewAudio) {
-        try {
-          bootSoundPreviewAudio.pause();
-          bootSoundPreviewAudio.currentTime = 0;
-        } catch (_) { }
-        bootSoundPreviewAudio = null;
-      }
-      if (bootSoundPlayingId !== null) {
-        bootSoundPlayingId = null;
-        updateBootSoundPreviewButtons();
-      }
-    }
-
-    function updateBootSoundPreviewButtons() {
-      const listEl = document.getElementById('boot-sound-list');
-      if (!listEl) return;
-      listEl.querySelectorAll('[data-boot-sound-preview]').forEach((btn) => {
-        const id = btn.getAttribute('data-boot-sound-preview');
-        const playing = bootSoundPlayingId === id;
-        btn.innerHTML = playing ? '<span>⏹</span><span>停止</span>' : '<span>▶</span><span>試聴</span>';
-        btn.classList.toggle('border-rose-400/70', playing);
-        btn.classList.toggle('text-rose-200', playing);
-        btn.classList.toggle('border-cyan-500/50', !playing);
-        btn.classList.toggle('text-cyan-200', !playing);
-      });
-    }
-
-    function previewBootSound(soundId) {
-      if (typeof window.__stopPendingBootSound === 'function') {
-        try { window.__stopPendingBootSound(); } catch (_) { }
-      }
-      stopBootSoundPreview();
-      const targetId = soundId || getBootSound();
-      const preset = BOOT_SOUND_PRESETS.find(s => s.id === targetId);
-      if (!preset || preset.id === 'off' || !preset.file) return;
-      try {
-        const audio = new Audio(preset.file);
-        audio.preload = 'auto';
-        audio.volume = getBootSoundVolume() / 100;
-        bootSoundPreviewAudio = audio;
-        bootSoundPlayingId = preset.id;
-        updateBootSoundPreviewButtons();
-        const cleanup = () => {
-          if (bootSoundPreviewAudio === audio) {
-            bootSoundPreviewAudio = null;
-            bootSoundPlayingId = null;
-            updateBootSoundPreviewButtons();
-          }
-        };
-        audio.addEventListener('ended', cleanup, { once: true });
-        audio.addEventListener('error', () => {
-          cleanup();
-          if (typeof showToast === 'function') showToast('起動音の再生に失敗しました');
-        }, { once: true });
-        const p = audio.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            cleanup();
-          });
-        }
-      } catch (_) {
-        stopBootSoundPreview();
-      }
-    }
-
-    function toggleBootSoundPreview(soundId) {
-      if (bootSoundPlayingId && bootSoundPlayingId === soundId) {
-        stopBootSoundPreview();
-        return;
-      }
-      previewBootSound(soundId);
-    }
-
-    function previewCurrentBootSound() {
-      const current = getBootSound();
-      if (current === 'off') {
-        if (typeof showToast === 'function') showToast('起動音はオフ（無音）に設定されています');
-        return;
-      }
-      previewBootSound(current);
-    }
-
-    function setBootSound(soundId) {
-      const preset = BOOT_SOUND_PRESETS.find(s => s.id === soundId);
-      if (!preset) return;
-      try {
-        localStorage.setItem(BOOT_SOUND_STORAGE_KEY, preset.id);
-      } catch (_) { }
-      touchAppPrefKey(BOOT_SOUND_STORAGE_KEY);
-      syncBootSoundToNative();
-      updateBootSoundSettingsUI();
-      if (typeof showToast === 'function') {
-        showToast(`起動音を「${preset.name}」に設定しました`);
-      }
-      if (preset.id === 'off') {
-        stopBootSoundPreview();
-        return;
-      }
-      if (preset.file && typeof fetch === 'function') {
-        fetch(preset.file).catch(() => { });
-      }
-      previewBootSound(preset.id);
-    }
-
-    function onBootSoundVolumeInput(val) {
-      const num = parseInt(val, 10);
-      const clamped = Number.isFinite(num) ? Math.max(10, Math.min(100, num)) : 80;
-      const labelEl = document.getElementById('boot-sound-volume-label');
-      if (labelEl) labelEl.textContent = `${clamped}%`;
-      if (bootSoundPreviewAudio) {
-        try { bootSoundPreviewAudio.volume = clamped / 100; } catch (_) { }
-      }
-    }
-
-    function onBootSoundVolumeChange(val) {
-      const num = parseInt(val, 10);
-      const clamped = Number.isFinite(num) ? Math.max(10, Math.min(100, num)) : 80;
-      try {
-        localStorage.setItem(BOOT_SOUND_VOLUME_KEY, String(clamped));
-      } catch (_) { }
-      const sliderEl = document.getElementById('boot-sound-volume');
-      if (sliderEl) sliderEl.value = String(clamped);
-      onBootSoundVolumeInput(clamped);
-      touchAppPrefKey(BOOT_SOUND_VOLUME_KEY);
-      syncBootSoundToNative();
-    }
-
-    function updateBootSoundSettingsUI() {
-      const current = getBootSound();
-      const volume = getBootSoundVolume();
-      const currentItem = BOOT_SOUND_PRESETS.find(s => s.id === current) || BOOT_SOUND_PRESETS[0];
-      const statusEl = document.getElementById('boot-sound-status');
-      if (statusEl) {
-        statusEl.textContent = currentItem.id === 'off' ? currentItem.name : `${currentItem.name}（${volume}%）`;
-      }
-      const sliderEl = document.getElementById('boot-sound-volume');
-      if (sliderEl && document.activeElement !== sliderEl) sliderEl.value = String(volume);
-      const labelEl = document.getElementById('boot-sound-volume-label');
-      if (labelEl) labelEl.textContent = `${volume}%`;
-
-      const listEl = document.getElementById('boot-sound-list');
-      if (!listEl) return;
-      listEl.innerHTML = BOOT_SOUND_PRESETS.map(s => {
-        const isActive = s.id === current;
-        const isPlaying = bootSoundPlayingId === s.id;
-        return `
-          <div
-            onclick="setBootSound('${s.id}')"
-            class="group relative flex flex-col justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${isActive
-            ? 'bg-cyan-950/50 border-cyan-400 shadow-[0_0_18px_rgba(6,182,212,0.25)]'
-            : 'bg-black/40 border-cyan-900/40 hover:border-cyan-700/70 hover:bg-slate-900/40'
-          }"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="text-2xl shrink-0 p-1.5 rounded-xl bg-slate-900/80 border border-cyan-900/50">${s.icon}</span>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="text-xs sm:text-sm font-black ${isActive ? 'text-cyan-200' : 'text-slate-200'} truncate">${s.name}</span>
-                    <span class="shrink-0 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-slate-900/90 border border-cyan-800/50 text-cyan-300/90">${s.tag}</span>
-                  </div>
-                  <div class="text-[10px] text-cyan-400/70 font-bold leading-tight mt-0.5 line-clamp-2">${s.desc}</div>
-                </div>
-              </div>
-              ${isActive ? '<span class="text-emerald-400 text-xs font-black shrink-0 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40">✓ 適用中</span>' : ''}
-            </div>
-            <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-cyan-900/30">
-              <span class="text-[10px] font-extrabold text-slate-400 tabular-nums">
-                ${s.durationSec > 0 ? `長さ: 約 ${s.durationSec.toFixed(1)} 秒` : '再生なし'}
-              </span>
-              ${s.id !== 'off' ? `
-              <button
-                type="button"
-                data-boot-sound-preview="${s.id}"
-                onclick="event.stopPropagation(); toggleBootSoundPreview('${s.id}')"
-                class="px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-950 to-blue-950 hover:from-cyan-900 hover:to-blue-900 ${isPlaying ? 'border-rose-400/70 text-rose-200' : 'border-cyan-500/50 text-cyan-200'} hover:text-white border text-[11px] font-black active:scale-95 transition-all flex items-center gap-1 shadow-sm"
-              >
-                <span>${isPlaying ? '⏹' : '▶'}</span><span>${isPlaying ? '停止' : '試聴'}</span>
-              </button>
-              ` : '<span class="text-[10px] font-black text-slate-500">無音</span>'}
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
     const BOOT_MISSION_FIELD_MAP = {
@@ -43232,7 +42986,7 @@
       const files = input && input.files ? Array.from(input.files) : [];
       const ids = window.dumpFolderSelection;
       delete window.dumpFolderSelection;
-      if (files.length) void addDumpComposeImageFiles(files, Array.isArray(ids) && ids.length === files.length ? ids : []);
+      if (files.length) void addDumpComposeImageFiles(files, Array.isArray(ids) && ids.length === files.length ? ids : [], { fromImagePicker: true });
       if (input) input.value = '';
     }
 
@@ -43275,6 +43029,7 @@
       if (!wrap) return;
       wrap.classList.toggle('is-open', !!open);
       if (plus) plus.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) preloadGooglePhotosGisForWeb();
     }
 
     function toggleDumpComposeAttachMenu(event) {
@@ -43330,6 +43085,9 @@
 
     const GOOGLE_PHOTOS_CLIENT_ID = '887409690279-m357kcd2j7nq2j79mjko8938puvv18ls.apps.googleusercontent.com';
     const GOOGLE_PHOTOS_CLIENT_ID_STORAGE_KEY = 'dump_gphotos_client_id';
+    const GOOGLE_PHOTOS_GRANTED_STORAGE_KEY = 'dump_gphotos_granted_v1';
+    const GOOGLE_PHOTOS_TOKEN_SESSION_KEY = 'dump_gphotos_token_v1';
+    const GOOGLE_PHOTOS_ANDROID_STATE_KEY = 'dump_gphotos_android_state_v1';
     const GOOGLE_PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
     const GOOGLE_PHOTOS_PICKER_API = 'https://photospicker.googleapis.com/v1';
     const DUMP_MEDIA_WORKER_ORIGIN = 'https://dump-media.hatterisk3.workers.dev';
@@ -43340,6 +43098,7 @@
     let googlePhotosTokenPending = null;
     let googlePhotosAccessToken = '';
     let googlePhotosTokenExpiresAt = 0;
+    let googlePhotosTokenCacheClientId = '';
     let googlePhotosHadTokenOnce = false;
     let googlePhotosPickerBusy = false;
 
@@ -43351,6 +43110,89 @@
       return String(GOOGLE_PHOTOS_CLIENT_ID || '').trim();
     }
 
+    function hasGooglePhotosGranted() {
+      if (googlePhotosHadTokenOnce) return true;
+      try {
+        return localStorage.getItem(GOOGLE_PHOTOS_GRANTED_STORAGE_KEY) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setGooglePhotosGranted(flag) {
+      googlePhotosHadTokenOnce = !!flag;
+      try {
+        if (flag) {
+          localStorage.setItem(GOOGLE_PHOTOS_GRANTED_STORAGE_KEY, '1');
+        } else {
+          localStorage.removeItem(GOOGLE_PHOTOS_GRANTED_STORAGE_KEY);
+        }
+      } catch (_) { }
+    }
+
+    function readCachedGooglePhotosToken(clientId) {
+      const now = Date.now();
+      if (googlePhotosAccessToken && googlePhotosTokenCacheClientId === clientId && now < googlePhotosTokenExpiresAt - 60000) {
+        return googlePhotosAccessToken;
+      }
+      try {
+        const raw = sessionStorage.getItem(GOOGLE_PHOTOS_TOKEN_SESSION_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.clientId === clientId && parsed.token && Number(parsed.expiresAt) > now + 60000) {
+          googlePhotosAccessToken = String(parsed.token);
+          googlePhotosTokenExpiresAt = Number(parsed.expiresAt);
+          googlePhotosTokenCacheClientId = clientId;
+          googlePhotosHadTokenOnce = true;
+          return googlePhotosAccessToken;
+        }
+        sessionStorage.removeItem(GOOGLE_PHOTOS_TOKEN_SESSION_KEY);
+      } catch (_) { }
+      return '';
+    }
+
+    function saveGooglePhotosTokenCache(clientId, token, expiresSec) {
+      const sec = Math.max(60, Number(expiresSec) || 3600);
+      const expiresAt = Date.now() + sec * 1000;
+      googlePhotosAccessToken = String(token);
+      googlePhotosTokenExpiresAt = expiresAt;
+      googlePhotosTokenCacheClientId = String(clientId || '');
+      try {
+        sessionStorage.setItem(GOOGLE_PHOTOS_TOKEN_SESSION_KEY, JSON.stringify({
+          token: googlePhotosAccessToken,
+          expiresAt,
+          clientId: googlePhotosTokenCacheClientId
+        }));
+      } catch (_) { }
+      setGooglePhotosGranted(true);
+    }
+
+    function readSavedGooglePhotosAndroidState() {
+      try {
+        const raw = localStorage.getItem(GOOGLE_PHOTOS_ANDROID_STATE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.state === 'string' && typeof parsed.clientId === 'string') {
+          return parsed;
+        }
+      } catch (_) { }
+      return null;
+    }
+
+    function saveGooglePhotosAndroidState(state, clientId) {
+      try {
+        localStorage.setItem(GOOGLE_PHOTOS_ANDROID_STATE_KEY, JSON.stringify({
+          state: String(state || ''),
+          clientId: String(clientId || ''),
+          createdAt: Date.now()
+        }));
+      } catch (_) { }
+    }
+
+    function clearGooglePhotosAndroidState() {
+      try { localStorage.removeItem(GOOGLE_PHOTOS_ANDROID_STATE_KEY); } catch (_) { }
+    }
+
     function initGooglePhotosSettingsInput() {
       const input = document.getElementById('gphotos-client-id-input');
       if (!input) return;
@@ -43360,6 +43202,8 @@
     function clearGooglePhotosTokenCache() {
       googlePhotosAccessToken = '';
       googlePhotosTokenExpiresAt = 0;
+      googlePhotosTokenCacheClientId = '';
+      try { sessionStorage.removeItem(GOOGLE_PHOTOS_TOKEN_SESSION_KEY); } catch (_) { }
     }
 
     function saveGooglePhotosClientIdFromSettings() {
@@ -43375,8 +43219,9 @@
       } catch (_) { }
       googlePhotosTokenClient = null;
       googlePhotosTokenClientId = '';
-      googlePhotosHadTokenOnce = false;
+      setGooglePhotosGranted(false);
       clearGooglePhotosTokenCache();
+      clearGooglePhotosAndroidState();
       if (status) {
         const msg = val
           ? 'クライアントIDを保存しました'
@@ -43403,8 +43248,18 @@
       return trimmed;
     }
 
+    function isGooglePhotosGisReady() {
+      return !!(window.google && window.google.accounts && window.google.accounts.oauth2);
+    }
+
+    function preloadGooglePhotosGisForWeb() {
+      if (typeof navigator !== 'undefined' && navigator.userAgent.includes('DumpAndroid/')) return;
+      if (isGooglePhotosGisReady()) return;
+      loadGoogleIdentityScript().catch(() => { });
+    }
+
     function loadGoogleIdentityScript() {
-      if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+      if (isGooglePhotosGisReady()) {
         return Promise.resolve();
       }
       if (googleIdentityScriptPromise) return googleIdentityScriptPromise;
@@ -43412,7 +43267,7 @@
         const waitReady = () => {
           const started = Date.now();
           const tick = () => {
-            if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+            if (isGooglePhotosGisReady()) {
               resolve();
               return;
             }
@@ -43450,6 +43305,77 @@
       return googleIdentityScriptPromise;
     }
 
+    function showGooglePhotosAuthOverlay(opts) {
+      const old = document.getElementById('gphotos-picker-overlay');
+      if (old) { try { old.remove(); } catch (_) { } }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'gphotos-picker-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'width:100%;max-width:22rem;border-radius:1.25rem;border:1px solid rgba(34,211,238,0.45);background:#0b1220;padding:1.25rem;color:#ecfeff;box-shadow:0 20px 45px rgba(0,0,0,0.55);text-align:center;';
+
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:1rem;font-weight:800;color:#67e8f9;margin-bottom:0.5rem;';
+      title.textContent = (opts && opts.title) || '🖼️ Googleフォト認証';
+
+      const msg = document.createElement('p');
+      msg.style.cssText = 'font-size:0.85rem;font-weight:700;line-height:1.55;color:#cffafe;margin:0 0 1rem;';
+      msg.textContent = (opts && opts.message) || 'Googleアカウントで認証しています...';
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;flex-direction:column;gap:0.55rem;';
+
+      let primaryBtn = null;
+      const ensurePrimaryBtn = (label, onClick) => {
+        if (!primaryBtn) {
+          primaryBtn = document.createElement('button');
+          primaryBtn.type = 'button';
+          primaryBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;height:2.75rem;border-radius:0.85rem;border:0;background:linear-gradient(90deg,#0891b2,#4f46e5);color:#fff;font-size:0.875rem;font-weight:800;cursor:pointer;';
+          actions.insertBefore(primaryBtn, cancelBtn);
+        }
+        primaryBtn.textContent = label;
+        primaryBtn.style.display = 'inline-flex';
+        primaryBtn.onclick = onClick;
+      };
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.style.cssText = 'height:2.5rem;border-radius:0.85rem;border:1px solid rgba(148,163,184,0.4);background:rgba(15,23,42,0.75);color:#cbd5e1;font-size:0.8rem;font-weight:800;cursor:pointer;';
+      cancelBtn.textContent = 'キャンセル';
+      cancelBtn.onclick = () => {
+        if (opts && typeof opts.onCancel === 'function') opts.onCancel();
+      };
+
+      actions.appendChild(cancelBtn);
+      if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
+        ensurePrimaryBtn(opts.actionLabel, opts.onAction);
+      }
+
+      card.appendChild(title);
+      card.appendChild(msg);
+      card.appendChild(actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      return {
+        updateStatus: (text) => {
+          msg.textContent = text;
+        },
+        setAction: (label, onClick) => {
+          if (!label || typeof onClick !== 'function') {
+            if (primaryBtn) primaryBtn.style.display = 'none';
+            return;
+          }
+          ensurePrimaryBtn(label, onClick);
+        },
+        close: () => {
+          try { overlay.remove(); } catch (_) { }
+        }
+      };
+    }
+
     // Android app (WebView) cannot run Google OAuth popups, so sign-in happens in the external browser
     // (gphotos-auth.html) and the token comes back through the App Link (MainActivity.deliverGphotosToken).
     const GOOGLE_PHOTOS_ANDROID_MIN_APK_VERSION_CODE = 19;
@@ -43460,7 +43386,8 @@
       return m ? (Number(m[1]) || 0) : 0;
     }
 
-    function requestGooglePhotosTokenViaAndroidBrowser(clientId) {
+    function requestGooglePhotosTokenViaAndroidBrowser(clientId, opts) {
+      const forceConsent = !!(opts && opts.forceConsent);
       return new Promise((resolve, reject) => {
         if (getDumpAndroidApkVersionCode() < GOOGLE_PHOTOS_ANDROID_MIN_APK_VERSION_CODE) {
           reject(new Error('gphotos_android_update'));
@@ -43469,88 +43396,214 @@
         const bytes = new Uint8Array(24);
         crypto.getRandomValues(bytes);
         const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const authUrl = 'https://dump-app.pages.dev/gphotos-auth.html?client_id='
+          + encodeURIComponent(clientId)
+          + '&state=' + state
+          + (forceConsent ? '&reauth=1' : '');
+        saveGooglePhotosAndroidState(state, clientId);
+
+        let authOverlay = null;
+        let settled = false;
         const finish = () => {
           clearTimeout(timer);
           if (googlePhotosAndroidWaiter === waiter) googlePhotosAndroidWaiter = null;
+          if (authOverlay) {
+            authOverlay.close();
+            authOverlay = null;
+          }
         };
         const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          clearGooglePhotosAndroidState();
           finish();
           reject(new Error('gphotos_timeout'));
         }, 2 * 60 * 1000);
         const waiter = {
           state,
           receive: (token, expiresSec) => {
+            if (settled) return;
+            settled = true;
+            clearGooglePhotosAndroidState();
             finish();
-            googlePhotosAccessToken = token;
-            googlePhotosTokenExpiresAt = Date.now() + expiresSec * 1000;
-            googlePhotosHadTokenOnce = true;
+            saveGooglePhotosTokenCache(clientId, token, expiresSec);
             resolve(token);
           }
         };
         googlePhotosAndroidWaiter = waiter;
+        authOverlay = showGooglePhotosAuthOverlay({
+          title: '🖼️ Googleフォト認証',
+          message: 'ブラウザでGoogleの許可を完了し、「DUMPアプリに戻る」を押してください',
+          actionLabel: 'ブラウザをもう一度開く',
+          onAction: () => {
+            location.href = authUrl;
+          },
+          onCancel: () => {
+            if (settled) return;
+            settled = true;
+            clearGooglePhotosAndroidState();
+            finish();
+            reject(new Error('popup_closed'));
+          }
+        });
         // WebView routes this path to the external browser (MainActivity.shouldOverrideUrlLoading).
-        location.href = 'https://dump-app.pages.dev/gphotos-auth.html?client_id='
-          + encodeURIComponent(clientId) + '&state=' + state;
+        location.href = authUrl;
       });
     }
 
     // Called by MainActivity when the App Link returns from the external browser.
     window.dumpGphotosAndroidReceive = function (token, expiresSec, state) {
+      const tok = String(token || '');
+      const st = String(state || '');
+      const exp = Number(expiresSec) || 3600;
+      if (!/^[A-Za-z0-9._~+/=-]{20,2048}$/.test(tok)) return;
       const waiter = googlePhotosAndroidWaiter;
-      if (!waiter || waiter.state !== state) return;
-      if (!/^[A-Za-z0-9._-]{20,2048}$/.test(String(token || ''))) return;
-      waiter.receive(String(token), Number(expiresSec) || 3600);
+      if (waiter && waiter.state === st) {
+        waiter.receive(tok, exp);
+        return;
+      }
+      const saved = readSavedGooglePhotosAndroidState();
+      if (saved && saved.state === st && Date.now() - Number(saved.createdAt || 0) < 5 * 60 * 1000) {
+        clearGooglePhotosAndroidState();
+        saveGooglePhotosTokenCache(saved.clientId, tok, exp);
+        alert('Googleフォトの認証が完了しました。もう一度「🖼️ Googleフォト」を押すと写真を選べます');
+      }
     };
+    if (window.__dumpPendingGphotos) {
+      try {
+        const pendingGp = window.__dumpPendingGphotos;
+        delete window.__dumpPendingGphotos;
+        window.dumpGphotosAndroidReceive(pendingGp.token, pendingGp.exp, pendingGp.state);
+      } catch (_) { }
+    }
 
-    async function getGooglePhotosAccessToken(clientId) {
-      const now = Date.now();
-      if (googlePhotosAccessToken && now < googlePhotosTokenExpiresAt - 60000) {
-        return googlePhotosAccessToken;
-      }
-      if (navigator.userAgent.includes('DumpAndroid/')) {
-        return requestGooglePhotosTokenViaAndroidBrowser(clientId);
-      }
-      await loadGoogleIdentityScript();
+    function ensureGooglePhotosTokenClient(clientId) {
       if (!googlePhotosTokenClient || googlePhotosTokenClientId !== clientId) {
         googlePhotosTokenClientId = clientId;
         googlePhotosTokenClient = window.google.accounts.oauth2.initTokenClient({
           client_id: clientId,
           scope: GOOGLE_PHOTOS_SCOPE,
+          prompt: '',
           callback: (resp) => {
             const pending = googlePhotosTokenPending;
-            googlePhotosTokenPending = null;
             if (!pending) return;
             if (resp && resp.access_token) {
+              googlePhotosTokenPending = null;
               const expiresSec = Number(resp.expires_in) || 3600;
-              googlePhotosAccessToken = String(resp.access_token);
-              googlePhotosTokenExpiresAt = Date.now() + expiresSec * 1000;
-              googlePhotosHadTokenOnce = true;
+              saveGooglePhotosTokenCache(clientId, String(resp.access_token), expiresSec);
               pending.resolve(googlePhotosAccessToken);
             } else {
+              const errCode = resp && resp.error ? String(resp.error) : '';
               const errMsg = (resp && (resp.error_description || resp.error)) || 'oauth_failed';
+              if ((errCode === 'consent_required' || errCode === 'interaction_required' || errCode === 'login_required')
+                && typeof pending.promptRetry === 'function') {
+                pending.promptRetry('consent');
+                return;
+              }
+              googlePhotosTokenPending = null;
               pending.reject(new Error(errMsg));
             }
           },
           error_callback: (err) => {
             const pending = googlePhotosTokenPending;
-            googlePhotosTokenPending = null;
             if (!pending) return;
             const type = err && err.type ? String(err.type) : 'oauth_error';
+            if (type === 'popup_failed_to_open' && typeof pending.promptRetry === 'function') {
+              pending.promptRetry(null);
+              return;
+            }
+            googlePhotosTokenPending = null;
             pending.reject(new Error(type));
           }
         });
       }
+      return googlePhotosTokenClient;
+    }
+
+    function requestGooglePhotosTokenViaWebGis(clientId, opts) {
+      const initialPrompt = (opts && opts.forceConsent) ? 'consent' : '';
       return new Promise((resolve, reject) => {
-        googlePhotosTokenPending = { resolve, reject };
-        try {
-          googlePhotosTokenClient.requestAccessToken({
-            prompt: googlePhotosHadTokenOnce ? '' : 'consent'
-          });
-        } catch (err) {
-          googlePhotosTokenPending = null;
+        let settled = false;
+        let currentPrompt = initialPrompt;
+        let authOverlay = null;
+        const finish = () => {
+          if (authOverlay) {
+            authOverlay.close();
+            authOverlay = null;
+          }
+        };
+        const settleResolve = (tok) => {
+          if (settled) return;
+          settled = true;
+          finish();
+          resolve(tok);
+        };
+        const settleReject = (err) => {
+          if (settled) return;
+          settled = true;
+          finish();
           reject(err);
-        }
+        };
+        const triggerRequest = (promptVal) => {
+          if (settled) return;
+          currentPrompt = promptVal;
+          try {
+            const client = ensureGooglePhotosTokenClient(clientId);
+            if (authOverlay) {
+              authOverlay.updateStatus('Googleアカウントの認証ウィンドウで許可してください');
+              authOverlay.setAction('', null);
+            }
+            client.requestAccessToken({ prompt: currentPrompt });
+          } catch (err) {
+            if (googlePhotosTokenPending === pending) googlePhotosTokenPending = null;
+            settleReject(err);
+          }
+        };
+        const pending = {
+          resolve: settleResolve,
+          reject: settleReject,
+          promptRetry: (nextPrompt) => {
+            if (settled) return;
+            const retryPrompt = nextPrompt != null ? nextPrompt : currentPrompt;
+            if (!authOverlay) return;
+            if (nextPrompt === 'consent') {
+              authOverlay.updateStatus('アクセス許可の確認が必要です。下のボタンを押してください');
+            } else {
+              authOverlay.updateStatus('ポップアップが開けませんでした。下のボタンでGoogleアカウントの許可を開いてください');
+            }
+            authOverlay.setAction('Googleアカウントで許可する', () => {
+              triggerRequest(retryPrompt);
+            });
+          }
+        };
+        googlePhotosTokenPending = pending;
+        authOverlay = showGooglePhotosAuthOverlay({
+          title: '🖼️ Googleフォト認証',
+          message: 'Googleアカウントの認証ウィンドウで許可してください',
+          onCancel: () => {
+            if (googlePhotosTokenPending === pending) googlePhotosTokenPending = null;
+            settleReject(new Error('popup_closed'));
+          }
+        });
+        // Call synchronously to preserve the user gesture activation when GIS is already loaded.
+        triggerRequest(initialPrompt);
       });
+    }
+
+    async function getGooglePhotosAccessToken(clientId, opts) {
+      const forceConsent = !!(opts && opts.forceConsent);
+      if (!forceConsent) {
+        const cached = readCachedGooglePhotosToken(clientId);
+        if (cached) return cached;
+      }
+      if (navigator.userAgent.includes('DumpAndroid/')) {
+        return requestGooglePhotosTokenViaAndroidBrowser(clientId, opts);
+      }
+      if (isGooglePhotosGisReady()) {
+        return requestGooglePhotosTokenViaWebGis(clientId, opts);
+      }
+      await loadGoogleIdentityScript();
+      return requestGooglePhotosTokenViaWebGis(clientId, opts);
     }
 
     function parseGoogleDurationMs(str, fallbackMs, minMs) {
@@ -43633,6 +43686,22 @@
       let wakePollTimer = null;
       let wakePollResolve = null;
 
+      const wakePollNow = () => {
+        if (wakePollTimer) {
+          clearTimeout(wakePollTimer);
+          wakePollTimer = null;
+        }
+        if (wakePollResolve) {
+          const r = wakePollResolve;
+          wakePollResolve = null;
+          r();
+        }
+      };
+
+      const onVisibilityWake = () => {
+        if (!document.hidden) wakePollNow();
+      };
+
       const sleepInterruptible = (ms) => new Promise((resolve) => {
         if (cancelled) { resolve(); return; }
         wakePollResolve = resolve;
@@ -43645,60 +43714,71 @@
 
       const triggerCancel = () => {
         cancelled = true;
-        if (wakePollTimer) {
-          clearTimeout(wakePollTimer);
-          wakePollTimer = null;
-        }
-        if (wakePollResolve) {
-          const r = wakePollResolve;
-          wakePollResolve = null;
-          r();
-        }
+        wakePollNow();
         if (overlay) overlay.close();
       };
 
       try {
-        googleToken = await getGooglePhotosAccessToken(clientId);
-        if (!googleToken) return [];
+        let usedCachedToken = !!readCachedGooglePhotosToken(clientId);
+        let session = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          googleToken = await getGooglePhotosAccessToken(clientId, attempt > 0 ? { forceConsent: true } : undefined);
+          if (!googleToken) return [];
 
-        const createRes = await fetch(`${GOOGLE_PHOTOS_PICKER_API}/sessions`, {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + googleToken,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            pickingConfig: {
-              maxItemCount: String(limit)
+          const createRes = await fetch(`${GOOGLE_PHOTOS_PICKER_API}/sessions`, {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + googleToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              pickingConfig: {
+                maxItemCount: String(limit)
+              }
+            })
+          });
+          if (createRes.status === 401) {
+            clearGooglePhotosTokenCache();
+            setGooglePhotosGranted(false);
+            if (usedCachedToken && attempt === 0) {
+              usedCachedToken = false;
+              continue;
             }
-          })
-        });
-        if (createRes.status === 401) {
-          clearGooglePhotosTokenCache();
-          googlePhotosHadTokenOnce = false;
-          throw new Error('gphotos_unauthorized');
+            throw new Error('gphotos_unauthorized');
+          }
+          if (!createRes.ok) {
+            throw new Error('gphotos_session_create_' + createRes.status);
+          }
+          session = await createRes.json();
+          break;
         }
-        if (!createRes.ok) {
-          throw new Error('gphotos_session_create_' + createRes.status);
-        }
-        const session = await createRes.json();
         sessionId = String(session && session.id || '');
         const pickerUri = String(session && session.pickerUri || '');
         if (!sessionId || !pickerUri) {
           throw new Error('gphotos_session_invalid');
         }
+        const pickerOpenUrl = `${pickerUri}/autoclose`;
 
         let pollingConfig = (session && session.pollingConfig) || {};
         let pollIntervalMs = parseGoogleDurationMs(pollingConfig.pollInterval, 3000, 2000);
         const timeoutMs = parseGoogleDurationMs(pollingConfig.timeoutIn, 10 * 60 * 1000, 10000);
 
         overlay = showGooglePhotosPickerOverlay({
-          pickerUri,
+          pickerUri: pickerOpenUrl,
           onCancel: triggerCancel
         });
-        try {
-          window.open(`${pickerUri}/autoclose`, '_blank', 'noopener');
-        } catch (_) { }
+        if (navigator.userAgent.includes('DumpAndroid/')) {
+          try {
+            location.href = pickerOpenUrl;
+          } catch (_) { }
+        } else {
+          try {
+            window.open(pickerOpenUrl, '_blank', 'noopener');
+          } catch (_) { }
+        }
+
+        window.addEventListener('focus', wakePollNow);
+        document.addEventListener('visibilitychange', onVisibilityWake);
 
         const startedAt = Date.now();
         let ready = !!(session && session.mediaItemsSet);
@@ -43716,7 +43796,7 @@
           });
           if (pollRes.status === 401) {
             clearGooglePhotosTokenCache();
-            googlePhotosHadTokenOnce = false;
+            setGooglePhotosGranted(false);
             throw new Error('gphotos_unauthorized');
           }
           if (!pollRes.ok) {
@@ -43752,7 +43832,7 @@
           });
           if (listRes.status === 401) {
             clearGooglePhotosTokenCache();
-            googlePhotosHadTokenOnce = false;
+            setGooglePhotosGranted(false);
             throw new Error('gphotos_unauthorized');
           }
           if (!listRes.ok) {
@@ -43842,6 +43922,8 @@
         }
         return [];
       } finally {
+        window.removeEventListener('focus', wakePollNow);
+        document.removeEventListener('visibilitychange', onVisibilityWake);
         if (wakePollTimer) {
           clearTimeout(wakePollTimer);
           wakePollTimer = null;
@@ -43878,6 +43960,7 @@
       if (!wrap) return;
       wrap.classList.toggle('is-open', !!open);
       if (plus) plus.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) preloadGooglePhotosGisForWeb();
     }
 
     function toggleCheckBlockAttachMenu(event) {
@@ -44117,10 +44200,24 @@
       }
     }
 
-    async function addDumpComposeImageFiles(files, folderIds = []) {
+    const DUMP_IMAGE_FILE_EXT_RE = /\.(?:jpe?g|png|webp|gif|bmp|avif|heic|heif|jfif|tiff?)$/i;
+    function isLikelyDumpImageFile(file, allowUnknownType) {
+      if (!file) return false;
+      const type = String(file.type || '').trim().toLowerCase();
+      if (type.indexOf('image/') === 0) return true;
+      const name = String(file.name || '').trim();
+      if (name && DUMP_IMAGE_FILE_EXT_RE.test(name)) return true;
+      if (allowUnknownType && (!type || type === 'application/octet-stream')) {
+        return !isDumpJsonImportFile(file);
+      }
+      return false;
+    }
+
+    async function addDumpComposeImageFiles(files, folderIds = [], opts = null) {
       scrubDumpImageArtifactsFromInput();
       const folderIdByFile = new Map(folderIds.map((id, index) => [files[index], id]));
-      const list = Array.from(files || []).filter((f) => f && String(f.type || '').indexOf('image/') === 0);
+      const allowUnknownType = !!(opts && opts.fromImagePicker);
+      const list = Array.from(files || []).filter((f) => isLikelyDumpImageFile(f, allowUnknownType));
       if (!list.length) return;
       const room = DUMP_COMPOSE_IMAGE_MAX - dumpComposeImages.length;
       if (room <= 0) {
@@ -44486,7 +44583,7 @@
             ? Array.from(e.dataTransfer.files)
             : [];
           const images = typeof onImageFiles === 'function'
-            ? files.filter((f) => f && String(f.type || '').indexOf('image/') === 0)
+            ? files.filter((f) => isLikelyDumpImageFile(f, false))
             : [];
           const jsons = typeof onJsonFiles === 'function'
             ? files.filter(isDumpJsonImportFile)
@@ -48546,14 +48643,15 @@
 
     function onCheckBlockImageInputChange(input) {
       const files = input && input.files ? Array.from(input.files) : [];
-      if (files.length) void addCheckBlockImageFiles(files);
+      if (files.length) void addCheckBlockImageFiles(files, { fromImagePicker: true });
       if (input) input.value = '';
     }
 
-    async function addCheckBlockImageFiles(files) {
+    async function addCheckBlockImageFiles(files, opts = null) {
       const editor = document.getElementById('check-blocks-editor');
       scrubDumpImageArtifactsFromTextarea(editor);
-      const list = Array.from(files || []).filter((f) => f && String(f.type || '').indexOf('image/') === 0);
+      const allowUnknownType = !!(opts && opts.fromImagePicker);
+      const list = Array.from(files || []).filter((f) => isLikelyDumpImageFile(f, allowUnknownType));
       if (!list.length) return;
       const room = DUMP_COMPOSE_IMAGE_MAX - checkBlockImages.length;
       if (room <= 0) {
@@ -54174,6 +54272,7 @@
       return overlay;
     }
     function openReviewDetail(index) {
+      if (!reviewOpenedFromFavorites) reviewFavEditSession = null;
       if (!reviewItems[index]) return;
       if (isTempId(reviewItems[index].id) || reviewItems[index]._pending) {
         alert('同期完了まで詳細操作はできません');
@@ -54585,19 +54684,285 @@
       return s.startsWith('hist:') || s.startsWith('favc:');
     }
 
-    function favoriteUsableDumpId(favOrItem) {
-      if (!favOrItem) return '';
-      const candidates = [];
+    function collectFavoriteDumpIds(favOrItem) {
+      const ids = [];
       const push = (v) => {
         if (v == null || v === '') return;
         const s = String(v);
         if (typeof isTempId === 'function' && isTempId(s)) return;
         if (isFavoriteSyntheticId(s)) return;
-        if (!candidates.includes(s)) candidates.push(s);
+        if (typeof isLocalOnlyHistoryId === 'function' && isLocalOnlyHistoryId(s)) return;
+        if (!ids.includes(s)) ids.push(s);
       };
+      if (!favOrItem) return ids;
       push(favOrItem.id);
       if (Array.isArray(favOrItem.ids)) favOrItem.ids.forEach(push);
-      return candidates[0] || '';
+      return ids;
+    }
+
+    function favoriteUsableDumpId(favOrItem) {
+      return collectFavoriteDumpIds(favOrItem)[0] || '';
+    }
+
+    function beginReviewFavEditSession(item) {
+      const ids = collectFavoriteDumpIds(item);
+      reviewEditSaveQueued = false;
+      reviewFavEditSession = {
+        originContent: String((item && item.content) || ''),
+        candidateIds: ids.slice(),
+        latchedId: ids[0] || '',
+        latchedConfirmed: false,
+        createdId: '',
+        lastWrittenContent: String((item && item.content) || ''),
+        folder: (item && item.folder) || '',
+        file: (item && item.file) || '',
+        isInbox: !!(item && (item.isInbox || historyDestIsInbox(item.folder)))
+      };
+    }
+
+    function favEditSessionForItem(item) {
+      const session = reviewFavEditSession;
+      if (!session || !item) return null;
+      const id = item.id != null ? String(item.id) : '';
+      if (id && (id === session.latchedId || id === session.createdId || session.candidateIds.includes(id))) return session;
+      if (Array.isArray(item.ids) && item.ids.some((x) => {
+        const s = String(x);
+        return s === session.latchedId || s === session.createdId || session.candidateIds.includes(s);
+      })) return session;
+      const content = String(item.content || '');
+      if (session.originContent && dumpContentEquals(content, session.originContent)) return session;
+      if (session.lastWrittenContent && dumpContentEquals(content, session.lastWrittenContent)) return session;
+      return null;
+    }
+
+    function noteFavEditSessionWrite(session, id, isInbox, content, created) {
+      if (!session || !id) return;
+      const sid = String(id);
+      session.latchedId = sid;
+      session.latchedConfirmed = true;
+      session.isInbox = !!isInbox;
+      session.lastWrittenContent = String(content || '');
+      if (!session.candidateIds.includes(sid)) session.candidateIds.unshift(sid);
+      if (created) session.createdId = sid;
+    }
+
+    async function lookupDumpHitsForOverwrite(content, folder, file, writeInbox) {
+      const text = String(content || '');
+      if (!text.trim()) return [];
+      const hits = [];
+      const seen = new Set();
+      const push = (row, isInbox) => {
+        if (!row || row.id == null || isTempId(row.id) || isNonUserDumpItem(row)) return;
+        if (!dumpContentEquals(row.content, text)) return;
+        const id = String(row.id);
+        if (seen.has(id)) return;
+        seen.add(id);
+        hits.push(toDumpMatch({
+          ...row,
+          folder: isInbox ? 'INBOX' : (row.folder || folder),
+          file: isInbox ? '未整理' : (row.file || file || '未整理'),
+          isInbox: !!isInbox
+        }));
+      };
+      const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+      if (!data || data.error || !Array.isArray(data.inbox)) throw new Error('favorite_lookup_failed');
+      data.inbox.forEach((row) => push(row, true));
+      if (!writeInbox && folder && file) {
+        const items = await callAPI('getFolderFileItems', { folder, file }, { silent: true });
+        if (!Array.isArray(items)) throw new Error('favorite_lookup_failed');
+        items.forEach((row) => push(row, false));
+      }
+      const keyword = typeof searchKeywordForDump === 'function' ? searchKeywordForDump(text) : '';
+      if (keyword) {
+        const results = await callAPI('searchData', { keyword }, { silent: true });
+        if (!Array.isArray(results)) throw new Error('favorite_lookup_failed');
+        results.forEach((row) => push(row, !!(row && (row.isInbox || historyDestIsInbox(row.folder)))));
+      }
+      return hits;
+    }
+
+    function applyPinnedFavoriteDump(hit) {
+      const session = reviewFavEditSession;
+      if (!session || !hit || hit.id == null || session.latchedConfirmed || session.createdId) return;
+      const id = String(hit.id);
+      session.latchedId = id;
+      session.latchedConfirmed = true;
+      session.isInbox = !!hit.isInbox;
+      session.folder = hit.isInbox ? 'INBOX' : (hit.folder || session.folder);
+      session.file = hit.isInbox ? '未整理' : (hit.file || session.file || '未整理');
+      if (!session.candidateIds.includes(id)) session.candidateIds.unshift(id);
+      const idx = reviewCurrentIndex;
+      const cur = reviewItems[idx];
+      if (!cur) return;
+      const textarea = document.getElementById('review-edit-textarea');
+      const editing = !!(textarea && String(textarea.value) !== String(textarea.dataset.originalContent || ''));
+      const ids = Array.isArray(cur.ids) ? cur.ids.slice() : [];
+      if (!ids.includes(id)) ids.unshift(id);
+      reviewItems[idx] = {
+        ...cur,
+        id,
+        ids,
+        folder: hit.isInbox ? 'INBOX' : (hit.folder || cur.folder),
+        file: hit.isInbox ? '未整理' : (hit.file || cur.file || '未整理'),
+        isInbox: !!hit.isInbox,
+        content: editing ? cur.content : (cur.content || hit.content || '')
+      };
+      isReviewingInbox = !!hit.isInbox;
+      if (hit.isInbox) {
+        reviewSelectedFolder = 'INBOX';
+        reviewSelectedFile = '未整理';
+      } else if (hit.folder) {
+        reviewSelectedFolder = hit.folder;
+        reviewSelectedFile = hit.file || reviewSelectedFile || '未整理';
+      }
+    }
+
+    async function pinOpenFavoriteDump(item) {
+      const session = reviewFavEditSession;
+      if (!session || session.latchedConfirmed || session.createdId) return;
+      const ids = collectFavoriteDumpIds(item);
+      ids.forEach((id) => {
+        if (!session.candidateIds.includes(id)) session.candidateIds.push(id);
+      });
+      for (let i = 0; i < ids.length; i++) {
+        try {
+          const fresh = await resolveDumpByIdFresh(ids[i], null);
+          if (fresh && fresh.id && !isTempId(fresh.id)) {
+            applyPinnedFavoriteDump(fresh);
+            return;
+          }
+        } catch (e) { }
+      }
+      const origin = session.originContent || (item && item.content) || '';
+      if (!origin) return;
+      try {
+        const hits = await lookupDumpHitsForOverwrite(
+          origin,
+          (item && item.folder) || session.folder,
+          (item && item.file) || session.file,
+          !!(item && (item.isInbox || historyDestIsInbox(item.folder)))
+        );
+        if (hits && hits[0]) applyPinnedFavoriteDump(hits[0]);
+      } catch (e) { }
+    }
+
+    async function overwriteReviewEditDump(opts) {
+      opts = opts || {};
+      const session = opts.session || null;
+      const newContent = String(opts.newContent || '').trim();
+      const oldContent = opts.oldContent;
+      let folder = opts.folder || '';
+      let file = opts.file || '未整理';
+      let writeInbox = !!opts.writeInbox;
+      if (!newContent) throw new Error('write');
+
+      const ids = [];
+      const pushId = (v) => {
+        if (v == null || v === '') return;
+        const s = String(v);
+        if (!s || isTempId(s) || isFavoriteSyntheticId(s)) return;
+        if (typeof isLocalOnlyHistoryId === 'function' && isLocalOnlyHistoryId(s)) return;
+        if (!ids.includes(s)) ids.push(s);
+      };
+      if (session) {
+        pushId(session.latchedId);
+        pushId(session.createdId);
+        (session.candidateIds || []).forEach(pushId);
+      }
+      pushId(opts.hintId);
+      (opts.extraIds || []).forEach(pushId);
+
+      const finish = (id, isInbox, created, nextFolder, nextFile) => {
+        const inbox = !!isInbox;
+        if (session) {
+          noteFavEditSessionWrite(session, id, inbox, newContent, created);
+          session.folder = inbox ? 'INBOX' : (nextFolder || folder);
+          session.file = inbox ? '未整理' : (nextFile || file || '未整理');
+        }
+        return {
+          id: String(id),
+          isInbox: inbox,
+          folder: inbox ? 'INBOX' : (nextFolder || folder),
+          file: inbox ? '未整理' : (nextFile || file || '未整理'),
+          created: !!created
+        };
+      };
+
+      let transientFailure = false;
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        const preferInbox = session && session.latchedId === id && session.latchedConfirmed
+          ? !!session.isInbox
+          : writeInbox;
+        const upd = await updateDumpByKnownId(id, newContent, preferInbox);
+        if (upd && upd.success) {
+          const inbox = upd.isInbox != null ? !!upd.isInbox : !!preferInbox;
+          return finish(upd.id || id, inbox, false, inbox ? 'INBOX' : folder, inbox ? '未整理' : file);
+        }
+        const err = upd && upd.error;
+        if (err && err !== 'not_found' && err !== 'invalid') transientFailure = true;
+      }
+
+      if (session && (session.latchedConfirmed || session.createdId) && transientFailure) {
+        throw new Error('favorite_overwrite_failed');
+      }
+
+      const contents = [];
+      const pushContent = (value) => {
+        const text = String(value || '').trim();
+        if (!text || contents.some((existing) => dumpContentEquals(existing, text))) return;
+        contents.push(text);
+      };
+      pushContent(oldContent);
+      if (session) {
+        pushContent(session.lastWrittenContent);
+        pushContent(session.originContent);
+      }
+      pushContent(newContent);
+
+      let lookupFailed = false;
+      for (let i = 0; i < contents.length; i++) {
+        let hits = [];
+        try {
+          hits = await lookupDumpHitsForOverwrite(contents[i], folder, file, writeInbox);
+        } catch (e) {
+          lookupFailed = true;
+          continue;
+        }
+        for (let h = 0; h < hits.length; h++) {
+          const hit = hits[h];
+          const upd = await updateDumpByKnownId(hit.id, newContent, !!hit.isInbox);
+          if (upd && upd.success) {
+            const inbox = upd.isInbox != null ? !!upd.isInbox : !!hit.isInbox;
+            return finish(
+              upd.id || hit.id,
+              inbox,
+              false,
+              inbox ? 'INBOX' : (hit.folder || folder),
+              inbox ? '未整理' : (hit.file || file || '未整理')
+            );
+          }
+          if (upd && upd.error && upd.error !== 'not_found' && upd.error !== 'invalid') transientFailure = true;
+        }
+      }
+
+      if (lookupFailed || transientFailure) throw new Error('favorite_overwrite_failed');
+      if (session && session.createdId) throw new Error('favorite_overwrite_failed');
+
+      const destInbox = writeInbox || !folder || historyDestIsInbox(folder);
+      const destFolder = destInbox ? 'INBOX' : folder;
+      const destFile = destInbox ? '未整理' : (file || '未整理');
+      const written = await writeNewDumpForReplace(newContent, destFolder, destFile, destInbox);
+      const newId = written && written.id ? String(written.id) : '';
+      if (!newId) throw new Error('write');
+      const inbox = written.isInbox != null ? !!written.isInbox : destInbox;
+      if (!written.alreadyExisted && oldContent && !dumpContentEquals(oldContent, newContent)) {
+        try {
+          const oldHits = await lookupDumpHitsForOverwrite(oldContent, folder, file, true);
+          await trashExactDumpHits(oldHits, newId);
+        } catch (e) { }
+      }
+      return finish(newId, inbox, !written.alreadyExisted, destFolder, destFile);
     }
 
     async function resolveReviewEditWriteTarget(item, oldContent, fromInbox, folder, file) {
@@ -54689,11 +55054,33 @@
       });
       const priorId = currentItem.id != null ? String(currentItem.id) : '';
       const resolvedHint = favoriteUsableDumpId(currentItem);
-      const writeIdHint = resolvedHint || (!isFavoriteSyntheticId(priorId) ? priorId : '');
+      let favSession = favEditSessionForItem(currentItem);
+      if (!favSession && reviewFavEditSession) {
+        const session = reviewFavEditSession;
+        const itemId = currentItem.id != null ? String(currentItem.id) : '';
+        const related = fromFavorites
+          || (itemId && (session.candidateIds.includes(itemId) || itemId === session.latchedId || itemId === session.createdId))
+          || dumpContentEquals(currentItem.content, session.originContent)
+          || dumpContentEquals(currentItem.content, session.lastWrittenContent)
+          || dumpContentEquals(oldContent, session.originContent)
+          || dumpContentEquals(oldContent, session.lastWrittenContent);
+        if (related) favSession = session;
+      }
+      if (fromFavorites && !favSession) {
+        beginReviewFavEditSession(currentItem);
+        favSession = reviewFavEditSession;
+      }
+      if (favSession && favSession.latchedId) {
+        if (!favSession.candidateIds.includes(favSession.latchedId)) favSession.candidateIds.unshift(favSession.latchedId);
+      }
+      const writeIdHint = (favSession && favSession.latchedId)
+        || resolvedHint
+        || (!isFavoriteSyntheticId(priorId) ? priorId : '');
       if (writeIdHint && writeIdHint !== priorId) {
         currentItem.id = writeIdHint;
-        reviewItems[idx] = { ...currentItem, id: writeIdHint };
+        reviewItems[idx] = { ...currentItem, id: writeIdHint, isInbox: favSession ? !!favSession.isInbox : currentItem.isInbox };
       }
+      // lastWrittenContent は書き込み成功後に更新する。先に新本文へ変えると、別メモの同文を上書きしうる
 
       reviewItems[idx] = { ...reviewItems[idx], content: newContent, timestamp: stamp };
       if (textarea) {
@@ -54739,7 +55126,16 @@
         });
       }
       // 登録チェックの編集前本文を先に置き換える（同期が旧本文を戻す前に隠す）
-      updateInputHistoryContent(oldContent, newContent, folder, file, writeIdHint || priorId).catch(() => { });
+      // お気に入りの自動保存は直列にし、同じ行を上書きする
+      reviewFavHistoryChain = reviewFavHistoryChain
+        .catch(() => { })
+        .then(() => updateInputHistoryContent(
+          oldContent,
+          newContent,
+          folder,
+          file,
+          (favSession && favSession.latchedId) || writeIdHint || priorId
+        ));
       renderReviewItemsList();
       if ((fromSearch || fromFavorites) && !keepOpen) {
         reviewOpenedFromSearch = false;
@@ -54767,73 +55163,23 @@
       if (btn) btn.textContent = '同期中...';
 
       runInBackground(async () => {
-        let target = await resolveReviewEditWriteTarget(
-          { ...currentItem, id: writeIdHint || priorId, ids: currentItem.ids },
+        // 同じメモは上書きする。同期のたびに新規追加しない
+        const written = await overwriteReviewEditDump({
+          session: favSession,
+          newContent,
           oldContent,
-          fromInbox,
-          folder,
-          file
-        );
-        let keptId = target && target.id ? String(target.id) : (writeIdHint || '');
-        let writeInbox = target ? !!target.isInbox : fromInbox;
-        if (target) {
-          folder = target.folder || folder;
-          file = target.file || file;
-          fromInbox = writeInbox;
-        }
-
-        let updatedInPlace = false;
-        if (keptId && !isFavoriteSyntheticId(keptId) && !isTempId(keptId)) {
-          const upd = await updateDumpByKnownId(keptId, newContent, writeInbox);
-          if (upd && upd.success) {
-            updatedInPlace = true;
-            keptId = String(upd.id || keptId);
-            writeInbox = upd.isInbox != null ? !!upd.isInbox : writeInbox;
-          }
-        }
-
-        if (!updatedInPlace) {
-          // 旧本文の実体を探して上書き（新規追加を避ける）
-          let oldHits = [];
-          try {
-            oldHits = await findExactDumpHitsOnServer(oldContent, {
-              inbox: true,
-              folder: writeInbox ? null : folder,
-              file: writeInbox ? null : file,
-              anywhere: true
-            });
-          } catch (e) { }
-          if (oldHits && oldHits[0] && oldHits[0].id) {
-            const hit = oldHits[0];
-            const upd = await updateDumpByKnownId(hit.id, newContent, !!hit.isInbox);
-            if (upd && upd.success) {
-              updatedInPlace = true;
-              keptId = String(upd.id || hit.id);
-              writeInbox = upd.isInbox != null ? !!upd.isInbox : !!hit.isInbox;
-            }
-          }
-        }
-
-        if (!updatedInPlace) {
-          // どうしても実体が無いときだけ新規。旧本文ヒットはゴミ箱へ
-          const addRes = writeInbox
-            ? await callAPI('addInbox', { content: newContent }, { silent: true })
-            : await callAPI('addDataRecord', {
-              folder: folder || reviewSelectedFolder,
-              file: file || reviewSelectedFile || '未整理',
-              content: newContent
-            }, { silent: true });
-          if (isApiFailure(addRes)) throw new Error('write');
-          keptId = addRes && addRes.id != null ? String(addRes.id) : keptId;
-          if (!keptId) throw new Error('write');
-          try {
-            const oldHits = await findExactDumpHitsOnServer(oldContent, {
-              inbox: true,
-              anywhere: true
-            });
-            await trashExactDumpHits(oldHits, keptId);
-          } catch (e) { }
-        }
+          hintId: writeIdHint || priorId,
+          extraIds: currentItem.ids,
+          writeInbox: favSession ? !!favSession.isInbox : fromInbox,
+          folder: (favSession && favSession.folder) || folder,
+          file: (favSession && favSession.file) || file
+        });
+        let keptId = written && written.id ? String(written.id) : '';
+        if (!keptId) throw new Error('write');
+        let writeInbox = written.isInbox != null ? !!written.isInbox : fromInbox;
+        folder = written.folder || folder;
+        file = written.file || file;
+        fromInbox = writeInbox;
 
         if (typeof syncFavoriteAfterEdit === 'function') {
           syncFavoriteAfterEdit({
@@ -56509,8 +56855,8 @@
         }
 
         // 3) update 不能時のみ新規。その場合も旧本文行は後で必ず削除
-        // createIfMissing:false かつ旧行が無いときは新規履歴を作らない（お気に入り編集の増殖防止）
-        if (!newCloudId && !(opts.createIfMissing === false && !matches.length && !oldId)) {
+        // createIfMissing:false のときは新規履歴を作らない（お気に入り編集の増殖防止）
+        if (!newCloudId && opts.createIfMissing !== false) {
           const addRes = await callAPI('addDataRecord', {
             folder: '__SYSTEM__',
             file: 'input_history',
@@ -58347,6 +58693,16 @@
     async function hydrateReviewLocationList(item) {
       const isInbox = isSearchInboxItem(item);
       const targetId = item && item.id != null ? String(item.id) : '';
+      if (reviewOpenedFromFavorites) {
+        // 編集中の1件を一覧で差し替えない。実IDだけ特定して同じ行を上書きする
+        try {
+          await pinOpenFavoriteDump(item);
+        } catch (e) {
+        } finally {
+          setReviewDetailHydrateHint(false);
+        }
+        return;
+      }
       try {
         if (isInbox) {
           const data = await callAPI('getOrganizerData', {}, { silent: true });
@@ -58425,6 +58781,8 @@
       if (!item) return;
       const openDetail = options.openDetail !== false;
       reviewOpenedFromFavorites = !!options.fromFavorites;
+      if (reviewOpenedFromFavorites) beginReviewFavEditSession(item);
+      else reviewFavEditSession = null;
       // 検索タブからは常に即開き（一覧は裏で補完）
       setupReviewViewerForJump(item);
       reviewItems = [{ ...item, id: item.id }];

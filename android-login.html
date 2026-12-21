@@ -28,16 +28,32 @@
   <script>
     // Browser fallback when Android does not automatically open the verified link.
     const params = new URLSearchParams(location.search || location.hash.slice(1));
+    const gphotosToken = params.get('gphotos_token');
+    const gphotosExp = params.get('gphotos_exp');
+    const gphotosState = params.get('gphotos_state');
     const code = params.get('code');
     history.replaceState(null, '', location.pathname);
     const resume = document.getElementById('resume');
-    if (params.has('update')) {
+    if (gphotosToken && gphotosExp && gphotosState
+        && /^[A-Za-z0-9._~+/=-]{20,2048}$/.test(gphotosToken)
+        && /^\d{1,6}$/.test(gphotosExp)
+        && /^[a-f0-9]{48}$/.test(gphotosState)) {
+      document.querySelector('h1').textContent = 'Googleフォト連携を完了';
+      document.getElementById('status').textContent = '下のボタンを押してDUMPアプリに戻ってください。';
+      resume.href = 'intent://dump-app.pages.dev/android-login'
+        + '?gphotos_token=' + encodeURIComponent(gphotosToken)
+        + '&gphotos_exp=' + encodeURIComponent(gphotosExp)
+        + '&gphotos_state=' + encodeURIComponent(gphotosState)
+        + '#Intent;scheme=https;package=dev.dumpapp.mobile;S.browser_fallback_url='
+        + encodeURIComponent('https://dump-app.pages.dev/android-login?update=1') + ';end';
+      resume.hidden = false;
+    } else if (params.has('update')) {
       // Chrome falls back here instead of the Play Store when the installed APK predates this link.
       document.querySelector('h1').textContent = 'DUMPアプリの更新が必要です';
       document.getElementById('status').textContent =
         'インストール済みのアプリが古いため、ログインを引き継げません。最新版をインストール（上書き更新）してから、アプリでもう一度Googleログインしてください。';
       resume.textContent = '最新版をダウンロード（APK）';
-      resume.href = '/dump.apk?v=8';
+      resume.href = '/dump.apk?v=21';
       resume.hidden = false;
     } else if (code && /^[a-zA-Z0-9_-]{16,256}$/.test(code)) {
       resume.href = 'intent://dump-app.pages.dev/android-login?code=' + encodeURIComponent(code)

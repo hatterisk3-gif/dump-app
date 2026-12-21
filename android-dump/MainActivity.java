@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private long pendingInstallDownloadId = -1L;
     private boolean resumed;
     private boolean downloadReceiverRegistered;
+    private String pendingGphotosJs = null;
     private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
@@ -128,6 +129,14 @@ public final class MainActivity extends Activity {
             @Override public void onPageCommitVisible(WebView view, String url) {
                 // Retry the handoff if the animation ended before WebView committed the document.
                 if (url.startsWith(HOME)) releaseWebOpening();
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                if (url != null && url.startsWith(HOME) && pendingGphotosJs != null) {
+                    String js = pendingGphotosJs;
+                    pendingGphotosJs = null;
+                    view.evaluateJavascript(js, null);
+                }
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -300,37 +309,6 @@ public final class MainActivity extends Activity {
                     }
                     startActivity(vi);
                     result.confirm("");
-                    return true;
-                }
-                if ("DUMP:launchSoundConfig".equals(message)) {
-                    try {
-                        JSONObject json = new JSONObject(value == null ? "{}" : value);
-                        String rawPreset = json.optString("preset", "piano_chord").trim();
-                        String preset;
-                        switch (rawPreset) {
-                            case "piano_chord":
-                            case "harp_dawn":
-                            case "wood_marimba":
-                            case "crystal_jingle":
-                            case "horizon_swell":
-                            case "soft_chime":
-                            case "off":
-                                preset = rawPreset;
-                                break;
-                            default:
-                                preset = "piano_chord";
-                                break;
-                        }
-                        double rawVol = json.optDouble("volume", 0.8);
-                        float vol = Double.isFinite(rawVol) ? (float) Math.max(0.0, Math.min(1.0, rawVol)) : 0.8f;
-                        getSharedPreferences("launch_sound", MODE_PRIVATE)
-                                .edit()
-                                .putString("preset", preset)
-                                .putFloat("volume", vol)
-                                .apply();
-                    } catch (Exception ignored) {
-                    }
-                    result.confirm("ok");
                     return true;
                 }
                 if ("DUMP:clearNativeSession".equals(message)) {
@@ -637,18 +615,21 @@ public final class MainActivity extends Activity {
         String token = uri.getQueryParameter("gphotos_token");
         String exp = uri.getQueryParameter("gphotos_exp");
         String state = uri.getQueryParameter("gphotos_state");
-        if (token == null || !token.matches("[A-Za-z0-9._-]{20,2048}")
+        if (token == null || !token.matches("[A-Za-z0-9._~+/=-]{20,2048}")
                 || exp == null || !exp.matches("\\d{1,6}")
                 || state == null || !state.matches("[a-f0-9]{48}")) {
             toast("Googleフォト連携を完了できませんでした。もう一度お試しください。");
             return;
         }
-        if (web == null || !trusted()) {
-            toast("Googleフォト連携を完了できませんでした。DUMPを開いたままもう一度お試しください。");
-            return;
+        String js = "(function(){var d={token:" + org.json.JSONObject.quote(token)
+                + ",exp:" + exp + ",state:" + org.json.JSONObject.quote(state)
+                + "};if(window.dumpGphotosAndroidReceive){window.dumpGphotosAndroidReceive(d.token,d.exp,d.state);}"
+                + "else{window.__dumpPendingGphotos=d;}})();";
+        if (web != null && trusted()) {
+            web.evaluateJavascript(js, null);
+        } else {
+            pendingGphotosJs = js;
         }
-        web.evaluateJavascript("window.dumpGphotosAndroidReceive && window.dumpGphotosAndroidReceive("
-                + org.json.JSONObject.quote(token) + "," + exp + "," + org.json.JSONObject.quote(state) + ");", null);
     }
 
     private boolean trusted() {
@@ -670,8 +651,38 @@ public final class MainActivity extends Activity {
     }
 
     void openFiles(Intent intent, boolean multiple) {
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
         launch(intent, FILES);
+    }
+
+    private Uri[] extractChooserUris(int status, Intent data) {
+        if (status != RESULT_OK || data == null) return null;
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null && clip.getItemCount() > 0) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                ClipData.Item item = clip.getItemAt(i);
+                Uri uri = item != null ? item.getUri() : null;
+                if (uri != null && ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+                    uris.add(uri);
+                }
+            }
+            if (!uris.isEmpty()) return uris.toArray(new Uri[0]);
+        }
+        Uri single = data.getData();
+        if (single != null && ContentResolver.SCHEME_CONTENT.equals(single.getScheme())) {
+            return new Uri[] { single };
+        }
+        Uri[] parsed = WebChromeClient.FileChooserParams.parseResult(status, data);
+        if (parsed != null) {
+            for (Uri uri : parsed) {
+                if (uri != null && ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+                    uris.add(uri);
+                }
+            }
+        }
+        return uris.isEmpty() ? null : uris.toArray(new Uri[0]);
     }
 
     private void launch(Intent intent, int code) {
@@ -712,11 +723,7 @@ public final class MainActivity extends Activity {
             } catch (SecurityException ignored) { /* Some providers offer a one-time grant only. */ }
             showFolder(tree);
         } else {
-            Uri[] files = WebChromeClient.FileChooserParams.parseResult(status, data);
-            if (files != null) for (Uri file : files) {
-                if (!ContentResolver.SCHEME_CONTENT.equals(file.getScheme())) { complete(null); return; }
-            }
-            complete(files);
+            complete(extractChooserUris(status, data));
         }
     }
 

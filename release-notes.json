@@ -1,6 +1,45 @@
 {
-  "updatedAt": "2026-12-21T12:49:25+09:00",
+  "updatedAt": "2026-12-21T15:32:16+09:00",
   "notes": [
+    {
+      "build": "v671",
+      "date": "2026-12-21",
+      "time": "15:32",
+      "title": "お気に入り編集は同じメモを上書き",
+      "items": [
+        "お気に入りタブで編集したとき、同期のたびに新しいメモが増えないよう、同じ1件を上書き保存する"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
+    {
+      "build": "v670",
+      "date": "2026-12-21",
+      "time": "15:30",
+      "title": "起動音を撤去",
+      "items": [
+        "起動時の効果音と設定画面の起動音カードを削除し、Web版は無音で起動するように変更",
+        "Android版1.20の起動演出からも効果音を外し、音声ファイルを削除"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
+    {
+      "build": "v669",
+      "date": "2026-12-21",
+      "time": "15:26",
+      "title": "写真選択の取り込みとGoogleフォト認証を改善",
+      "items": [
+        "Androidアプリ(1.20)で写真フォルダから1枚・複数選択した画像が確実に取り込まれるようClipData読み取りに対応",
+        "端末・ブラウザ環境でMIMEタイプが空の画像も取り込めるように改善",
+        "Googleフォト連携の認証をAndroid・ブラウザ双方で高速化（事前読み込み・同意画面の重複削減・認証待機キャンセル・ピッカー自動起動）"
+      ],
+      "targets": [
+        "Pages"
+      ]
+    },
     {
       "build": "v668",
       "date": "2026-12-21",
@@ -1313,41 +1352,6 @@
         "R2 Worker"
       ],
       "commit": "eceeb0f"
-    },
-    {
-      "build": "v521",
-      "date": "2026-12-03",
-      "time": "05:34",
-      "title": "筋トレ記録タブを追加し摂取間隔グラフを改善",
-      "items": [],
-      "targets": [
-        "Pages"
-      ],
-      "commit": "d0563eb"
-    },
-    {
-      "build": "v519",
-      "date": "2026-12-02",
-      "time": "18:17",
-      "title": "Add Android sleep sensor app, APK build workflow, and sleep sync UI",
-      "items": [],
-      "targets": [
-        "Pages"
-      ],
-      "commit": "a721b16"
-    },
-    {
-      "build": "v513",
-      "date": "2026-12-02",
-      "time": "07:48",
-      "title": "睡眠記録・Webhook連携と同期/レーン改善を追加",
-      "items": [],
-      "targets": [
-        "Pages",
-        "Supabase",
-        "R2 Worker"
-      ],
-      "commit": "8e74ac5"
     }
   ]
 }

@@ -21,49 +21,105 @@
   <main>
     <h1>Googleフォトを連携</h1>
     <p id="status">下のボタンからGoogleアカウントで許可すると、DUMPアプリに戻ります。</p>
-    <button id="start" type="button">Googleで許可する</button>
+    <button id="start" type="button" disabled>Googleログインを準備中...</button>
     <a id="resume" hidden>DUMPアプリに戻る</a>
   </main>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script id="gis-script" src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
     (() => {
       // Opened from the DUMP Android app. The app passes a one-time state; only that state is accepted back.
       const params = new URLSearchParams(location.search);
       const clientId = params.get('client_id') || '';
       const state = params.get('state') || '';
+      const forceConsent = params.get('reauth') === '1';
+      let useConsent = forceConsent;
       const SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
       const statusEl = document.getElementById('status');
       const startBtn = document.getElementById('start');
       const resume = document.getElementById('resume');
+      const gisScript = document.getElementById('gis-script');
       let tokenClient = null;
+      let gisReady = false;
 
       function fail(message) {
         statusEl.textContent = message;
-        startBtn.disabled = false;
+        startBtn.textContent = 'Googleで許可する';
+        startBtn.disabled = !gisReady;
       }
 
-      if (!/^[0-9]+-[A-Za-z0-9]+\.apps\.googleusercontent\.com$/.test(clientId) || !/^[a-f0-9]{48}$/.test(state)) {
-        fail('連携情報が不足しています。DUMPアプリに戻り、もう一度「Googleフォト」を押してください。');
+      if (!/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId) || !/^[a-f0-9]{48}$/.test(state)) {
+        statusEl.textContent = '連携情報が不足しています。DUMPアプリに戻り、もう一度「Googleフォト」を押してください。';
+        startBtn.textContent = 'Googleで許可する';
         startBtn.disabled = true;
         return;
       }
 
+      function markGisReady() {
+        if (gisReady) return;
+        if (!window.google || !google.accounts || !google.accounts.oauth2) return;
+        gisReady = true;
+        startBtn.textContent = 'Googleで許可する';
+        startBtn.disabled = false;
+      }
+
+      const gisStartedAt = Date.now();
+      let gisPollTimer = null;
+      function stopGisPoll() {
+        if (gisPollTimer) {
+          clearTimeout(gisPollTimer);
+          gisPollTimer = null;
+        }
+      }
+      function pollGisReady() {
+        if (window.google && google.accounts && google.accounts.oauth2) {
+          stopGisPoll();
+          markGisReady();
+          return;
+        }
+        if (Date.now() - gisStartedAt > 10000) {
+          stopGisPoll();
+          statusEl.textContent = 'Googleログインの読み込みに失敗しました。通信状況を確認してページを再読み込みしてください。';
+          startBtn.textContent = '再読み込みしてください';
+          startBtn.disabled = true;
+          return;
+        }
+        gisPollTimer = setTimeout(pollGisReady, 100);
+      }
+      if (gisScript) {
+        gisScript.addEventListener('load', () => {
+          if (window.google && google.accounts && google.accounts.oauth2) {
+            stopGisPoll();
+            markGisReady();
+          }
+        });
+        gisScript.addEventListener('error', () => {
+          stopGisPoll();
+          statusEl.textContent = 'Googleログインの読み込みに失敗しました。通信状況を確認してページを再読み込みしてください。';
+          startBtn.textContent = '再読み込みしてください';
+          startBtn.disabled = true;
+        });
+      }
+      pollGisReady();
+
       function backToApp(token, expiresSec) {
-        const fallback = 'https://dump-app.pages.dev/';
-        const intentUrl = 'intent://dump-app.pages.dev/android-login'
-          + '?gphotos_token=' + encodeURIComponent(token)
+        const query = '?gphotos_token=' + encodeURIComponent(token)
           + '&gphotos_exp=' + encodeURIComponent(String(expiresSec))
-          + '&gphotos_state=' + encodeURIComponent(state)
+          + '&gphotos_state=' + encodeURIComponent(state);
+        const fallback = 'https://dump-app.pages.dev/android-login' + query;
+        const intentUrl = 'intent://dump-app.pages.dev/android-login' + query
           + '#Intent;scheme=https;package=dev.dumpapp.mobile;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+        startBtn.hidden = true;
         resume.href = intentUrl;
         resume.hidden = false;
-        statusEl.textContent = '認証できました。DUMPアプリに戻ります。開かない場合は下のボタンを押してください。';
-        location.href = intentUrl;
+        statusEl.textContent = '認証できました。自動で戻らない場合は下の「DUMPアプリに戻る」を押してください。';
+        try {
+          location.href = intentUrl;
+        } catch (_) { }
       }
 
       startBtn.addEventListener('click', () => {
         if (!window.google || !google.accounts || !google.accounts.oauth2) {
-          fail('Googleログインの読み込み中です。少し待ってからもう一度押してください。');
+          statusEl.textContent = 'Googleログインの読み込み中です。少し待ってからもう一度押してください。';
           return;
         }
         startBtn.disabled = true;
@@ -71,12 +127,19 @@
           tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: clientId,
             scope: SCOPE,
+            prompt: useConsent ? 'consent' : '',
             callback: (resp) => {
               if (resp && resp.access_token) {
                 backToApp(String(resp.access_token), Number(resp.expires_in) || 3600);
-              } else {
-                fail('認証できませんでした。もう一度お試しください。');
+                return;
               }
+              const errCode = resp && resp.error ? String(resp.error) : '';
+              if (!useConsent && (errCode === 'consent_required' || errCode === 'interaction_required' || errCode === 'login_required')) {
+                useConsent = true;
+                fail('権限の確認が必要です。もう一度「Googleで許可する」を押してください。');
+                return;
+              }
+              fail('認証できませんでした。もう一度お試しください。');
             },
             error_callback: (err) => {
               const type = err && err.type ? String(err.type) : '';
@@ -85,7 +148,7 @@
           });
         }
         try {
-          tokenClient.requestAccessToken({ prompt: 'consent' });
+          tokenClient.requestAccessToken({ prompt: useConsent ? 'consent' : '' });
         } catch (_) {
           fail('認証を開始できませんでした。もう一度お試しください。');
         }

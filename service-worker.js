@@ -1,8 +1,12 @@
-const CACHE_NAME = 'dump-app-v671';
+const CACHE_NAME = 'dump-app-v672';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
 const LIVE_INPUT_DRAFT_CACHE_URL = './__live_input_draft.json';
+const SHARE_TARGET_CACHE = 'dump-share-target-v1';
+const SHARE_TARGET_META_URL = './__dump_share_meta.json';
+const SHARE_TARGET_MAX_FILES = 6;
+const SHARE_TARGET_MAX_BYTES = 20 * 1024 * 1024;
 /** activate 時に残す直前ビルド数（更新直後のネット失敗でも旧 index で開ける） */
 const KEEP_PREVIOUS_CACHES = 2;
 /**
@@ -228,7 +232,7 @@ self.addEventListener('activate', (e) => {
       const keys = await caches.keys();
       await Promise.all(
         keys.map((key) => {
-          if (key === CACHE_NAME || key === PENDING_WRITES_CACHE || key === LIVE_INPUT_DRAFT_CACHE) return null;
+          if (key === CACHE_NAME || key === PENDING_WRITES_CACHE || key === LIVE_INPUT_DRAFT_CACHE || key === SHARE_TARGET_CACHE) return null;
           if (String(key).indexOf('dump-launch-sounds') === 0) return caches.delete(key);
           if (String(key).indexOf('dump-app-') !== 0) return null;
           if (!hasIndex) return null;
@@ -672,9 +676,93 @@ async function handleAsset(request) {
   return fallback;
 }
 
+function isShareTargetRequest(request) {
+  try {
+    const url = new URL(request.url);
+    const scope = new URL(self.registration.scope);
+    if (url.origin !== scope.origin) return false;
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    return path === '/share-target' || path.endsWith('/share-target');
+  } catch (_) {
+    return false;
+  }
+}
+
+function isNativeShareImageRequest(request) {
+  try {
+    const path = new URL(request.url).pathname;
+    return path.indexOf('/__dump_share_img__/') === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function clearShareTargetCache(cache) {
+  const keys = await cache.keys();
+  await Promise.all(keys.map((req) => cache.delete(req)));
+}
+
+async function handleShareTarget(request) {
+  const redirectUrl = new URL('./?share=1', self.registration.scope).href;
+  try {
+    const form = await request.formData();
+    const title = String(form.get('title') || '').trim();
+    const text = String(form.get('text') || '').trim();
+    const sharedUrl = String(form.get('url') || '').trim();
+    const rawFiles = [];
+    form.forEach((value, key) => {
+      if (value && typeof value === 'object' && typeof value.arrayBuffer === 'function') {
+        rawFiles.push(value);
+      }
+    });
+    const files = [];
+    for (const file of rawFiles) {
+      if (files.length >= SHARE_TARGET_MAX_FILES) break;
+      const type = String(file.type || '').toLowerCase();
+      const name = String(file.name || '');
+      const looksImage = type.indexOf('image/') === 0
+        || /\.(?:jpe?g|png|webp|gif|bmp|avif|heic|heif|jfif)$/i.test(name)
+        || (!type && file.size > 0);
+      if (!looksImage) continue;
+      if (file.size > SHARE_TARGET_MAX_BYTES) continue;
+      files.push(file);
+    }
+    const cache = await caches.open(SHARE_TARGET_CACHE);
+    await clearShareTargetCache(cache);
+    const meta = {
+      title,
+      text,
+      url: sharedUrl,
+      fileCount: files.length,
+      fileNames: files.map((file, i) => String(file.name || ('share-' + (i + 1) + '.jpg'))),
+      fileTypes: files.map((file) => String(file.type || 'image/jpeg')),
+      savedAt: Date.now()
+    };
+    await cache.put(SHARE_TARGET_META_URL, new Response(JSON.stringify(meta), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+    }));
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      await cache.put('./__dump_share_file_' + i, new Response(file, {
+        headers: {
+          'Content-Type': String(file.type || 'application/octet-stream'),
+          'Cache-Control': 'no-store'
+        }
+      }));
+    }
+  } catch (_) { }
+  return Response.redirect(redirectUrl, 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const request = e.request;
-  if (!request || request.method === 'POST') return;
+  if (!request) return;
+  if (request.method === 'POST' && isShareTargetRequest(request)) {
+    e.respondWith(handleShareTarget(request).catch(() => Response.redirect(new URL('./?share=1', self.registration.scope).href, 303)));
+    return;
+  }
+  if (request.method === 'POST') return;
+  if (isNativeShareImageRequest(request)) return;
   if (['/dump.apk', '/android-login', '/gphotos-auth.html'].includes(new URL(request.url).pathname)) return;
   if (String(request.url || '').includes('script.google.com') || String(request.url || '').includes('.supabase.co') || String(request.url || '').includes('dump-media.hatterisk3.workers.dev')) return;
 

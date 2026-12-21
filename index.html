@@ -511,6 +511,301 @@
       animation: none !important;
     }
 
+    :root {
+      --app-topbar-h: calc(3.5rem + env(safe-area-inset-top, 0px));
+    }
+
+    #app-top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--app-topbar-h);
+      padding: env(safe-area-inset-top, 0px) 0.75rem 0;
+      z-index: 82;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      background: var(--t-nav-bg);
+      border-bottom: 1px solid var(--t-border);
+      color: var(--t-text);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+      box-sizing: border-box;
+    }
+
+    #app-top-bar .app-topbar-left {
+      justify-self: start;
+      display: flex;
+      align-items: center;
+    }
+
+    #app-top-bar .app-topbar-center {
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #app-top-bar .app-topbar-right {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    #app-topbar-info-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--t-text);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    #app-topbar-info-btn:hover {
+      background: var(--t-accent-soft);
+    }
+
+    #app-topbar-info-btn:active {
+      transform: scale(0.92);
+    }
+
+    #app-topbar-logo-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.75rem;
+      background: transparent;
+      border: none;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    #app-topbar-logo-btn:active {
+      transform: scale(0.95);
+      opacity: 0.85;
+    }
+
+    .app-topbar-logo-text {
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-weight: 900;
+      font-size: 1.3rem;
+      letter-spacing: 0.2em;
+      padding-left: 0.2em;
+      line-height: 1;
+      background: linear-gradient(90deg, var(--t-text) 0%, var(--t-accent) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app-topbar-notif-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--t-text);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    #app-topbar-notif-btn:hover {
+      background: var(--t-accent-soft);
+    }
+
+    #app-topbar-notif-btn:active {
+      transform: scale(0.92);
+    }
+
+    #app-topbar-notif-dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #f43f5e;
+      box-shadow: 0 0 0 2px var(--t-nav-bg, #0d111a);
+      pointer-events: none;
+    }
+
+    #app-topbar-account-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 9999px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--t-accent-soft);
+      border: 1.5px solid var(--t-accent-border);
+      color: var(--t-accent-strong);
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    #app-topbar-account-btn:active {
+      transform: scale(0.92);
+    }
+
+    #app-topbar-account-avatar {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 900;
+      line-height: 1;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    #app-topbar-account-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 9999px;
+      display: block;
+    }
+
+    .app-topbar-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: calc(var(--app-topbar-h) + 0.5rem) 0.75rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      background: rgba(2, 6, 23, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    html[data-theme-tone="light"] .app-topbar-modal {
+      background: rgba(15, 23, 42, 0.42);
+    }
+
+    .app-topbar-modal.hidden {
+      display: none !important;
+    }
+
+    .app-topbar-modal-card {
+      width: 100%;
+      max-width: 26rem;
+      max-height: calc(100dvh - var(--app-topbar-h) - 2rem - env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      background: var(--t-surface-solid);
+      color: var(--t-text);
+      border: 1px solid var(--t-border);
+      border-radius: 1.5rem;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+      overflow: hidden;
+    }
+
+    .app-topbar-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1.1rem;
+      border-bottom: 1px solid var(--t-border);
+      flex-shrink: 0;
+    }
+
+    .app-topbar-modal-body {
+      padding: 1rem 1.1rem 1.1rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      min-height: 0;
+    }
+
+    .app-topbar-modal-close {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px !important;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+      font-weight: 900;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .app-topbar-modal-subcard {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      border-radius: 1rem;
+      color: var(--t-text);
+    }
+
+    .app-topbar-modal-muted {
+      color: var(--t-text-muted);
+    }
+
+    .app-topbar-modal-btn {
+      width: 100%;
+      min-height: 2.65rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.9rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .app-topbar-modal-btn:active {
+      transform: scale(0.98);
+    }
+
+    .app-topbar-modal-btn.is-primary {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent-border);
+      color: var(--t-accent-strong);
+    }
+
+    .app-topbar-modal-btn.is-danger {
+      background: rgba(127, 29, 29, 0.25);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    html[data-theme-tone="light"] .app-topbar-modal-btn.is-danger {
+      background: rgba(254, 226, 226, 0.85);
+      border-color: rgba(225, 29, 72, 0.35);
+      color: #be123c;
+    }
+
+    main {
+      padding-top: calc(var(--app-topbar-h) + 0.75rem) !important;
+    }
+
     #app-bottom-nav {
       position: fixed;
       left: 0;
@@ -571,7 +866,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v671';
+    window.__DUMP_BUILD__ = 'v672';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1738,12 +2033,17 @@
       color: var(--t-text) !important;
     }
 
+    #app-top-bar,
     #app-bottom-nav,
     #memo-sub-nav,
     #health-sub-nav {
       background: var(--t-nav-bg) !important;
       border-color: var(--t-border) !important;
       box-shadow: var(--t-nav-shadow) !important;
+    }
+
+    #app-top-bar {
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14) !important;
     }
 
     #review-bulk-action-bar,
@@ -3154,6 +3454,7 @@
     html[data-ui-style="glass"] .tab-content,
     html[data-ui-style="glass"] #capture-overlay-panel,
     html[data-ui-style="glass"] #blocks-mode.active,
+    html[data-ui-style="glass"] #app-top-bar,
     html[data-ui-style="glass"] #app-bottom-nav,
     html[data-ui-style="glass"] #memo-sub-nav,
     html[data-ui-style="glass"] #health-sub-nav,
@@ -3177,6 +3478,7 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 28px rgba(15, 23, 42, 0.08) !important;
     }
 
+    html[data-theme-tone="light"][data-ui-style="glass"] #app-top-bar,
     html[data-theme-tone="light"][data-ui-style="glass"] #app-bottom-nav,
     html[data-theme-tone="light"][data-ui-style="glass"] #memo-sub-nav,
     html[data-theme-tone="light"][data-ui-style="glass"] #health-sub-nav {
@@ -3186,6 +3488,7 @@
     html[data-ui-style="flat"] .tab-content,
     html[data-ui-style="flat"] #capture-overlay-panel,
     html[data-ui-style="flat"] #blocks-mode.active,
+    html[data-ui-style="flat"] #app-top-bar,
     html[data-ui-style="flat"] #app-bottom-nav,
     html[data-ui-style="flat"] #memo-sub-nav,
     html[data-ui-style="flat"] #health-sub-nav,
@@ -3299,6 +3602,7 @@
     html.theme-titanium .sleep-card,
     html.theme-titanium .workout-card,
     html.theme-titanium .housework-card,
+    html.theme-titanium #app-top-bar,
     html.theme-titanium #app-bottom-nav,
     html.theme-titanium #memo-sub-nav,
     html.theme-titanium #health-sub-nav,
@@ -3309,6 +3613,7 @@
     html.theme-chrome .sleep-card,
     html.theme-chrome .workout-card,
     html.theme-chrome .housework-card,
+    html.theme-chrome #app-top-bar,
     html.theme-chrome #app-bottom-nav,
     html.theme-chrome #memo-sub-nav,
     html.theme-chrome #health-sub-nav {
@@ -3331,6 +3636,7 @@
     html.theme-platinum .sleep-card,
     html.theme-platinum .workout-card,
     html.theme-platinum .housework-card,
+    html.theme-platinum #app-top-bar,
     html.theme-platinum #app-bottom-nav,
     html.theme-platinum #memo-sub-nav,
     html.theme-platinum #health-sub-nav,
@@ -3341,6 +3647,7 @@
     html.theme-mercury .sleep-card,
     html.theme-mercury .workout-card,
     html.theme-mercury .housework-card,
+    html.theme-mercury #app-top-bar,
     html.theme-mercury #app-bottom-nav,
     html.theme-mercury #memo-sub-nav,
     html.theme-mercury #health-sub-nav {
@@ -3366,6 +3673,7 @@
     html[data-ui-style="metal"] .tab-content,
     html[data-ui-style="metal"] #capture-overlay-panel,
     html[data-ui-style="metal"] #blocks-mode.active,
+    html[data-ui-style="metal"] #app-top-bar,
     html[data-ui-style="metal"] #app-bottom-nav,
     html[data-ui-style="metal"] #memo-sub-nav,
     html[data-ui-style="metal"] #health-sub-nav,
@@ -3382,6 +3690,7 @@
     html[data-theme-tone="light"][data-ui-style="metal"] .tab-content,
     html[data-theme-tone="light"][data-ui-style="metal"] #capture-overlay-panel,
     html[data-theme-tone="light"][data-ui-style="metal"] #blocks-mode.active,
+    html[data-theme-tone="light"][data-ui-style="metal"] #app-top-bar,
     html[data-theme-tone="light"][data-ui-style="metal"] #app-bottom-nav,
     html[data-theme-tone="light"][data-ui-style="metal"] #memo-sub-nav,
     html[data-theme-tone="light"][data-ui-style="metal"] #health-sub-nav,
@@ -3399,6 +3708,7 @@
     html[data-frame-style="borderless"] #capture-overlay-panel,
     html[data-frame-style="borderless"] #blocks-mode.active,
     html[data-frame-style="borderless"] .settings-acc-item,
+    html[data-frame-style="borderless"] #app-top-bar,
     html[data-frame-style="borderless"] #app-bottom-nav,
     html[data-frame-style="borderless"] #memo-sub-nav,
     html[data-frame-style="borderless"] #health-sub-nav,
@@ -3426,6 +3736,10 @@
       border-color: var(--t-accent) !important;
     }
 
+    html[data-frame-style="accent"] #app-top-bar {
+      border-bottom: 1.5px solid var(--t-accent) !important;
+    }
+
     html[data-frame-style="accent"] #app-bottom-nav,
     html[data-frame-style="accent"] #memo-sub-nav,
     html[data-frame-style="accent"] #health-sub-nav {
@@ -3444,6 +3758,10 @@
     html[data-frame-style="bold"] .housework-card {
       border-width: 2.5px !important;
       border-color: var(--t-border-strong) !important;
+    }
+
+    html[data-frame-style="bold"] #app-top-bar {
+      border-bottom: 2.5px solid var(--t-border-strong) !important;
     }
 
     html[data-frame-style="bold"] #app-bottom-nav,
@@ -3468,7 +3786,7 @@
     html[data-frame-style="fullbleed"] main {
       padding-left: 0 !important;
       padding-right: 0 !important;
-      padding-top: 0 !important;
+      padding-top: var(--app-topbar-h) !important;
     }
 
     html[data-frame-style="fullbleed"] .tab-content {
@@ -3496,10 +3814,10 @@
     html[data-frame-style="fullbleed"] #blocks-mode.active {
       left: 0 !important;
       right: 0 !important;
-      top: 0 !important;
+      top: var(--app-topbar-h) !important;
       border-width: 0 !important;
       border-radius: 0 !important;
-      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
+      padding-top: 0.75rem !important;
     }
 
     /* ===== 設定画面 テーマ選択カード ===== */
@@ -3845,6 +4163,7 @@
       border-radius: 0.9rem;
       background: var(--t-input-bg);
       padding: 0.45rem 0.5rem 0.55rem;
+      overflow: visible;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
@@ -3873,6 +4192,12 @@
       display: flex;
     }
 
+    #capture-compose {
+      position: relative;
+      z-index: 8;
+      overflow: visible;
+    }
+
     #dump-compose-toolbar {
       display: flex;
       align-items: center;
@@ -3881,6 +4206,7 @@
       margin-top: 0.35rem;
       padding-top: 0.35rem;
       border-top: 1px solid var(--t-border);
+      overflow: visible;
     }
 
     .dump-compose-image-chip {
@@ -3949,6 +4275,10 @@
       align-items: center;
     }
 
+    .dump-compose-attach-wrap.is-open {
+      z-index: 50;
+    }
+
     .dump-compose-attach-plus {
       width: 2rem;
       height: 2rem;
@@ -3962,7 +4292,7 @@
       display: none;
       position: absolute;
       left: 0;
-      bottom: calc(100% + 0.35rem);
+      top: calc(100% + 0.35rem);
       z-index: 40;
       min-width: 9.5rem;
       padding: 0.3rem;
@@ -3972,6 +4302,11 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
       flex-direction: column;
       gap: 0.2rem;
+    }
+
+    #check-blocks-attach-wrap .dump-compose-attach-menu {
+      top: auto;
+      bottom: calc(100% + 0.35rem);
     }
 
     .dump-compose-attach-wrap.is-open .dump-compose-attach-menu {
@@ -4266,6 +4601,7 @@
     #capture-overlay {
       display: flex;
       flex-direction: column;
+      top: var(--app-topbar-h);
     }
 
     #capture-overlay-panel {
@@ -6882,7 +7218,7 @@
       position: fixed;
       left: 1rem;
       right: 1rem;
-      top: calc(0.75rem + env(safe-area-inset-top, 0px));
+      top: calc(var(--app-topbar-h) + 0.5rem);
       bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
       z-index: 36;
       display: flex;
@@ -9131,8 +9467,8 @@
     }
 
     #favorites-list {
-      max-height: calc(100vh - 13.5rem);
-      max-height: calc(100dvh - 13.5rem - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100vh - var(--app-topbar-h) - 13rem);
+      max-height: calc(100dvh - var(--app-topbar-h) - 13rem - env(safe-area-inset-bottom, 0px));
       overscroll-behavior: contain;
     }
 
@@ -9141,7 +9477,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -9155,18 +9491,6 @@
       backdrop-filter: none;
       padding: 0;
       color: var(--t-text);
-    }
-
-    #home-mode .home-shell-header {
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      padding: 0.7rem 1rem;
-      padding-top: calc(0.7rem + env(safe-area-inset-top, 0px));
-      background: var(--t-nav-bg);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--t-border);
-      box-shadow: var(--t-shadow);
     }
 
     #home-mode .home-body {
@@ -9686,7 +10010,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -9699,18 +10023,6 @@
       box-shadow: none;
       backdrop-filter: none;
       padding: 0;
-    }
-
-    #fortune-mode .fortune-shell-header {
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      padding: 0.65rem 0.85rem 0.7rem;
-      padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-      background: var(--t-nav-bg);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--t-border);
-      box-shadow: var(--t-shadow);
     }
 
     #fortune-mode .fortune-hub-wrap {
@@ -10850,7 +11162,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -11029,6 +11341,13 @@
     body:has(#modal-supple-stock:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-stock-adjust:not(.hidden)) #supple-fab-add,
     body:has(#modal-supple-intake-confirm:not(.hidden)) #supple-fab-add,
+    body:has(#modal-supple-intake:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-meal:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-master:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-scanner:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-stock:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-stock-adjust:not(.hidden)) #app-top-bar,
+    body:has(#modal-supple-intake-confirm:not(.hidden)) #app-top-bar,
     body:has(#modal-supple-intake:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-meal:not(.hidden)) #app-bottom-nav,
     body:has(#modal-supple-master:not(.hidden)) #app-bottom-nav,
@@ -11045,6 +11364,8 @@
     body:has(#modal-supple-intake-confirm:not(.hidden)) #health-sub-nav,
     html.supple-modal-open #supple-fab-add,
     body.supple-modal-open #supple-fab-add,
+    html.supple-modal-open #app-top-bar,
+    body.supple-modal-open #app-top-bar,
     html.supple-modal-open #app-bottom-nav,
     body.supple-modal-open #app-bottom-nav,
     html.supple-modal-open #health-sub-nav,
@@ -11150,7 +11471,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -11257,6 +11578,8 @@
       pointer-events: none !important;
     }
 
+    body:has(#modal-sleep-edit:not(.hidden)) #app-top-bar,
+    body:has(#modal-sleep-settings:not(.hidden)) #app-top-bar,
     body:has(#modal-sleep-edit:not(.hidden)) #app-bottom-nav,
     body:has(#modal-sleep-settings:not(.hidden)) #app-bottom-nav,
     body:has(#modal-sleep-edit:not(.hidden)) #health-sub-nav,
@@ -11269,7 +11592,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -11283,13 +11606,6 @@
       box-shadow: none;
       padding: 0;
       color: var(--t-text);
-    }
-
-    #sleep-mode .sleep-header {
-      background: var(--t-nav-bg);
-      border-bottom: 1px solid var(--t-border);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
     }
 
     #sleep-mode .sleep-card,
@@ -11365,6 +11681,8 @@
       pointer-events: none !important;
     }
 
+    body:has(#modal-workout-exercise:not(.hidden)) #app-top-bar,
+    body:has(#modal-workout-log:not(.hidden)) #app-top-bar,
     body:has(#modal-workout-exercise:not(.hidden)) #app-bottom-nav,
     body:has(#modal-workout-log:not(.hidden)) #app-bottom-nav,
     body:has(#modal-workout-exercise:not(.hidden)) #health-sub-nav,
@@ -11377,7 +11695,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -11391,13 +11709,6 @@
       box-shadow: none;
       padding: 0;
       color: var(--t-text);
-    }
-
-    #workout-mode .workout-header {
-      background: var(--t-nav-bg);
-      border-bottom: 1px solid var(--t-border);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
     }
 
     #workout-mode .workout-card,
@@ -11480,6 +11791,9 @@
       pointer-events: none !important;
     }
 
+    body:has(#modal-housework-task:not(.hidden)) #app-top-bar,
+    body:has(#modal-housework-log:not(.hidden)) #app-top-bar,
+    body:has(#modal-housework-expense:not(.hidden)) #app-top-bar,
     body:has(#modal-housework-task:not(.hidden)) #app-bottom-nav,
     body:has(#modal-housework-log:not(.hidden)) #app-bottom-nav,
     body:has(#modal-housework-expense:not(.hidden)) #app-bottom-nav {
@@ -11491,7 +11805,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow-y: auto;
@@ -11505,13 +11819,6 @@
       box-shadow: none;
       padding: 0;
       color: var(--t-text);
-    }
-
-    #housework-mode .housework-header {
-      background: var(--t-nav-bg);
-      border-bottom: 1px solid var(--t-border);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
     }
 
     #housework-mode .housework-card,
@@ -11861,7 +12168,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 0;
+      top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
       overflow: hidden;
@@ -11941,8 +12248,8 @@
     #tree-mode.active {
       display: flex !important;
       flex-direction: column;
-      height: calc(100dvh - 8.25rem);
-      max-height: calc(100dvh - 8.25rem);
+      height: calc(100dvh - var(--app-topbar-h) - 9.5rem);
+      max-height: calc(100dvh - var(--app-topbar-h) - 9.5rem);
       overflow: hidden;
       min-height: 0;
       padding: 0.35rem 0.4rem 0.25rem !important;
@@ -12950,25 +13257,7 @@
       color: #92400e;
     }
 
-    #abstinence-mode .abstinence-shell-header {
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      padding: 0.65rem 0.85rem 0.7rem;
-      padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-      background: var(--t-nav-bg);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(244, 63, 94, 0.2);
-      box-shadow: var(--t-shadow);
-    }
-
     @media (min-width: 1024px) {
-
-      /* 本文カラム(720px)とヘッダー／戻る位置を揃える */
-      #abstinence-mode .abstinence-shell-header {
-        padding-left: max(1rem, calc((100% - 720px) / 2 + 1rem));
-        padding-right: max(1rem, calc((100% - 720px) / 2 + 1rem));
-      }
 
       #abstinence-mode .abstinence-feature-back {
         margin-left: auto;
@@ -12979,7 +13268,7 @@
     .abstinence-home {
       position: relative;
       isolation: isolate;
-      min-height: calc(100dvh - 5rem - env(safe-area-inset-bottom, 0px) - 3.5rem);
+      min-height: calc(100dvh - var(--app-topbar-h) - 5rem - env(safe-area-inset-bottom, 0px));
       padding: 1.25rem 1rem 1.5rem;
       overflow: hidden;
       font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
@@ -15092,7 +15381,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=21"
+        <a href="/dump.apk?v=22"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -15943,7 +16232,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=21" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=22" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -16208,12 +16497,52 @@
         ✉️</div>
     </div>
   </div>
+  <header id="app-top-bar" aria-label="アプリ上部バー">
+    <div class="app-topbar-left">
+      <button type="button" id="app-topbar-info-btn" onclick="openAppInfoModal()"
+        title="アプリ情報" aria-label="アプリ情報">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <line x1="12" y1="11" x2="12" y2="16"></line>
+          <circle cx="12" cy="7.8" r="0.6" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </button>
+    </div>
+    <div class="app-topbar-center">
+      <button type="button" id="app-topbar-logo-btn" onclick="onAppTopbarLogoClick()"
+        title="ホームへ戻る" aria-label="DUMP ホームへ戻る">
+        <span class="app-topbar-logo-text">DUMP</span>
+      </button>
+    </div>
+    <div class="app-topbar-right">
+      <button type="button" id="app-topbar-notif-btn" onclick="openAppNotifModal()"
+        title="通知・更新情報" aria-label="通知・更新情報">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span id="app-topbar-notif-dot" class="hidden" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="app-topbar-account-btn" onclick="openAppAccountModal()"
+        title="アカウント" aria-label="アカウント">
+        <span id="app-topbar-account-avatar" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </span>
+      </button>
+    </div>
+  </header>
   <main class="w-full px-4 pt-5 mx-auto relative z-10">
 
     <div id="input-mode" class="tab-content active fixed inset-0 z-40 overflow-hidden">
       <!-- Capture Overlay (Direct Input) -->
       <div id="capture-overlay"
-        class="fixed inset-0 bg-[#02040a] z-[60] flex flex-col justify-start px-2.5 sm:px-4 pt-2 sm:pt-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-hidden opacity-100">
+        class="fixed inset-x-0 bottom-0 bg-[#02040a] z-[60] flex flex-col justify-start px-2.5 sm:px-4 pt-2 sm:pt-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] overflow-hidden opacity-100">
         <div id="capture-overlay-panel"
           class="bg-[#0b1021] p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-[0_0_40px_rgba(34,211,238,0.15)] w-full max-w-none mx-auto relative border border-cyan-900/50 flex-1 min-h-0 flex flex-col overflow-hidden">
           <div id="capture-overlay-header" class="shrink-0 flex justify-between items-center gap-2 mb-1.5">
@@ -17004,13 +17333,6 @@
     </div>
 
     <div id="home-mode" class="tab-content home-shell">
-      <div class="home-shell-header flex justify-between items-center gap-3">
-        <div class="min-w-0">
-          <h2 class="text-base sm:text-lg font-black tracking-wide" style="color: var(--t-text);">ホーム</h2>
-          <p id="home-date-label" class="text-[10px] sm:text-[11px] font-bold mt-0.5 tracking-wide" style="color: var(--t-text-muted);"></p>
-        </div>
-        <button type="button" onclick="switchMemoSubTab('input-mode')" class="home-back-btn" aria-label="メモ入力を開く">📥 メモ</button>
-      </div>
       <div class="home-body">
         <!-- 1. AI音声・自然言語アシスタント起動バー -->
         <section aria-label="AIアシスタント">
@@ -17076,26 +17398,19 @@
     </div>
 
     <div id="fortune-mode" class="tab-content fortune-shell">
-      <div class="fortune-shell-header flex justify-between items-center gap-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-100 tracking-[0.14em]"
-            style="font-family:'Shippori Mincho',serif;">ミチシルベ</h2>
-          <p class="text-[10px] sm:text-[11px] text-sky-300/70 font-bold mt-0.5 tracking-wide">命式で道を読む</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
-          <button type="button" onclick="openFortuneProfileModal()" aria-label="プロファイル・名前の管理" title="プロファイル・名前の管理"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sky-700/60 bg-sky-950/40 text-xs text-sky-200 hover:text-white hover:border-sky-400 transition font-bold shrink-0">
-            <span>👤</span>
-            <span id="fortune-header-profile-name" class="max-w-[100px] truncate">未設定</span>
-          </button>
-        </div>
-      </div>
       <div class="fortune-hub-wrap">
         <div id="fortune-hub" class="fortune-hub">
           <section class="fortune-home" aria-label="ミチシルベ ホーム">
             <div class="fortune-home-bg" aria-hidden="true"></div>
             <div class="fortune-home-inner">
+              <div class="flex items-center justify-between gap-2 pb-1">
+                <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+                <button type="button" onclick="openFortuneProfileModal()" aria-label="プロファイル・名前の管理" title="プロファイル・名前の管理"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sky-700/60 bg-sky-950/40 text-xs text-sky-200 hover:text-white hover:border-sky-400 transition font-bold shrink-0">
+                  <span>👤</span>
+                  <span id="fortune-header-profile-name" class="max-w-[120px] truncate">未設定</span>
+                </button>
+              </div>
               <!-- 1. 今日の干支 -->
               <div id="fortune-home-kanshi" class="fortune-home-kanshi" aria-label="今日の干支">
                 <div class="fortune-home-kanshi-head">
@@ -17526,14 +17841,6 @@
     </div>
 
     <div id="abstinence-mode" class="tab-content abstinence-shell">
-      <div class="abstinence-shell-header flex justify-between items-center gap-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-black text-rose-100 tracking-[0.14em]"
-              style="font-family:'Shippori Mincho',serif;">禁欲タイマー</h2>
-          <p class="text-[10px] sm:text-[11px] text-rose-300/70 font-bold mt-0.5 tracking-wide">継続日数と習慣化</p>
-        </div>
-        <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
-      </div>
       <div class="abstinence-hub-wrap">
         <div id="abstinence-hub" class="abstinence-hub">
           <section class="abstinence-home" aria-label="禁欲タイマー ホーム">
@@ -17550,6 +17857,9 @@
               <circle cx="268" cy="250" r="2.2" fill="rgba(125,211,252,0.5)" />
             </svg>
             <div class="abstinence-home-inner">
+              <div class="w-full max-w-sm flex items-center justify-start -mb-1">
+                <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+              </div>
               <div class="abstinence-home-hero text-center">
                 <div class="abstinence-home-hero-label">現在の禁欲継続</div>
                 <div class="abstinence-home-hero-counter">
@@ -17688,36 +17998,6 @@
     <!-- ===== 家事・収支タブ ===== -->
     <div id="housework-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24">
-        <!-- ヘッダー -->
-        <div
-          class="housework-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/25 text-lg shrink-0">
-              🧹
-            </div>
-            <div class="min-w-0">
-              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">家事・収支</h2>
-              <p id="housework-sync-status" class="housework-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="housework-sync-btn" onclick="updateDumpToLatest()"
-              title="アプリをリロード" aria-label="アプリをリロード"
-              class="housework-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
-              <span class="sync-icon leading-none">↻</span>
-            </button>
-            <button type="button" onclick="openHouseworkTaskModal()"
-              class="housework-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold active:scale-95 transition">
-              ＋ 家事
-            </button>
-            <button type="button" onclick="openHouseworkExpenseModal()"
-              class="h-8 px-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">
-              ＋ 出費
-            </button>
-          </div>
-        </div>
-
         <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-3.5 space-y-3.5">
           <!-- サブタブ切替（メイン / 家事 / 出費） -->
           <div class="housework-seg-wrap flex p-1 rounded-2xl text-xs font-black" role="tablist" aria-label="家事タブ表示切替">
@@ -17735,7 +18015,7 @@
               class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">💸 出費</button>
           </div>
 
-          <!-- 期間フィルタバー -->
+          <!-- 期間フィルタバー & 追加アクション -->
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="housework-seg-wrap flex p-0.5 rounded-xl text-[11px] font-extrabold">
               <button type="button" id="housework-period-all" onclick="setHouseworkPeriod('all')"
@@ -17748,12 +18028,22 @@
                 aria-pressed="false"
                 class="housework-seg-btn px-2.5 py-1 rounded-lg transition-all">今週</button>
             </div>
-            <div id="housework-month-nav" class="hidden flex items-center gap-1.5">
-              <button type="button" onclick="shiftHouseworkMonth(-1)" aria-label="前の月"
-                class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">◀</button>
-              <span id="housework-month-label" class="text-xs font-black tabular-nums min-w-[5.2rem] text-center">—</span>
-              <button type="button" id="housework-month-next" onclick="shiftHouseworkMonth(1)" aria-label="次の月"
-                class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">▶</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div id="housework-month-nav" class="hidden flex items-center gap-1.5">
+                <button type="button" onclick="shiftHouseworkMonth(-1)" aria-label="前の月"
+                  class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">◀</button>
+                <span id="housework-month-label" class="text-xs font-black tabular-nums min-w-[5.2rem] text-center">—</span>
+                <button type="button" id="housework-month-next" onclick="shiftHouseworkMonth(1)" aria-label="次の月"
+                  class="housework-subcard w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center active:scale-95">▶</button>
+              </div>
+              <button type="button" onclick="openHouseworkTaskModal()"
+                class="housework-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold active:scale-95 transition">
+                ＋ 家事
+              </button>
+              <button type="button" onclick="openHouseworkExpenseModal()"
+                class="h-8 px-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">
+                ＋ 出費
+              </button>
             </div>
           </div>
 
@@ -18159,28 +18449,6 @@
     <!-- ===== サプリ / 食事タブ ===== -->
     <div id="supplement-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24 text-slate-100">
-        <!-- ヘッダー -->
-        <div
-          class="flex justify-between items-center gap-3 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 border-b border-cyan-900/40 bg-[#070a14]/95 sticky top-0 z-20">
-          <div class="flex items-center gap-2.5">
-            <div
-              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/25 text-lg">
-              💊
-            </div>
-            <div>
-              <h2 class="text-base sm:text-lg font-black text-cyan-50 tracking-wide leading-none">サプリ / 食事</h2>
-              <p id="supple-sync-status" class="text-[10px] font-bold text-cyan-500/80 mt-0.5 min-h-[14px]"></p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="supple-sync-btn" onclick="updateDumpToLatest()"
-              title="アプリをリロード" aria-label="アプリをリロード"
-              class="w-8 h-8 rounded-full bg-cyan-950/70 border border-cyan-700/50 text-cyan-200 hover:bg-cyan-900 text-sm font-black flex items-center justify-center active:scale-95 transition"><span class="sync-icon leading-none">↻</span></button>
-            <span id="supple-today-badge"
-              class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-700/50"></span>
-          </div>
-        </div>
-
         <!-- メインエリア -->
         <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
 
@@ -18285,37 +18553,6 @@
     <!-- ===== 睡眠タブ ===== -->
     <div id="sleep-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24">
-        <!-- ヘッダー -->
-        <div
-          class="sleep-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 text-lg shrink-0">
-              🌙
-            </div>
-            <div class="min-w-0">
-              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">睡眠</h2>
-              <p id="sleep-sync-status" class="sleep-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="sleep-sync-btn" onclick="syncSleepData({ force: true, render: true })"
-              title="睡眠データを同期" aria-label="睡眠データを同期"
-              class="sleep-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
-              <span class="sync-icon leading-none">↻</span>
-            </button>
-            <button type="button" onclick="openSleepSettingsModal()"
-              title="目標・Android自動連携設定" aria-label="目標・Android自動連携設定"
-              class="sleep-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
-              <span>⚙️</span><span>連携</span>
-            </button>
-            <button type="button" onclick="openSleepEditModal()"
-              class="h-8 px-3 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-black shadow-md shadow-indigo-500/25 flex items-center gap-1 active:scale-95 transition">
-              <span>＋</span><span>記録</span>
-            </button>
-          </div>
-        </div>
-
         <!-- メインエリア -->
         <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
 
@@ -18465,36 +18702,6 @@
     <!-- ===== 筋トレタブ ===== -->
     <div id="workout-mode" class="tab-content">
       <div class="min-h-full flex flex-col pb-24">
-        <!-- ヘッダー -->
-        <div
-          class="workout-header flex justify-between items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sticky top-0 z-20">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-orange-500 to-rose-500 flex items-center justify-center text-white shadow-md shadow-orange-500/25 text-lg shrink-0">
-              💪
-            </div>
-            <div class="min-w-0">
-              <h2 class="text-base sm:text-lg font-black tracking-wide leading-none">筋トレ</h2>
-              <p id="workout-sync-status" class="workout-muted text-[10px] font-bold mt-0.5 min-h-[14px] truncate"></p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="workout-sync-btn" onclick="syncWorkoutData({ render: true })"
-              title="筋トレデータを同期" aria-label="筋トレデータを同期"
-              class="workout-subcard w-8 h-8 rounded-full text-sm font-black flex items-center justify-center active:scale-95 transition">
-              <span class="sync-icon leading-none">↻</span>
-            </button>
-            <button type="button" onclick="openWorkoutExerciseModal()"
-              class="workout-subcard h-8 px-2.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition">
-              <span>＋</span><span>種目</span>
-            </button>
-            <button type="button" onclick="openWorkoutLogModal()"
-              class="h-8 px-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-white text-[11px] font-black shadow-md shadow-orange-500/25 flex items-center gap-1 active:scale-95 transition">
-              <span>＋</span><span>記録</span>
-            </button>
-          </div>
-        </div>
-
         <!-- メインエリア -->
         <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
 
@@ -18506,8 +18713,14 @@
                 <h3 class="text-xs sm:text-sm font-black truncate">今日のメニュー</h3>
                 <span id="workout-today-date-label" class="workout-muted text-[11px] font-bold shrink-0"></span>
               </div>
-              <span id="workout-today-progress-badge"
-                class="text-[10px] font-black px-2.5 py-1 rounded-full workout-subcard workout-muted shrink-0">—</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="workout-today-progress-badge"
+                  class="text-[10px] font-black px-2.5 py-1 rounded-full workout-subcard workout-muted shrink-0">—</span>
+                <button type="button" onclick="openWorkoutLogModal()"
+                  class="h-7 px-2.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-white text-[11px] font-black shadow-sm shadow-orange-500/25 flex items-center gap-0.5 active:scale-95 transition shrink-0">
+                  <span>＋</span><span>記録</span>
+                </button>
+              </div>
             </div>
 
             <div id="workout-week-strip" class="grid grid-cols-7 gap-1.5"></div>
@@ -18609,18 +18822,6 @@
 
     <div id="qr-mode" class="tab-content">
       <div class="qr-shell">
-        <div
-          class="flex justify-between items-center gap-3 px-3 sm:px-4 pt-[calc(0.65rem+env(safe-area-inset-top,0px))] pb-2.5 border-b border-cyan-900/40 bg-[#070a14]/95 shrink-0">
-          <div class="min-w-0">
-            <h2 class="text-base sm:text-lg font-black text-cyan-50 tracking-wide">QRカメラ</h2>
-            <p class="text-[10px] sm:text-[11px] text-cyan-400/80 font-bold mt-0.5">確認してから開く・コピー・INBOX保存</p>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="qr-torch-btn" onclick="toggleQrTorch()"
-              class="hidden h-9 px-2.5 rounded-full border border-amber-700/50 bg-amber-950/40 text-amber-200 text-[11px] font-extrabold">ライト</button>
-            <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
-          </div>
-        </div>
         <div id="qr-video-wrap">
           <video id="qr-video" playsinline muted autoplay></video>
           <div id="qr-scan-frame" aria-hidden="true"></div>
@@ -18659,6 +18860,8 @@
             <button type="button" id="qr-dump-last-btn" onclick="dumpLastQrToInbox()"
               class="h-10 px-3.5 rounded-xl bg-indigo-950/70 text-indigo-200 text-xs sm:text-sm font-bold border border-indigo-600/50 active:scale-95 transition disabled:opacity-40"
               disabled>📥 INBOXへDUMP</button>
+            <button type="button" id="qr-torch-btn" onclick="toggleQrTorch()"
+              class="hidden h-10 px-3 rounded-xl border border-amber-700/50 bg-amber-950/40 text-amber-200 text-xs font-extrabold active:scale-95 transition">ライト</button>
           </div>
         </div>
       </div>
@@ -18862,9 +19065,9 @@
                 class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
                 🎙️ ネイティブ音声記録（DUMP記録）を開く
               </button>
-              <a id="assistant-android-apk-link" href="/dump.apk?v=21"
+              <a id="assistant-android-apk-link" href="/dump.apk?v=22"
                 class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
-                ⬇ DUMP Android版 1.20 をダウンロード（APK）
+                ⬇ DUMP Android版 1.21 をダウンロード（APK）
               </a>
             </div>
             <div class="pt-1">
@@ -18906,11 +19109,11 @@
           </h3>
           <span id="android-apk-status" class="text-[11px] text-slate-400 font-bold block truncate"></span>
           <p class="text-sm text-cyan-100 leading-relaxed">
-            Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、アプリ内APK更新に対応しています。
+            Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=21"
+          <a id="settings-android-apk-link" href="/dump.apk?v=22"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.20 をダウンロード（APK）
+            Android版 1.21 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -24564,14 +24767,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=21"
+              <a href="/dump.apk?v=22"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.20 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.21 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.20</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.21</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>
@@ -25319,6 +25522,127 @@
           class="h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs font-extrabold active:scale-[0.99] transition">
           💾 保存する
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 上部バー用モーダル（情報・通知・アカウント） ===== -->
+  <div id="app-info-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="app-info-modal-title" aria-hidden="true" inert
+    onclick="if(event.target===this)closeAppInfoModal()">
+    <div class="app-topbar-modal-card">
+      <div class="app-topbar-modal-head">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="icon-192.png?v=612" alt="" class="w-9 h-9 rounded-xl border border-cyan-500/30 shrink-0">
+          <div class="min-w-0">
+            <h2 id="app-info-modal-title" class="text-sm font-black tracking-wider truncate">DUMP</h2>
+            <p id="app-info-build-tag" class="app-topbar-modal-muted text-[11px] font-mono font-bold truncate"></p>
+          </div>
+        </div>
+        <button type="button" class="app-topbar-modal-close" onclick="closeAppInfoModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div class="app-topbar-modal-body space-y-3">
+        <p class="app-topbar-modal-muted text-xs font-bold leading-relaxed">
+          メモ・タスク・家事・ヘルスケア・命式鑑定をひとつにまとめて記録・同期するパーソナルワークスペースです。
+        </p>
+        <div class="space-y-2">
+          <button type="button" class="app-topbar-modal-btn is-primary"
+            onclick="closeAppInfoModal(); if(typeof updateDumpToLatest==='function') updateDumpToLatest();">
+            ↻ 最新に更新・同期
+          </button>
+          <button type="button" class="app-topbar-modal-btn"
+            onclick="closeAppInfoModal(); openAppNotifModal();">
+            🔔 お知らせ・リリースノート
+          </button>
+          <button type="button" class="app-topbar-modal-btn"
+            onclick="closeAppInfoModal(); switchTab('settings-mode');">
+            ⚙️ 設定を開く
+          </button>
+        </div>
+        <div class="flex items-center justify-center gap-4 pt-2 border-t text-[11px] font-bold app-topbar-modal-muted"
+          style="border-color: var(--t-border);">
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">プライバシーポリシー</a>
+          <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:opacity-80">利用規約</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-notif-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="app-notif-modal-title" aria-hidden="true" inert
+    onclick="if(event.target===this)closeAppNotifModal()">
+    <div class="app-topbar-modal-card">
+      <div class="app-topbar-modal-head">
+        <div class="min-w-0">
+          <h2 id="app-notif-modal-title" class="text-sm font-black tracking-wide truncate">通知・更新情報</h2>
+          <p class="app-topbar-modal-muted text-[10px] font-bold mt-0.5">アプリの更新履歴とお知らせ</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="app-notif-refresh-btn" onclick="refreshAppNotifModal()"
+            class="h-8 px-2.5 rounded-lg app-topbar-modal-subcard text-[11px] font-extrabold active:scale-95 transition">🔄 更新</button>
+          <button type="button" class="app-topbar-modal-close" onclick="closeAppNotifModal()" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="app-topbar-modal-body space-y-3">
+        <div id="app-notif-apk-wrap" class="hidden rounded-2xl p-3 space-y-2 border"
+          style="background: var(--t-accent-soft); border-color: var(--t-accent-border);">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">UPDATE</span>
+            <p id="app-notif-apk-title" class="text-xs font-extrabold truncate">Android版の最新版があります</p>
+          </div>
+          <p id="app-notif-apk-desc" class="app-topbar-modal-muted text-[11px] font-bold leading-relaxed"></p>
+          <a id="app-notif-apk-link" href="/dump.apk?v=22"
+            class="app-topbar-modal-btn is-primary">今すぐ更新（APK）</a>
+        </div>
+        <div id="app-notif-list" class="space-y-2.5">
+          <div class="app-topbar-modal-subcard p-3 text-center text-xs font-bold app-topbar-modal-muted">読み込み中...</div>
+        </div>
+        <button type="button" class="app-topbar-modal-btn" onclick="openReleaseNotesFromNotifModal()">
+          📋 設定ですべて見る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-account-modal" class="app-topbar-modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="app-account-modal-title" aria-hidden="true" inert
+    onclick="if(event.target===this)closeAppAccountModal()">
+    <div class="app-topbar-modal-card">
+      <div class="app-topbar-modal-head">
+        <h2 id="app-account-modal-title" class="text-sm font-black tracking-wide truncate">アカウント</h2>
+        <button type="button" class="app-topbar-modal-close" onclick="closeAppAccountModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div class="app-topbar-modal-body space-y-3.5">
+        <div class="app-topbar-modal-subcard p-3.5 flex items-center gap-3 min-w-0">
+          <div id="app-account-modal-avatar"
+            class="w-12 h-12 shrink-0 rounded-full flex items-center justify-center font-black text-base overflow-hidden border"
+            style="background: var(--t-accent-soft); border-color: var(--t-accent-border); color: var(--t-accent-strong);">
+            D
+          </div>
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="app-account-modal-name" class="text-sm font-black truncate">読み込み中...</span>
+              <span id="app-account-modal-provider"
+                class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
+                style="background: var(--t-accent-soft); border-color: var(--t-accent-border); color: var(--t-accent-strong);">—</span>
+            </div>
+            <p id="app-account-modal-email" class="app-topbar-modal-muted text-[11px] font-bold truncate" data-no-i18n="1"></p>
+            <p id="app-account-modal-id" class="app-topbar-modal-muted text-[10px] font-mono opacity-80 truncate" data-no-i18n="1"></p>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <button type="button" class="app-topbar-modal-btn is-primary" onclick="openAccountSettingsFromTopbar()">
+            ⚙️ プロフィール・アカウント設定
+          </button>
+          <button type="button" class="app-topbar-modal-btn"
+            onclick="closeAppAccountModal(); if(typeof updateDumpToLatest==='function') updateDumpToLatest();">
+            ↻ データを同期・最新化
+          </button>
+          <button type="button" class="app-topbar-modal-btn is-danger"
+            onclick="closeAppAccountModal(); window.dumpAuth && window.dumpAuth.signOut();">
+            ログアウト
+          </button>
+        </div>
       </div>
     </div>
   </div>

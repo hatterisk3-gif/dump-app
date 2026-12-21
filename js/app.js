@@ -850,6 +850,8 @@
           });
           toggleDirectDestinationUI();
           if (typeof restoreLiveInputDraftSync === 'function') restoreLiveInputDraftSync();
+          if (typeof bindDumpShareIntakeUi === 'function') bindDumpShareIntakeUi();
+          if (typeof dumpFlushPendingShares === 'function') void dumpFlushPendingShares();
           if (typeof bindInputContentHistoryLock === 'function') bindInputContentHistoryLock();
           if (typeof bindInputContentEditorKeys === 'function') bindInputContentEditorKeys();
           if (typeof bindDumpComposeImageUi === 'function') bindDumpComposeImageUi();
@@ -38162,6 +38164,9 @@
     }
 
     function tryCloseAppTopLayer() {
+      if (typeof closeAppTopbarModals === 'function' && closeAppTopbarModals({ onlyIfOpen: true })) {
+        return true;
+      }
       const scm = document.getElementById('modal-supple-scanner');
       if (scm && !scm.classList.contains('hidden') && scm.style.display !== 'none') {
         if (typeof closeSupplementBarcodeScanner === 'function') closeSupplementBarcodeScanner();
@@ -44614,6 +44619,289 @@
       bindImageDropTargets(dropTargets, addDumpComposeImageFiles, importJsonFilesIntoCompose);
       bindDumpComposeAttachMenuUi();
       if (typeof bindCheckBlockImageUi === 'function') bindCheckBlockImageUi();
+      if (typeof bindDumpShareIntakeUi === 'function') bindDumpShareIntakeUi();
+    }
+
+    const DUMP_SHARE_TARGET_CACHE = 'dump-share-target-v1';
+    const DUMP_SHARE_MAPS_URL_RE = /(?:https?:\/\/)?(?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(?:www\.)?google\.[^/\s]+\/maps|maps\.google\.[^/\s]+\/)\S*/i;
+    const DUMP_SHARE_ANY_URL_RE = /https?:\/\/[^\s]+/i;
+    let dumpShareApplying = false;
+    let dumpShareRetryTimer = 0;
+
+    function dumpLooksLikeMapsUrl(value) {
+      return DUMP_SHARE_MAPS_URL_RE.test(String(value || '').trim());
+    }
+
+    function dumpLooksLikeShareAddressLine(line) {
+      const t = String(line || '').trim();
+      if (!t || t.length > 180) return false;
+      if (DUMP_SHARE_ANY_URL_RE.test(t) || dumpLooksLikeMapsUrl(t)) return false;
+      if (/^geo:/i.test(t)) return true;
+      if (/(?:日本[、,]\s*)?(?:〒\s*)?\d{3}-?\d{4}/.test(t) && /[都道府県市区町村]/.test(t)) return true;
+      if (/[都道府県].+[市区町村郡]/.test(t)) return true;
+      if (/[市区町村].+[町村]/.test(t) && t.length >= 6) return true;
+      if (/(?:丁目|番地|[0-9０-９]+番)/.test(t) && /[市区町村都道府県]/.test(t)) return true;
+      if (/\d+\s+[A-Za-z0-9.'\-]+\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr)\b/i.test(t)) return true;
+      return false;
+    }
+
+    function dumpGeoToMapsUrl(text) {
+      const m = String(text || '').trim().match(/^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\?([^#]*))?/i);
+      if (!m) return '';
+      let query = m[1] + ',' + m[2];
+      if (m[3]) {
+        const q = /(?:^|&)q=([^&]*)/i.exec(m[3]);
+        if (q && q[1]) {
+          try { query = decodeURIComponent(String(q[1]).replace(/\+/g, ' ')); } catch (_) { query = q[1]; }
+        }
+      }
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+    }
+
+    function dumpAddressToMapsUrl(address) {
+      const geo = dumpGeoToMapsUrl(address);
+      if (geo) return geo;
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(address || '').trim());
+    }
+
+    function dumpConvertSharedAddressText(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return '';
+      if (/^geo:/i.test(raw)) return dumpGeoToMapsUrl(raw) || raw;
+      if (DUMP_SHARE_MAPS_URL_RE.test(raw)) return raw;
+      const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (!lines.length) return raw;
+      const addressIdx = lines.findIndex((line) => dumpLooksLikeShareAddressLine(line));
+      if (addressIdx < 0) return raw;
+      const mapsUrl = dumpAddressToMapsUrl(lines[addressIdx]);
+      const kept = lines.filter((_, idx) => idx !== addressIdx);
+      if (!kept.length) return mapsUrl;
+      return kept.concat([mapsUrl]).join('\n');
+    }
+
+    function dumpBuildSharedMemoText(payload) {
+      const title = String((payload && payload.title) || '').trim();
+      const text = dumpConvertSharedAddressText((payload && payload.text) || '');
+      const url = String((payload && payload.url) || '').trim();
+      const parts = [];
+      const seen = new Set();
+      const push = (value) => {
+        const v = String(value || '').trim();
+        if (!v || seen.has(v)) return;
+        seen.add(v);
+        parts.push(v);
+      };
+      if (title && text.indexOf(title) < 0 && url.indexOf(title) < 0) push(title);
+      push(text);
+      if (url && text.indexOf(url) < 0) {
+        push(dumpLooksLikeShareAddressLine(url) ? dumpAddressToMapsUrl(url) : url);
+      }
+      return parts.join('\n');
+    }
+
+    function dumpShareCanApply() {
+      return !!(bootOnce && document.getElementById('input-content'));
+    }
+
+    function dumpScheduleShareRetry() {
+      if (dumpShareRetryTimer) return;
+      dumpShareRetryTimer = setTimeout(() => {
+        dumpShareRetryTimer = 0;
+        void dumpFlushPendingShares();
+      }, 400);
+    }
+
+    function dumpAppendSharedMemoText(text) {
+      const ta = document.getElementById('input-content');
+      const add = String(text || '').trim();
+      if (!ta || !add) return false;
+      const cur = String(ta.value || '').replace(/\s+$/, '');
+      ta.value = cur ? (cur + '\n' + add) : add;
+      try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+      if (typeof ensureTextUndo === 'function') {
+        const store = ensureTextUndo(ta);
+        if (store) store.last = ta.value;
+      }
+      if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
+      if (typeof refreshSubmitInboxAvailability === 'function') refreshSubmitInboxAvailability();
+      return true;
+    }
+
+    function dumpShowShareStatus(message) {
+      const status = document.getElementById('input-status');
+      if (!status) return;
+      const clearToken = typeof bumpInputStatusClearToken === 'function' ? bumpInputStatusClearToken() : 0;
+      status.className = 'text-sm sm:text-base mt-1 text-center font-bold min-h-[18px] text-cyan-300';
+      status.textContent = message;
+      if (typeof scheduleInputStatusAutoClear === 'function') {
+        scheduleInputStatusAutoClear(status, clearToken, 2500);
+      }
+    }
+
+    async function dumpApplySharedContent(payload) {
+      payload = payload || {};
+      const memoText = dumpBuildSharedMemoText(payload);
+      const files = Array.isArray(payload.files) ? payload.files.filter(Boolean) : [];
+      if (!memoText && !files.length) return false;
+      try { switchTab('input-mode', { skipHelp: true }); } catch (_) { }
+      if (memoText) dumpAppendSharedMemoText(memoText);
+      if (files.length && typeof addDumpComposeImageFiles === 'function') {
+        await addDumpComposeImageFiles(files, [], { fromImagePicker: true });
+      }
+      if (!pendingInputHistoryReplace && typeof onLiveInputDraftChanged === 'function') {
+        onLiveInputDraftChanged({ immediateCloud: true, reason: 'share_intake' });
+      }
+      const ta = document.getElementById('input-content');
+      if (ta) {
+        try { ta.focus({ preventScroll: true }); } catch (_) {
+          try { ta.focus(); } catch (__) { }
+        }
+      }
+      dumpShowShareStatus(files.length && memoText
+        ? '共有した画像とテキストを入力欄に入れました'
+        : (files.length ? '共有した画像を入力欄に入れました' : '共有した内容を入力欄に入れました'));
+      return true;
+    }
+
+    function dumpTakeNativeShareMeta() {
+      if (!String(navigator.userAgent || '').includes('DumpNative/')) return null;
+      try {
+        const raw = window.prompt('DUMP:takeShareMeta', '');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function dumpMarkNativeShareConsumed() {
+      if (!String(navigator.userAgent || '').includes('DumpNative/')) return;
+      try { window.prompt('DUMP:shareConsumed', ''); } catch (_) { }
+    }
+
+    async function dumpFilesFromNativeShare(meta) {
+      const images = Array.isArray(meta && meta.images) ? meta.images : [];
+      const files = [];
+      for (const img of images) {
+        const path = String((img && img.path) || '').trim();
+        if (!path) continue;
+        try {
+          const res = await fetch(path, { cache: 'no-store' });
+          if (!res || !res.ok) continue;
+          const blob = await res.blob();
+          if (!blob || !blob.size) continue;
+          files.push(new File([blob], (img && img.name) || 'share.jpg', {
+            type: (img && img.mime) || blob.type || 'image/jpeg'
+          }));
+        } catch (err) {
+          console.warn('native share image fetch failed', err);
+        }
+      }
+      return files;
+    }
+
+    async function dumpReadPwaShareTarget() {
+      if (!('caches' in window)) return null;
+      try {
+        const cache = await caches.open(DUMP_SHARE_TARGET_CACHE);
+        const metaRes = await cache.match('./__dump_share_meta.json');
+        if (!metaRes) return null;
+        const meta = await metaRes.json().catch(() => null);
+        if (!meta || typeof meta !== 'object') {
+          await cache.delete('./__dump_share_meta.json');
+          return null;
+        }
+        const files = [];
+        const count = Math.max(0, Number(meta.fileCount) || 0);
+        const names = Array.isArray(meta.fileNames) ? meta.fileNames : [];
+        const types = Array.isArray(meta.fileTypes) ? meta.fileTypes : [];
+        for (let i = 0; i < count; i++) {
+          const res = await cache.match('./__dump_share_file_' + i);
+          if (!res) continue;
+          const blob = await res.blob();
+          if (!blob || !blob.size) continue;
+          files.push(new File([blob], names[i] || ('share-' + (i + 1) + '.jpg'), {
+            type: types[i] || blob.type || 'image/jpeg'
+          }));
+        }
+        await cache.delete('./__dump_share_meta.json');
+        for (let i = 0; i < count; i++) await cache.delete('./__dump_share_file_' + i);
+        return {
+          title: meta.title || '',
+          text: meta.text || '',
+          url: meta.url || '',
+          files
+        };
+      } catch (err) {
+        console.warn('PWA share target read failed', err);
+        return null;
+      }
+    }
+
+    function dumpClearShareQueryParam() {
+      try {
+        const params = new URLSearchParams(location.search || '');
+        if (!params.has('share')) return;
+        params.delete('share');
+        const next = location.pathname + (params.toString() ? ('?' + params.toString()) : '') + (location.hash || '');
+        history.replaceState(history.state, '', next);
+      } catch (_) { }
+    }
+
+    async function dumpReceiveNativeShare() {
+      window.__dumpPendingNativeShare = true;
+      await dumpFlushPendingShares();
+    }
+
+    async function dumpFlushPendingShares() {
+      if (dumpShareApplying) return;
+      if (!dumpShareCanApply()) {
+        dumpScheduleShareRetry();
+        return;
+      }
+      dumpShareApplying = true;
+      try {
+        if (typeof restoreLiveInputDraftSync === 'function') restoreLiveInputDraftSync();
+        const pwa = await dumpReadPwaShareTarget();
+        if (pwa && (pwa.text || pwa.title || pwa.url || (pwa.files && pwa.files.length))) {
+          await dumpApplySharedContent(pwa);
+        }
+        if (window.__dumpPendingNativeShare || String(navigator.userAgent || '').includes('DumpNative/')) {
+          const meta = dumpTakeNativeShareMeta();
+          window.__dumpPendingNativeShare = false;
+          if (meta) {
+            const files = await dumpFilesFromNativeShare(meta);
+            await dumpApplySharedContent({
+              title: meta.title || '',
+              text: meta.text || '',
+              url: meta.url || '',
+              files
+            });
+            dumpMarkNativeShareConsumed();
+          }
+        }
+        dumpClearShareQueryParam();
+      } catch (err) {
+        console.warn('share intake failed', err);
+      } finally {
+        dumpShareApplying = false;
+      }
+    }
+
+    function bindDumpShareIntakeUi() {
+      if (bindDumpShareIntakeUi._bound) return;
+      bindDumpShareIntakeUi._bound = true;
+      window.addEventListener('dump:native-share', () => { void dumpReceiveNativeShare(); });
+      window.dumpReceiveNativeShare = dumpReceiveNativeShare;
+      window.dumpFlushPendingShares = dumpFlushPendingShares;
+      window.dumpBuildSharedMemoText = dumpBuildSharedMemoText;
+      window.dumpConvertSharedAddressText = dumpConvertSharedAddressText;
+      try {
+        const params = new URLSearchParams(location.search || '');
+        if (params.get('share') === '1') window.__dumpPendingPwaShare = true;
+      } catch (_) { }
+      void dumpFlushPendingShares();
     }
 
     const SUBMIT_INBOX_COOLDOWN_MS = 750;
@@ -45129,6 +45417,15 @@
       delete overlay.dataset.vvMaxH;
     }
 
+    function getAppTopBarHeightPx() {
+      const bar = document.getElementById('app-top-bar');
+      if (!bar) return 0;
+      const cs = getComputedStyle(bar);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      const h = Math.ceil(bar.getBoundingClientRect().height);
+      return Number.isFinite(h) && h > 0 ? h : 56;
+    }
+
     function syncCaptureOverlayViewport() {
       const overlay = document.getElementById('capture-overlay');
       if (!overlay || !isCaptureOverlayOpen()) {
@@ -45174,11 +45471,12 @@
       setCaptureKeyboardChromeHidden(hideBottomChrome);
 
       const navH = hideBottomChrome ? 0 : getCaptureNavReservePx();
+      const topBarH = getAppTopBarHeightPx();
       if (vv) {
-        const top = Math.round(vv.offsetTop) + 'px';
+        const top = Math.round((vv.offsetTop || 0) + topBarH) + 'px';
         const left = Math.round(vv.offsetLeft) + 'px';
         const width = Math.round(vv.width) + 'px';
-        const height = Math.max(140, Math.round(vv.height - navH)) + 'px';
+        const height = Math.max(140, Math.round(vv.height - topBarH - navH)) + 'px';
         const pad = hideBottomChrome ? '0.5rem' : '0.35rem';
         const geom = top + '|' + left + '|' + width + '|' + height + '|' + pad;
         if (overlay.dataset.vvGeom !== geom) {
@@ -62443,6 +62741,7 @@
       if (typeof restoreLiveInputDraftSync === 'function') restoreLiveInputDraftSync();
       bindInputContentHistoryLock();
       if (typeof bindDumpComposeImageUi === 'function') bindDumpComposeImageUi();
+      if (typeof bindDumpShareIntakeUi === 'function') bindDumpShareIntakeUi();
       syncInputTabHistoryLock();
 
       const afterSplash = typeof window.__afterBootSplash === 'function'
@@ -62458,7 +62757,11 @@
         applyFrameStyle(getFrameStyle());
         applyAppFont(getAppFont(), { immediateCss: true });
         if (typeof restoreLiveInputDraftFromCacheStorage === 'function') {
-          void restoreLiveInputDraftFromCacheStorage();
+          void restoreLiveInputDraftFromCacheStorage().finally(() => {
+            if (typeof dumpFlushPendingShares === 'function') void dumpFlushPendingShares();
+          });
+        } else if (typeof dumpFlushPendingShares === 'function') {
+          void dumpFlushPendingShares();
         }
         bindSimilarThresholdControls();
         renderAppBuildTag();
@@ -62472,6 +62775,12 @@
         migrateDraftsToInboxOnBoot();
         setupServiceWorkerUpdates();
         initDumpApkUpdateChecker();
+        if (typeof loadReleaseNotes === 'function') {
+          loadReleaseNotes().catch(() => { });
+        }
+        if (typeof updateAppTopbarNotifDot === 'function') {
+          updateAppTopbarNotifDot();
+        }
         // 古いキャッシュHTMLに日記ナビ／画面が残っていても強制撤去
         try {
           ['diary-mode', 'memo-sub-diary-mode'].forEach((id) => {
@@ -62489,7 +62798,7 @@
 
     const APP_BUILD = window.__DUMP_BUILD__ || 'v456';
     function renderAppBuildTag() {
-      ['app-build-tag', 'app-build-tag-settings'].forEach((id) => {
+      ['app-build-tag', 'app-build-tag-settings', 'app-info-build-tag'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = APP_BUILD;
       });
@@ -62518,6 +62827,7 @@
       }
       const badgeEl = document.getElementById('release-notes-new-badge');
       if (badgeEl) badgeEl.classList.add('hidden');
+      if (typeof updateAppTopbarNotifDot === 'function') updateAppTopbarNotifDot();
     }
 
     function renderReleaseNotes(notes, errorMsg) {
@@ -62577,6 +62887,11 @@
       } else if (badgeEl) {
         const hasNew = !!(latestBuild && latestBuild.toLowerCase() !== seenBuild.toLowerCase());
         badgeEl.classList.toggle('hidden', !hasNew);
+      }
+      if (typeof updateAppTopbarNotifDot === 'function') updateAppTopbarNotifDot();
+      if (typeof renderAppNotifList === 'function') {
+        const notifModal = document.getElementById('app-notif-modal');
+        if (notifModal && !notifModal.classList.contains('hidden')) renderAppNotifList(list);
       }
 
       if (listEl) {
@@ -62840,6 +63155,7 @@
         bannerLink.textContent = '今すぐ更新（APK）';
       }
       banner.classList.remove('hidden');
+      if (typeof updateAppTopbarNotifDot === 'function') updateAppTopbarNotifDot();
     }
 
     function dismissApkUpdateBanner() {
@@ -62906,6 +63222,242 @@
     window.dismissApkUpdateBanner = dismissApkUpdateBanner;
     window.onApkUpdateBannerDownloadClick = onApkUpdateBannerDownloadClick;
     window.checkDumpApkUpdate = checkDumpApkUpdate;
+
+    // ===== 常駐上部バー（情報・ロゴ・通知・アカウント） =====
+    const APP_TOPBAR_MODAL_IDS = ['app-info-modal', 'app-notif-modal', 'app-account-modal'];
+
+    function setAppTopbarModalOpen(id, open) {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const shouldOpen = !!open;
+      el.classList.toggle('hidden', !shouldOpen);
+      el.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
+      if (shouldOpen) el.removeAttribute('inert');
+      else el.setAttribute('inert', '');
+      return true;
+    }
+
+    function closeAppTopbarModals(opts = {}) {
+      let closedAny = false;
+      APP_TOPBAR_MODAL_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          setAppTopbarModalOpen(id, false);
+          closedAny = true;
+        }
+      });
+      if (opts && opts.onlyIfOpen) return closedAny;
+      return closedAny;
+    }
+
+    function onAppTopbarLogoClick() {
+      closeAppTopbarModals();
+      const homeEl = document.getElementById('home-mode');
+      if (homeEl && homeEl.classList.contains('active')) {
+        try {
+          homeEl.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (_) {
+          homeEl.scrollTop = 0;
+        }
+        return;
+      }
+      if (typeof switchTab === 'function') switchTab('home-mode');
+    }
+
+    function openAppInfoModal() {
+      closeAppTopbarModals();
+      renderAppBuildTag();
+      setAppTopbarModalOpen('app-info-modal', true);
+    }
+
+    function closeAppInfoModal() {
+      setAppTopbarModalOpen('app-info-modal', false);
+    }
+
+    function hasUnreadAppNotification() {
+      const apkBanner = document.getElementById('apk-update-banner');
+      const hasApkUpdate = !!(apkBanner && !apkBanner.classList.contains('hidden'));
+      if (hasApkUpdate) return true;
+      const notes = Array.isArray(releaseNotesCache) ? releaseNotesCache : [];
+      if (notes.length > 0) {
+        const latestBuild = String((notes[0] && notes[0].build) || '').trim();
+        let seenBuild = '';
+        try {
+          seenBuild = String(localStorage.getItem(RELEASE_NOTES_SEEN_KEY) || '').trim();
+        } catch (_) { }
+        if (latestBuild && latestBuild.toLowerCase() !== seenBuild.toLowerCase()) return true;
+      }
+      return false;
+    }
+
+    function updateAppTopbarNotifDot() {
+      const dot = document.getElementById('app-topbar-notif-dot');
+      if (!dot) return;
+      dot.classList.toggle('hidden', !hasUnreadAppNotification());
+    }
+
+    function renderAppNotifList(notesInput, errorMsg) {
+      const apkWrap = document.getElementById('app-notif-apk-wrap');
+      const apkTitle = document.getElementById('app-notif-apk-title');
+      const apkDesc = document.getElementById('app-notif-apk-desc');
+      const apkLink = document.getElementById('app-notif-apk-link');
+      const bannerTitle = document.getElementById('apk-update-banner-title');
+      const bannerDesc = document.getElementById('apk-update-banner-desc');
+      const bannerLink = document.getElementById('apk-update-banner-link');
+      const bannerEl = document.getElementById('apk-update-banner');
+      if (apkWrap) {
+        const showApk = !!(bannerEl && !bannerEl.classList.contains('hidden'));
+        apkWrap.classList.toggle('hidden', !showApk);
+        if (showApk) {
+          if (apkTitle && bannerTitle) apkTitle.textContent = bannerTitle.textContent || 'Android版の最新版があります';
+          if (apkDesc && bannerDesc) apkDesc.textContent = bannerDesc.textContent || '';
+          if (apkLink && bannerLink) {
+            const href = bannerLink.getAttribute('href');
+            if (href) apkLink.setAttribute('href', href);
+          }
+        }
+      }
+
+      const listEl = document.getElementById('app-notif-list');
+      if (!listEl) return;
+      const list = Array.isArray(notesInput)
+        ? notesInput
+        : (Array.isArray(releaseNotesCache) ? releaseNotesCache : []);
+
+      if (errorMsg && list.length === 0) {
+        listEl.innerHTML = `<div class="rounded-xl border border-rose-800/40 bg-rose-950/25 px-3.5 py-3 text-xs font-bold text-rose-200">${escapeHtmlText(errorMsg)}</div>`;
+        return;
+      }
+      if (list.length === 0) {
+        listEl.innerHTML = '<div class="app-topbar-modal-subcard px-3.5 py-3 text-xs font-bold app-topbar-modal-muted text-center">お知らせはありません</div>';
+        return;
+      }
+
+      const visible = list.slice(0, 8);
+      listEl.innerHTML = visible.map((entry, idx) => {
+        const build = String((entry && entry.build) || '').trim();
+        const title = String((entry && entry.title) || '').trim();
+        const dateLabel = formatReleaseNoteDate(entry);
+        const items = Array.isArray(entry && entry.items) ? entry.items.map((s) => String(s || '').trim()).filter(Boolean) : [];
+        const isLatest = idx === 0;
+        const itemsHtml = items.length > 0
+          ? `<ul class="space-y-1 pl-3.5 list-disc text-[11px] font-bold app-topbar-modal-muted leading-relaxed">${items.map((it) => `<li>${escapeHtmlText(it)}</li>`).join('')}</ul>`
+          : '';
+        return `
+          <div class="app-topbar-modal-subcard p-3 space-y-1.5" ${isLatest ? 'style="border-color: var(--t-accent-border);"' : ''}>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                ${build ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black font-mono" style="background: var(--t-accent-soft); color: var(--t-accent-strong); border: 1px solid var(--t-accent-border);">${escapeHtmlText(build)}</span>` : ''}
+                ${isLatest ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">最新</span>' : ''}
+              </div>
+              ${dateLabel ? `<span class="text-[10px] font-bold font-mono app-topbar-modal-muted">${escapeHtmlText(dateLabel)}</span>` : ''}
+            </div>
+            ${title ? `<p class="text-xs font-extrabold leading-snug">${escapeHtmlText(title)}</p>` : ''}
+            ${itemsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openAppNotifModal() {
+      closeAppTopbarModals();
+      setAppTopbarModalOpen('app-notif-modal', true);
+      if (Array.isArray(releaseNotesCache) && releaseNotesCache.length > 0) {
+        renderAppNotifList(releaseNotesCache);
+        markReleaseNotesSeen();
+        return;
+      }
+      const listEl = document.getElementById('app-notif-list');
+      if (listEl) {
+        listEl.innerHTML = '<div class="app-topbar-modal-subcard p-3 text-center text-xs font-bold app-topbar-modal-muted">読み込み中...</div>';
+      }
+      try {
+        const notes = await loadReleaseNotes({ force: false });
+        renderAppNotifList(notes);
+        if (notes && notes.length > 0) markReleaseNotesSeen();
+      } catch (_) {
+        renderAppNotifList([], '更新情報の取得に失敗しました');
+      }
+    }
+
+    async function refreshAppNotifModal() {
+      const btn = document.getElementById('app-notif-refresh-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '読込中…';
+      }
+      try {
+        const notes = await loadReleaseNotes({ force: true });
+        renderAppNotifList(notes);
+        if (notes && notes.length > 0) markReleaseNotesSeen();
+      } catch (_) {
+        renderAppNotifList([], '更新情報の取得に失敗しました');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🔄 更新';
+        }
+      }
+    }
+
+    function closeAppNotifModal() {
+      setAppTopbarModalOpen('app-notif-modal', false);
+    }
+
+    function openReleaseNotesFromNotifModal() {
+      closeAppNotifModal();
+      if (typeof switchTab === 'function') switchTab('settings-mode');
+      setTimeout(() => {
+        const card = document.getElementById('settings-card-release-notes');
+        if (!card) return;
+        const btn = card.querySelector('.settings-acc-btn');
+        if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
+        try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { }
+      }, 120);
+    }
+
+    function openAppAccountModal() {
+      closeAppTopbarModals();
+      if (window.dumpAuth && typeof window.dumpAuth.renderAccountCard === 'function') {
+        try { window.dumpAuth.renderAccountCard(); } catch (_) { }
+      }
+      setAppTopbarModalOpen('app-account-modal', true);
+    }
+
+    function closeAppAccountModal() {
+      setAppTopbarModalOpen('app-account-modal', false);
+    }
+
+    function openAccountSettingsFromTopbar() {
+      closeAppAccountModal();
+      if (typeof switchTab === 'function') switchTab('settings-mode');
+      setTimeout(() => {
+        const card = document.getElementById('settings-account-card');
+        if (card) {
+          try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) { }
+        }
+      }, 120);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAppTopbarModals({ onlyIfOpen: true });
+      }
+    });
+
+    window.onAppTopbarLogoClick = onAppTopbarLogoClick;
+    window.openAppInfoModal = openAppInfoModal;
+    window.closeAppInfoModal = closeAppInfoModal;
+    window.openAppNotifModal = openAppNotifModal;
+    window.closeAppNotifModal = closeAppNotifModal;
+    window.refreshAppNotifModal = refreshAppNotifModal;
+    window.renderAppNotifList = renderAppNotifList;
+    window.updateAppTopbarNotifDot = updateAppTopbarNotifDot;
+    window.openAppAccountModal = openAppAccountModal;
+    window.closeAppAccountModal = closeAppAccountModal;
+    window.openAccountSettingsFromTopbar = openAccountSettingsFromTopbar;
+    window.openReleaseNotesFromNotifModal = openReleaseNotesFromNotifModal;
+    window.closeAppTopbarModals = closeAppTopbarModals;
 
     function setupServiceWorkerUpdates() {
       if (!('serviceWorker' in navigator)) return;

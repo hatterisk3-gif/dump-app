@@ -966,6 +966,14 @@
     const genderEl = document.getElementById('settings-account-gender');
     const birthDateEl = document.getElementById('settings-account-birth-date');
 
+    const topbarAvatarEl = document.getElementById('app-topbar-account-avatar');
+    const modalAvatarEl = document.getElementById('app-account-modal-avatar');
+    const modalNameEl = document.getElementById('app-account-modal-name');
+    const modalEmailEl = document.getElementById('app-account-modal-email');
+    const modalProviderEl = document.getElementById('app-account-modal-provider');
+    const modalIdEl = document.getElementById('app-account-modal-id');
+    const fallbackPersonSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+
     if (!info) {
       if (nameEl) {
         nameEl.removeAttribute('data-no-i18n');
@@ -977,6 +985,15 @@
       if (genderEl) genderEl.value = '';
       if (birthDateEl) birthDateEl.value = '';
       if (claimWrap) claimWrap.classList.add('hidden');
+      if (topbarAvatarEl) topbarAvatarEl.innerHTML = fallbackPersonSvg;
+      if (modalAvatarEl) modalAvatarEl.innerHTML = fallbackPersonSvg;
+      if (modalNameEl) {
+        modalNameEl.removeAttribute('data-no-i18n');
+        modalNameEl.textContent = tr('未ログイン');
+      }
+      if (modalEmailEl) modalEmailEl.textContent = '';
+      if (modalProviderEl) modalProviderEl.textContent = '—';
+      if (modalIdEl) modalIdEl.textContent = '';
       return;
     }
 
@@ -1004,6 +1021,29 @@
         avatarEl.textContent = initial;
       }
     }
+    if (topbarAvatarEl) {
+      if (info.avatarUrl && /^https?:\/\//i.test(info.avatarUrl)) {
+        topbarAvatarEl.innerHTML = `<img src="${escapeText(info.avatarUrl)}" alt="" class="w-full h-full object-cover rounded-full" referrerpolicy="no-referrer">`;
+      } else {
+        topbarAvatarEl.textContent = (info.name || 'D').slice(0, 1).toUpperCase();
+      }
+    }
+    if (modalAvatarEl) {
+      if (info.avatarUrl && /^https?:\/\//i.test(info.avatarUrl)) {
+        modalAvatarEl.innerHTML = `<img src="${escapeText(info.avatarUrl)}" alt="" class="w-full h-full object-cover rounded-full" referrerpolicy="no-referrer">`;
+      } else {
+        modalAvatarEl.textContent = (info.name || 'D').slice(0, 1).toUpperCase();
+      }
+    }
+    if (modalNameEl) {
+      modalNameEl.setAttribute('data-no-i18n', '1');
+      modalNameEl.textContent = info.name;
+    }
+    if (modalEmailEl) {
+      modalEmailEl.textContent = info.email || tr('メール未設定（SNSアカウント）');
+    }
+    if (modalProviderEl) modalProviderEl.textContent = info.providerLabel;
+    if (modalIdEl) modalIdEl.textContent = `ID: ${info.shortId}`;
     if (claimWrap) {
       const canClaim = !!(legacyClaimStatusCache && legacyClaimStatusCache.hasUnclaimed && legacyClaimStatusCache.canClaim);
       claimWrap.classList.toggle('hidden', !canClaim);

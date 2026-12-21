@@ -20,8 +20,12 @@ import android.widget.FrameLayout;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
+import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +38,8 @@ public final class MainActivity extends Activity {
     private static final String OPENING_HASH = "#dump-native-opening";
     private static final String ACTION_INSTALL_RESULT = "dev.dumpapp.mobile.ACTION_INSTALL_RESULT";
     private static final int FILES = 1, FOLDER = 2, MEDIA_PERMISSION = 3, INSTALL_PERMISSION = 4;
+    private static final int SHARE_IMAGE_MAX = 6;
+    private static final int SHARE_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
     private PermissionRequest mediaRequest;
     private final ExecutorService nativeExecutor = Executors.newSingleThreadExecutor();
     private long lastSeenVoiceCommitAt = 0L;
@@ -48,6 +54,10 @@ public final class MainActivity extends Activity {
     private boolean resumed;
     private boolean downloadReceiverRegistered;
     private String pendingGphotosJs = null;
+    private final Object shareLock = new Object();
+    private String pendingShareJson = null;
+    private final List<File> pendingShareFiles = new ArrayList<>();
+    private final List<String> pendingShareMimes = new ArrayList<>();
     private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
@@ -137,6 +147,13 @@ public final class MainActivity extends Activity {
                     pendingGphotosJs = null;
                     view.evaluateJavascript(js, null);
                 }
+                if (url != null && url.startsWith(HOME)) deliverShareToWeb();
+            }
+
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                WebResourceResponse shared = serveShareImage(req == null ? null : req.getUrl());
+                if (shared != null) return shared;
+                return super.shouldInterceptRequest(view, req);
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -214,6 +231,15 @@ public final class MainActivity extends Activity {
             @Override public boolean onJsPrompt(WebView view, String url, String message,
                                                 String value, JsPromptResult result) {
                 if (!url.startsWith(HOME) || !trusted()) return false;
+                if ("DUMP:takeShareMeta".equals(message)) {
+                    result.confirm(takeShareMeta());
+                    return true;
+                }
+                if ("DUMP:shareConsumed".equals(message)) {
+                    clearPendingShare(false);
+                    result.confirm("");
+                    return true;
+                }
                 if ("DUMP:photosSaved".equals(message)) {
                     SharedPreferences.Editor edit = history.edit();
                     for (String id : (value == null ? "" : value).split(",")) {
@@ -329,6 +355,7 @@ public final class MainActivity extends Activity {
         downloadReceiverRegistered = true;
         lastSeenVoiceCommitAt = SleepPrefs.getLastVoiceCommitAt(this);
         handleInstallResult(launch);
+        captureIncomingShare(launch);
         if (!handleLogin(launch)) web.loadUrl(HOME + (opening == null ? "" : OPENING_HASH));
     }
 
@@ -419,6 +446,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (trusted()) {
+            deliverShareToWeb();
             String statusJson = SleepSyncManager.buildStatusJson(this).toString();
             web.evaluateJavascript(
                     "window.dispatchEvent(new CustomEvent('dump:native-sleep-status',{detail:" + statusJson + "}));",
@@ -442,6 +470,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         if (handleInstallResult(intent)) return;
         if (handleLogin(intent) && opening != null) opening.dismiss();
+        captureIncomingShare(intent);
     }
 
     private boolean isAllowedApk(Uri uri) {
@@ -736,6 +765,235 @@ public final class MainActivity extends Activity {
         ValueCallback<Uri[]> callback = pending;
         pending = null;
         if (callback != null) callback.onReceiveValue(trusted() ? files : null);
+    }
+
+    private boolean isShareIntent(Intent intent) {
+        if (intent == null) return false;
+        String action = intent.getAction();
+        return Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action);
+    }
+
+    private void captureIncomingShare(Intent intent) {
+        if (!isShareIntent(intent)) return;
+        final Intent snapshot = new Intent(intent);
+        setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
+        nativeExecutor.execute(() -> {
+            ingestShareIntent(snapshot);
+            runOnUiThread(this::deliverShareToWeb);
+        });
+    }
+
+    private void ingestShareIntent(Intent intent) {
+        String type = intent.getType() == null ? "" : intent.getType().toLowerCase(Locale.US);
+        String title = extraText(intent, Intent.EXTRA_SUBJECT);
+        String text = extraText(intent, Intent.EXTRA_TEXT);
+        if (text.isEmpty()) text = clipText(intent);
+        LinkedHashSet<Uri> uris = new LinkedHashSet<>();
+        collectShareUris(intent, uris);
+        List<File> files = new ArrayList<>();
+        List<String> mimes = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        File dir = new File(getCacheDir(), "share");
+        clearShareDir(dir);
+        if (!dir.exists() && !dir.mkdirs()) {
+            // Keep going so text shares still work even if image cache cannot be created.
+        }
+        int index = 0;
+        for (Uri uri : uris) {
+            if (index >= SHARE_IMAGE_MAX) break;
+            if (uri == null) continue;
+            String mime = "";
+            try { mime = getContentResolver().getType(uri); } catch (Exception ignored) { }
+            if (mime == null) mime = "";
+            mime = mime.toLowerCase(Locale.US);
+            boolean imageMime = mime.startsWith("image/") || type.startsWith("image/");
+            if (!imageMime && !mime.isEmpty() && !mime.equals("application/octet-stream")) continue;
+            File out = new File(dir, "img-" + index);
+            if (!copyShareUri(uri, out)) continue;
+            files.add(out);
+            mimes.add(mime.startsWith("image/") ? mime : "image/jpeg");
+            names.add(shareFileName(uri, index, mime));
+            index++;
+        }
+        try {
+            JSONObject json = new JSONObject();
+            json.put("title", title);
+            json.put("text", text);
+            json.put("url", "");
+            JSONArray images = new JSONArray();
+            for (int i = 0; i < files.size(); i++) {
+                JSONObject img = new JSONObject();
+                img.put("id", String.valueOf(i));
+                img.put("path", "/__dump_share_img__/" + i);
+                img.put("mime", mimes.get(i));
+                img.put("name", names.get(i));
+                images.put(img);
+            }
+            json.put("images", images);
+            synchronized (shareLock) {
+                pendingShareFiles.clear();
+                pendingShareMimes.clear();
+                pendingShareFiles.addAll(files);
+                pendingShareMimes.addAll(mimes);
+                pendingShareJson = json.toString();
+            }
+        } catch (Exception ignored) {
+            synchronized (shareLock) {
+                pendingShareJson = null;
+            }
+        }
+    }
+
+    private String extraText(Intent intent, String key) {
+        try {
+            CharSequence value = intent.getCharSequenceExtra(key);
+            return value == null ? "" : value.toString().trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String clipText(Intent intent) {
+        ClipData clip = intent.getClipData();
+        if (clip == null) return "";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            ClipData.Item item = clip.getItemAt(i);
+            if (item == null || item.getText() == null) continue;
+            String part = item.getText().toString().trim();
+            if (part.isEmpty()) continue;
+            if (out.length() > 0) out.append('\n');
+            out.append(part);
+        }
+        return out.toString();
+    }
+
+    private void collectShareUris(Intent intent, Set<Uri> uris) {
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                ArrayList<Uri> list = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (list != null) uris.addAll(list);
+            } else {
+                Uri single = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (single != null) uris.add(single);
+            }
+        } catch (Exception ignored) { }
+        ClipData clip = intent.getClipData();
+        if (clip == null) return;
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            ClipData.Item item = clip.getItemAt(i);
+            Uri uri = item == null ? null : item.getUri();
+            if (uri != null) uris.add(uri);
+        }
+    }
+
+    private boolean copyShareUri(Uri uri, File out) {
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             OutputStream os = new FileOutputStream(out)) {
+            if (in == null) return false;
+            byte[] buf = new byte[8192];
+            int n;
+            int total = 0;
+            while ((n = in.read(buf)) >= 0) {
+                total += n;
+                if (total > SHARE_IMAGE_MAX_BYTES) {
+                    os.close();
+                    //noinspection ResultOfMethodCallIgnored
+                    out.delete();
+                    return false;
+                }
+                os.write(buf, 0, n);
+            }
+            return out.length() > 0;
+        } catch (Exception e) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+            return false;
+        }
+    }
+
+    private String shareFileName(Uri uri, int index, String mime) {
+        String last = uri == null ? null : uri.getLastPathSegment();
+        if (last != null) {
+            last = last.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (last.length() > 80) last = last.substring(last.length() - 80);
+            if (last.matches(".*\\.[A-Za-z0-9]{2,5}")) return last;
+        }
+        String ext = "jpg";
+        if (mime != null && mime.contains("png")) ext = "png";
+        else if (mime != null && mime.contains("webp")) ext = "webp";
+        else if (mime != null && mime.contains("gif")) ext = "gif";
+        return "share-" + (index + 1) + "." + ext;
+    }
+
+    private void clearShareDir(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return;
+        for (File kid : kids) {
+            //noinspection ResultOfMethodCallIgnored
+            kid.delete();
+        }
+    }
+
+    private String takeShareMeta() {
+        synchronized (shareLock) {
+            String json = pendingShareJson;
+            pendingShareJson = null;
+            return json == null ? "" : json;
+        }
+    }
+
+    private void clearPendingShare(boolean deleteFiles) {
+        synchronized (shareLock) {
+            pendingShareJson = null;
+            if (deleteFiles) {
+                pendingShareFiles.clear();
+                pendingShareMimes.clear();
+                clearShareDir(new File(getCacheDir(), "share"));
+            }
+        }
+    }
+
+    private void deliverShareToWeb() {
+        if (web == null || !trusted()) return;
+        boolean hasShare;
+        synchronized (shareLock) {
+            hasShare = pendingShareJson != null && !pendingShareJson.isEmpty();
+        }
+        if (!hasShare) return;
+        web.evaluateJavascript(
+                "window.dispatchEvent(new Event('dump:native-share'));"
+                        + "if(window.dumpReceiveNativeShare){window.dumpReceiveNativeShare();}",
+                null);
+    }
+
+    private WebResourceResponse serveShareImage(Uri uri) {
+        if (uri == null || !"https".equals(uri.getScheme())) return null;
+        if (!"dump-app.pages.dev".equals(uri.getEncodedAuthority())) return null;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/__dump_share_img__/")) return null;
+        String id = path.substring("/__dump_share_img__/".length());
+        if (!id.matches("[0-9]{1,2}")) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                    Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+        int index = Integer.parseInt(id);
+        File file;
+        String mime;
+        synchronized (shareLock) {
+            if (index < 0 || index >= pendingShareFiles.size()) {
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                        Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+            }
+            file = pendingShareFiles.get(index);
+            mime = index < pendingShareMimes.size() ? pendingShareMimes.get(index) : "image/jpeg";
+        }
+        try {
+            return new WebResourceResponse(mime, null, new FileInputStream(file));
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                    Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     @Override public void onBackPressed() {

@@ -24937,7 +24937,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status';
+          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status, #settings-language-status, #settings-startup-tab-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -25355,8 +25355,37 @@
       }
     }
 
+    const SETTINGS_SUBTAB_KEY = 'setting_settings_subtab';
+    const SETTINGS_SUBTABS = ['display', 'input', 'connect', 'data'];
+
+    function getSettingsSubTab() {
+      try {
+        const saved = localStorage.getItem(SETTINGS_SUBTAB_KEY);
+        return SETTINGS_SUBTABS.includes(saved) ? saved : 'display';
+      } catch (_) {
+        return 'display';
+      }
+    }
+
+    function setSettingsSubTab(tabId) {
+      const next = SETTINGS_SUBTABS.includes(tabId) ? tabId : 'display';
+      try { localStorage.setItem(SETTINGS_SUBTAB_KEY, next); } catch (_) { }
+      SETTINGS_SUBTABS.forEach((id) => {
+        const panel = document.getElementById('settings-panel-' + id);
+        const btn = document.getElementById('settings-subtab-' + id);
+        const active = id === next;
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (btn) {
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        }
+      });
+    }
+    window.setSettingsSubTab = setSettingsSubTab;
+
     function loadSettings() {
       initSettingsAccordions();
+      setSettingsSubTab(getSettingsSubTab());
       initBirthPartControls();
       loadProfileBirthInput();
       // Default to true if not set
@@ -25407,7 +25436,7 @@
       const current = getStartupTab();
       const statusEl = document.getElementById('settings-startup-tab-status');
       if (statusEl) {
-        statusEl.textContent = current === 'home-mode' ? '現在: ホーム' : '現在: メモ（入力）';
+        statusEl.textContent = current === 'home-mode' ? '現在: ホーム' : '現在: メモ';
       }
       document.querySelectorAll('#settings-card-startup-tab [data-startup-tab]').forEach((btn) => {
         const active = btn.getAttribute('data-startup-tab') === current;
@@ -25421,7 +25450,7 @@
       touchAppPrefKey('setting_startup_tab');
       updateStartupTabSettingsUI();
       if (typeof showToast === 'function') {
-        showToast(normalized === 'home-mode' ? '起動時のタブを「ホーム」に設定しました' : '起動時のタブを「メモ（入力）」に設定しました');
+        showToast(normalized === 'home-mode' ? '起動時のタブを「ホーム」に設定しました' : '起動時のタブを「メモ」に設定しました');
       }
     }
     window.setStartupTab = setStartupTab;
@@ -25646,7 +25675,7 @@
     }
 
     async function runPurgeSystemTrash() {
-      const ok = confirm('Google スプレッドシートのゴミ箱内に溜まったシステム同期用の旧履歴データを完全に削除しますか？（メモ本文やゴミ箱の通常メモは削除しません）');
+      const ok = confirm('クラウド上に残ったシステム同期用の旧履歴データを完全に削除しますか？（メモ本文やゴミ箱の通常メモは削除しません）');
       if (!ok) return;
       const btn = document.getElementById('btn-purge-system-trash');
       const statusEl = document.getElementById('purge-system-trash-status');
@@ -63069,7 +63098,7 @@
 
     const APP_BUILD = window.__DUMP_BUILD__ || 'v456';
     function renderAppBuildTag() {
-      ['app-build-tag', 'app-build-tag-settings', 'app-info-build-tag'].forEach((id) => {
+      ['app-build-tag', 'app-info-build-tag'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = APP_BUILD;
       });
@@ -63681,6 +63710,7 @@
     function openReleaseNotesFromNotifModal() {
       closeAppNotifModal();
       if (typeof switchTab === 'function') switchTab('settings-mode');
+      if (typeof setSettingsSubTab === 'function') setSettingsSubTab('data');
       setTimeout(() => {
         const card = document.getElementById('settings-card-release-notes');
         if (!card) return;
@@ -63703,14 +63733,7 @@
     }
 
     function openAccountSettingsFromTopbar() {
-      closeAppAccountModal();
-      if (typeof switchTab === 'function') switchTab('settings-mode');
-      setTimeout(() => {
-        const card = document.getElementById('settings-account-card');
-        if (card) {
-          try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) { }
-        }
-      }, 120);
+      openAppAccountModal();
     }
 
     document.addEventListener('keydown', (e) => {

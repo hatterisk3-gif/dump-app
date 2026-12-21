@@ -878,7 +878,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v677';
+    window.__DUMP_BUILD__ = 'v678';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -15699,7 +15699,7 @@
             </div>
           </div>
           <p class="auth-muted text-[10px] font-bold text-slate-400 leading-relaxed">
-            ※「男性」を選択すると禁欲タイマータブが表示されます（登録後に設定から変更可能）
+            ※「男性」を選択すると禁欲タイマータブが表示されます（登録後に右上のプロフィールから変更可能）
           </p>
         </div>
         <div class="space-y-1">
@@ -16759,7 +16759,7 @@
         </span>
       </button>
       <button type="button" id="app-topbar-account-btn" onclick="openAppAccountModal()"
-        title="アカウント" aria-label="アカウント">
+        title="プロフィール" aria-label="プロフィール">
         <span id="app-topbar-account-avatar" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
@@ -19150,69 +19150,23 @@
       <h2 class="mb-1 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
       <p id="app-prefs-sync-status" class="text-[10px] font-bold text-cyan-600/80 mb-4">テーマや入力設定は、このアカウントの全端末で同期されます</p>
 
-      <div id="settings-panel-memo" class="settings-acc-list space-y-3" data-settings-category="memo">
-        <div id="settings-account-card" data-settings-skip-acc="1"
-          class="bg-black/40 border-2 border-cyan-700/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div id="settings-account-avatar"
-                class="w-11 h-11 shrink-0 rounded-2xl bg-cyan-950/80 border border-cyan-500/40 text-cyan-200 font-black text-base flex items-center justify-center overflow-hidden">
-                D
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span id="settings-account-name" class="text-sm font-black text-cyan-100 truncate">読み込み中...</span>
-                  <span id="settings-account-provider"
-                    class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">—</span>
-                </div>
-                <p id="settings-account-email" class="text-[11px] text-slate-400 font-bold truncate" data-no-i18n="1"></p>
-                <p id="settings-account-id" class="text-[10px] text-slate-500 font-mono" data-no-i18n="1"></p>
-              </div>
-            </div>
-            <button type="button" onclick="window.dumpAuth && window.dumpAuth.signOut()"
-              class="shrink-0 h-10 px-3.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-200 text-xs font-extrabold active:scale-95 transition">
-              ログアウト
-            </button>
-          </div>
-          <div id="settings-account-profile-wrap" class="pt-3 border-t border-cyan-900/40 space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div class="space-y-1">
-                <label for="settings-account-gender" class="block text-[11px] font-extrabold text-cyan-200/80">性別（任意）</label>
-                <select id="settings-account-gender"
-                  class="w-full h-10 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
-                  <option value="">未設定</option>
-                  <option value="male">男性</option>
-                  <option value="female">女性</option>
-                  <option value="other">その他</option>
-                </select>
-              </div>
-              <div class="space-y-1">
-                <label for="settings-account-birth-date" class="block text-[11px] font-extrabold text-cyan-200/80">生年月日（任意）</label>
-                <input id="settings-account-birth-date" type="date" max="2099-12-31"
-                  class="w-full h-10 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
-              </div>
-            </div>
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <p id="settings-account-profile-status" class="text-[10px] font-bold text-slate-400 leading-relaxed">
-                性別を「男性」に設定すると禁欲タイマータブが表示されます
-              </p>
-              <button type="button" id="settings-account-profile-save-btn"
-                onclick="window.dumpAuth && window.dumpAuth.saveAccountProfile()"
-                class="shrink-0 h-9 px-3.5 rounded-xl bg-cyan-600/80 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 transition">
-                プロフィール保存
-              </button>
-            </div>
-          </div>
-          <div id="settings-legacy-claim-wrap" class="hidden pt-2 border-t border-cyan-900/40 flex items-center justify-between gap-2">
-            <span class="text-[11px] text-amber-200/90 font-bold">移行前の未割り当てデータが見つかりました</span>
-            <button type="button" onclick="window.dumpAuth && window.dumpAuth.openLegacyClaimModal()"
-              class="shrink-0 h-9 px-3 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-extrabold active:scale-95 transition">
-              引き継ぐ
-            </button>
-          </div>
-        </div>
+      <div id="settings-subtabs" class="housework-seg-wrap flex p-1 rounded-2xl text-xs font-black mb-4" role="tablist" aria-label="設定の分類">
+        <button type="button" id="settings-subtab-display" onclick="setSettingsSubTab('display')"
+          aria-selected="true" role="tab"
+          class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all">表示</button>
+        <button type="button" id="settings-subtab-input" onclick="setSettingsSubTab('input')"
+          aria-selected="false" role="tab"
+          class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">入力</button>
+        <button type="button" id="settings-subtab-connect" onclick="setSettingsSubTab('connect')"
+          aria-selected="false" role="tab"
+          class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">連携</button>
+        <button type="button" id="settings-subtab-data" onclick="setSettingsSubTab('data')"
+          aria-selected="false" role="tab"
+          class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">データ</button>
+      </div>
 
-        <div id="settings-card-language" data-settings-skip-acc="1"
+      <div id="settings-panel-display" class="settings-acc-list space-y-3" data-settings-category="display" role="tabpanel">
+        <div id="settings-card-language"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
@@ -19221,17 +19175,17 @@
             </div>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed" data-i18n="lang.cardDesc">
-            アプリ全体の表示言語を切り替えます。「自動」は端末のブラウザ言語に合わせます。設定はアカウント間で同期されます。
+            アプリ全体の表示言語を切り替えます。「自動」は端末のブラウザ言語に合わせます。設定は全端末で同期されます。
           </p>
           <div id="settings-lang-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="表示言語の選択"></div>
         </div>
 
-        <div id="settings-card-startup-tab" data-settings-skip-acc="1"
+        <div id="settings-card-startup-tab"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <h3 class="text-base font-extrabold text-cyan-300">起動時に開くタブ</h3>
-              <span id="settings-startup-tab-status" class="text-[11px] text-slate-400 font-bold">現在: メモ（入力）</span>
+              <span id="settings-startup-tab-status" class="text-[11px] text-slate-400 font-bold">現在: メモ</span>
             </div>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
@@ -19241,288 +19195,13 @@
             <button type="button" id="setting-startup-tab-memo" data-startup-tab="memo-mode"
               onclick="setStartupTab('memo-mode')"
               class="startup-tab-opt-btn h-11 px-3 rounded-xl border border-cyan-900/60 bg-black/40 text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
-              <span>📝</span><span>メモ（入力）</span>
+              <span>📝</span><span>メモ</span>
             </button>
             <button type="button" id="setting-startup-tab-home" data-startup-tab="home-mode"
               onclick="setStartupTab('home-mode')"
               class="startup-tab-opt-btn h-11 px-3 rounded-xl border border-cyan-900/60 bg-black/40 text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
               <span>🏠</span><span>ホーム</span>
             </button>
-          </div>
-        </div>
-
-        <div data-settings-skip-acc="1"
-          class="bg-black/40 border-2 border-amber-800/40 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between gap-3 mb-2">
-            <div class="min-w-0">
-              <h3 class="text-base font-extrabold text-amber-300">アプリキャッシュをクリア</h3>
-              <span id="app-cache-clear-status" class="text-[11px] text-slate-400 font-bold">古い画面が残るとき用 · 現在 <span
-                  id="app-build-tag-settings" class="text-amber-200/90">—</span></span>
-            </div>
-            <button type="button" onclick="forceClearDumpAppCache()"
-              class="shrink-0 h-10 px-3 rounded-xl bg-amber-950/70 border border-amber-600/50 text-amber-100 text-xs font-extrabold active:scale-95 transition">今すぐクリア</button>
-          </div>
-          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            日記タブなど古い画面が残る・更新されないときに使います。Service Worker とアプリキャッシュを消して再読み込みします。メモデータ（INBOX等）は消えません。
-          </p>
-        </div>
-
-        <div id="settings-card-assistant"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
-              <span>🎙️ アシスタント連携・音声記録</span>
-            </h3>
-            <span id="assistant-settings-engine-badge"
-              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-cyan-600/45 bg-cyan-950/40 text-cyan-200">確認中…</span>
-          </div>
-          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
-            自然言語や音声（「プロテイン飲んだ、昼にパスタ、買い物リストに卵追加、腕立て20回3セット」）を解析して、サプリ・食事・飲料・DUMPメモ・チェックリスト・筋トレ・睡眠へ一括登録します。
-          </p>
-          <button type="button" onclick="openDumpAssistantModal({ autoMic: false })"
-            class="w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-extrabold active:scale-[0.99] transition">
-            🎙️ 音声・自然言語で記録を開く
-          </button>
-
-          <div id="assistant-tasks-bridge-box" class="rounded-xl border border-emerald-800/50 bg-emerald-950/15 p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="text-xs font-extrabold text-emerald-300">✨ Gemini / OK Google 直接連携（Google ToDoリスト自動取り込み）</div>
-              <span id="assistant-tasks-status-badge"
-                class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-slate-600/60 bg-slate-900/60 text-slate-300">確認中…</span>
-            </div>
-            <p class="text-[11px] text-slate-200/90 font-bold leading-relaxed">
-              Dumpを開かずに Gemini へ話しかけて記録できます（1分おきに自動で取り込み＆完了にします）：<br>
-              ・<span class="text-emerald-200">「OK Google、DUMPリストに『プロテイン飲んだ、昼にパスタ』を追加して」</span><br>
-              ・<span class="text-emerald-200">「OK Google、ToDoリストに『ダンプ、プロテイン飲んだ』を追加して」</span>
-            </p>
-            <div id="assistant-tasks-auth-banner" class="hidden rounded-lg border border-amber-500/50 bg-amber-950/40 p-2.5 space-y-1.5">
-              <div class="text-[11px] font-extrabold text-amber-200">⚠️ 初回のみ Google Tasks のアクセス許可が必要です</div>
-              <p class="text-[10px] text-amber-100/85 font-bold leading-relaxed">
-                下のリンクから Apps Script エディタを開き、上部の関数欄で <code class="px-1 py-0.5 rounded bg-black/40">setupDumpTasksBridge</code> を選んで「実行」→ Googleアカウントで権限を許可してください。
-              </p>
-              <a id="assistant-tasks-editor-link" href="https://script.google.com/home/projects/18LfPuKqF7xKt_ab8uP6dEpdg9hKK9tLimh_jYrgVvfTnDOrau5xcvfRV/edit"
-                target="_blank" rel="noopener noreferrer"
-                class="inline-flex items-center justify-center h-8 px-3 rounded-lg border border-amber-500/60 bg-amber-900/50 hover:bg-amber-800/60 text-amber-100 text-[11px] font-extrabold active:scale-95 transition">
-                🔐 Apps Script を開いて初回許可する
-              </a>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
-              <label class="block text-[10px] font-bold text-slate-300">監視するToDoリスト名
-                <input id="assistant-tasks-list-name" type="text" maxlength="40" value="DUMP"
-                  class="mt-1 w-full h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-xs font-bold text-slate-100 focus:outline-none focus:border-emerald-400">
-              </label>
-              <label class="flex items-center gap-2 text-[11px] font-bold text-slate-200 cursor-pointer select-none pt-3 sm:pt-4">
-                <input id="assistant-tasks-watch-default" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
-                <span>マイタスクの「ダンプ〜」「記録〜」も取り込む</span>
-              </label>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" id="assistant-tasks-enable-btn" onclick="configureDumpTasksBridge(true)"
-                class="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold active:scale-95 transition">
-                ⚡ 自動取り込みを有効化 / 更新
-              </button>
-              <button type="button" id="assistant-tasks-sync-btn" onclick="runDumpTasksBridgeNow()"
-                class="h-9 px-3 rounded-lg border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-200 text-[11px] font-extrabold active:scale-95 transition">
-                🔄 今すぐ取り込む
-              </button>
-              <button type="button" id="assistant-tasks-disable-btn" onclick="configureDumpTasksBridge(false)"
-                class="hidden h-9 px-3 rounded-lg border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 text-[11px] font-extrabold active:scale-95 transition">
-                ⏹ 停止
-              </button>
-            </div>
-            <div id="assistant-tasks-last-sync" class="text-[10px] font-bold text-slate-400"></div>
-            <div id="assistant-tasks-recent-logs" class="space-y-1.5"></div>
-          </div>
-          <div class="rounded-xl border border-cyan-900/60 bg-black/30 p-3 space-y-2">
-            <div class="text-xs font-extrabold text-cyan-200">🤖 Android ネイティブ音声記録（DUMP内蔵）</div>
-            <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
-              DUMP Android版（v1.12以降）にネイティブ音声記録「DUMP記録」が内蔵されています。DUMPアプリアイコンの長押しショートカットや端末のアシスタント起動（ACTION_ASSIST）から声だけで記録できます。
-            </p>
-            <div class="grid grid-cols-1 gap-2">
-              <button type="button" id="assistant-android-native-btn" onclick="openNativeVoiceAssistant({ autoMic: true })"
-                class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
-                🎙️ ネイティブ音声記録（DUMP記録）を開く
-              </button>
-              <a id="assistant-android-apk-link" href="/dump.apk?v=22"
-                class="h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-100 text-[11px] font-extrabold flex items-center justify-center active:scale-95 transition">
-                ⬇ DUMP Android版 1.21 をダウンロード（APK）
-              </a>
-            </div>
-            <div class="pt-1">
-              <div class="text-[10px] font-bold text-slate-400 mb-1">Googleルーティン / ショートカット用 音声起動URL</div>
-              <div class="flex gap-1.5">
-                <input id="assistant-routine-url-input" type="text" readonly
-                  value="https://dump-app.pages.dev/?assistant=1&autoMic=1"
-                  class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-[11px] font-mono text-slate-200">
-                <button type="button" onclick="copyDumpAssistantRoutineUrl()"
-                  class="shrink-0 h-8 px-3 rounded-lg border border-cyan-700/60 bg-cyan-950/60 text-cyan-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-xl border border-indigo-800/50 bg-indigo-950/15 p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-indigo-200">🌐 リモート MCP サーバー（Google Connected Apps / 外部AI連携用）</div>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-indigo-500/45 bg-indigo-950/50 text-indigo-200">OAuth 2.1 PKCE</span>
-            </div>
-            <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
-              Google Connected Console や MCP 対応クライアントに接続するエンドポイントURLです（OAuth自動検出・PKCE・リフレッシュトークン対応済）。
-            </p>
-            <div class="flex gap-1.5">
-              <input id="assistant-mcp-url-input" type="text" readonly
-                value="https://dump-media.hatterisk3.workers.dev/mcp"
-                class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-[11px] font-mono text-slate-200">
-              <button type="button" onclick="copyDumpMcpUrl()"
-                class="shrink-0 h-8 px-3 rounded-lg border border-indigo-600/60 bg-indigo-950/60 text-indigo-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="settings-card-android"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 space-y-3">
-          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
-            <span>📱 DUMP Android版</span>
-            <span id="android-apk-update-badge"
-              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-amber-500/20 border border-amber-400/50 text-amber-200">更新あり</span>
-          </h3>
-          <span id="android-apk-status" class="text-[11px] text-slate-400 font-bold block truncate"></span>
-          <p class="text-sm text-cyan-100 leading-relaxed">
-            Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
-          </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=22"
-            class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.21 をダウンロード（APK）
-          </a>
-          <p class="text-xs text-slate-300 leading-relaxed">
-            APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
-          </p>
-        </div>
-
-        <div id="settings-card-google-photos"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
-          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
-            <span>🖼️ Googleフォト連携</span>
-          </h3>
-          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
-            Photos Picker API を有効化した Google Cloud の OAuth クライアントID（ウェブ / 承認済み JavaScript 生成元に <span class="font-mono text-cyan-200">https://dump-app.pages.dev</span>）を入力します。
-          </p>
-          <div class="flex gap-1.5">
-            <input id="gphotos-client-id-input" type="text"
-              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
-              autocomplete="off" spellcheck="false"
-              class="flex-1 min-w-0 h-9 px-2.5 rounded-lg bg-black/40 border border-cyan-800/60 text-xs font-mono text-cyan-100 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
-            <button type="button" onclick="saveGooglePhotosClientIdFromSettings()"
-              class="shrink-0 h-9 px-3 rounded-lg border border-cyan-600/60 bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-100 text-xs font-extrabold active:scale-95 transition">保存</button>
-          </div>
-          <p id="gphotos-settings-status" class="text-[11px] font-bold text-emerald-300 min-h-[1rem]"></p>
-        </div>
-
-        <div id="settings-card-release-notes"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
-            <span>📋 リリースノート</span>
-            <span id="release-notes-new-badge"
-              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">NEW</span>
-          </h3>
-          <span id="release-notes-status" class="text-[11px] text-slate-400 font-bold block truncate">読み込み中...</span>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span id="release-notes-meta" class="text-[11px] font-bold text-slate-400">デプロイ履歴</span>
-            <button type="button" id="release-notes-refresh-btn" onclick="loadReleaseNotes({ force: true })"
-              class="shrink-0 h-8 px-2.5 rounded-lg border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900/70 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
-              🔄 更新
-            </button>
-          </div>
-          <div id="release-notes-list" class="space-y-2.5"></div>
-          <button type="button" id="release-notes-more-btn" onclick="toggleReleaseNotesShowAll()"
-            class="hidden w-full h-9 rounded-xl border border-cyan-800/60 bg-cyan-950/40 hover:bg-cyan-900/50 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
-            もっと見る
-          </button>
-        </div>
-
-        <div id="settings-card-dump-lanes"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <div class="flex items-center gap-2 min-w-0">
-              <h3 class="text-base font-extrabold text-cyan-300">保存先フォルダ</h3>
-              <span id="dump-extra-lanes-status" class="text-[11px] text-slate-400 font-bold">標準3</span>
-            </div>
-            <button type="button" id="dump-extra-lanes-sync-badge"
-              onclick="syncDumpLanes({ force: true, reason: 'manual' })"
-              title="クリックで再同期"
-              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-700/50 bg-emerald-950/40 text-emerald-300 transition cursor-pointer">同期済み</button>
-          </div>
-          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
-            入力タブ・ブロックのフォルダを追加したり、⋮⋮ をドラッグして順番を変更したりできます（上の項目ほど左側に表示）。追加や順番はこのアカウントの全端末で同期されます。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
-          </p>
-          <div id="dump-extra-lane-list" class="space-y-2 mb-3"></div>
-          <div id="dump-lane-order-bar" class="flex items-center justify-between gap-2 mb-3">
-            <span class="text-[10px] font-bold text-slate-400">上が左端・下が右端に表示されます</span>
-            <button type="button" id="dump-lane-order-reset-btn" onclick="resetDumpLaneOrder()"
-              class="hidden shrink-0 h-7 px-2.5 rounded-lg border border-slate-700/70 bg-slate-900/50 hover:bg-slate-800/70 text-[10px] font-extrabold text-slate-300 active:scale-95 transition">初期順に戻す</button>
-          </div>
-          <div class="flex gap-2">
-            <input type="text" id="dump-extra-lane-name" maxlength="16" placeholder="新しいフォルダ名" autocomplete="off"
-              class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-cyan-800 focus:outline-none focus:border-cyan-400"
-              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addDumpExtraLaneFromSettings();}">
-            <button type="button" id="dump-extra-lane-add" onclick="addDumpExtraLaneFromSettings()"
-              class="shrink-0 h-11 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 disabled:opacity-40">追加</button>
-          </div>
-          <p id="dump-extra-lane-form-status" class="text-[11px] font-bold text-slate-400 min-h-[1rem] mt-2"></p>
-        </div>
-
-        <div id="settings-card-dump-sparkle"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between mb-3 gap-3">
-            <div class="min-w-0">
-              <h3 class="text-base font-extrabold text-cyan-300">入力タブのエフェクト設定</h3>
-              <span id="dump-sparkle-style-status" class="text-[11px] text-cyan-400 font-extrabold">スターライト（標準）</span>
-            </div>
-          </div>
-          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
-            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンにエフェクトがかかって知らせます。登録チェックから編集中のときは、その情報が入っている元のフォルダだけ別パターンのエフェクトで強調されます。「▶ 再生」「▶ 編集時」でプレビューを比較し、カードをタップして切り替えます（「なし」も編集時は枠強調）。
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="dump-sparkle-style-list">
-            <!-- JavaScript (updateDumpSparkleSettingsUI) で動的描画。プレビューは再生ボタン押下時のみアニメーション -->
-          </div>
-        </div>
-
-        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-base font-extrabold text-cyan-300">同一情報は過去を削除して新規保存</h3>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="setting-prevent-duplicates" class="sr-only peer" onchange="saveSettings()">
-              <div
-                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div class="hidden" aria-hidden="true" data-retired-setting="direct-destination">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h3 class="text-base font-extrabold text-cyan-300">直接保存先</h3>
-              <span id="direct-destination-mode-status" class="text-[11px] text-slate-400 font-bold">OFF</span>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="setting-direct-destination-enabled" class="sr-only peer"
-                onchange="saveSettings(); toggleDirectDestinationUI();">
-              <div
-                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div class="hidden" aria-hidden="true" data-retired-setting="auto-purge-inbox">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-base font-extrabold text-cyan-300">フォルダと100%一致するINBOXを自動削除</h3>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="setting-auto-purge-inbox-exact" class="sr-only peer" onchange="saveSettings()">
-              <div
-                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
-              </div>
-            </label>
           </div>
         </div>
 
@@ -20114,13 +19793,261 @@
               </div>
             </label>
           </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mt-2">
+            アニメーションや装飾を減らして、動作を軽くします。
+          </p>
+        </div>
+      </div>
+
+      <div id="settings-panel-input" class="settings-acc-list space-y-3 hidden" data-settings-category="input" role="tabpanel">
+        <div id="settings-card-dump-lanes"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">保存先フォルダ</h3>
+              <span id="dump-extra-lanes-status" class="text-[11px] text-slate-400 font-bold">標準3</span>
+            </div>
+            <button type="button" id="dump-extra-lanes-sync-badge"
+              onclick="syncDumpLanes({ force: true, reason: 'manual' })"
+              title="クリックで再同期"
+              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-700/50 bg-emerald-950/40 text-emerald-300 transition cursor-pointer">同期済み</button>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3">
+            入力タブ・ブロックのフォルダを追加したり、⋮⋮ をドラッグして順番を変更したりできます（上の項目ほど左側に表示）。追加や順番はこのアカウントの全端末で同期されます。入力が空のときにそのボタンを押すと、そのフォルダの登録チェックだけを表示します。
+          </p>
+          <div id="dump-extra-lane-list" class="space-y-2 mb-3"></div>
+          <div id="dump-lane-order-bar" class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-[10px] font-bold text-slate-400">上が左端・下が右端に表示されます</span>
+            <button type="button" id="dump-lane-order-reset-btn" onclick="resetDumpLaneOrder()"
+              class="hidden shrink-0 h-7 px-2.5 rounded-lg border border-slate-700/70 bg-slate-900/50 hover:bg-slate-800/70 text-[10px] font-extrabold text-slate-300 active:scale-95 transition">初期順に戻す</button>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="dump-extra-lane-name" maxlength="16" placeholder="新しいフォルダ名" autocomplete="off"
+              class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-black/50 border border-cyan-800/60 text-cyan-50 text-sm font-bold placeholder:text-cyan-800 focus:outline-none focus:border-cyan-400"
+              onkeydown="if(event.key==='Enter' && !event.isComposing && event.keyCode!==229){event.preventDefault();addDumpExtraLaneFromSettings();}">
+            <button type="button" id="dump-extra-lane-add" onclick="addDumpExtraLaneFromSettings()"
+              class="shrink-0 h-11 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 disabled:opacity-40">追加</button>
+          </div>
+          <p id="dump-extra-lane-form-status" class="text-[11px] font-bold text-slate-400 min-h-[1rem] mt-2"></p>
         </div>
 
+        <div id="settings-card-dump-sparkle"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between mb-3 gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">入力タブのエフェクト設定</h3>
+              <span id="dump-sparkle-style-status" class="text-[11px] text-cyan-400 font-extrabold">スターライト（標準）</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
+            入力タブで打ち込みや写真添付を始めると、下の保存先フォルダボタンにエフェクトがかかって知らせます。登録チェックから編集中のときは、その情報が入っている元のフォルダだけ別パターンのエフェクトで強調されます。「▶ 再生」「▶ 編集時」でプレビューを比較し、カードをタップして切り替えます（「なし」も編集時は枠強調）。
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="dump-sparkle-style-list">
+            <!-- JavaScript (updateDumpSparkleSettingsUI) で動的描画。プレビューは再生ボタン押下時のみアニメーション -->
+          </div>
+        </div>
+
+        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-base font-extrabold text-cyan-300">同じ内容は上書き保存</h3>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="setting-prevent-duplicates" class="sr-only peer" onchange="saveSettings()">
+              <div
+                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
+              </div>
+            </label>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mt-2">
+            同じ内容を保存したとき、以前の同じメモを消して新しい保存に置き換えます。
+          </p>
+        </div>
+
+        <div class="hidden" aria-hidden="true" data-retired-setting="direct-destination">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-base font-extrabold text-cyan-300">直接保存先</h3>
+              <span id="direct-destination-mode-status" class="text-[11px] text-slate-400 font-bold">OFF</span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="setting-direct-destination-enabled" class="sr-only peer"
+                onchange="saveSettings(); toggleDirectDestinationUI();">
+              <div
+                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="hidden" aria-hidden="true" data-retired-setting="auto-purge-inbox">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-base font-extrabold text-cyan-300">フォルダと100%一致するINBOXを自動削除</h3>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="setting-auto-purge-inbox-exact" class="sr-only peer" onchange="saveSettings()">
+              <div
+                class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-panel-connect" class="settings-acc-list space-y-3 hidden" data-settings-category="connect" role="tabpanel">
+        <div id="settings-card-assistant"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+              <span>アシスタント連携・音声記録</span>
+            </h3>
+            <span id="assistant-settings-engine-badge"
+              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-cyan-600/45 bg-cyan-950/40 text-cyan-200">確認中…</span>
+          </div>
+          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
+            自然言語や音声（「プロテイン飲んだ、昼にパスタ、買い物リストに卵追加、腕立て20回3セット」）を解析して、サプリ・食事・飲料・DUMPメモ・チェックリスト・筋トレ・睡眠へ一括登録します。
+          </p>
+          <button type="button" onclick="openDumpAssistantModal({ autoMic: false })"
+            class="w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-extrabold active:scale-[0.99] transition">
+            🎙️ 音声・自然言語で記録を開く
+          </button>
+
+          <div id="assistant-tasks-bridge-box" class="rounded-xl border border-emerald-800/50 bg-emerald-950/15 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="text-xs font-extrabold text-emerald-300">✨ Gemini / OK Google 直接連携（Google ToDoリスト自動取り込み）</div>
+              <span id="assistant-tasks-status-badge"
+                class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-slate-600/60 bg-slate-900/60 text-slate-300">確認中…</span>
+            </div>
+            <p class="text-[11px] text-slate-200/90 font-bold leading-relaxed">
+              Dumpを開かずに Gemini へ話しかけて記録できます（1分おきに自動で取り込み＆完了にします）：<br>
+              ・<span class="text-emerald-200">「OK Google、DUMPリストに『プロテイン飲んだ、昼にパスタ』を追加して」</span><br>
+              ・<span class="text-emerald-200">「OK Google、ToDoリストに『ダンプ、プロテイン飲んだ』を追加して」</span>
+            </p>
+            <div id="assistant-tasks-auth-banner" class="hidden rounded-lg border border-amber-500/50 bg-amber-950/40 p-2.5 space-y-1.5">
+              <div class="text-[11px] font-extrabold text-amber-200">⚠️ 初回のみ Google Tasks のアクセス許可が必要です</div>
+              <p class="text-[10px] text-amber-100/85 font-bold leading-relaxed">
+                下のリンクから Apps Script エディタを開き、上部の関数欄で <code class="px-1 py-0.5 rounded bg-black/40">setupDumpTasksBridge</code> を選んで「実行」→ Googleアカウントで権限を許可してください。
+              </p>
+              <a id="assistant-tasks-editor-link" href="https://script.google.com/home/projects/18LfPuKqF7xKt_ab8uP6dEpdg9hKK9tLimh_jYrgVvfTnDOrau5xcvfRV/edit"
+                target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center justify-center h-8 px-3 rounded-lg border border-amber-500/60 bg-amber-900/50 hover:bg-amber-800/60 text-amber-100 text-[11px] font-extrabold active:scale-95 transition">
+                🔐 Apps Script を開いて初回許可する
+              </a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+              <label class="block text-[10px] font-bold text-slate-300">監視するToDoリスト名
+                <input id="assistant-tasks-list-name" type="text" maxlength="40" value="DUMP"
+                  class="mt-1 w-full h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-xs font-bold text-slate-100 focus:outline-none focus:border-emerald-400">
+              </label>
+              <label class="flex items-center gap-2 text-[11px] font-bold text-slate-200 cursor-pointer select-none pt-3 sm:pt-4">
+                <input id="assistant-tasks-watch-default" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
+                <span>マイタスクの「ダンプ〜」「記録〜」も取り込む</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="assistant-tasks-enable-btn" onclick="configureDumpTasksBridge(true)"
+                class="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold active:scale-95 transition">
+                ⚡ 自動取り込みを有効化 / 更新
+              </button>
+              <button type="button" id="assistant-tasks-sync-btn" onclick="runDumpTasksBridgeNow()"
+                class="h-9 px-3 rounded-lg border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-200 text-[11px] font-extrabold active:scale-95 transition">
+                🔄 今すぐ取り込む
+              </button>
+              <button type="button" id="assistant-tasks-disable-btn" onclick="configureDumpTasksBridge(false)"
+                class="hidden h-9 px-3 rounded-lg border border-rose-700/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 text-[11px] font-extrabold active:scale-95 transition">
+                ⏹ 停止
+              </button>
+            </div>
+            <div id="assistant-tasks-last-sync" class="text-[10px] font-bold text-slate-400"></div>
+            <div id="assistant-tasks-recent-logs" class="space-y-1.5"></div>
+          </div>
+          <div class="rounded-xl border border-cyan-900/60 bg-black/30 p-3 space-y-2">
+            <div class="text-xs font-extrabold text-cyan-200">🤖 Android ネイティブ音声記録（DUMP内蔵）</div>
+            <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
+              DUMP Android版（v1.12以降）にネイティブ音声記録「DUMP記録」が内蔵されています。DUMPアプリアイコンの長押しショートカットや端末のアシスタント起動（ACTION_ASSIST）から声だけで記録できます。
+            </p>
+            <div class="grid grid-cols-1 gap-2">
+              <button type="button" id="assistant-android-native-btn" onclick="openNativeVoiceAssistant({ autoMic: true })"
+                class="hidden h-9 rounded-lg border border-emerald-600/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
+                🎙️ ネイティブ音声記録（DUMP記録）を開く
+              </button>
+              <p id="assistant-android-apk-link" class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
+                Android版のダウンロードは、この下の「DUMP Android版」から行えます。
+              </p>
+            </div>
+            <div class="pt-1">
+              <div class="text-[10px] font-bold text-slate-400 mb-1">Googleルーティン / ショートカット用 音声起動URL</div>
+              <div class="flex gap-1.5">
+                <input id="assistant-routine-url-input" type="text" readonly
+                  value="https://dump-app.pages.dev/?assistant=1&autoMic=1"
+                  class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-[11px] font-mono text-slate-200">
+                <button type="button" onclick="copyDumpAssistantRoutineUrl()"
+                  class="shrink-0 h-8 px-3 rounded-lg border border-cyan-700/60 bg-cyan-950/60 text-cyan-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-indigo-800/50 bg-indigo-950/15 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-indigo-200">🌐 リモート MCP サーバー（Google Connected Apps / 外部AI連携用）</div>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-indigo-500/45 bg-indigo-950/50 text-indigo-200">OAuth 2.1 PKCE</span>
+            </div>
+            <p class="text-[11px] text-slate-300/90 font-bold leading-relaxed">
+              Google Connected Console や MCP 対応クライアントに接続するエンドポイントURLです（OAuth自動検出・PKCE・リフレッシュトークン対応済）。
+            </p>
+            <div class="flex gap-1.5">
+              <input id="assistant-mcp-url-input" type="text" readonly
+                value="https://dump-media.hatterisk3.workers.dev/mcp"
+                class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/40 border border-slate-700 text-[11px] font-mono text-slate-200">
+              <button type="button" onclick="copyDumpMcpUrl()"
+                class="shrink-0 h-8 px-3 rounded-lg border border-indigo-600/60 bg-indigo-950/60 text-indigo-200 text-[11px] font-extrabold active:scale-95 transition">コピー</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-card-android"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>DUMP Android版</span>
+            <span id="android-apk-update-badge"
+              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-amber-500/20 border border-amber-400/50 text-amber-200">更新あり</span>
+          </h3>
+          <span id="android-apk-status" class="text-[11px] text-slate-400 font-bold block truncate"></span>
+          <p class="text-sm text-cyan-100 leading-relaxed">
+            Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
+          </p>
+          <a id="settings-android-apk-link" href="/dump.apk?v=22"
+            class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
+            Android版 1.21 をダウンロード（APK）
+          </a>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
+          </p>
+        </div>
+
+        <div id="settings-card-google-photos"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>Googleフォト連携</span>
+          </h3>
+          <p class="text-xs text-cyan-100/75 font-bold leading-relaxed">
+            Googleフォトから写真を選んでメモに添付できるようにします。利用するには Google Cloud の OAuth クライアントID（ウェブ）を入力し、承認済み JavaScript 生成元に <span class="font-mono text-cyan-200">https://dump-app.pages.dev</span> を登録してください。
+          </p>
+          <div class="flex gap-1.5">
+            <input id="gphotos-client-id-input" type="text"
+              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+              autocomplete="off" spellcheck="false"
+              class="flex-1 min-w-0 h-9 px-2.5 rounded-lg bg-black/40 border border-cyan-800/60 text-xs font-mono text-cyan-100 placeholder-cyan-800 focus:outline-none focus:border-cyan-400">
+            <button type="button" onclick="saveGooglePhotosClientIdFromSettings()"
+              class="shrink-0 h-9 px-3 rounded-lg border border-cyan-600/60 bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-100 text-xs font-extrabold active:scale-95 transition">保存</button>
+          </div>
+          <p id="gphotos-settings-status" class="text-[11px] font-bold text-emerald-300 min-h-[1rem]"></p>
+        </div>
+      </div>
+
+      <div id="settings-panel-data" class="settings-acc-list space-y-3 hidden" data-settings-category="data" role="tabpanel">
         <div id="settings-card-backup"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <h3 class="text-base font-extrabold text-cyan-300">📦 全データ バックアップ / 復元（JSON）</h3>
+          <h3 class="text-base font-extrabold text-cyan-300">バックアップ / 復元（JSON）</h3>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            設定・プロファイル・サプリ・ガント・ツリー等のローカル保存データを1つの JSON ファイルに書き出したり、読み込んで復元したりできます。
+            この端末の設定とローカルデータ（プロフィール、サプリ、ガント、ツリーなど）を1つの JSON ファイルに書き出したり、読み込んで復元したりできます。
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button type="button" onclick="exportAllDumpDataJson()"
@@ -20138,18 +20065,42 @@
 
         <div id="settings-card-trash-purge"
           class="bg-black/40 border-2 border-amber-800/40 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-          <h3 class="text-base font-extrabold text-amber-300">🧹 クラウド最適化（ゴミ箱のシステム履歴を整理）</h3>
+          <h3 class="text-base font-extrabold text-amber-300">クラウド最適化（システム履歴を整理）</h3>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            Google スプレッドシートのゴミ箱内に溜まったシステム同期用スナップショット（パレット・ツリー・ガント・サプリ等の旧履歴）だけを完全に整理します。メモ本文は削除しません。
+            クラウド上に残ったシステム同期用の旧履歴（パレット・ツリー・ガント・サプリなど）だけを整理します。メモ本文は削除しません。
           </p>
           <div class="flex flex-wrap items-center gap-2.5 pt-1">
             <button type="button" id="btn-purge-system-trash" onclick="runPurgeSystemTrash()"
-              class="h-10 px-4 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/50 text-amber-100 text-xs font-extrabold transition active:scale-95">🧹
+              class="h-10 px-4 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/50 text-amber-100 text-xs font-extrabold transition active:scale-95">
               システム履歴を整理する</button>
             <span id="purge-system-trash-status" class="text-[11px] font-bold text-slate-400"></span>
           </div>
         </div>
 
+        <div id="settings-card-release-notes"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">
+            <span>リリースノート</span>
+            <span id="release-notes-new-badge"
+              class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">NEW</span>
+          </h3>
+          <span id="release-notes-status" class="text-[11px] text-slate-400 font-bold block truncate">読み込み中...</span>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="release-notes-meta" class="text-[11px] font-bold text-slate-400">デプロイ履歴</span>
+            <button type="button" id="release-notes-refresh-btn" onclick="loadReleaseNotes({ force: true })"
+              class="shrink-0 h-8 px-2.5 rounded-lg border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900/70 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
+              🔄 更新
+            </button>
+          </div>
+          <div id="release-notes-list" class="space-y-2.5"></div>
+          <button type="button" id="release-notes-more-btn" onclick="toggleReleaseNotesShowAll()"
+            class="hidden w-full h-9 rounded-xl border border-cyan-800/60 bg-cyan-950/40 hover:bg-cyan-900/50 text-[11px] font-extrabold text-cyan-200 active:scale-95 transition">
+            もっと見る
+          </button>
+        </div>
+      </div>
+
+      <div id="settings-relocated-source" class="hidden" aria-hidden="true">
         <div id="abstinence-settings-card"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300">
           <h3 class="text-base font-extrabold text-cyan-300 flex items-center gap-2">🛡️ 禁欲タイマー</h3>
@@ -20529,6 +20480,7 @@
 
           </div>
         </div>
+
         <div id="abstinence-dns-card"
           class="hidden bg-black/40 border-2 border-violet-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] transition-all duration-300"
           data-settings-skip-acc="1">
@@ -20647,7 +20599,6 @@
             </div>
           </div>
         </div>
-
       </div>
 
       <div id="settings-panel-fortune" class="settings-acc-list space-y-3 hidden" data-settings-category="fortune">
@@ -25881,7 +25832,7 @@
     onclick="if(event.target===this)closeAppAccountModal()">
     <div class="app-topbar-modal-card">
       <div class="app-topbar-modal-head">
-        <h2 id="app-account-modal-title" class="text-sm font-black tracking-wide truncate">アカウント</h2>
+        <h2 id="app-account-modal-title" class="text-sm font-black tracking-wide truncate">プロフィール</h2>
         <button type="button" class="app-topbar-modal-close" onclick="closeAppAccountModal()" aria-label="閉じる">✕</button>
       </div>
       <div class="app-topbar-modal-body space-y-3.5">
@@ -25902,10 +25853,45 @@
             <p id="app-account-modal-id" class="app-topbar-modal-muted text-[10px] font-mono opacity-80 truncate" data-no-i18n="1"></p>
           </div>
         </div>
-        <div class="space-y-2">
-          <button type="button" class="app-topbar-modal-btn is-primary" onclick="openAccountSettingsFromTopbar()">
-            ⚙️ プロフィール・アカウント設定
+        <div id="settings-account-profile-wrap" class="app-topbar-modal-subcard p-3.5 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label for="settings-account-gender" class="block text-[11px] font-extrabold app-topbar-modal-muted">性別（任意）</label>
+              <select id="settings-account-gender"
+                class="w-full h-10 px-3 rounded-xl text-xs font-bold focus:outline-none"
+                style="background: var(--t-surface); border: 1px solid var(--t-border); color: var(--t-text);">
+                <option value="">未設定</option>
+                <option value="male">男性</option>
+                <option value="female">女性</option>
+                <option value="other">その他</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="settings-account-birth-date" class="block text-[11px] font-extrabold app-topbar-modal-muted">生年月日（任意）</label>
+              <input id="settings-account-birth-date" type="date" max="2099-12-31"
+                class="w-full h-10 px-3 rounded-xl text-xs font-bold focus:outline-none"
+                style="background: var(--t-surface); border: 1px solid var(--t-border); color: var(--t-text);">
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p id="settings-account-profile-status" class="text-[10px] font-bold app-topbar-modal-muted leading-relaxed">
+              性別を「男性」に設定すると禁欲タイマーが表示されます
+            </p>
+            <button type="button" id="settings-account-profile-save-btn"
+              onclick="window.dumpAuth && window.dumpAuth.saveAccountProfile()"
+              class="app-topbar-modal-btn is-primary shrink-0 w-auto min-h-[2.25rem] px-3.5">
+              プロフィール保存
+            </button>
+          </div>
+        </div>
+        <div id="settings-legacy-claim-wrap" class="hidden app-topbar-modal-subcard p-3.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold" style="color: var(--t-text);">移行前の未割り当てデータが見つかりました</span>
+          <button type="button" onclick="window.dumpAuth && window.dumpAuth.openLegacyClaimModal()"
+            class="app-topbar-modal-btn is-primary shrink-0 w-auto min-h-[2.25rem] px-3">
+            引き継ぐ
           </button>
+        </div>
+        <div class="space-y-2">
           <button type="button" class="app-topbar-modal-btn"
             onclick="closeAppAccountModal(); if(typeof updateDumpToLatest==='function') updateDumpToLatest();">
             ↻ データを同期・最新化

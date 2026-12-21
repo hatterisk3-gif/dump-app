@@ -49,6 +49,7 @@ function isCleanJsUiString(s) {
 }
 
 function extractFromJs(filePath, startLine = 1, endLine = Infinity) {
+  if (!fs.existsSync(filePath)) return [];
   const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/).slice(startLine - 1, endLine);
   const code = lines.join('\n');
   const out = [];
@@ -101,7 +102,7 @@ function buildMasterStrings(root) {
 
 const MASTER_KEYS = {
   'lang.cardTitle': '表示言語 / Language',
-  'lang.cardDesc': 'アプリ全体の表示言語を切り替えます。「自動」は端末のブラウザ言語に合わせます。設定はアカウント間で同期されます。',
+  'lang.cardDesc': 'アプリ全体の表示言語を切り替えます。「自動」は端末のブラウザ言語に合わせます。設定は全端末で同期されます。',
   'lang.autoOption': '自動 (ブラウザ)',
   'auth.genericError': '認証エラーが発生しました。',
   'auth.invalidCredentials': 'メールアドレスまたはパスワードが正しくありません。',

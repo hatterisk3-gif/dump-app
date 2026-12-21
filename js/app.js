@@ -22679,16 +22679,12 @@
     }
 
     function renderHomeTab() {
-      const todayStr = getHomeTodayStr();
       const dateEl = document.getElementById('home-date-label');
       if (dateEl) {
         const now = new Date();
         const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
         dateEl.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${weekdays[now.getDay()]}）`;
       }
-      renderHomeHealthWidget(todayStr);
-      renderHomeHouseworkWidget(todayStr);
-      renderHomeMemoWidget(todayStr);
       renderHomeFortuneDigest();
       syncAbstinenceTabVisibility();
       updateHomeAbstinenceBadge();
@@ -43227,10 +43223,7 @@
     function pickDumpComposeImages() {
       const input = document.getElementById('dump-compose-image-input');
       if (!input) return;
-      if (navigator.userAgent.includes('DumpAndroid/')) {
-        window.dumpFolderSelection = [];
-        input.accept = 'image/*,application/x-dump-folder';
-      }
+      input.accept = 'image/*';
       input.value = '';
       input.click();
     }
@@ -43573,6 +43566,10 @@
 
     async function pickFromGooglePhotos(maxCount) {
       if (googlePhotosPickerBusy) return [];
+      if (navigator.userAgent.includes('DumpAndroid/')) {
+        alert('Androidアプリ内ではGoogleの仕様によりGoogleフォト認証を利用できません。\n「📷 写真」から標準の写真選択（Googleフォト連携含む）を使うか、Chrome等のブラウザ版からご利用ください。');
+        return [];
+      }
       const limit = Math.max(1, Number(maxCount) || DUMP_COMPOSE_IMAGE_MAX);
       const clientId = getGooglePhotosClientId();
       if (!clientId) return [];
@@ -43788,7 +43785,7 @@
         } else if (msg === 'supabase_unauthorized') {
           alert('ログイン状態を確認できませんでした。再読み込み後にお試しください');
         } else {
-          alert('Googleフォトからの写真取得に失敗しました');
+          alert('Googleフォトからの写真取得に失敗しました' + (msg ? '\n(' + msg + ')' : ''));
         }
         return [];
       } finally {

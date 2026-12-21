@@ -571,7 +571,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v666';
+    window.__DUMP_BUILD__ = 'v667';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -17123,96 +17123,7 @@
           </div>
         </section>
 
-        <!-- 2. 今日のヘルスケアサマリー -->
-        <section id="home-health-card" class="home-card" aria-label="今日のヘルスケア">
-          <div class="home-card-head">
-            <h3 class="home-card-title"><span aria-hidden="true">🩺</span><span>今日のヘルスケア</span></h3>
-            <button type="button" onclick="switchTab('health-mode')" class="home-card-link">開く ›</button>
-          </div>
-          <div class="home-health-grid">
-            <button type="button" onclick="switchHealthSubTab('supplement-mode')" class="home-metric-tile">
-              <span class="home-metric-kicker">💊 サプリ・食事</span>
-              <span id="home-health-supple-val" class="home-metric-val">未記録</span>
-              <span id="home-health-supple-sub" class="home-metric-sub">サプリ・食事を記録</span>
-            </button>
-            <button type="button" onclick="switchHealthSubTab('sleep-mode')" class="home-metric-tile">
-              <span class="home-metric-kicker">🌙 昨夜の睡眠</span>
-              <span id="home-health-sleep-val" class="home-metric-val">未記録</span>
-              <span id="home-health-sleep-sub" class="home-metric-sub">睡眠を記録</span>
-            </button>
-            <button type="button" onclick="switchHealthSubTab('workout-mode')" class="home-metric-tile">
-              <span class="home-metric-kicker">💪 今日の筋トレ</span>
-              <span id="home-health-workout-val" class="home-metric-val">未実施</span>
-              <span id="home-health-workout-sub" class="home-metric-sub">タップして記録</span>
-            </button>
-          </div>
-          <div class="home-quick-pills">
-            <button type="button" onclick="homeQuickOpenHealthModal('supplement-mode', 'openSuppleIntakeModal')" class="home-quick-pill">＋ サプリ</button>
-            <button type="button" onclick="homeQuickOpenHealthModal('supplement-mode', 'openMealModal')" class="home-quick-pill">＋ 食事</button>
-            <button type="button" onclick="homeQuickOpenHealthModal('sleep-mode', 'openSleepEditModal')" class="home-quick-pill">＋ 睡眠</button>
-            <button type="button" onclick="homeQuickOpenHealthModal('workout-mode', 'openWorkoutLogModal')" class="home-quick-pill">＋ 筋トレ</button>
-          </div>
-        </section>
-
-        <!-- 3. 家事・収支スナップショット -->
-        <section id="home-housework-card" class="home-card" aria-label="今月の家事と収支">
-          <div class="home-card-head">
-            <h3 class="home-card-title"><span aria-hidden="true">🧹</span><span>今月の家事・収支</span></h3>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" id="home-hw-pending-badge" class="home-hw-pending-badge hidden" onclick="homeOpenPendingHousework()"></button>
-              <button type="button" onclick="switchTab('housework-mode')" class="home-card-link">開く ›</button>
-            </div>
-          </div>
-          <div class="home-hw-stats">
-            <div class="home-metric-tile">
-              <span class="home-metric-kicker">今月収支</span>
-              <span id="home-hw-balance" class="home-metric-val">¥0</span>
-            </div>
-            <div class="home-metric-tile">
-              <span class="home-metric-kicker">家事（承認済）</span>
-              <span id="home-hw-earned" class="home-metric-val">+¥0</span>
-            </div>
-            <div class="home-metric-tile">
-              <span class="home-metric-kicker">支出</span>
-              <span id="home-hw-spent" class="home-metric-val">¥0</span>
-            </div>
-          </div>
-          <div>
-            <div class="home-sub-kicker"><span>ワンタップ完了</span></div>
-            <div id="home-hw-quick-wrap"></div>
-          </div>
-        </section>
-
-        <!-- 4. メモ・タスクのハイライト -->
-        <section id="home-memo-card" class="home-card" aria-label="メモとタスクのハイライト">
-          <div class="home-card-head">
-            <h3 class="home-card-title"><span aria-hidden="true">📝</span><span>メモ・タスク</span></h3>
-            <button type="button" onclick="switchTab('memo-mode')" class="home-card-link">メモを開く ›</button>
-          </div>
-          <div>
-            <div class="home-sub-kicker">
-              <span>優先・期限が近いタスク</span>
-              <button type="button" onclick="switchMemoSubTab('gantt-mode')" class="home-card-link">すべて ›</button>
-            </div>
-            <div id="home-memo-tasks" class="home-list"></div>
-          </div>
-          <div>
-            <div class="home-sub-kicker">
-              <span>⭐ お気に入り</span>
-              <button type="button" onclick="switchMemoSubTab('favorites-mode')" class="home-card-link">一覧 ›</button>
-            </div>
-            <div id="home-memo-favorites" class="home-list"></div>
-          </div>
-          <div>
-            <div class="home-sub-kicker">
-              <span>📥 直近のメモ</span>
-              <button type="button" onclick="switchMemoSubTab('input-mode')" class="home-card-link">入力 ›</button>
-            </div>
-            <div id="home-memo-recent" class="home-list"></div>
-          </div>
-        </section>
-
-        <!-- 5. 今日の干支・道標ダイジェスト -->
+        <!-- 2. 今日の干支・道標ダイジェスト -->
         <section id="home-fortune-card" class="home-card" aria-label="今日の干支と道標">
           <div class="home-card-head">
             <h3 class="home-card-title"><span aria-hidden="true">◇</span><span>今日の干支・道標</span></h3>

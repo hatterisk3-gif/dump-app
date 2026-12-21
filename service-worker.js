@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v666';
+const CACHE_NAME = 'dump-app-v667';
 const LAUNCH_SOUNDS_CACHE = 'dump-launch-sounds-v1';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';

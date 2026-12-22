@@ -1108,22 +1108,16 @@
         fab.classList.toggle('is-syncing', kind === 'busy');
         fab.title = title;
       }
-      const cap = document.getElementById('capture-sync-btn');
-      if (cap) {
-        cap.classList.toggle('is-syncing', kind === 'busy');
-        cap.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
-      }
       const sup = document.getElementById('supple-sync-btn');
       if (sup) {
         sup.classList.toggle('is-syncing', kind === 'busy');
         sup.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
       }
-      ['app-topbar-sync-btn', 'blocks-sync-btn', 'blocks-expand-sync-btn'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.classList.toggle('is-syncing', kind === 'busy');
-        el.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
-      });
+      const topbar = document.getElementById('app-topbar-sync-btn');
+      if (topbar) {
+        topbar.classList.toggle('is-syncing', kind === 'busy');
+        topbar.title = kind === 'busy' ? 'リロード中…' : 'アプリをリロード';
+      }
     }
 
     function canSilentRefreshOrganize() {
@@ -1501,7 +1495,7 @@
         // リロードされない場合だけ解除
         setTimeout(() => {
           dumpLatestUpdateRunning = false;
-          ['app-topbar-sync-btn', 'capture-sync-btn', 'cross-device-sync-btn', 'supple-sync-btn', 'blocks-sync-btn', 'blocks-expand-sync-btn'].forEach((id) => {
+          ['app-topbar-sync-btn', 'cross-device-sync-btn', 'supple-sync-btn'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.classList.remove('is-syncing');
           });

@@ -650,11 +650,11 @@
 
       const createGroupCard = (group, gIdx) => {
         const groupCard = document.createElement('div');
-        groupCard.className = 'bg-black/40 border-2 border-amber-900/50 rounded-2xl p-4 mb-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
+        groupCard.className = 'bg-black/40 border-2 border-amber-900/50 rounded-2xl p-2.5 sm:p-4 mb-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
 
         const groupHeader = document.createElement('div');
         groupHeader.className = 'flex justify-between items-center mb-3 pb-2 border-b border-amber-900/40';
-        groupHeader.innerHTML = `<span class="text-xs font-black text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700/50">グループ ${gIdx + 1} (${group.length}件)</span>`;
+        groupHeader.innerHTML = `<span class="text-xs font-black text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700/50 whitespace-nowrap">グループ ${gIdx + 1} (${group.length}件)</span>`;
         groupCard.appendChild(groupHeader);
 
         const itemsContainer = document.createElement('div');
@@ -662,20 +662,20 @@
 
         group.forEach((item) => {
           const itemCard = document.createElement('div');
-          itemCard.className = 'p-3.5 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-2 transition hover:border-cyan-700/50';
+          itemCard.className = 'p-2.5 sm:p-3.5 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-2 transition hover:border-cyan-700/50';
 
           const header = document.createElement('div');
-          header.className = 'flex justify-between items-center gap-2';
+          header.className = 'flex flex-wrap justify-between items-center gap-x-2 gap-y-1';
 
           const badges = document.createElement('div');
-          badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+          badges.className = 'flex flex-wrap items-center gap-1.5 min-w-0 max-w-full';
 
           const folderBadge = document.createElement('span');
-          folderBadge.className = 'px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded text-[11px] border border-cyan-800/50';
+          folderBadge.className = 'search-result-badge px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded text-[11px] border border-cyan-800/50';
           folderBadge.textContent = item.folder || '';
 
           const fileBadge = document.createElement('span');
-          fileBadge.className = 'px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded text-[11px] border border-indigo-800/50';
+          fileBadge.className = 'search-result-badge px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded text-[11px] border border-indigo-800/50';
           fileBadge.textContent = item.file || '';
 
           badges.appendChild(folderBadge);
@@ -683,44 +683,44 @@
 
           if (item.matchScore) {
             const scoreBadge = document.createElement('span');
-            scoreBadge.className = 'px-2 py-0.5 bg-amber-950/80 text-amber-300 font-extrabold rounded text-[11px] border border-amber-700/50';
+            scoreBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-300 font-extrabold rounded text-[11px] border border-amber-700/50';
             scoreBadge.textContent = `一致率: ${Math.round(item.matchScore * 100)}%`;
             badges.appendChild(scoreBadge);
           }
 
           const time = document.createElement('span');
-          time.className = 'text-[11px] text-cyan-500/70 font-mono flex-shrink-0';
+          time.className = 'text-[11px] text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
           time.textContent = item.timestamp || '';
 
           header.appendChild(badges);
           header.appendChild(time);
 
           const content = document.createElement('div');
-          content.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-3 rounded-lg border border-cyan-900/30';
+          content.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 px-2.5 py-2 sm:p-3 rounded-lg border border-cyan-900/30';
           if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
           else content.textContent = item.content || '';
 
           const actions = document.createElement('div');
-          actions.className = 'grid grid-cols-3 gap-2 mt-1';
+          actions.className = 'search-card-actions grid grid-cols-3 gap-1.5 sm:gap-2 mt-1';
 
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
-          editBtn.className = 'bg-cyan-900/40 text-cyan-200 border border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
+          editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
           editBtn.textContent = '✏️ 編集';
           editBtn.onclick = () => editSimilarItem(item);
 
-          const copyBtn = createCopyButton(() => item.content || '', 'bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs');
+          const copyBtn = createCopyButton(() => item.content || '', 'whitespace-nowrap bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs');
           copyBtn.textContent = '📋 コピー';
 
           const deleteBtn = document.createElement('button');
           deleteBtn.type = 'button';
-          deleteBtn.className = 'bg-rose-950/40 border border-rose-800/50 text-rose-300 hover:bg-rose-900/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
+          deleteBtn.className = 'whitespace-nowrap bg-rose-950/40 border border-rose-800/50 text-rose-300 hover:bg-rose-900/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
           deleteBtn.textContent = '🗑️ 削除';
           deleteBtn.onclick = () => deleteSimilarItem(item, itemCard);
 
           const jumpBtn = document.createElement('button');
           jumpBtn.type = 'button';
-          jumpBtn.className = 'col-span-3 bg-amber-900/40 text-amber-100 border border-amber-700/50 hover:bg-amber-800/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
+          jumpBtn.className = 'whitespace-nowrap col-span-3 bg-amber-900/40 text-amber-100 border border-amber-700/50 hover:bg-amber-800/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
           jumpBtn.textContent = '📍 保存場所を開く';
           jumpBtn.onclick = () => openItemLocation(item);
 
@@ -865,6 +865,10 @@
           var inputMode = document.getElementById('input-mode');
           if (inputMode && inputMode.classList.contains('active') && typeof renderInputTabHistory === 'function') {
             renderInputTabHistory({ skipCloudSync: true, skipDupSchedule: true, singleChunk: true, initialChunkLimit: 10 });
+          }
+          var blocksMode = document.getElementById('blocks-mode');
+          if (blocksMode && blocksMode.classList.contains('active') && typeof renderCheckBlocksList === 'function') {
+            renderCheckBlocksList({ initialChunkLimit: 12, singleChunk: true, restoreScroll: true });
           }
         } catch (err) {
           console.error('boot init failed', err);
@@ -25058,7 +25062,8 @@
       dump_boot_mission_goal: '',
       dump_boot_mission_issue: '',
       dump_boot_mission_constraint: '',
-      dump_boot_mission_deadline: ''
+      dump_boot_mission_deadline: '',
+      dump_boot_mission_folders: '[]'
     };
     let appPrefsSyncTimer = null;
     let appPrefsSyncing = false;
@@ -25094,7 +25099,29 @@
       if (key === 'dump_boot_mission_deadline') {
         return isValidBootMissionDate(value) ? value.trim() : '';
       }
+      if (key === 'dump_boot_mission_folders') {
+        return normalizeBootMissionFoldersPref(value);
+      }
       return APP_PREFS_DEFAULTS[key] || '';
+    }
+
+    function normalizeBootMissionFoldersPref(raw) {
+      let parsed = [];
+      try {
+        parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+      } catch (_) {
+        parsed = [];
+      }
+      if (!Array.isArray(parsed)) parsed = [];
+      const seen = new Set();
+      const out = [];
+      parsed.forEach((item) => {
+        const key = String(item || '');
+        if (!/^(inbox|todo|log|x_[a-zA-Z0-9]{1,24})$/.test(key) || seen.has(key)) return;
+        seen.add(key);
+        out.push(key);
+      });
+      return JSON.stringify(out);
     }
 
     function readLocalAppPref(key) {
@@ -31657,7 +31684,7 @@
       { id: 'ripple-warp', name: 'ワープ波紋', icon: '🌊', desc: '中央から光の衝撃波リングが幾重にも広がる演出', duration: 1300 },
       { id: 'zoom-through', name: 'シームレス・ズーム', icon: '🚀', desc: 'ロゴがカメラ手前へ一気に突き抜け空間に突入する3D感', duration: 1500 },
       { id: 'daily-insight', name: '道標・一言インサイト', icon: '⛩️', desc: '今日の干支と一言が静かに浮かび上がり思考を整える', duration: 1800 },
-      { id: 'mission-briefing', name: '目標ブリーフィング', icon: '🎯', desc: '今日の干支・一言と、設定した目標・課題・制約・期限が順番に浮かび上がる起動演出', duration: 2500 },
+      { id: 'mission-briefing', name: '目標ブリーフィング', icon: '🎯', desc: '今日の干支・一言と、設定した目標・課題・制約・期限、選んだフォルダのランダム1件が順番に浮かび上がる起動演出', duration: 2500 },
       { id: 'minimal-bar', name: 'ミニマル・レーザー', icon: '📏', desc: '極細のレーザープログレスバーが滑らかに走る洗練演出', duration: 1100 },
       { id: 'instant', name: '即時起動（演出なし）', icon: '⚡', desc: 'スプラッシュを待たずミリ秒でメモ画面に直行する最速仕様', duration: 0 }
     ];
@@ -31856,6 +31883,7 @@
         el.value = readLocalAppPref(spec.key);
       });
       updateBootMissionDeadlinePreview(readLocalAppPref('dump_boot_mission_deadline'));
+      renderBootMissionFolderPicker();
 
       const isMissionActive = getBootSplashStyle() === 'mission-briefing';
       const applyBtn = document.getElementById('boot-mission-apply-style-btn');
@@ -31890,6 +31918,63 @@
       const statusEl = document.getElementById('boot-mission-save-status');
       if (statusEl) statusEl.textContent = '期限をクリアしました · 端末間で自動同期';
       touchAppPrefKey('dump_boot_mission_deadline');
+    }
+
+    function readBootMissionFolderKeys() {
+      let parsed = [];
+      try {
+        parsed = JSON.parse(readLocalAppPref('dump_boot_mission_folders') || '[]');
+      } catch (_) {
+        parsed = [];
+      }
+      if (!Array.isArray(parsed)) return [];
+      const known = new Set(
+        (typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : []).map((spec) => spec.key)
+      );
+      return parsed.filter((key) => known.has(key));
+    }
+
+    function renderBootMissionFolderPicker() {
+      const host = document.getElementById('boot-mission-folder-list');
+      if (!host) return;
+      const selected = new Set(readBootMissionFolderKeys());
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      host.innerHTML = '';
+      if (!specs.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-[11px] font-bold text-slate-500';
+        empty.textContent = '保存先フォルダがありません';
+        host.appendChild(empty);
+        return;
+      }
+      specs.forEach((spec) => {
+        const on = selected.has(spec.key);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.className = on
+          ? 'px-2.5 py-1.5 rounded-xl border border-cyan-400/70 bg-cyan-950/70 text-cyan-100 text-[11px] font-black active:scale-95 transition'
+          : 'px-2.5 py-1.5 rounded-xl border border-slate-700/70 bg-slate-900/50 text-slate-300 text-[11px] font-extrabold active:scale-95 transition';
+        btn.textContent = (typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.folder) || spec.key;
+        btn.addEventListener('click', () => toggleBootMissionFolder(spec.key));
+        host.appendChild(btn);
+      });
+    }
+
+    function toggleBootMissionFolder(laneKey) {
+      const key = String(laneKey || '');
+      if (typeof isKnownDumpLane === 'function' && !isKnownDumpLane(key)) return;
+      const selected = new Set(readBootMissionFolderKeys());
+      if (selected.has(key)) selected.delete(key);
+      else selected.add(key);
+      const order = (typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : []).map((spec) => spec.key);
+      const next = order.filter((item) => selected.has(item));
+      const value = normalizeBootMissionFoldersPref(JSON.stringify(next));
+      try { localStorage.setItem('dump_boot_mission_folders', value); } catch (_) { }
+      const statusEl = document.getElementById('boot-mission-save-status');
+      if (statusEl) statusEl.textContent = '保存しました · 端末間で自動同期';
+      touchAppPrefKey('dump_boot_mission_folders');
+      renderBootMissionFolderPicker();
     }
 
     // ========== 入力タブのエフェクト設定・再生プレビュー ==========
@@ -38367,10 +38452,11 @@
         renderFavoritesList();
       }
       if (targetTab === 'blocks-mode' && typeof initCheckBlocksMode === 'function') {
-        initCheckBlocksMode();
-      }
-      if (targetTab === 'blocks-mode' && typeof restoreCheckBlocksScrollTop === 'function') {
-        restoreCheckBlocksScrollTop();
+        initCheckBlocksMode({
+          skipCloudSync: !!(options && (options.skipHistoryCloudSync || options.isBoot)),
+          skipPaint: !!(options && options.skipHistoryPaint),
+          isBoot: !!(options && options.isBoot)
+        });
       }
       if (targetTab === 'gantt-mode' && typeof initGanttMode === 'function') {
         initGanttMode({ deferCloudSync: !!(options && options.isBoot) });
@@ -42303,6 +42389,7 @@
       applyDumpLaneLabels();
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       renderDumpExtraLaneSettings();
+      if (typeof renderBootMissionFolderPicker === 'function') renderBootMissionFolderPicker();
       if (typeof renderGanttTodoCandidates === 'function') renderGanttTodoCandidates();
       if (opts.repaintLists) {
         if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
@@ -42332,6 +42419,7 @@
       } catch (e) { }
       applyDumpLaneLabels();
       renderDumpExtraLaneSettings();
+      if (typeof renderBootMissionFolderPicker === 'function') renderBootMissionFolderPicker();
       if (typeof renderGanttTodoCandidates === 'function') renderGanttTodoCandidates();
       if (typeof paintInputTabHistory === 'function' && typeof getLocalInputHistory === 'function') {
         paintInputTabHistory(getLocalInputHistory(), { skipDupSchedule: true });
@@ -42722,8 +42810,12 @@
       if (!folder || folder === 'INBOX') return 'inbox';
       if (folder === 'やることリスト') return 'todo';
       if (folder === 'ログ') return 'log';
-      const canon = canonicalDumpLaneNameKey(folder);
-      const extra = dumpExtraLanes.find((lane) => lane.name === folder || canonicalDumpLaneNameKey(lane.name) === canon);
+      if (!Array.isArray(dumpExtraLanes) || !dumpExtraLanes.length) return 'inbox';
+      let extra = dumpExtraLanes.find((lane) => lane && lane.name === folder);
+      if (!extra) {
+        const canon = canonicalDumpLaneNameKey(folder);
+        extra = dumpExtraLanes.find((lane) => lane && canonicalDumpLaneNameKey(lane.name) === canon);
+      }
       if (extra) return dumpExtraLaneKey(extra.id);
       return 'inbox';
     }
@@ -43006,6 +43098,10 @@
       const raw = String(content || '');
       if (!raw) {
         el.textContent = '';
+        return;
+      }
+      if (raw.indexOf('📷') === -1) {
+        el.textContent = raw;
         return;
       }
       const hasDrive = /📷\s*https:\/\/drive\.google\.com\//.test(raw);
@@ -47981,11 +48077,6 @@
         typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : []
       );
       inputTabLastPaintSig = laneFilter + '\n' + inputTabHistoryPaintSig(visible);
-      const countEl = document.getElementById('input-tab-history-count');
-      if (countEl) {
-        const label = inputHistoryLaneShortLabel(laneFilter);
-        countEl.textContent = label ? `${label} ${visible.length}件` : `${visible.length}件`;
-      }
       return visible;
     }
 
@@ -48099,7 +48190,6 @@
     function paintInputTabHistory(entries, paintOpts) {
       paintOpts = paintOpts || {};
       const list = document.getElementById('input-tab-history-list');
-      const countEl = document.getElementById('input-tab-history-count');
       if (!list) {
         // 入力タブDOMが無くてもブロック一覧は更新する（ブロックタブからの削除用）
         if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
@@ -48125,11 +48215,6 @@
       const visible = laneFilter
         ? sorted.filter((e) => historyEntryLane(e) === laneFilter)
         : sorted;
-
-      if (countEl) {
-        const label = inputHistoryLaneShortLabel(laneFilter);
-        countEl.textContent = label ? `${label} ${visible.length}件` : `${visible.length}件`;
-      }
 
       // 同期ポーリング等で中身が同じなら再描画しない（スクロール飛び防止）
       // ただし初期「読み込み中...」のままスキップしない（カード or 空表示マーカーが必要）
@@ -48286,6 +48371,12 @@
     let checkBlocksLane = 'inbox';
     let checkBlockDrag = null;
     const checkBlocksScrollByLane = Object.create(null);
+    const CHECK_BLOCKS_INITIAL_CHUNK = 20;
+    const CHECK_BLOCKS_PAINT_CHUNK = 24;
+    let checkBlocksLastPaintSig = '';
+    let checkBlocksPaintToken = 0;
+    let checkBlocksPaintRaf = 0;
+    let checkBlocksCloudSyncTimer = 0;
     let checkBlocksRestoringScroll = false;
     let checkBlocksScrollRestoreSeq = 0;
     let checkBlocksUserScrolledSinceRender = false;
@@ -48322,8 +48413,10 @@
 
     function applyCheckBlocksScrollTop(list, desiredTop) {
       if (!list) return;
-      const max = Math.max(0, list.scrollHeight - list.clientHeight);
-      const nextTop = Math.max(0, Math.min(Number(desiredTop) || 0, max));
+      const rawDesired = Number(desiredTop) || 0;
+      const nextTop = rawDesired <= 0
+        ? 0
+        : Math.max(0, Math.min(rawDesired, Math.max(0, list.scrollHeight - list.clientHeight)));
       const seq = ++checkBlocksScrollRestoreSeq;
       checkBlocksRestoringScroll = true;
       if (typeof list._syncWheelGlide === 'function') list._syncWheelGlide(nextTop);
@@ -48358,7 +48451,7 @@
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-selected', on ? 'true' : 'false');
       });
-      renderCheckBlocksList();
+      renderCheckBlocksList({ restoreScroll: true });
     }
 
     function isCheckBlocksModeActive() {
@@ -48366,40 +48459,73 @@
       return !!(el && el.classList.contains('active'));
     }
 
-    function refreshCheckBlocksListIfVisible() {
+    function refreshCheckBlocksListIfVisible(opts) {
       if (!isCheckBlocksModeActive()) return;
       if (checkBlocksExpandState) return;
-      renderCheckBlocksList();
+      renderCheckBlocksList(opts);
     }
 
-    function initCheckBlocksMode() {
+    function initCheckBlocksMode(opts) {
+      opts = opts || {};
       closeCheckBlockExpand({ silent: true });
-      renderCheckBlocksList();
-      runInBackground(() => {
-        if (typeof syncInputTabHistoryFromCloud === 'function') {
-          return syncInputTabHistoryFromCloud().then(() => {
-            if (isCheckBlocksModeActive() && !checkBlocksExpandState) renderCheckBlocksList();
+      if (!opts.skipPaint) {
+        renderCheckBlocksList({
+          restoreScroll: true,
+          initialChunkLimit: opts.isBoot ? 12 : undefined,
+          singleChunk: !!opts.isBoot
+        });
+      }
+      if (!opts.skipCloudSync) {
+        if (checkBlocksCloudSyncTimer) clearTimeout(checkBlocksCloudSyncTimer);
+        checkBlocksCloudSyncTimer = setTimeout(() => {
+          checkBlocksCloudSyncTimer = 0;
+          if (!isCheckBlocksModeActive()) return;
+          runInBackground(() => {
+            if (typeof syncInputTabHistoryFromCloud === 'function') {
+              return syncInputTabHistoryFromCloud().then(() => {
+                if (isCheckBlocksModeActive() && !checkBlocksExpandState) {
+                  renderCheckBlocksList();
+                }
+              });
+            }
           });
-        }
-      });
+        }, 0);
+      }
+    }
+
+    function collectCheckBlocksViewData() {
+      const entries = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
+      const lane = checkBlocksLane || 'inbox';
+      const laneClass = dumpLaneToneClass(lane);
+      const seen = new Set();
+      const matched = [];
+      const hasKeyFn = typeof dumpContentKey === 'function';
+      const hasTsFn = typeof getSearchTimestampMs === 'function';
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        if (!e || !e.content) continue;
+        const k = hasKeyFn ? dumpContentKey(e.content) : String(e.content || '').trim();
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        if (!isUsableInputHistoryContent(e.content)) continue;
+        if (historyEntryLane(e) !== lane) continue;
+        const ts = hasTsFn ? getSearchTimestampMs(e) : (Date.parse(e.timestamp || '') || 0);
+        matched.push({ entry: e, key: k, ts: ts || 0 });
+      }
+      matched.sort((a, b) => b.ts - a.ts);
+      const sig = !matched.length
+        ? (lane + '\t' + laneClass + '\t' + dumpLaneDest(lane).label + '\n__empty__')
+        : (lane + '\t' + laneClass + '\n' + matched.map((m) => m.key).join('\n'));
+      return {
+        lane,
+        laneClass,
+        entries: matched.map((m) => m.entry),
+        sig
+      };
     }
 
     function getCheckBlocksEntries() {
-      const entries = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
-      const deduped = typeof dedupeInputHistoryEntriesByContent === 'function'
-        ? dedupeInputHistoryEntriesByContent(entries)
-        : (entries || []);
-      const lane = checkBlocksLane || 'inbox';
-      return (deduped || [])
-        .filter((e) => e && isUsableInputHistoryContent(e.content))
-        .filter((e) => !(typeof isInputHistoryTombstoned === 'function' && isInputHistoryTombstoned(e)))
-        .filter((e) => historyEntryLane(e) === lane)
-        .slice()
-        .sort((a, b) => {
-          const ta = typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(a) : new Date(a.timestamp || 0).getTime();
-          const tb = typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(b) : new Date(b.timestamp || 0).getTime();
-          return (tb || 0) - (ta || 0);
-        });
+      return collectCheckBlocksViewData().entries;
     }
 
     function bindBlocksListWheelGlide() {
@@ -48459,7 +48585,7 @@
       list.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) return;
         markCheckBlocksUserScrolled();
-        const max = Math.max(0, list.scrollHeight - list.clientHeight);
+        let max = Math.max(0, list.scrollHeight - list.clientHeight);
         if (max <= 0) return;
         let dy = e.deltaY;
         if (e.deltaMode === 1) dy *= 32;
@@ -48467,6 +48593,10 @@
         if (!dy) return;
         if (e.deltaMode === 0 && Math.abs(dy) < 48) return;
         e.preventDefault();
+        if (dy > 0 && typeof list._maybeAppendBlocksChunk === 'function' && (max - (target + dy)) < 700) {
+          list._maybeAppendBlocksChunk();
+          max = Math.max(0, list.scrollHeight - list.clientHeight);
+        }
         target = Math.max(0, Math.min(max, target + dy));
         if (raf) return;
         const step = () => {
@@ -48491,30 +48621,158 @@
       }, { passive: false });
     }
 
-    function renderCheckBlocksList() {
+    function renderCheckBlocksList(opts) {
+      opts = opts || {};
       bindBlocksListWheelGlide();
       closeCheckBlockMenu();
       const list = document.getElementById('check-blocks-list');
       if (!list) return;
+      const view = collectCheckBlocksViewData();
+      const hasPaintedDom = !!(list.querySelector('.check-block-card, .check-blocks-empty'));
+      if (!opts.force && view.sig === checkBlocksLastPaintSig && hasPaintedDom) {
+        if (opts.restoreScroll) restoreCheckBlocksScrollTop(view.lane);
+        return;
+      }
+      checkBlocksLastPaintSig = view.sig;
+      if (checkBlocksPaintRaf) {
+        cancelAnimationFrame(checkBlocksPaintRaf);
+        checkBlocksPaintRaf = 0;
+      }
+      if (list._dumpBlocksTail) {
+        list.removeEventListener('scroll', list._dumpBlocksTail);
+        list._dumpBlocksTail = null;
+      }
+      list._maybeAppendBlocksChunk = null;
+      const token = ++checkBlocksPaintToken;
       if (typeof list._stopWheelGlide === 'function') list._stopWheelGlide();
       checkBlocksRestoringScroll = true;
-      const entries = getCheckBlocksEntries();
+      checkBlocksUserScrolledSinceRender = false;
+      const entries = view.entries;
       if (!entries.length) {
-        const label = dumpLaneDest(checkBlocksLane).label;
-        const laneClass = dumpLaneToneClass(checkBlocksLane);
+        const label = dumpLaneDest(view.lane).label;
         list.innerHTML = '';
         const emptyEl = document.createElement('div');
-        emptyEl.className = 'check-blocks-empty text-center py-10 font-bold text-sm border-2 border-dashed rounded-2xl ' + laneClass;
+        emptyEl.className = 'check-blocks-empty text-center py-10 font-bold text-sm border-2 border-dashed rounded-2xl ' + view.laneClass;
         emptyEl.textContent = label + 'はまだありません';
         list.appendChild(emptyEl);
-        restoreCheckBlocksScrollTop(checkBlocksLane);
+        restoreCheckBlocksScrollTop(view.lane);
         return;
       }
       list.innerHTML = '';
-      entries.forEach((entry) => {
-        list.appendChild(createCheckBlockCard(entry));
-      });
-      restoreCheckBlocksScrollTop(checkBlocksLane);
+      const savedScrollTop = getSavedCheckBlocksScrollTop(view.lane);
+      const cardOpts = { laneClass: view.laneClass };
+      let idx = 0;
+      let tailArmed = false;
+
+      const appendOneChunk = (limit) => {
+        if (token !== checkBlocksPaintToken || idx >= entries.length) return 0;
+        const count = Math.max(1, limit || CHECK_BLOCKS_PAINT_CHUNK);
+        const end = Math.min(idx + count, entries.length);
+        const frag = document.createDocumentFragment();
+        for (; idx < end; idx++) {
+          frag.appendChild(createCheckBlockCard(entries[idx], cardOpts));
+        }
+        list.appendChild(frag);
+        return end;
+      };
+
+      const detachTail = () => {
+        if (list._dumpBlocksTail) {
+          list.removeEventListener('scroll', list._dumpBlocksTail);
+          list._dumpBlocksTail = null;
+        }
+        list._maybeAppendBlocksChunk = null;
+      };
+
+      const maybeAppendBlocksChunk = () => {
+        if (token !== checkBlocksPaintToken) {
+          detachTail();
+          return;
+        }
+        if (idx >= entries.length) {
+          detachTail();
+          return;
+        }
+        while (idx < entries.length && (list.scrollHeight - list.scrollTop - list.clientHeight) < 700) {
+          appendOneChunk(CHECK_BLOCKS_PAINT_CHUNK);
+          if (idx >= entries.length) {
+            detachTail();
+            return;
+          }
+          if (list.clientHeight <= 0) return;
+        }
+      };
+
+      const armTail = () => {
+        if (tailArmed || token !== checkBlocksPaintToken || idx >= entries.length) return;
+        tailArmed = true;
+        list._maybeAppendBlocksChunk = maybeAppendBlocksChunk;
+        const onTailScroll = () => {
+          if (token !== checkBlocksPaintToken || idx >= entries.length) {
+            detachTail();
+            return;
+          }
+          if ((list.scrollHeight - list.scrollTop - list.clientHeight) < 700) {
+            appendOneChunk(CHECK_BLOCKS_PAINT_CHUNK);
+            if (idx >= entries.length) detachTail();
+          }
+        };
+        list._dumpBlocksTail = onTailScroll;
+        list.addEventListener('scroll', onTailScroll, { passive: true });
+      };
+
+      const firstLimit = (Number.isFinite(Number(opts.initialChunkLimit)) && Number(opts.initialChunkLimit) > 0)
+        ? Math.floor(Number(opts.initialChunkLimit))
+        : CHECK_BLOCKS_INITIAL_CHUNK;
+      appendOneChunk(firstLimit);
+
+      if (savedScrollTop <= 0) {
+        applyCheckBlocksScrollTop(list, 0);
+        if (idx >= entries.length) return;
+        armTail();
+        if (opts.singleChunk) return;
+        const fillViewport = () => {
+          checkBlocksPaintRaf = 0;
+          if (token !== checkBlocksPaintToken || idx >= entries.length) {
+            if (idx >= entries.length) detachTail();
+            return;
+          }
+          if (list.clientHeight > 80 && list.scrollHeight <= list.clientHeight + 48) {
+            appendOneChunk(CHECK_BLOCKS_PAINT_CHUNK);
+            if (idx >= entries.length) {
+              detachTail();
+              return;
+            }
+            checkBlocksPaintRaf = requestAnimationFrame(fillViewport);
+          }
+        };
+        checkBlocksPaintRaf = requestAnimationFrame(fillViewport);
+        return;
+      }
+
+      const continueForSavedScroll = () => {
+        checkBlocksPaintRaf = 0;
+        if (token !== checkBlocksPaintToken) return;
+        const needMore = idx < entries.length
+          && !checkBlocksUserScrolledSinceRender
+          && list.clientHeight > 0
+          && list.scrollHeight < (savedScrollTop + list.clientHeight + 48);
+        if (needMore) {
+          appendOneChunk(CHECK_BLOCKS_PAINT_CHUNK);
+          checkBlocksPaintRaf = requestAnimationFrame(continueForSavedScroll);
+          return;
+        }
+        if (!checkBlocksUserScrolledSinceRender) {
+          applyCheckBlocksScrollTop(list, savedScrollTop);
+        }
+        armTail();
+      };
+      if (list.clientHeight > 0 && idx < entries.length && list.scrollHeight < (savedScrollTop + list.clientHeight + 48)) {
+        checkBlocksPaintRaf = requestAnimationFrame(continueForSavedScroll);
+      } else {
+        applyCheckBlocksScrollTop(list, savedScrollTop);
+        armTail();
+      }
     }
 
     let checkBlockMenuEl = null;
@@ -48572,12 +48830,15 @@
     }, true);
     window.addEventListener('scroll', () => closeCheckBlockMenu(), true);
 
-    function createCheckBlockCard(entry) {
+    function createCheckBlockCard(entry, opts) {
       const card = document.createElement('div');
-      const laneClass = dumpLaneToneClass(checkBlocksLane);
+      const laneClass = (opts && opts.laneClass) || dumpLaneToneClass(checkBlocksLane);
       const rawContent = String((entry && entry.content) || '');
-      const hasImage = (typeof listDumpImageUrls === 'function' && listDumpImageUrls(rawContent).length > 0)
-        || /📷‹dimg-[A-Za-z0-9-]+›/.test(rawContent);
+      const hasCamera = rawContent.indexOf('📷') !== -1;
+      const hasImage = hasCamera && (
+        (typeof listDumpImageUrls === 'function' && listDumpImageUrls(rawContent).length > 0)
+        || /📷‹dimg-[A-Za-z0-9-]+›/.test(rawContent)
+      );
       card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] '
         + laneClass + (hasImage ? ' has-image' : '');
       const body = document.createElement('div');
@@ -49425,6 +49686,13 @@
 
     function closeCheckBlockExpand(opts) {
       opts = opts || {};
+      const hadState = !!checkBlocksExpandState;
+      const expandView = document.getElementById('check-blocks-expand-view');
+      const expandShown = !!(expandView && !expandView.classList.contains('hidden'));
+      if (!hadState && !expandShown && !checkBlockPersistTimer && !checkBlockImages.length) {
+        if (!opts.silent && isCheckBlocksModeActive()) renderCheckBlocksList({ restoreScroll: true });
+        return true;
+      }
       if (checkBlockPersistTimer) {
         clearTimeout(checkBlockPersistTimer);
         checkBlockPersistTimer = null;
@@ -49436,7 +49704,7 @@
       clearCheckBlockImages();
       setCheckBlocksExpandStatus('');
       setCheckBlocksExpandVisible(false);
-      if (isCheckBlocksModeActive()) renderCheckBlocksList();
+      if (!opts.silent && isCheckBlocksModeActive()) renderCheckBlocksList({ restoreScroll: true });
       return true;
     }
 
@@ -57202,19 +57470,28 @@
         console.error('Failed to sync input history', e);
       }
     }
+    const inputHistoryDateFmtCache = Object.create(null);
     function formatInputHistoryTime(iso) {
       if (!iso) return '';
       const raw = String(iso).trim();
       // GAS 側の "yyyy/MM/dd HH:mm" はそのまま表示
       if (/^\d{4}\/\d{2}\/\d{2}/.test(raw)) return raw;
       try {
-        return new Date(raw).toLocaleString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit'
-        });
+        const d = new Date(raw);
+        if (Number.isNaN(d.getTime())) return raw;
+        const loc = (window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP';
+        let fmt = inputHistoryDateFmtCache[loc];
+        if (!fmt) {
+          fmt = new Intl.DateTimeFormat(loc, {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          inputHistoryDateFmtCache[loc] = fmt;
+        }
+        return fmt.format(d);
       } catch (e) {
         return raw;
       }
@@ -58225,8 +58502,8 @@
       const isSelected = searchSelectedIndices.has(index);
       const card = document.createElement('div');
       card.className = hasSimilar
-        ? `p-3 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-amber-500/70 bg-amber-950/15'} rounded-2xl text-xs mb-3 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-amber-400/80 transition active:scale-[0.99]`
-        : `p-3 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-emerald-900/40 bg-black/40'} rounded-2xl text-xs mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-emerald-600/50 hover:bg-emerald-950/20 transition active:scale-[0.99]`;
+        ? `p-2.5 sm:p-3 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-amber-500/70 bg-amber-950/15'} rounded-2xl text-xs mb-3 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-amber-400/80 transition active:scale-[0.99]`
+        : `p-2.5 sm:p-3 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-emerald-900/40 bg-black/40'} rounded-2xl text-xs mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-emerald-600/50 hover:bg-emerald-950/20 transition active:scale-[0.99]`;
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
       card.onclick = () => {
@@ -58251,33 +58528,33 @@
       }
 
       const header = document.createElement('div');
-      header.className = 'flex justify-between items-center mb-2 gap-2';
+      header.className = 'flex flex-wrap justify-between items-center mb-2 gap-x-2 gap-y-1';
       const badges = document.createElement('div');
-      badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+      badges.className = 'flex flex-wrap items-center gap-1.5 min-w-0 max-w-full';
       const folderBadge = document.createElement('span');
-      folderBadge.className = 'px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded-lg text-[11px] border border-cyan-800/50';
+      folderBadge.className = 'search-result-badge px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded-lg text-[11px] border border-cyan-800/50';
       folderBadge.textContent = entry.folder === 'INBOX' ? '📥 INBOX' : (entry.folder || '');
       const fileBadge = document.createElement('span');
-      fileBadge.className = 'px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded-lg text-[11px] border border-indigo-800/50';
+      fileBadge.className = 'search-result-badge px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded-lg text-[11px] border border-indigo-800/50';
       fileBadge.textContent = entry.file || '未整理';
       badges.appendChild(folderBadge);
       badges.appendChild(fileBadge);
       if (hasSimilar) {
         const similarBadge = document.createElement('span');
-        similarBadge.className = 'px-2 py-0.5 bg-amber-950/90 text-amber-300 font-extrabold rounded-lg text-[11px] border border-amber-600/60';
+        similarBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/90 text-amber-300 font-extrabold rounded-lg text-[11px] border border-amber-600/60';
         similarBadge.textContent = `類似 ${similarMatches.length}件`;
         badges.appendChild(similarBadge);
       }
       const time = document.createElement('span');
-      time.className = 'text-[11px] text-emerald-500/80 font-mono flex-shrink-0';
+      time.className = 'text-[11px] text-emerald-500/80 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
       time.textContent = formatInputHistoryTime(entry.timestamp);
       header.appendChild(badges);
       header.appendChild(time);
 
       const content = document.createElement('div');
       content.className = hasSimilar
-        ? 'whitespace-pre-wrap dump-memo-font mt-1 bg-amber-950/30 p-2.5 border border-amber-700/40 rounded-xl shadow-inner text-[13px] text-amber-50 leading-relaxed'
-        : 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 p-2.5 border border-emerald-900/40 rounded-xl shadow-inner text-[13px] text-cyan-100 leading-relaxed';
+        ? 'whitespace-pre-wrap search-result-content dump-memo-font mt-1 bg-amber-950/30 p-2.5 border border-amber-700/40 rounded-xl shadow-inner text-[13px] text-amber-50 leading-relaxed'
+        : 'whitespace-pre-wrap search-result-content dump-memo-font mt-1 bg-[#02040a]/60 p-2.5 border border-emerald-900/40 rounded-xl shadow-inner text-[13px] text-cyan-100 leading-relaxed';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, entry.content || '');
       else content.textContent = entry.content || '';
 
@@ -58286,10 +58563,10 @@
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : '📋 コピーはボタン／カードタップで保存場所へ';
 
       const actions = document.createElement('div');
-      actions.className = 'grid grid-cols-3 gap-2 mt-2.5';
+      actions.className = 'search-card-actions grid grid-cols-3 gap-1.5 sm:gap-2 mt-2.5';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
+      editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
       editBtn.textContent = '✏️ 編集';
       editBtn.onclick = (e) => {
         e.stopPropagation();
@@ -58299,11 +58576,11 @@
       };
       const copyBtn = createCopyButton(
         () => entry.content || '',
-        'bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs'
+        'whitespace-nowrap bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs'
       );
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
-      deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
+      deleteBtn.className = 'whitespace-nowrap border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
       deleteBtn.textContent = '🗑️ 削除';
       deleteBtn.onclick = (e) => {
         e.stopPropagation();
@@ -58409,7 +58686,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         const active = inputHistoryViewMode === mode.id;
-        btn.className = 'text-[11px] font-extrabold px-3 py-1.5 rounded-lg border transition active:scale-95 ' + (
+        btn.className = 'whitespace-nowrap text-[11px] font-extrabold px-3 py-1.5 rounded-lg border transition active:scale-95 ' + (
           active
             ? 'text-cyan-100 bg-cyan-900/60 border-cyan-500/70'
             : 'text-emerald-300/80 bg-emerald-950/30 border-emerald-800/50 hover:border-emerald-600/60'
@@ -61081,8 +61358,8 @@
         btn.className = 'search-lane-triage-btn' + (current === lane ? ' is-current' : '');
         btn.setAttribute('data-lane', lane);
         if (!spec.builtin) btn.setAttribute('data-lane-tone', spec.tone);
-        btn.textContent = current === lane ? ('今の場所 · ' + label) : (label + 'へ');
-        btn.title = label + 'へ振り分け';
+        btn.textContent = current === lane ? ('✓ ' + label) : (label + 'へ');
+        btn.title = current === lane ? ('今の場所 · ' + label) : (label + 'へ振り分け');
         btn.onclick = (e) => triageSearchResultToLane(index, lane, e);
         row.appendChild(btn);
       });
@@ -62013,14 +62290,14 @@
       document.querySelectorAll('.cleanup-mode-btn').forEach((btn) => {
         const active = btn.getAttribute('data-cleanup-mode') === mode;
         btn.className = active
-          ? 'cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-400 bg-emerald-900/60 text-emerald-100 transition active:scale-95'
-          : 'cleanup-mode-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+          ? 'cleanup-mode-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-emerald-400 bg-emerald-900/60 text-emerald-100 transition active:scale-95'
+          : 'cleanup-mode-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
       });
       document.querySelectorAll('.cleanup-scope-btn').forEach((btn) => {
         const active = btn.getAttribute('data-cleanup-scope') === scope;
         btn.className = active
-          ? 'cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-cyan-400 bg-cyan-900/60 text-cyan-100 transition active:scale-95'
-          : 'cleanup-scope-btn text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
+          ? 'cleanup-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-cyan-400 bg-cyan-900/60 text-cyan-100 transition active:scale-95'
+          : 'cleanup-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 hover:text-slate-100 transition active:scale-95';
       });
       const staleSel = document.getElementById('cleanup-stale-days');
       if (staleSel) staleSel.value = String(cleanupCandidateState.staleDays);
@@ -62029,16 +62306,16 @@
       if (badge) {
         if (cleanupCandidateState.aiBusy) {
           badge.textContent = cleanupCandidateState.aiProgressText || '✨ AI解析中...';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/60 bg-indigo-500/20 text-indigo-200 animate-pulse';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/60 bg-indigo-500/20 text-indigo-200 animate-pulse';
         } else if (cleanupCandidateState.engine === 'gemini' && mode !== 'rules') {
           badge.textContent = mode === 'ai' ? '🤖 Gemini AI' : '✨ ハイブリッド (AI)';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/50 bg-indigo-500/20 text-indigo-200';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-indigo-400/50 bg-indigo-500/20 text-indigo-200';
         } else if (cleanupCandidateState.engine === 'rules_fallback' && mode !== 'rules') {
           badge.textContent = '⚡ ルール判定 (AI自動切替)';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200';
         } else {
           badge.textContent = '⚡ ルール判定';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
         }
       }
 
@@ -62053,13 +62330,13 @@
       const isCandTab = cleanupCandidateState.subTab !== 'trash_list';
       if (candTab) {
         candTab.className = isCandTab
-          ? 'text-xs font-black py-1.5 px-3 rounded-xl border border-emerald-400 bg-emerald-900/55 text-emerald-100 transition active:scale-95'
-          : 'text-xs font-black py-1.5 px-3 rounded-xl border border-emerald-900/50 bg-black/30 text-emerald-400/80 hover:text-emerald-200 transition active:scale-95';
+          ? 'text-[11px] sm:text-xs font-black py-1.5 px-2 sm:px-3 rounded-xl whitespace-nowrap border border-emerald-400 bg-emerald-900/55 text-emerald-100 transition active:scale-95'
+          : 'text-[11px] sm:text-xs font-black py-1.5 px-2 sm:px-3 rounded-xl whitespace-nowrap border border-emerald-900/50 bg-black/30 text-emerald-400/80 hover:text-emerald-200 transition active:scale-95';
       }
       if (trashTab) {
         trashTab.className = !isCandTab
-          ? 'text-xs font-black py-1.5 px-3 rounded-xl border border-rose-400 bg-rose-900/55 text-rose-100 transition active:scale-95'
-          : 'text-xs font-black py-1.5 px-3 rounded-xl border border-rose-900/50 bg-black/30 text-rose-300/80 hover:text-rose-200 transition active:scale-95';
+          ? 'text-[11px] sm:text-xs font-black py-1.5 px-2 sm:px-3 rounded-xl whitespace-nowrap border border-rose-400 bg-rose-900/55 text-rose-100 transition active:scale-95'
+          : 'text-[11px] sm:text-xs font-black py-1.5 px-2 sm:px-3 rounded-xl whitespace-nowrap border border-rose-900/50 bg-black/30 text-rose-300/80 hover:text-rose-200 transition active:scale-95';
       }
 
       const keptBar = document.getElementById('cleanup-kept-bar');
@@ -62285,31 +62562,31 @@
         : 'p-3 border-2 border-emerald-900/45 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2';
 
       const header = document.createElement('div');
-      header.className = 'flex justify-between items-start gap-2';
+      header.className = 'flex flex-wrap justify-between items-start gap-x-2 gap-y-1';
 
       const badges = document.createElement('div');
-      badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+      badges.className = 'flex flex-wrap items-center gap-1.5 min-w-0 max-w-full';
 
       const folderBadge = document.createElement('span');
-      folderBadge.className = 'px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded-md text-[11px] border border-cyan-800/50';
+      folderBadge.className = 'search-result-badge px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded-md text-[11px] border border-cyan-800/50';
       folderBadge.textContent = item.folder || (isSearchInboxItem(item) ? '📥 INBOX' : '');
       badges.appendChild(folderBadge);
 
       const fileBadge = document.createElement('span');
-      fileBadge.className = 'px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded-md text-[11px] border border-indigo-800/50';
+      fileBadge.className = 'search-result-badge px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded-md text-[11px] border border-indigo-800/50';
       fileBadge.textContent = item.file || '未整理';
       badges.appendChild(fileBadge);
 
       const scoreBadge = document.createElement('span');
       const highRisk = entry.score >= 75;
       scoreBadge.className = highRisk
-        ? 'px-2 py-0.5 bg-rose-950/80 text-rose-200 font-extrabold rounded-md text-[11px] border border-rose-600/50'
-        : 'px-2 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[11px] border border-amber-600/50';
+        ? 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-rose-950/80 text-rose-200 font-extrabold rounded-md text-[11px] border border-rose-600/50'
+        : 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[11px] border border-amber-600/50';
       scoreBadge.textContent = `不要度 ${entry.score}%`;
       badges.appendChild(scoreBadge);
 
       const metaRight = document.createElement('div');
-      metaRight.className = 'text-[11px] text-cyan-500/80 font-mono flex-shrink-0 text-right';
+      metaRight.className = 'text-[11px] text-cyan-500/80 font-mono flex-shrink-0 text-right whitespace-nowrap ml-auto';
       metaRight.textContent = ageDays > 0 ? `${ageDays}日前 · ${item.timestamp || ''}` : (item.timestamp || '');
 
       header.appendChild(badges);
@@ -62331,45 +62608,45 @@
       }
 
       const contentEl = document.createElement('div');
-      contentEl.className = 'whitespace-pre-wrap dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-28 overflow-y-auto';
+      contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-28 overflow-y-auto';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
       else contentEl.textContent = item.content || '';
       card.appendChild(contentEl);
 
       const actions = document.createElement('div');
       if (isTrashTab) {
-        actions.className = 'grid grid-cols-2 gap-2 pt-0.5';
+        actions.className = 'search-card-actions grid grid-cols-2 gap-1.5 sm:gap-2 pt-0.5';
         const restoreBtn = document.createElement('button');
         restoreBtn.type = 'button';
-        restoreBtn.className = 'py-2 px-3 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition active:scale-95';
+        restoreBtn.className = 'whitespace-nowrap py-2 px-3 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-extrabold transition active:scale-95';
         restoreBtn.textContent = '↩️ 候補へ戻す';
         restoreBtn.onclick = () => unstageCleanupDeleteItem(entry.key);
 
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
-        openBtn.className = 'py-2 px-3 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-extrabold transition active:scale-95';
+        openBtn.className = 'whitespace-nowrap py-2 px-3 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-extrabold transition active:scale-95';
         openBtn.textContent = '🔎 開いて確認';
         openBtn.onclick = () => openCleanupCandidateLocation(entry.key);
 
         actions.appendChild(restoreBtn);
         actions.appendChild(openBtn);
       } else {
-        actions.className = 'grid grid-cols-3 gap-2 pt-0.5';
+        actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.7fr)] gap-1.5 sm:gap-2 pt-0.5';
         const toTrashBtn = document.createElement('button');
         toTrashBtn.type = 'button';
-        toTrashBtn.className = 'py-2 px-2.5 rounded-xl border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-xs font-black transition active:scale-95';
+        toTrashBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-[11px] sm:text-xs font-black transition active:scale-95';
         toTrashBtn.textContent = '🗑️ 削除リストへ';
         toTrashBtn.onclick = () => stageCleanupCandidateToDeleteList(entry.key);
 
         const keepBtn = document.createElement('button');
         keepBtn.type = 'button';
-        keepBtn.className = 'py-2 px-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 text-xs font-black transition active:scale-95';
+        keepBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 text-[11px] sm:text-xs font-black transition active:scale-95';
         keepBtn.textContent = '✅ そのまま';
         keepBtn.onclick = () => keepCleanupCandidate(entry.key);
 
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
-        openBtn.className = 'py-2 px-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-extrabold transition active:scale-95';
+        openBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-[11px] sm:text-xs font-extrabold transition active:scale-95';
         openBtn.textContent = '開く';
         openBtn.onclick = () => openCleanupCandidateLocation(entry.key);
 
@@ -62411,12 +62688,12 @@
         const actionBar = document.createElement('div');
         actionBar.className = 'sticky top-0 z-10 mb-3 p-3 rounded-2xl border border-rose-500/50 bg-[#120912]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-lg';
         actionBar.innerHTML = `
-          <span class="text-xs font-black text-rose-200">🗑️ 削除リスト: ${queue.length}件</span>
-          <div class="flex items-center gap-2">
+          <span class="text-xs font-black text-rose-200 whitespace-nowrap">🗑️ 削除リスト: ${queue.length}件</span>
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button type="button" onclick="clearCleanupDeleteList()"
-              class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95">↩️ すべて候補へ戻す</button>
+              class="whitespace-nowrap text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95">↩️ すべて候補へ戻す</button>
             <button type="button" onclick="commitCleanupDeleteList()"
-              class="text-xs font-black px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_0_15px_rgba(244,63,94,0.35)] transition active:scale-95">🗑️ ${queue.length}件をまとめてゴミ箱へ</button>
+              class="whitespace-nowrap text-xs font-black px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_0_15px_rgba(244,63,94,0.35)] transition active:scale-95">🗑️ ${queue.length}件をまとめてゴミ箱へ</button>
           </div>`;
         resultsContainer.appendChild(actionBar);
 
@@ -62573,10 +62850,10 @@
       const file = p.oldFile || p.file || '';
       let html = '';
       if (folder) {
-        html += `<div class="text-[10px] text-indigo-400/80 font-bold mt-1">${escapeHtmlText(folder)} ＞ ${escapeHtmlText(file || '未整理')}</div>`;
+        html += `<div class="text-[10px] text-indigo-400/80 font-bold mt-1 search-result-content">${escapeHtmlText(folder)} ＞ ${escapeHtmlText(file || '未整理')}</div>`;
       }
       if (preview) {
-        html += `<div class="mt-2 text-xs text-indigo-300 dump-memo-font opacity-80 whitespace-pre-wrap truncate max-h-[72px]">${escapeHtmlText(preview)}</div>`;
+        html += `<div class="mt-2 text-xs text-indigo-300 dump-memo-font opacity-80 whitespace-pre-wrap search-result-content line-clamp-3">${escapeHtmlText(preview)}</div>`;
       }
       return html;
     }
@@ -62601,8 +62878,8 @@
         btn.type = 'button';
         const active = operationHistoryFilter === f.id;
         btn.className = active
-          ? 'text-xs font-bold px-3 py-1.5 rounded-lg border border-indigo-400 bg-indigo-900/60 text-indigo-100 transition active:scale-95'
-          : 'text-xs font-bold px-3 py-1.5 rounded-lg border border-indigo-800/50 bg-indigo-950/30 text-indigo-400 hover:text-indigo-200 transition active:scale-95';
+          ? 'whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-indigo-400 bg-indigo-900/60 text-indigo-100 transition active:scale-95'
+          : 'whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-indigo-800/50 bg-indigo-950/30 text-indigo-400 hover:text-indigo-200 transition active:scale-95';
         btn.textContent = f.label;
         btn.onclick = () => setOperationHistoryFilter(f.id);
         filterBar.appendChild(btn);
@@ -62623,18 +62900,16 @@
         const detailsHtml = formatOperationDetailsHtml(op);
 
         const card = document.createElement('div');
-        card.className = 'bg-black/40 border-2 border-indigo-900/40 rounded-2xl p-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] mb-3';
+        card.className = 'bg-black/40 border-2 border-indigo-900/40 rounded-2xl p-3 sm:p-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] mb-3';
         card.innerHTML = `
           <div class="flex justify-between items-start mb-2 gap-2">
-            <div class="min-w-0">
-              <span class="text-xs font-black bg-indigo-950/60 text-indigo-200 px-2 py-1 rounded border border-indigo-800/50 mr-2">${typeLabel}</span>
-              <span class="text-xs text-indigo-400 font-bold">${timeStr}</span>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <span class="whitespace-nowrap text-xs font-black bg-indigo-950/60 text-indigo-200 px-2 py-1 rounded border border-indigo-800/50">${typeLabel}</span>
+              <span class="whitespace-nowrap text-xs text-indigo-400 font-bold">${timeStr}</span>
             </div>
-            <button type="button" data-op-id="${escapeHtmlText(op.id)}" class="op-history-undo-btn text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-300 px-3 py-1 rounded border border-slate-600 transition font-bold active:scale-95 flex-shrink-0 flex items-center gap-1">
-              ↩️ 取り消す
-            </button>
+            <button type="button" data-op-id="${escapeHtmlText(op.id)}" class="op-history-undo-btn whitespace-nowrap text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-300 px-2.5 sm:px-3 py-1 rounded border border-slate-600 transition font-bold active:scale-95 flex-shrink-0 flex items-center gap-1">↩️ 取り消す</button>
           </div>
-          <p class="text-sm text-cyan-50 font-bold">${escapeHtmlText(op.description || '')}</p>
+          <p class="text-sm text-cyan-50 font-bold search-result-content">${escapeHtmlText(op.description || '')}</p>
           ${detailsHtml}
         `;
         const undoBtn = card.querySelector('.op-history-undo-btn');
@@ -62844,7 +63119,7 @@
         .replace(/📷/g, '')
         .trim();
       const card = document.createElement('div');
-      card.className = `p-4 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-cyan-900/50 bg-black/40'} rounded-2xl text-sm mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-cyan-600/60 hover:bg-cyan-950/20 transition active:scale-[0.99]${hasImages ? ' has-image' : ''}${mediaOnly ? ' is-media-only' : ''}`;
+      card.className = `p-3 sm:p-4 border-2 ${isSelected ? 'border-rose-500 bg-rose-950/20' : 'border-cyan-900/50 bg-black/40'} rounded-2xl text-sm mb-2 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] cursor-pointer hover:border-cyan-600/60 hover:bg-cyan-950/20 transition active:scale-[0.99]${hasImages ? ' has-image' : ''}${mediaOnly ? ' is-media-only' : ''}`;
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
       const openCard = (e) => {
@@ -62869,32 +63144,32 @@
         card.appendChild(check);
       }
       const header = document.createElement('div');
-      header.className = 'flex justify-between items-center mb-2 gap-2';
+      header.className = 'flex flex-wrap justify-between items-center mb-2 gap-x-2 gap-y-1';
       const badges = document.createElement('div');
-      badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+      badges.className = 'flex flex-wrap items-center gap-1 min-w-0 max-w-full';
       const folderBadge = document.createElement('span');
-      folderBadge.className = 'px-2.5 py-1 bg-cyan-950 text-cyan-300 font-extrabold rounded-lg text-xs border border-cyan-800/50';
+      folderBadge.className = 'search-result-badge px-2 py-0.5 sm:px-2.5 sm:py-1 bg-cyan-950 text-cyan-300 font-extrabold rounded-lg text-[11px] sm:text-xs border border-cyan-800/50';
       folderBadge.textContent = item.folder || '';
       const fileBadge = document.createElement('span');
-      fileBadge.className = 'px-2.5 py-1 bg-indigo-950 text-indigo-300 font-extrabold rounded-lg text-xs border border-indigo-800/50';
+      fileBadge.className = 'search-result-badge px-2 py-0.5 sm:px-2.5 sm:py-1 bg-indigo-950 text-indigo-300 font-extrabold rounded-lg text-[11px] sm:text-xs border border-indigo-800/50';
       fileBadge.textContent = item.file || '';
       badges.appendChild(folderBadge);
       badges.appendChild(fileBadge);
       if (hasImages) {
         const mediaBadge = document.createElement('span');
         mediaBadge.className = mediaOnly
-          ? 'px-2.5 py-1 bg-fuchsia-900/80 text-fuchsia-100 font-extrabold rounded-lg text-xs border border-fuchsia-500/60'
-          : 'px-2.5 py-1 bg-fuchsia-950 text-fuchsia-200 font-extrabold rounded-lg text-xs border border-fuchsia-800/50';
+          ? 'search-result-badge whitespace-nowrap px-2 py-0.5 sm:px-2.5 sm:py-1 bg-fuchsia-900/80 text-fuchsia-100 font-extrabold rounded-lg text-[11px] sm:text-xs border border-fuchsia-500/60'
+          : 'search-result-badge whitespace-nowrap px-2 py-0.5 sm:px-2.5 sm:py-1 bg-fuchsia-950 text-fuchsia-200 font-extrabold rounded-lg text-[11px] sm:text-xs border border-fuchsia-800/50';
         mediaBadge.textContent = mediaOnly ? '📷 写真のみ' : '📷';
         badges.appendChild(mediaBadge);
       }
       const time = document.createElement('span');
-      time.className = 'text-xs text-cyan-500/70 font-mono flex-shrink-0';
+      time.className = 'text-[11px] sm:text-xs text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
       time.textContent = item.timestamp || '';
       header.appendChild(badges);
       header.appendChild(time);
       const content = document.createElement('div');
-      content.className = 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 p-3 border border-cyan-900/50 rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed';
+      content.className = 'whitespace-pre-wrap search-result-content dump-memo-font mt-1 bg-[#02040a]/60 px-2.5 py-2 sm:p-3 border border-cyan-900/50 rounded-xl shadow-inner text-sm sm:text-base text-cyan-100 leading-relaxed';
       if (hasImages) {
         if (hasText) {
           const textWrap = document.createElement('div');
@@ -62939,26 +63214,26 @@
       hint.className = 'mt-2 text-[11px] text-cyan-600/80 font-bold';
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : 'タップで確認 · 下のボタンで振り分け';
       const actions = document.createElement('div');
-      actions.className = 'grid grid-cols-4 gap-2 mt-3';
+      actions.className = 'search-card-actions grid grid-cols-4 gap-1.5 sm:gap-2 mt-2.5 sm:mt-3';
       const favOn = searchItemFavorited(item, favLookup);
       const favBtn = createFavoriteButton(item, {
         folder: item.folder,
         file: item.file,
         isInbox: !!item.isInbox
       }, favOn);
-      favBtn.className = 'bg-amber-950/40 text-amber-200 border-2 border-amber-700/50 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
+      favBtn.className = 'bg-amber-950/40 text-amber-200 border-2 border-amber-700/50 hover:bg-amber-900/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       favBtn.dataset.favLabelOn = '★';
       favBtn.dataset.favLabelOff = '☆';
       styleFavoriteButton(favBtn, favOn);
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
+      editBtn.className = 'bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       editBtn.textContent = '✏️ 編集';
       editBtn.onclick = (e) => editSearchResult(index, e);
-      const copyBtn = createCopyButton(() => item.content || '');
+      const copyBtn = createCopyButton(() => item.content || '', 'bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap');
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
-      deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
+      deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       deleteBtn.textContent = '🗑️ 削除';
       deleteBtn.onclick = (e) => deleteSearchResult(index, e);
       actions.appendChild(favBtn);
@@ -63064,7 +63339,6 @@
           void dumpFlushPendingShares();
         }
         bindSimilarThresholdControls();
-        renderAppBuildTag();
         updateSkipInputTopUI();
         if (typeof bindAppEdgeBackGesture === 'function') bindAppEdgeBackGesture();
         if (typeof bindAppBrowserBack === 'function') bindAppBrowserBack();
@@ -63097,12 +63371,6 @@
     });
 
     const APP_BUILD = window.__DUMP_BUILD__ || 'v456';
-    function renderAppBuildTag() {
-      ['app-build-tag'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = APP_BUILD;
-      });
-    }
 
     const RELEASE_NOTES_SEEN_KEY = 'dump_last_seen_release_build';
     const RELEASE_NOTES_INITIAL_LIMIT = 5;

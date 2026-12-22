@@ -62976,10 +62976,13 @@
       }
     }
 
+    // 検索要求の連番。古い応答で新しい結果を上書きしないために使う
+    let searchRequestSeq = 0;
     async function executeSearch() {
       const keyword = document.getElementById('search-keyword').value;
       const resultsContainer = document.getElementById('search-results');
       if (!keyword.trim()) return;
+      const requestSeq = ++searchRequestSeq;
       currentSearchTabMode = "search";
       updateSimilarSearchPanelVisibility();
       if (isSearchSelectMode) toggleSearchSelectMode(false);
@@ -63000,6 +63003,8 @@
           callAPI('searchData', { keyword: keyword }, { silent: true }),
           callAPI('getOrganizerData', {}, { silent: true })
         ]);
+        // 途中で新しい検索が始まっていたら、この古い応答は捨てる
+        if (requestSeq !== searchRequestSeq) return;
         if (organizerData && organizerData.config) {
           configData = organizerData.config;
         }
@@ -63044,6 +63049,7 @@
         }
         renderSearchResultsView();
       } catch (err) {
+        if (requestSeq !== searchRequestSeq) return;
         const note = document.getElementById('search-running-note');
         if (note) note.remove();
         if (!keepPrevious) {
@@ -63054,6 +63060,58 @@
         }
       }
     }
+
+    // 検索欄の入力中自動検索（デバウンス、IME変換中は確定後に1回だけ、Enterで即時）
+    const SEARCH_INPUT_DEBOUNCE_MS = 350;
+    let searchInputDebounceTimer = null;
+    let searchInputComposing = false;
+    function clearSearchInputDebounce() {
+      if (searchInputDebounceTimer) {
+        clearTimeout(searchInputDebounceTimer);
+        searchInputDebounceTimer = null;
+      }
+    }
+    function runSearchFromInput() {
+      clearSearchInputDebounce();
+      const input = document.getElementById('search-keyword');
+      const keyword = input ? input.value.trim() : '';
+      if (!keyword) {
+        // 空になったら検索せず、未完了の検索結果も捨てて操作履歴に戻す
+        searchRequestSeq++;
+        if (typeof showOperationHistory === 'function') showOperationHistory();
+        return;
+      }
+      executeSearch();
+    }
+    function scheduleSearchFromInput() {
+      clearSearchInputDebounce();
+      searchInputDebounceTimer = setTimeout(() => {
+        searchInputDebounceTimer = null;
+        runSearchFromInput();
+      }, SEARCH_INPUT_DEBOUNCE_MS);
+    }
+    (function setupSearchKeywordAutoSearch() {
+      const input = document.getElementById('search-keyword');
+      if (!input || input.dataset.autoSearchBound === '1') return;
+      input.dataset.autoSearchBound = '1';
+      input.addEventListener('compositionstart', () => {
+        searchInputComposing = true;
+        clearSearchInputDebounce();
+      });
+      input.addEventListener('compositionend', () => {
+        searchInputComposing = false;
+        scheduleSearchFromInput();
+      });
+      input.addEventListener('input', (e) => {
+        if (searchInputComposing || e.isComposing) return;
+        scheduleSearchFromInput();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        runSearchFromInput();
+      });
+    })();
 
     function searchItemFavorited(item, favLookup) {
       if (!item) return false;

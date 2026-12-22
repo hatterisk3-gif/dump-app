@@ -939,7 +939,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v686';
+    window.__DUMP_BUILD__ = 'v688';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4694,14 +4694,21 @@
       z-index: 41;
       pointer-events: auto !important;
       touch-action: manipulation;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       min-width: 0;
       min-height: 3rem;
+      height: auto;
       line-height: 1.15;
       padding: 0.35rem 0.08rem;
       font-size: clamp(0.5rem, calc(100cqi / var(--dump-lane-count) / 8), 0.875rem) !important;
-      white-space: nowrap;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-all;
       overflow: hidden;
-      text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -4717,9 +4724,14 @@
       position: relative;
       z-index: 3;
       margin-top: 0.1rem;
+      max-width: 100%;
       font-size: 0.62rem;
       font-weight: 800;
       letter-spacing: 0.04em;
+      line-height: 1.15;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-all;
       opacity: 0.95;
       text-shadow: 0 1px 2px rgba(2, 6, 23, 0.92);
     }
@@ -4732,9 +4744,14 @@
       content: '表示中';
       display: block;
       margin-top: 0.1rem;
+      max-width: 100%;
       font-size: 0.62rem;
       font-weight: 800;
       letter-spacing: 0.04em;
+      line-height: 1.15;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-all;
       opacity: 0.95;
     }
 
@@ -4803,6 +4820,7 @@
     .blocks-lane-tab {
       min-width: 0;
       min-height: 2.4rem;
+      height: auto;
       border-radius: 0.8rem;
       border: 1px solid transparent;
       background: rgba(8, 15, 30, 0.7);
@@ -4810,9 +4828,12 @@
       font-size: clamp(0.5rem, calc(100cqi / var(--dump-lane-count) / 8), 0.72rem) !important;
       font-weight: 800;
       letter-spacing: 0.01em;
-      white-space: nowrap;
+      line-height: 1.15;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-all;
       overflow: hidden;
-      text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
     }

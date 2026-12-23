@@ -42237,7 +42237,7 @@
       const specs = listDumpLaneSpecs();
       specs.forEach((spec, idx) => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 min-w-0 rounded-xl border border-cyan-900/50 bg-black/30 px-2.5 py-2';
+        row.className = 'flex flex-wrap items-center gap-1.5 min-w-0 rounded-xl border border-cyan-900/50 bg-black/30 px-2 py-2';
         row.setAttribute('data-dump-lane-row', spec.builtin ? spec.key : spec.id);
         if (!spec.builtin && dumpLanesInlineEditId === spec.id) {
           row.classList.add('flex-wrap');
@@ -42297,8 +42297,8 @@
           row.appendChild(dot);
         }
         const info = document.createElement('div');
-        // min-w を確保しないと「名前」「外す」に押されて幅が潰れ、追加フォルダ名が見えなくなる
-        info.className = 'flex flex-col min-w-[7rem] flex-1 overflow-hidden leading-tight';
+        // 狭幅でもフォルダ名が潰れず、かつ「名前」「外す」が見切れないように min-w を抑えて flex-wrap と組み合わせる
+        info.className = 'flex flex-col min-w-[5rem] flex-1 overflow-hidden leading-tight';
         const name = document.createElement('div');
         name.className = 'text-sm font-extrabold text-cyan-50 truncate whitespace-nowrap';
         const displayName = spec.builtin
@@ -42317,11 +42317,11 @@
         info.appendChild(name);
         info.appendChild(meta);
         const actions = document.createElement('div');
-        actions.className = 'flex items-center gap-1.5 shrink-0 ml-auto';
+        actions.className = 'flex items-center gap-1 shrink-0 ml-auto';
         const ren = document.createElement('button');
         ren.type = 'button';
         ren.setAttribute('data-lane-rename-btn', '1');
-        ren.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-[11px] font-extrabold text-cyan-200';
+        ren.className = 'shrink-0 h-8 px-2 rounded-lg border border-cyan-800/60 bg-cyan-950/40 text-[11px] font-extrabold text-cyan-200 whitespace-nowrap';
         ren.textContent = '名前';
         ren.addEventListener('click', () => {
           if (spec.builtin) editDumpLaneLabel(spec.key);
@@ -42331,7 +42331,7 @@
         if (!spec.builtin) {
           const del = document.createElement('button');
           del.type = 'button';
-          del.className = 'shrink-0 h-8 px-2.5 rounded-lg border border-rose-800/60 bg-rose-950/40 text-[11px] font-extrabold text-rose-300';
+          del.className = 'shrink-0 h-8 px-2 rounded-lg border border-rose-800/60 bg-rose-950/40 text-[11px] font-extrabold text-rose-300 whitespace-nowrap';
           del.textContent = '外す';
           del.addEventListener('click', () => removeDumpExtraLane(spec.id));
           actions.appendChild(del);

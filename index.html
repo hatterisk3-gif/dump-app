@@ -939,7 +939,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v688';
+    window.__DUMP_BUILD__ = 'v689';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -20039,7 +20039,7 @@
 
       <div id="settings-panel-input" class="settings-acc-list space-y-3 hidden" data-settings-category="input" role="tabpanel">
         <div id="settings-card-dump-lanes"
-          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-3.5 sm:p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between gap-2 mb-1">
             <div class="flex items-center gap-2 min-w-0">
               <h3 class="text-base font-extrabold text-cyan-300">保存先フォルダ</h3>
@@ -25944,12 +25944,15 @@
     onclick="if(event.target===this)closeDumpAssistantModal()">
     <div class="w-full max-w-lg max-h-[90vh] rounded-3xl border border-cyan-800/60 bg-[#0b1021] text-slate-100 shadow-[0_0_40px_rgba(34,211,238,0.18)] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-700/60 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <h3 id="dump-assistant-modal-title" class="text-sm font-black text-cyan-100 truncate">🎙️ DUMP記録アシスタント</h3>
-          <span id="dump-assistant-engine-badge" class="hidden"></span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 id="dump-assistant-modal-title" class="text-sm font-black text-cyan-100 truncate">🎙️ DUMP記録アシスタント</h3>
+            <span id="dump-assistant-engine-badge" class="hidden"></span>
+          </div>
+          <div id="dump-assistant-today" class="text-[11px] font-bold text-cyan-300/90 mt-0.5"></div>
         </div>
         <button type="button" onclick="closeDumpAssistantModal()" aria-label="閉じる"
-          class="w-8 h-8 rounded-full border border-slate-600/60 flex items-center justify-center text-sm font-black text-slate-300 hover:text-white active:scale-95 transition">✕</button>
+          class="w-8 h-8 shrink-0 rounded-full border border-slate-600/60 flex items-center justify-center text-sm font-black text-slate-300 hover:text-white active:scale-95 transition">✕</button>
       </div>
 
       <div class="p-4 space-y-3 flex-1 min-h-0 overflow-y-auto">

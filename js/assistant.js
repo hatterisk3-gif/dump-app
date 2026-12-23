@@ -68,6 +68,46 @@
       : text;
   }
 
+  function formatAssistantTodayLabel(now = new Date()) {
+    const lang = (window.dumpI18n && typeof window.dumpI18n.getLang === 'function')
+      ? window.dumpI18n.getLang()
+      : 'ja';
+    if (lang === 'ja') {
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      return `📅 今日: ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${weekdays[now.getDay()]})`;
+    }
+    const bcp47 = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function')
+      ? window.dumpI18n.getBcp47()
+      : lang;
+    try {
+      const formatted = new Intl.DateTimeFormat(bcp47, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        weekday: 'short'
+      }).format(now);
+      return `📅 ${formatted}`;
+    } catch (_) {
+      return `📅 ${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+  }
+
+  function updateAssistantTodayUI() {
+    const el = document.getElementById('dump-assistant-today');
+    if (!el) return;
+    el.textContent = formatAssistantTodayLabel(new Date());
+  }
+
+  function resetDumpAssistantState() {
+    const inputEl = document.getElementById('dump-assistant-input');
+    if (inputEl) inputEl.value = '';
+    state.actions = [];
+    state.engine = '';
+    state.fallbackReason = null;
+    setEngineBadge('', null);
+    renderPreviewList();
+  }
+
   function setStatus(text, tone = 'normal') {
     const el = document.getElementById('dump-assistant-status');
     if (!el) return;
@@ -181,6 +221,7 @@
 
     const inputEl = document.getElementById('dump-assistant-input');
     let finalTranscript = '';
+    let hasRecognizedText = false;
 
     rec.onstart = () => {
       state.listening = true;
@@ -199,8 +240,9 @@
       }
       finalTranscript = finals.trim();
       const combined = (finals + interim).trim();
-      if (inputEl && combined) {
-        inputEl.value = combined;
+      if (combined) {
+        hasRecognizedText = true;
+        if (inputEl) inputEl.value = combined;
       }
     };
 
@@ -225,7 +267,7 @@
       state.recognition = null;
       updateMicButtonUI();
       const currentText = inputEl ? String(inputEl.value || '').trim() : finalTranscript;
-      if (wasListening && currentText) {
+      if (wasListening && hasRecognizedText && currentText) {
         runDumpAssistantParse();
       } else if (wasListening && !currentText) {
         setStatus('話した内容を入力欄に文字起こしできます。', 'normal');
@@ -654,6 +696,7 @@
       if (typeof showToast === 'function') {
         showToast(`✓ ${count}件をDUMPに記録しました`);
       }
+      resetDumpAssistantState();
       closeDumpAssistantModal();
     } catch (_) {
       setStatus('✕ 保存通信に失敗しました。', 'error');
@@ -672,17 +715,14 @@
     const modal = document.getElementById('dump-assistant-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
+    updateAssistantTodayUI();
 
     const inputEl = document.getElementById('dump-assistant-input');
+    if (!opts.keepPreview) {
+      resetDumpAssistantState();
+    }
     if (typeof opts.initialText === 'string' && inputEl) {
       inputEl.value = opts.initialText;
-    }
-    if (!opts.keepPreview) {
-      state.actions = [];
-      state.engine = '';
-      state.fallbackReason = null;
-      setEngineBadge('', null);
-      renderPreviewList();
     }
     updateMicButtonUI();
     updateCommitButtonUI();
@@ -703,6 +743,7 @@
     stopMic();
     const modal = document.getElementById('dump-assistant-modal');
     if (modal) modal.classList.add('hidden');
+    resetDumpAssistantState();
   }
 
   function toggleDumpAssistantMic() {
@@ -734,7 +775,7 @@
       const data = await res.json();
       if (res.ok && data && data.ok) {
         if (data.geminiConfigured) {
-          badge.textContent = `Gemini AI (${data.model || 'gemini-2.5-flash'})`;
+          badge.textContent = `Gemini AI (${data.model || 'gemini-3.5-flash-lite'})`;
           badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-indigo-500/45 bg-indigo-950/40 text-indigo-200';
         } else {
           badge.textContent = 'ルール解析 (APIキー未設定)';
@@ -941,6 +982,7 @@
   window.addEventListener('dump:language-changed', () => {
     updateMicButtonUI();
     updateCommitButtonUI();
+    updateAssistantTodayUI();
     if (state.engine) setEngineBadge(state.engine, state.fallbackReason);
   });
 })();

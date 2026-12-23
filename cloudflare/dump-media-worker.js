@@ -1036,10 +1036,16 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
 }
 
 const DEFAULT_GEMINI_MODELS = [
-  "gemini-helium",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite"
+];
+
+const DEFAULT_ASSISTANT_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash"
 ];
 
 function getGeminiModelChain(env) {
@@ -1049,42 +1055,87 @@ function getGeminiModelChain(env) {
   return list.length ? list : DEFAULT_GEMINI_MODELS.slice();
 }
 
+function getAssistantGeminiModelChain(env) {
+  const raw = String(env?.GEMINI_ASSISTANT_MODEL || env?.GEMINI_MODEL || "").trim();
+  if (!raw) return DEFAULT_ASSISTANT_GEMINI_MODELS.slice();
+  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : DEFAULT_ASSISTANT_GEMINI_MODELS.slice();
+}
+
+function buildGeminiGenerationConfig(model, { responseMimeType = "application/json", fast = false, maxOutputTokens = null } = {}) {
+  const config = {};
+  if (responseMimeType) config.responseMimeType = responseMimeType;
+  if (Number.isInteger(maxOutputTokens) && maxOutputTokens > 0) {
+    config.maxOutputTokens = maxOutputTokens;
+  }
+  if (fast) {
+    const m = String(model || "");
+    if (/gemini-3\.5-flash-lite|gemini-3\.6-flash|gemini-3\.1-flash-lite|gemini-3-flash-preview/i.test(m)) {
+      config.thinkingConfig = { thinkingLevel: "MINIMAL" };
+    } else if (/gemini-(?:4-|3\.8-|3\.1-pro|3-pro|2\.5-)/i.test(m)) {
+      config.thinkingConfig = { thinkingLevel: "LOW" };
+    }
+  }
+  return config;
+}
+
+function compactAssistantContext(context) {
+  const suppleMasters = (Array.isArray(context?.suppleMasters) ? context.suppleMasters : [])
+    .slice(0, 60)
+    .map((m) => ({ id: String(m?.id || ""), name: String(m?.name || "") }))
+    .filter((m) => m.name);
+
+  const recentRaw = (Array.isArray(context?.recentMealItems) ? context.recentMealItems : []).slice(0, 40);
+  const food = [];
+  const drink = [];
+  for (const it of recentRaw) {
+    const name = String(it?.name || "").trim();
+    if (!name) continue;
+    if (it?.kind === "drink") drink.push(name);
+    else food.push(name);
+  }
+
+  const checklists = (Array.isArray(context?.checklists) ? context.checklists : [])
+    .slice(0, 25)
+    .map((l) => ({ id: String(l?.id || ""), title: String(l?.title || "") }))
+    .filter((l) => l.title);
+
+  const workoutExercises = (Array.isArray(context?.workoutExercises) ? context.workoutExercises : [])
+    .slice(0, 35)
+    .map((e) => ({ id: String(e?.id || ""), name: String(e?.name || ""), unit: String(e?.unit || "回") }))
+    .filter((e) => e.name);
+
+  return { suppleMasters, recentMealItems: { food, drink }, checklists, workoutExercises };
+}
+
 async function parseWithGemini(text, context, jstNow, env, lang) {
   const apiKey = String(env?.GEMINI_API_KEY || "").trim();
   if (!apiKey) return { ok: false, reason: "no_api_key" };
-  const models = getGeminiModelChain(env);
+  const models = getAssistantGeminiModelChain(env);
   const userLang = String(lang || "ja").trim() || "ja";
+  const compactCtx = compactAssistantContext(context);
 
   const systemPrompt = [
-    "あなたは個人記録アプリ「DUMP」の多言語対応・自然言語パーサーです。",
-    `ユーザーの入力テキスト（音声入力を含む。想定UI言語: ${userLang}、日本語・英語・中国語・韓国語・スペイン語・フランス語・インドネシア語・ベトナム語・フィリピン語・マレー語・タイ語などに対応）を解析し、複数意図が含まれる場合は分割して JSON オブジェクト {"actions": [...]} のみを返してください。`,
-    "※ 各項目のテキスト値（name, foodItems, drinkItems, dessertItems, content, listTitle, items, exerciseName, memo, note）はユーザーが入力した言語・表記をそのまま尊重して出力してください。",
-    "※ 一方で、システム内部の列挙値（type, timing, lane, op, category, unit, mode）は必ず下記仕様の正規値のいずれかを出力してください。",
-    `現在の日時 (JST): ${jstNow.date} ${jstNow.time} (+09:00)`,
-    "",
-    "登録済みユーザーコンテキスト:",
-    `- サプリマスタ: ${JSON.stringify((context?.suppleMasters || []).slice(0, 80))}`,
-    `- 最近の食事/飲料項目: ${JSON.stringify((context?.recentMealItems || []).slice(0, 60))}`,
-    `- チェックリスト一覧: ${JSON.stringify((context?.checklists || []).slice(0, 30))}`,
-    `- 筋トレ種目: ${JSON.stringify((context?.workoutExercises || []).slice(0, 40))}`,
-    "",
-    "利用可能な action type:",
-    "1. supple: {\"type\":\"supple\", \"suppleId\":\"一致IDまたは空\", \"name\":\"サプリ名\", \"qty\":整数(1..99), \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"timing\":\"朝|昼|夕|就寝前|随時\", \"note\":\"\"}",
-    "   ※ プロテイン・ビタミン・ミネラル・アミノ酸・整腸剤（protein, vitamin, mineral, supplement 等）は meal ではなく supple にしてください。",
-    "2. meal: {\"type\":\"meal\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"mealType\":\"食事|飲料|デザート|食事・飲料 など内容由来\", \"foodItems\":[\"食べ物\"], \"drinkItems\":[\"飲み物\"], \"dessertItems\":[\"デザート\"], \"note\":\"\"}",
-    "   ※ 食べ物・飲み物・デザートを分けてください。朝食/昼食などの時間帯区分は不要です（時刻で判別）。",
-    "3. inbox: {\"type\":\"inbox\", \"lane\":\"inbox|todo|log\", \"content\":\"本文\"}",
-    "   ※ 「やること」「TODO」「タスク」(todo/task) は lane=\"todo\"、「ログ」「日記」(log/diary/journal) は lane=\"log\"、その他メモは lane=\"inbox\"。",
-    "4. checklist: {\"type\":\"checklist\", \"op\":\"add|check\", \"listId\":\"一致IDまたは空\", \"listTitle\":\"リスト名\", \"items\":[\"項目1\"]}",
-    "5. workout: {\"type\":\"workout\", \"exerciseId\":\"一致IDまたは空\", \"exerciseName\":\"種目名\", \"category\":\"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他\", \"date\":\"YYYY-MM-DD\", \"time\":\"HH:MM\", \"reps\":整数, \"unit\":\"回|秒|分|m\", \"sets\":整数, \"weight\":数値またはnull, \"memo\":\"\"}",
-    "6. sleep: {\"type\":\"sleep\", \"mode\":\"start|end|record\", \"startAt\":\"ISO8601(+09:00)\", \"endAt\":\"ISO8601(+09:00)\", \"quality\":1..5またはnull, \"memo\":\"\"}"
+    "個人記録アプリ「DUMP」の多言語・自然言語パーサー。",
+    `入力テキスト(UI言語:${userLang}、多言語対応)を分割解析し、JSON {"actions":[...]} のみ返す。`,
+    "テキスト値(name,foodItems,drinkItems,dessertItems,content,listTitle,items,exerciseName,memo,note)は入力言語・表記を維持。",
+    "列挙値(type,timing,lane,op,category,unit,mode)は必ず下記仕様の正規値のみ使用。",
+    `現在時刻(JST): ${jstNow.date} ${jstNow.time} (+09:00)`,
+    `コンテキスト: ${JSON.stringify(compactCtx)}`,
+    "actions仕様:",
+    '1. supple: {"type":"supple","suppleId":"","name":"","qty":1,"date":"YYYY-MM-DD","time":"HH:MM","timing":"朝|昼|夕|就寝前|随時","note":""} (プロテイン/ビタミン/ミネラル/アミノ酸/整腸剤等はsupple)',
+    '2. meal: {"type":"meal","date":"YYYY-MM-DD","time":"HH:MM","mealType":"食事|飲料|デザート|食事・飲料","foodItems":[],"drinkItems":[],"dessertItems":[],"note":""} (食/飲/デザートを分離、時刻で判別)',
+    '3. inbox: {"type":"inbox","lane":"inbox|todo|log","content":""} (やること/TODO/タスク=todo, ログ/日記=log, 他=inbox)',
+    '4. checklist: {"type":"checklist","op":"add|check","listId":"","listTitle":"","items":[]}',
+    '5. workout: {"type":"workout","exerciseId":"","exerciseName":"","category":"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他","date":"YYYY-MM-DD","time":"HH:MM","reps":10,"unit":"回|秒|分|m","sets":1,"weight":null,"memo":""}',
+    '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":null,"memo":""}'
   ].join("\n");
 
   let lastReason = "gemini_failed";
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -1093,10 +1144,11 @@ async function parseWithGemini(text, context, jstNow, env, lang) {
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text }] }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json"
-          }
+          generationConfig: buildGeminiGenerationConfig(model, {
+            responseMimeType: "application/json",
+            fast: true,
+            maxOutputTokens: 1024
+          })
         })
       });
       if (!res.ok) {
@@ -1183,7 +1235,7 @@ async function handleAssistantStatus(request, url, env) {
   if (!ctxRes.ok) {
     return jsonResponse(ctxRes.data, ctxRes.status);
   }
-  const chain = getGeminiModelChain(env);
+  const chain = getAssistantGeminiModelChain(env);
   return jsonResponse({
     ok: true,
     geminiConfigured: Boolean(env?.GEMINI_API_KEY),
@@ -1193,6 +1245,7 @@ async function handleAssistantStatus(request, url, env) {
 }
 
 async function handleAssistantParse(request, url, env) {
+  const startedAt = Date.now();
   let body;
   try {
     body = await request.json();
@@ -1254,6 +1307,7 @@ async function handleAssistantParse(request, url, env) {
     engine,
     model: usedModel,
     fallbackReason,
+    elapsedMs: Date.now() - startedAt,
     text,
     actions,
     context
@@ -1310,10 +1364,10 @@ async function translateBatchWithGemini(texts, lang, env) {
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: JSON.stringify({ texts }) }] }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json"
-          }
+          generationConfig: buildGeminiGenerationConfig(model, {
+            responseMimeType: "application/json",
+            fast: true
+          })
         })
       });
       if (!res.ok) {
@@ -1506,10 +1560,9 @@ async function analyzeCleanupCandidatesWithGemini(items, jstNow, env, lang) {
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: JSON.stringify({ items: sanitized }) }] }],
-          generationConfig: {
-            temperature: 0.15,
+          generationConfig: buildGeminiGenerationConfig(model, {
             responseMimeType: "application/json"
-          }
+          })
         })
       });
       if (!res.ok) {

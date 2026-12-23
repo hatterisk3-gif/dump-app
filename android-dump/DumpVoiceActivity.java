@@ -27,6 +27,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -52,6 +54,7 @@ public final class DumpVoiceActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private LinearLayout cardMissingToken;
+    private TextView tvVoiceToday;
     private TextView tvVoiceStatus;
     private TextView tvVoiceEngineBadge;
     private EditText etVoiceText;
@@ -72,6 +75,12 @@ public final class DumpVoiceActivity extends Activity {
         super.onCreate(savedInstanceState);
         buildUi();
         handleLaunchIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateTodayLabel();
     }
 
     @Override
@@ -159,12 +168,27 @@ public final class DumpVoiceActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("🎙️ DUMP記録");
         title.setTextColor(COLOR_TEXT_PRIMARY);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(null, Typeface.BOLD);
-        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        titleCol.addView(title);
+
+        tvVoiceToday = new TextView(this);
+        tvVoiceToday.setTextColor(0xFF67E8F9);
+        tvVoiceToday.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvVoiceToday.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams todayLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        todayLp.topMargin = dp(2);
+        titleCol.addView(tvVoiceToday, todayLp);
+        updateTodayLabel();
+
+        header.addView(titleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         tvVoiceEngineBadge = new TextView(this);
         tvVoiceEngineBadge.setTextColor(COLOR_INDIGO_LIGHT);
@@ -323,7 +347,28 @@ public final class DumpVoiceActivity extends Activity {
         setContentView(backdrop);
     }
 
+    private void updateTodayLabel() {
+        if (tvVoiceToday == null) return;
+        LocalDate today = LocalDate.now();
+        String[] jpWeekdays = {"月", "火", "水", "木", "金", "土", "日"};
+        DayOfWeek dow = today.getDayOfWeek();
+        String w = jpWeekdays[dow.getValue() - 1];
+        tvVoiceToday.setText("📅 今日: " + today.getYear() + "年" + today.getMonthValue() + "月"
+                + today.getDayOfMonth() + "日 (" + w + ")");
+    }
+
+    private void clearInputAndPreview() {
+        if (etVoiceText != null) etVoiceText.setText("");
+        parsedActions = Collections.emptyList();
+        if (tvVoiceEngineBadge != null) tvVoiceEngineBadge.setVisibility(View.GONE);
+        if (voicePreviewContainer != null) voicePreviewContainer.removeAllViews();
+        if (tvVoicePreviewHeader != null) tvVoicePreviewHeader.setVisibility(View.GONE);
+        if (svVoicePreview != null) svVoicePreview.setVisibility(View.GONE);
+        if (btnVoiceCommit != null) updateCommitButtonState();
+    }
+
     private void handleLaunchIntent(Intent intent) {
+        updateTodayLabel();
         String token = SleepPrefs.getToken(this);
         if (token.isEmpty()) {
             cardMissingToken.setVisibility(View.VISIBLE);
@@ -366,8 +411,11 @@ public final class DumpVoiceActivity extends Activity {
             etVoiceText.setText(initialText);
             etVoiceText.setSelection(initialText.length());
             parseCurrentText();
-        } else if (autoMic) {
-            requestAndStartVoice();
+        } else {
+            clearInputAndPreview();
+            if (autoMic) {
+                requestAndStartVoice();
+            }
         }
     }
 
@@ -663,6 +711,7 @@ public final class DumpVoiceActivity extends Activity {
                     SleepPrefs.markVoiceCommitNow(this);
                     SleepPrefs.appendLog(this, "音声記録: " + res.savedCount + "件保存");
                     Toast.makeText(this, "✓ " + res.savedCount + "件をDUMPに保存しました", Toast.LENGTH_SHORT).show();
+                    clearInputAndPreview();
                     finish();
                 } finally {
                     isBusy = false;

@@ -1974,6 +1974,120 @@ function completeGoogleTaskWithNote_(taskListId, task, noteText) {
   }
 }
 
+function escapeRegExpForTasks_(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function unwrapQuotesForTasks_(str) {
+  let s = String(str || '').trim();
+  const pairs = [
+    ['「', '」'],
+    ['『', '』'],
+    ['"', '"'],
+    ["'", "'"],
+    ['（', '）'],
+    ['(', ')']
+  ];
+  for (let i = 0; i < pairs.length; i++) {
+    const open = pairs[i][0];
+    const close = pairs[i][1];
+    if (s.length >= 2 && s.charAt(0) === open && s.charAt(s.length - 1) === close) {
+      const inner = s.slice(1, -1).trim();
+      if (inner) {
+        s = inner;
+        break;
+      }
+    }
+  }
+  return s;
+}
+
+function stripDumpPrefixTrailingVerb_(str) {
+  let s = String(str || '').trim();
+  if (!s) return '';
+  // Preserve checklist commands like "買い物リストに卵を追加して"
+  if (/リストに/.test(s) && /追加(?:して(?:おいて|くれ|ください|ね)?|する|しといて|お願い(?:します)?|ください)?[。！!]*$/.test(s)) {
+    return unwrapQuotesForTasks_(s);
+  }
+  const patterns = [
+    // Explicit "を" + action verb (e.g. "牛乳買うをメモ", "牛乳買うをメモして", "牛乳買うを追加して")
+    /^(.+?)を(?:(?:メモ|記録|追加|登録|保存|入力)(?:して(?:おいて|くれ|ください|ね)?|する|しといて|お願い(?:します)?|ください)?|入れて(?:おいて|くれ|ください|ね)?|入れる)[。！!]*$/,
+    // Action verb conjugated with して/する/入れて (e.g. "牛乳買うメモして", "「牛乳買う」メモして")
+    /^(.+?)(?:[\s　]*)(?:(?:メモ|記録|追加|登録|保存|入力)(?:して(?:おいて|くれ|ください|ね)?|する|しといて|お願い(?:します)?|ください)|入れて(?:おいて|くれ|ください|ね)?|入れる)[。！!]*$/,
+    // Quoted body + bare noun verb (e.g. "「牛乳買う」メモ")
+    /^([「『"'(（].+[」』"')）])[\s　]*(?:メモ|記録|追加|登録|保存|入力)[。！!]*$/
+  ];
+  for (let i = 0; i < patterns.length; i++) {
+    const m = s.match(patterns[i]);
+    if (m && m[1] && m[1].trim()) {
+      return unwrapQuotesForTasks_(m[1].trim());
+    }
+  }
+  return unwrapQuotesForTasks_(s);
+}
+
+function extractDumpTaskBody_(title, listName) {
+  const raw = String(title || '').trim();
+  if (!raw) return '';
+
+  const kwList = ['dump', 'ダンプ'];
+  const custom = String(listName || '').trim();
+  if (custom && custom.toLowerCase() !== 'dump' && custom !== 'ダンプ') {
+    kwList.push(escapeRegExpForTasks_(custom));
+  }
+  const dumpKw = '(?:' + kwList.join('|') + ')';
+  const bareVerbOnlyRe = /^(?:(?:を)?(?:メモ|記録|追加|登録|保存|入力)(?:して(?:おいて|くれ|ください|ね)?|する|しといて|お願い(?:します)?|ください)?|(?:を)?(?:入れて(?:おいて|くれ|ください|ね)?|入れる))[。！!]*$/;
+
+  // 1. Prefix with explicit action label + delimiter: "ダンプにメモ：〇〇", "ダンプメモ 〇〇", "DUMPに記録: 〇〇"
+  const p1 = new RegExp('^' + dumpKw + '(?:の?リスト)?(?:に|へ)?(?:メモ|記録|追加|登録|保存)[\\s　:：、,]+(.+)$', 'i');
+  let m = raw.match(p1);
+  if (m && m[1]) {
+    const body = unwrapQuotesForTasks_(m[1]);
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+
+  // 2. Prefix with に/へ: "ダンプに〇〇をメモして", "ダンプに〇〇をメモ", "ダンプに〇〇", "DUMPリストに〇〇を追加して"
+  const p2 = new RegExp('^' + dumpKw + '(?:の?リスト)?(?:に|へ)[\\s　:：、,]*(.+)$', 'i');
+  m = raw.match(p2);
+  if (m && m[1]) {
+    const rest = m[1].trim();
+    if (!rest || bareVerbOnlyRe.test(rest)) return '';
+    const body = stripDumpPrefixTrailingVerb_(rest);
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+
+  // 3. Suffix forms: "〇〇をダンプにメモして", "〇〇をダンプにメモ", "〇〇をダンプに記録", "〇〇をダンプに追加",
+  //    "〇〇をダンプに", "〇〇をダンプ", "〇〇 ダンプにメモして", "〇〇ダンプにメモして"
+  const p3a = new RegExp('^(.+?)(?:を|[\\s　、,]*)?' + dumpKw + '(?:の?リスト)?(?:に|へ)(?:(?:メモ|記録|追加|登録|保存|入力)(?:して(?:おいて|くれ|ください|ね)?|する|しといて|お願い(?:します)?|ください)?|入れて(?:おいて|くれ|ください|ね)?|入れる)[。！!]*$', 'i');
+  m = raw.match(p3a);
+  if (m && m[1]) {
+    const body = unwrapQuotesForTasks_(m[1].replace(/[を、,\s　]+$/, ''));
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+  const p3b = new RegExp('^(.+?)(?:を|[\\s　、,]+)' + dumpKw + '(?:の?リスト)?(?:(?:に|へ)|(?:メモ|記録)(?:して(?:おいて|くれ|ください|ね)?|する|しといて)?)[。！!]*$', 'i');
+  m = raw.match(p3b);
+  if (m && m[1]) {
+    const body = unwrapQuotesForTasks_(m[1]);
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+  const p3c = new RegExp('^(.+?)を' + dumpKw + '(?:の?リスト)?[。！!]*$', 'i');
+  m = raw.match(p3c);
+  if (m && m[1]) {
+    const body = unwrapQuotesForTasks_(m[1]);
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+
+  // 4. Original prefix with delimiter or quote: "ダンプ、〇〇", "DUMP: 〇〇", "記録 〇〇", "ダンプ「〇〇」"
+  const p4 = new RegExp('^(?:' + dumpKw + '|記録)(?:[\\s　:：、,]+(.+)|([「『].+[」』]))$', 'i');
+  m = raw.match(p4);
+  if (m && (m[1] || m[2])) {
+    const body = unwrapQuotesForTasks_(m[1] || m[2]);
+    return (body && !bareVerbOnlyRe.test(body)) ? body : '';
+  }
+
+  return '';
+}
+
 function pollDumpGoogleTasks() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
@@ -2014,7 +2128,8 @@ function pollDumpGoogleTasks() {
         if (notes.indexOf('[DUMP済]') >= 0 || notes.indexOf('[DUMPエラー]') >= 0) continue;
         const title = String(t.title || '').trim();
         if (!title) continue;
-        const fullText = notes.trim() ? (title + '\n' + notes.trim()) : title;
+        const cleanedTitle = extractDumpTaskBody_(title, cfg.listName) || title;
+        const fullText = notes.trim() ? (cleanedTitle + '\n' + notes.trim()) : cleanedTitle;
         seenIds[t.id] = true;
         candidates.push({ listId: listRes.list.id, task: t, text: fullText });
       }
@@ -2036,9 +2151,8 @@ function pollDumpGoogleTasks() {
           const notes = String(t.notes || '');
           if (notes.indexOf('[DUMP済]') >= 0 || notes.indexOf('[DUMPエラー]') >= 0) continue;
           const title = String(t.title || '').trim();
-          const m = title.match(/^(?:dump|ダンプ|記録)[\s　:：、,]+(.+)$/i);
-          if (!m || !m[1].trim()) continue;
-          const body = m[1].trim();
+          const body = extractDumpTaskBody_(title, cfg.listName);
+          if (!body) continue;
           const fullText = notes.trim() ? (body + '\n' + notes.trim()) : body;
           candidates.push({ listId: defaultList.id, task: t, text: fullText });
         }

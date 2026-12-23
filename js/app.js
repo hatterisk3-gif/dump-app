@@ -25090,7 +25090,8 @@
       dump_boot_mission_issue: '',
       dump_boot_mission_constraint: '',
       dump_boot_mission_deadline: '',
-      dump_boot_mission_folders: '[]'
+      dump_boot_mission_folders: '[]',
+      dump_boot_mission_calendars: '[]'
     };
     let appPrefsSyncTimer = null;
     let appPrefsSyncing = false;
@@ -25129,7 +25130,29 @@
       if (key === 'dump_boot_mission_folders') {
         return normalizeBootMissionFoldersPref(value);
       }
+      if (key === 'dump_boot_mission_calendars') {
+        return normalizeBootMissionCalendarsPref(value);
+      }
       return APP_PREFS_DEFAULTS[key] || '';
+    }
+
+    function normalizeBootMissionCalendarsPref(raw) {
+      let parsed = [];
+      try {
+        parsed = JSON.parse(String(raw || '[]'));
+      } catch (_) {
+        parsed = [];
+      }
+      if (!Array.isArray(parsed)) return '[]';
+      const seen = new Set();
+      const out = [];
+      parsed.forEach((item) => {
+        const id = String(item || '').trim().slice(0, 200);
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        out.push(id);
+      });
+      return JSON.stringify(out);
     }
 
     function normalizeBootMissionFoldersPref(raw) {
@@ -31745,10 +31768,12 @@
           const payload = {
             date: String(res.date || ''),
             fetchedAt: Number(res.fetchedAt) || Date.now(),
+            calendars: Array.isArray(res.calendars) ? res.calendars : [],
             events: res.events
           };
           try { localStorage.setItem(BOOT_CALENDAR_CACHE_KEY, JSON.stringify(payload)); } catch (_) { }
           if (typeof window.__refreshSplashCalendar === 'function') window.__refreshSplashCalendar();
+          if (typeof renderBootMissionCalendarPicker === 'function') renderBootMissionCalendarPicker();
           return payload;
         } catch (err) {
           console.warn('refreshBootCalendarToday failed:', err);
@@ -31952,6 +31977,7 @@
       });
       updateBootMissionDeadlinePreview(readLocalAppPref('dump_boot_mission_deadline'));
       renderBootMissionFolderPicker();
+      renderBootMissionCalendarPicker();
 
       const isMissionActive = getBootSplashStyle() === 'mission-briefing';
       const applyBtn = document.getElementById('boot-mission-apply-style-btn');
@@ -32043,6 +32069,141 @@
       if (statusEl) statusEl.textContent = '保存しました · 端末間で自動同期';
       touchAppPrefKey('dump_boot_mission_folders');
       renderBootMissionFolderPicker();
+    }
+
+    function readBootMissionCalendarIds() {
+      let parsed = [];
+      try {
+        parsed = JSON.parse(readLocalAppPref('dump_boot_mission_calendars') || '[]');
+      } catch (_) {
+        parsed = [];
+      }
+      if (!Array.isArray(parsed)) return [];
+      const seen = new Set();
+      const out = [];
+      parsed.forEach((item) => {
+        const id = String(item || '').trim();
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        out.push(id);
+      });
+      return out;
+    }
+
+    function readCachedBootMissionCalendars() {
+      let cache = null;
+      try {
+        cache = JSON.parse(localStorage.getItem(BOOT_CALENDAR_CACHE_KEY) || 'null');
+      } catch (_) {
+        cache = null;
+      }
+      if (!cache || !Array.isArray(cache.calendars)) return [];
+      return cache.calendars.filter((c) => c && c.id).map((c) => ({
+        id: String(c.id),
+        name: String(c.name || c.id).trim(),
+        color: String(c.color || ''),
+        isPrimary: !!c.isPrimary
+      }));
+    }
+
+    function renderBootMissionCalendarPicker() {
+      const host = document.getElementById('boot-mission-calendar-list');
+      if (!host) return;
+      const selected = new Set(readBootMissionCalendarIds());
+      const calendars = readCachedBootMissionCalendars();
+      host.innerHTML = '';
+      if (!calendars.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-[11px] font-bold text-slate-500';
+        empty.textContent = bootCalendarRefreshInFlight
+          ? 'Googleカレンダー一覧を取得中...'
+          : 'カレンダー一覧が未取得です。「再取得」を押してください';
+        host.appendChild(empty);
+        return;
+      }
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      const isAll = selected.size === 0;
+      allBtn.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+      allBtn.className = isAll
+        ? 'px-2.5 py-1.5 rounded-xl border border-pink-400/70 bg-pink-950/70 text-pink-100 text-[11px] font-black active:scale-95 transition'
+        : 'px-2.5 py-1.5 rounded-xl border border-slate-700/70 bg-slate-900/50 text-slate-300 text-[11px] font-extrabold active:scale-95 transition';
+      allBtn.textContent = 'すべて';
+      allBtn.addEventListener('click', () => clearBootMissionCalendars());
+      host.appendChild(allBtn);
+
+      calendars.forEach((cal) => {
+        const on = selected.has(cal.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.className = on
+          ? 'px-2.5 py-1.5 rounded-xl border border-pink-400/70 bg-pink-950/70 text-pink-100 text-[11px] font-black inline-flex items-center gap-1.5 active:scale-95 transition'
+          : 'px-2.5 py-1.5 rounded-xl border border-slate-700/70 bg-slate-900/50 text-slate-300 text-[11px] font-extrabold inline-flex items-center gap-1.5 active:scale-95 transition';
+        if (cal.color) {
+          const dot = document.createElement('span');
+          dot.className = 'inline-block w-2 h-2 rounded-full shrink-0';
+          dot.style.backgroundColor = cal.color;
+          btn.appendChild(dot);
+        }
+        const label = document.createElement('span');
+        label.textContent = cal.name + (cal.isPrimary ? '（メイン）' : '');
+        btn.appendChild(label);
+        btn.addEventListener('click', () => toggleBootMissionCalendar(cal.id));
+        host.appendChild(btn);
+      });
+    }
+
+    function saveBootMissionCalendars(ids) {
+      const value = normalizeBootMissionCalendarsPref(JSON.stringify(ids));
+      try { localStorage.setItem('dump_boot_mission_calendars', value); } catch (_) { }
+      const statusEl = document.getElementById('boot-mission-save-status');
+      if (statusEl) statusEl.textContent = '保存しました · 端末間で自動同期';
+      touchAppPrefKey('dump_boot_mission_calendars');
+      renderBootMissionCalendarPicker();
+      if (typeof window.__refreshSplashCalendar === 'function') window.__refreshSplashCalendar();
+    }
+
+    function toggleBootMissionCalendar(calId) {
+      const id = String(calId || '').trim();
+      if (!id) return;
+      const selected = new Set(readBootMissionCalendarIds());
+      if (selected.has(id)) selected.delete(id);
+      else selected.add(id);
+      const order = readCachedBootMissionCalendars().map((c) => c.id);
+      const next = order.filter((item) => selected.has(item));
+      selected.forEach((item) => {
+        if (!next.includes(item)) next.push(item);
+      });
+      saveBootMissionCalendars(next);
+    }
+
+    function clearBootMissionCalendars() {
+      saveBootMissionCalendars([]);
+    }
+
+    async function reloadBootMissionCalendars() {
+      const btn = document.getElementById('boot-mission-calendar-refresh-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '取得中...';
+      }
+      try {
+        const res = await refreshBootCalendarToday({ force: true });
+        if (typeof showToast === 'function') {
+          if (res && Array.isArray(res.calendars)) {
+            showToast(`カレンダーを${res.calendars.length}件取得しました`);
+          } else {
+            showToast('カレンダー一覧の取得に失敗しました');
+          }
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '↻ 再取得';
+        }
+        renderBootMissionCalendarPicker();
+      }
     }
 
     // ========== 入力タブのエフェクト設定・再生プレビュー ==========

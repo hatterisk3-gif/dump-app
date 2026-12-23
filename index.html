@@ -968,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v692';
+    window.__DUMP_BUILD__ = 'v693';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -16710,6 +16710,25 @@
         return { countdown: countdown, dateLabel: formatted, tone: tone };
       }
 
+      function splashReadMissionCalendarIds() {
+        var parsed = [];
+        try {
+          parsed = JSON.parse(localStorage.getItem('dump_boot_mission_calendars') || '[]');
+        } catch (_) {
+          parsed = [];
+        }
+        if (!Array.isArray(parsed)) return [];
+        var seen = {};
+        var out = [];
+        parsed.forEach(function (item) {
+          var id = String(item || '').trim();
+          if (!id || seen[id]) return;
+          seen[id] = true;
+          out.push(id);
+        });
+        return out;
+      }
+
       function splashReadTodayCalendar() {
         var cache = null;
         try {
@@ -16721,10 +16740,19 @@
         var now = new Date();
         var today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
         if (cache.date !== today) return null;
+        var selectedIds = splashReadMissionCalendarIds();
+        var selectedSet = null;
+        if (selectedIds.length) {
+          selectedSet = {};
+          selectedIds.forEach(function (id) { selectedSet[id] = true; });
+        }
         var nowMs = now.getTime();
         return cache.events.filter(function (ev) {
-          return ev && Number(ev.end) > nowMs;
-        }).map(function (ev) {
+          if (!ev || Number(ev.end) <= nowMs) return false;
+          if (!selectedSet) return true;
+          var key = String(ev.calendarId || ev.calendar || '').trim();
+          return !!(key && selectedSet[key]);
+        }).slice(0, 20).map(function (ev) {
           return {
             title: String(ev.title || '').trim() || '(タイトルなし)',
             start: Number(ev.start),
@@ -20602,6 +20630,20 @@
                   選んだフォルダごとに、起動時に中身をランダムで1件表示します。起動・プレビューのたびに引き直します。
                 </p>
                 <div id="boot-mission-folder-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <div class="text-[11px] font-extrabold text-pink-300">今日の予定に表示するカレンダー</div>
+                  <button type="button" id="boot-mission-calendar-refresh-btn"
+                    onclick="reloadBootMissionCalendars()"
+                    class="px-2 py-0.5 rounded-lg border border-pink-500/40 bg-pink-950/40 text-pink-200 text-[10px] font-extrabold hover:bg-pink-900/50 active:scale-95 transition">
+                    ↻ 再取得
+                  </button>
+                </div>
+                <p class="text-[11px] font-bold text-slate-400 leading-relaxed mb-2">
+                  選んだGoogleカレンダーの予定だけを表示します。何も選ばない場合はすべてのカレンダーを表示します。
+                </p>
+                <div id="boot-mission-calendar-list" class="flex flex-wrap gap-1.5"></div>
               </div>
             </div>
           </div>

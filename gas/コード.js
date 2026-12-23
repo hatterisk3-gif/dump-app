@@ -1371,20 +1371,31 @@ function getTodayCalendarEvents() {
     const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const nowMs = now.getTime();
     const events = [];
+    const calendars = [];
     const seen = {};
+    const defaultCal = CalendarApp.getDefaultCalendar();
+    const defaultCalId = defaultCal ? defaultCal.getId() : '';
     CalendarApp.getAllCalendars().forEach(function (cal) {
       if (!cal || cal.isHidden()) return;
-      const calName = cal.getName();
+      const calId = String(cal.getId() || '');
+      const calName = String(cal.getName() || '').trim() || calId;
+      const calColor = String(cal.getColor() || '');
+      calendars.push({
+        id: calId,
+        name: calName,
+        color: calColor,
+        isPrimary: !!defaultCalId && calId === defaultCalId
+      });
       cal.getEvents(dayStart, dayEnd).forEach(function (ev) {
         const start = ev.getStartTime().getTime();
         const end = ev.getEndTime().getTime();
         if (end <= nowMs) return;
         const title = String(ev.getTitle() || '').trim() || '(タイトルなし)';
         const allDay = ev.isAllDayEvent();
-        const dedupeKey = title + '|' + start + '|' + end;
+        const dedupeKey = calId + '|' + title + '|' + start + '|' + end;
         if (seen[dedupeKey]) return;
         seen[dedupeKey] = true;
-        events.push({ title: title, start: start, end: end, allDay: allDay, calendar: calName });
+        events.push({ title: title, start: start, end: end, allDay: allDay, calendar: calName, calendarId: calId });
       });
     });
     events.sort(function (a, b) {
@@ -1395,7 +1406,8 @@ function getTodayCalendarEvents() {
       success: true,
       date: Utilities.formatDate(now, 'Asia/Tokyo', 'yyyy-MM-dd'),
       fetchedAt: nowMs,
-      events: events.slice(0, 20)
+      calendars: calendars,
+      events: events.slice(0, 40)
     };
   } catch (err) {
     return { success: false, error: formatGanttCalendarError_(err) };

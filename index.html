@@ -264,13 +264,12 @@
     }
 
     @keyframes dumpLogoGradFlow {
-      0%,
-      100% {
+      from {
         background-position: 0% 50%;
       }
 
-      50% {
-        background-position: 100% 50%;
+      to {
+        background-position: -200% 50%;
       }
     }
 
@@ -281,12 +280,12 @@
       padding-left: 0;
       font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
       background-image: linear-gradient(90deg, var(--dump-logo-grad-from, #6ea8fe) 0%, var(--dump-logo-grad-to, #eef2f7) 50%, var(--dump-logo-grad-from, #6ea8fe) 100%);
-      background-size: 220% 100%;
+      background-size: 200% 100%;
       background-position: 0% 50%;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      animation: dumpLogoGradFlow 9s ease-in-out infinite;
+      animation: dumpLogoGradFlow 8s linear infinite;
     }
 
     html:not([data-boot-surface="ready"]) body > :not(#boot-splash) {
@@ -649,13 +648,13 @@
       padding-left: 0;
       line-height: 1;
       background-image: linear-gradient(90deg, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 0%, var(--dump-logo-grad-to, var(--t-text, #eef2f7)) 50%, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 100%);
-      background-size: 220% 100%;
+      background-size: 200% 100%;
       background-position: 0% 50%;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
       -webkit-text-fill-color: transparent;
-      animation: dumpLogoGradFlow 9s ease-in-out infinite;
+      animation: dumpLogoGradFlow 8s linear infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -969,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v691';
+    window.__DUMP_BUILD__ = 'v692';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -8254,7 +8253,7 @@
       filter: drop-shadow(0 0 12px rgba(110, 168, 254, 0.7));
       will-change: opacity, transform;
       backface-visibility: hidden;
-      animation: neonFlicker 1.4s ease-in-out infinite alternate, dumpLogoGradFlow 9s ease-in-out infinite;
+      animation: neonFlicker 1.4s ease-in-out infinite alternate, dumpLogoGradFlow 8s linear infinite;
       position: relative;
     }
 
@@ -8386,7 +8385,7 @@
       font-size: 42px;
       filter: drop-shadow(0 0 22px rgba(110, 168, 254, 0.55));
       will-change: transform, opacity;
-      animation: zoomThroughAnim 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, dumpLogoGradFlow 9s ease-in-out infinite;
+      animation: zoomThroughAnim 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, dumpLogoGradFlow 8s linear infinite;
     }
 
     @keyframes zoomThroughAnim {

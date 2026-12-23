@@ -862,6 +862,7 @@
           if (typeof loadInputHistoryResurrectedKeys === 'function') loadInputHistoryResurrectedKeys();
           if (typeof purgeCorruptLocalInputHistory === 'function') purgeCorruptLocalInputHistory();
           if (typeof initDumpLaneLabels === 'function') initDumpLaneLabels({ authenticated: true });
+          if (typeof refreshBootCalendarToday === 'function') void refreshBootCalendarToday();
           var inputMode = document.getElementById('input-mode');
           if (inputMode && inputMode.classList.contains('active') && typeof renderInputTabHistory === 'function') {
             renderInputTabHistory({ skipCloudSync: true, skipDupSchedule: true, singleChunk: true, initialChunkLimit: 10 });
@@ -22188,13 +22189,17 @@
       const show = !!(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
         && window.dumpAuth.shouldShowAbstinenceTab());
       const homeAbstBtn = document.getElementById('home-btn-abstinence');
-      const homeFortuneBtn = document.getElementById('home-btn-fortune');
       if (homeAbstBtn) {
         homeAbstBtn.classList.toggle('hidden', !show);
         homeAbstBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
       }
-      if (homeFortuneBtn) {
-        homeFortuneBtn.classList.toggle('is-full-row', !show);
+      const homeToolBtns = Array.from(document.querySelectorAll('#home-mode .home-tool-grid .home-tool-btn'));
+      if (homeToolBtns.length) {
+        homeToolBtns.forEach((btn) => btn.classList.remove('is-full-row'));
+        const visibleBtns = homeToolBtns.filter((btn) => !btn.classList.contains('hidden'));
+        if (visibleBtns.length % 2 === 1) {
+          visibleBtns[visibleBtns.length - 1].classList.add('is-full-row');
+        }
       }
       if (!show) {
         const abstSection = document.getElementById('abstinence-mode');
@@ -22220,6 +22225,27 @@
         }
       } catch (_) { }
       subEl.textContent = '継続日数と習慣化';
+    }
+
+    function updateHomeLapBadge() {
+      const subEl = document.getElementById('home-lap-sub');
+      if (!subEl) return;
+      try {
+        if (typeof loadLapTimerState === 'function') loadLapTimerState();
+        const laps = (lapState && Array.isArray(lapState.laps)) ? lapState.laps : [];
+        const avg = getLapAverageSec(laps);
+        if (lapState && lapState.running) {
+          subEl.textContent = laps.length > 0 && avg !== null
+            ? `計測中 · 平均 ${formatLapSeconds(avg)} (${laps.length}回)`
+            : '計測中 · タップでラップ記録';
+          return;
+        }
+        if (laps.length > 0 && avg !== null) {
+          subEl.textContent = `平均 ${formatLapSeconds(avg)} (${laps.length}回)`;
+          return;
+        }
+      } catch (_) { }
+      subEl.textContent = 'タップで記録・平均時間';
     }
 
     function escapeHomeHtml(str) {
@@ -22699,6 +22725,7 @@
       renderHomeFortuneDigest();
       syncAbstinenceTabVisibility();
       updateHomeAbstinenceBadge();
+      updateHomeLapBadge();
     }
     window.renderHomeTab = renderHomeTab;
     window.homeQuickOpenHealthModal = homeQuickOpenHealthModal;
@@ -31697,6 +31724,46 @@
       return 'cyber-ring';
     }
 
+    const BOOT_CALENDAR_CACHE_KEY = 'dump_boot_calendar_today';
+    const BOOT_CALENDAR_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+    let bootCalendarRefreshInFlight = null;
+    let bootCalendarLastAttemptAt = 0;
+
+    function refreshBootCalendarToday(opts) {
+      const force = !!(opts && opts.force);
+      if (!force && getBootSplashStyle() !== 'mission-briefing') return Promise.resolve(null);
+      if (bootCalendarRefreshInFlight) return bootCalendarRefreshInFlight;
+      if (!force && Date.now() - bootCalendarLastAttemptAt < BOOT_CALENDAR_REFRESH_INTERVAL_MS) {
+        return Promise.resolve(null);
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
+      bootCalendarLastAttemptAt = Date.now();
+      bootCalendarRefreshInFlight = (async () => {
+        try {
+          const res = await callAPI('getTodayCalendarEvents', {}, { silent: true });
+          if (!res || !res.success || !Array.isArray(res.events)) return null;
+          const payload = {
+            date: String(res.date || ''),
+            fetchedAt: Number(res.fetchedAt) || Date.now(),
+            events: res.events
+          };
+          try { localStorage.setItem(BOOT_CALENDAR_CACHE_KEY, JSON.stringify(payload)); } catch (_) { }
+          if (typeof window.__refreshSplashCalendar === 'function') window.__refreshSplashCalendar();
+          return payload;
+        } catch (err) {
+          console.warn('refreshBootCalendarToday failed:', err);
+          return null;
+        } finally {
+          bootCalendarRefreshInFlight = null;
+        }
+      })();
+      return bootCalendarRefreshInFlight;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void refreshBootCalendarToday();
+    });
+
     function setBootSplashStyle(styleId) {
       try {
         localStorage.setItem(BOOT_SPLASH_STORAGE_KEY, styleId);
@@ -31712,6 +31779,7 @@
     function previewBootSplash(styleId) {
       const targetStyle = styleId || getBootSplashStyle();
       const item = BOOT_SPLASH_STYLES.find(s => s.id === targetStyle) || BOOT_SPLASH_STYLES[0];
+      if (targetStyle === 'mission-briefing') void refreshBootCalendarToday({ force: true });
 
       const old = document.getElementById('boot-splash-preview-overlay');
       if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -32134,8 +32202,8 @@
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
     const HEALTH_SUB_TABS = ['supplement-mode', 'sleep-mode', 'workout-mode'];
-    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'metronome-mode', 'settings-mode'];
-    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode', 'metronome-mode'];
+    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'metronome-mode', 'lap-mode', 'settings-mode'];
+    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode', 'metronome-mode', 'lap-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -38151,6 +38219,340 @@
       }
     });
 
+    const LAP_TIMER_STORAGE_KEY = 'dump_lap_timer_v1';
+    const LAP_TICK_MS = 100;
+
+    let lapState = {
+      running: false,
+      paused: false,
+      lapStartAt: null,
+      pausedElapsedMs: 0,
+      laps: []
+    };
+    let lapStateLoaded = false;
+    let lapTickTimer = null;
+    let lapWakeLock = null;
+    let lapFlashTimer = null;
+    let lapLastPaintedSec = -1;
+
+    function formatLapSeconds(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(rem).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function getLapCurrentElapsedMs() {
+      if (lapState.running && Number.isFinite(lapState.lapStartAt)) {
+        return Math.max(0, Date.now() - lapState.lapStartAt);
+      }
+      return Math.max(0, Number(lapState.pausedElapsedMs) || 0);
+    }
+
+    function getLapTotalSec(laps) {
+      if (!Array.isArray(laps) || laps.length === 0) return 0;
+      return laps.reduce((sum, lap) => sum + Math.max(0, Math.floor(Number(lap && lap.sec) || 0)), 0);
+    }
+
+    function getLapAverageSec(laps) {
+      if (!Array.isArray(laps) || laps.length === 0) return null;
+      return Math.floor(getLapTotalSec(laps) / laps.length);
+    }
+
+    function loadLapTimerState(force) {
+      if (lapStateLoaded && !force) return lapState;
+      lapStateLoaded = true;
+      try {
+        const raw = localStorage.getItem(LAP_TIMER_STORAGE_KEY);
+        if (!raw) return lapState;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return lapState;
+        const laps = Array.isArray(parsed.laps)
+          ? parsed.laps
+              .filter((item) => item && Number.isFinite(Number(item.sec)))
+              .map((item, idx) => ({
+                num: idx + 1,
+                sec: Math.max(0, Math.floor(Number(item.sec))),
+                recordedAt: Number.isFinite(Number(item.recordedAt)) ? Number(item.recordedAt) : Date.now()
+              }))
+          : [];
+        const running = !!parsed.running && Number.isFinite(Number(parsed.lapStartAt));
+        const paused = !running && !!parsed.paused;
+        lapState = {
+          running,
+          paused,
+          lapStartAt: running ? Number(parsed.lapStartAt) : null,
+          pausedElapsedMs: paused ? Math.max(0, Number(parsed.pausedElapsedMs) || 0) : 0,
+          laps
+        };
+      } catch (_) { }
+      return lapState;
+    }
+
+    function saveLapTimerState() {
+      try {
+        localStorage.setItem(LAP_TIMER_STORAGE_KEY, JSON.stringify(lapState));
+      } catch (_) { }
+    }
+
+    async function requestLapWakeLock() {
+      try {
+        if (!navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+        if (lapWakeLock) return;
+        lapWakeLock = await navigator.wakeLock.request('screen');
+        lapWakeLock.addEventListener('release', () => {
+          lapWakeLock = null;
+        });
+      } catch (_) {
+        lapWakeLock = null;
+      }
+    }
+
+    function releaseLapWakeLock() {
+      if (!lapWakeLock) return;
+      try { lapWakeLock.release(); } catch (_) { }
+      lapWakeLock = null;
+    }
+
+    function stopLapTickLoop() {
+      if (lapTickTimer) {
+        clearInterval(lapTickTimer);
+        lapTickTimer = null;
+      }
+    }
+
+    function renderLapClockOnly(force) {
+      const timeEl = document.getElementById('lap-current-time');
+      if (!timeEl) return;
+      const sec = Math.floor(getLapCurrentElapsedMs() / 1000);
+      if (!force && sec === lapLastPaintedSec) return;
+      lapLastPaintedSec = sec;
+      timeEl.textContent = formatLapSeconds(sec);
+    }
+
+    function startLapTickLoop() {
+      stopLapTickLoop();
+      renderLapClockOnly(true);
+      lapTickTimer = setInterval(() => {
+        if (!lapState.running) {
+          stopLapTickLoop();
+          return;
+        }
+        renderLapClockOnly(false);
+      }, LAP_TICK_MS);
+    }
+
+    function triggerLapTapPulse() {
+      const zone = document.getElementById('lap-tap-zone');
+      if (!zone) return;
+      zone.classList.remove('is-lap-pulse');
+      void zone.offsetWidth;
+      zone.classList.add('is-lap-pulse');
+      if (lapFlashTimer) clearTimeout(lapFlashTimer);
+      lapFlashTimer = setTimeout(() => {
+        lapFlashTimer = null;
+        zone.classList.remove('is-lap-pulse');
+      }, 300);
+    }
+
+    function renderLapHistory() {
+      const listEl = document.getElementById('lap-history-list');
+      if (!listEl) return;
+      const laps = lapState.laps;
+      if (!laps.length) {
+        listEl.innerHTML = '<p class="lap-history-empty">タップするとラップを記録し、次の計測が自動で始まります</p>';
+        return;
+      }
+      const avg = getLapAverageSec(laps);
+      const showDiff = laps.length >= 2 && avg !== null;
+      const rowsHtml = laps.slice().reverse().map((lap, revIdx) => {
+        const isLatest = revIdx === 0;
+        let diffHtml = '';
+        if (showDiff) {
+          const diff = lap.sec - avg;
+          const cls = diff < 0 ? ' is-fast' : (diff > 0 ? ' is-slow' : '');
+          const sign = diff > 0 ? '+' : '';
+          diffHtml = `<span class="lap-history-diff${cls}">平均 ${sign}${diff}秒</span>`;
+        }
+        return `<div class="lap-history-row${isLatest ? ' is-latest' : ''}">`
+          + `<span class="lap-history-num">#${lap.num}</span>`
+          + `<span class="lap-history-time">${formatLapSeconds(lap.sec)}</span>`
+          + diffHtml
+          + '</div>';
+      }).join('');
+      listEl.innerHTML = rowsHtml;
+    }
+
+    function renderLapTimerUi() {
+      const zone = document.getElementById('lap-tap-zone');
+      const badge = document.getElementById('lap-status-badge');
+      const hint = document.getElementById('lap-tap-hint');
+      const banner = document.getElementById('lap-last-banner');
+      const avgEl = document.getElementById('lap-avg-time');
+      const lastEl = document.getElementById('lap-last-time');
+      const countEl = document.getElementById('lap-count-val');
+      const totalEl = document.getElementById('lap-total-val');
+      const undoBtn = document.getElementById('lap-undo-btn');
+      const toggleBtn = document.getElementById('lap-toggle-btn');
+      const resetBtn = document.getElementById('lap-reset-btn');
+
+      const laps = lapState.laps;
+      const avg = getLapAverageSec(laps);
+      const total = getLapTotalSec(laps);
+      const lastLap = laps.length > 0 ? laps[laps.length - 1] : null;
+
+      if (zone) {
+        zone.classList.toggle('is-running', lapState.running);
+        zone.classList.toggle('is-paused', lapState.paused);
+      }
+      if (badge) {
+        badge.textContent = lapState.running
+          ? `計測中 · ラップ ${laps.length + 1}`
+          : (lapState.paused ? '一時停止中' : '待機中');
+      }
+      renderLapClockOnly(true);
+      if (hint) {
+        hint.textContent = lapState.running
+          ? 'タップでラップ記録＆次をスタート'
+          : (lapState.paused ? '「再開」を押して計測を続ける' : 'タップで計測スタート');
+      }
+      if (banner) {
+        if (lastLap) {
+          banner.textContent = `直前 #${lastLap.num}: ${formatLapSeconds(lastLap.sec)}`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.textContent = '';
+          banner.classList.add('hidden');
+        }
+      }
+      if (avgEl) avgEl.textContent = avg !== null ? formatLapSeconds(avg) : '--:--';
+      if (lastEl) lastEl.textContent = lastLap ? formatLapSeconds(lastLap.sec) : '--:--';
+      if (countEl) countEl.textContent = `${laps.length}回`;
+      if (totalEl) totalEl.textContent = `計 ${formatLapSeconds(total)}`;
+      if (undoBtn) undoBtn.classList.toggle('hidden', laps.length === 0);
+      if (toggleBtn) {
+        toggleBtn.textContent = lapState.running ? '一時停止' : (lapState.paused ? '再開' : '開始');
+        toggleBtn.classList.toggle('is-running', lapState.running);
+      }
+      if (resetBtn) {
+        resetBtn.disabled = !lapState.running && !lapState.paused && laps.length === 0;
+      }
+      renderLapHistory();
+      if (typeof updateHomeLapBadge === 'function') updateHomeLapBadge();
+    }
+
+    function handleLapTapZone() {
+      loadLapTimerState();
+      if (lapState.running) {
+        const now = Date.now();
+        const startAt = Number.isFinite(lapState.lapStartAt) ? lapState.lapStartAt : now;
+        const sec = Math.floor(Math.max(0, now - startAt) / 1000);
+        lapState.laps.push({
+          num: lapState.laps.length + 1,
+          sec,
+          recordedAt: now
+        });
+        lapState.lapStartAt = now;
+        lapState.pausedElapsedMs = 0;
+        saveLapTimerState();
+        triggerLapTapPulse();
+        try {
+          if (navigator.vibrate) navigator.vibrate(15);
+        } catch (_) { }
+        renderLapTimerUi();
+        return;
+      }
+      if (!lapState.paused) {
+        lapState.running = true;
+        lapState.paused = false;
+        lapState.lapStartAt = Date.now();
+        lapState.pausedElapsedMs = 0;
+        saveLapTimerState();
+        startLapTickLoop();
+        requestLapWakeLock();
+        renderLapTimerUi();
+      }
+    }
+
+    function toggleLapTimerRunning() {
+      loadLapTimerState();
+      if (lapState.running) {
+        lapState.pausedElapsedMs = getLapCurrentElapsedMs();
+        lapState.running = false;
+        lapState.paused = true;
+        lapState.lapStartAt = null;
+        stopLapTickLoop();
+        releaseLapWakeLock();
+      } else if (lapState.paused) {
+        lapState.running = true;
+        lapState.paused = false;
+        lapState.lapStartAt = Date.now() - Math.max(0, Number(lapState.pausedElapsedMs) || 0);
+        lapState.pausedElapsedMs = 0;
+        startLapTickLoop();
+        requestLapWakeLock();
+      } else {
+        lapState.running = true;
+        lapState.paused = false;
+        lapState.lapStartAt = Date.now();
+        lapState.pausedElapsedMs = 0;
+        startLapTickLoop();
+        requestLapWakeLock();
+      }
+      saveLapTimerState();
+      renderLapTimerUi();
+    }
+
+    function undoLastLap() {
+      loadLapTimerState();
+      if (!lapState.laps.length) return;
+      lapState.laps.pop();
+      saveLapTimerState();
+      renderLapTimerUi();
+    }
+
+    function resetLapTimer() {
+      stopLapTickLoop();
+      releaseLapWakeLock();
+      lapState = {
+        running: false,
+        paused: false,
+        lapStartAt: null,
+        pausedElapsedMs: 0,
+        laps: []
+      };
+      lapLastPaintedSec = -1;
+      saveLapTimerState();
+      renderLapTimerUi();
+    }
+
+    function initLapTab() {
+      loadLapTimerState();
+      renderLapTimerUi();
+      if (lapState.running) {
+        startLapTickLoop();
+        requestLapWakeLock();
+      }
+    }
+
+    function leaveLapTab() {
+      stopLapTickLoop();
+      releaseLapWakeLock();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        leaveLapTab();
+        return;
+      }
+      const root = document.getElementById('lap-mode');
+      if (root && root.classList.contains('active') && lapState.running) {
+        initLapTab();
+      }
+    });
+
     function getMainTabId(tabId) {
       if (MEMO_SUB_TABS.includes(tabId) || tabId === 'memo-mode' || RETIRED_MEMO_SUB_TABS.includes(tabId)) return 'memo-mode';
       if (HEALTH_SUB_TABS.includes(tabId) || tabId === 'health-mode') return 'health-mode';
@@ -38252,7 +38654,7 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
@@ -38303,6 +38705,9 @@
       }
       if (mainTab !== 'metronome-mode' && typeof stopMetronome === 'function') {
         stopMetronome();
+      }
+      if (mainTab !== 'lap-mode' && typeof leaveLapTab === 'function') {
+        leaveLapTab();
       }
       if (isReviewSelectMode && targetTab !== 'confirm-mode') toggleReviewSelectMode(false);
       if (isSearchSelectMode && targetTab !== 'search-mode') toggleSearchSelectMode(false);
@@ -38396,7 +38801,7 @@
         // ホーム・ヘルスケア・家事タブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
@@ -38434,6 +38839,9 @@
         }
         if (mainTab === 'metronome-mode') {
           if (typeof initMetronomeTab === 'function') initMetronomeTab();
+        }
+        if (mainTab === 'lap-mode') {
+          if (typeof initLapTab === 'function') initLapTab();
         }
       }
       if (targetTab === 'search-mode') {

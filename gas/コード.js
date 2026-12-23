@@ -143,6 +143,8 @@ function dispatchAction(params) {
     return deleteGanttCalendarEvent(params.googleEventId);
   } else if (action === 'syncAllGanttToCalendar') {
     return syncAllGanttToCalendar(params.tasks || []);
+  } else if (action === 'getTodayCalendarEvents') {
+    return getTodayCalendarEvents();
   } else if (action === 'lookupJanProduct') {
     return lookupJanProduct(params.barcode || params.code || '', {
       includeImages: params.includeImages === true || params.includeImages === 'true' || params.includeImages === 1,
@@ -1360,6 +1362,44 @@ function syncAllGanttToCalendar(tasks) {
     error: fail ? (firstError || 'カレンダー同期に失敗しました') : undefined,
     results: results
   };
+}
+
+function getTodayCalendarEvents() {
+  try {
+    const now = new Date();
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const nowMs = now.getTime();
+    const events = [];
+    const seen = {};
+    CalendarApp.getAllCalendars().forEach(function (cal) {
+      if (!cal || cal.isHidden()) return;
+      const calName = cal.getName();
+      cal.getEvents(dayStart, dayEnd).forEach(function (ev) {
+        const start = ev.getStartTime().getTime();
+        const end = ev.getEndTime().getTime();
+        if (end <= nowMs) return;
+        const title = String(ev.getTitle() || '').trim() || '(タイトルなし)';
+        const allDay = ev.isAllDayEvent();
+        const dedupeKey = title + '|' + start + '|' + end;
+        if (seen[dedupeKey]) return;
+        seen[dedupeKey] = true;
+        events.push({ title: title, start: start, end: end, allDay: allDay, calendar: calName });
+      });
+    });
+    events.sort(function (a, b) {
+      if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+      return a.start - b.start || a.end - b.end;
+    });
+    return {
+      success: true,
+      date: Utilities.formatDate(now, 'Asia/Tokyo', 'yyyy-MM-dd'),
+      fetchedAt: nowMs,
+      events: events.slice(0, 20)
+    };
+  } catch (err) {
+    return { success: false, error: formatGanttCalendarError_(err) };
+  }
 }
 
 function cleanJanProductName_(raw) {

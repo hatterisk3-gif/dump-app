@@ -263,16 +263,30 @@
       display: none !important;
     }
 
+    @keyframes dumpLogoGradFlow {
+      0%,
+      100% {
+        background-position: 0% 50%;
+      }
+
+      50% {
+        background-position: 100% 50%;
+      }
+    }
+
     .boot-logo {
       font-size: 28px;
       font-weight: 800;
       letter-spacing: 0.04em;
       padding-left: 0;
       font-family: "Nunito", "Zen Maru Gothic", ui-rounded, "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
-      background: linear-gradient(90deg, var(--dump-logo-grad-from, #6ea8fe) 0%, var(--dump-logo-grad-to, #eef2f7) 100%);
+      background-image: linear-gradient(90deg, var(--dump-logo-grad-from, #6ea8fe) 0%, var(--dump-logo-grad-to, #eef2f7) 50%, var(--dump-logo-grad-from, #6ea8fe) 100%);
+      background-size: 220% 100%;
+      background-position: 0% 50%;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      animation: dumpLogoGradFlow 9s ease-in-out infinite;
     }
 
     html:not([data-boot-surface="ready"]) body > :not(#boot-splash) {
@@ -634,11 +648,27 @@
       letter-spacing: 0.04em;
       padding-left: 0;
       line-height: 1;
-      background: linear-gradient(90deg, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 0%, var(--dump-logo-grad-to, var(--t-text, #eef2f7)) 100%);
+      background-image: linear-gradient(90deg, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 0%, var(--dump-logo-grad-to, var(--t-text, #eef2f7)) 50%, var(--dump-logo-grad-from, var(--t-accent, #6ea8fe)) 100%);
+      background-size: 220% 100%;
+      background-position: 0% 50%;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
       -webkit-text-fill-color: transparent;
+      animation: dumpLogoGradFlow 9s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dump-wordmark,
+      .app-topbar-logo-text,
+      .boot-logo,
+      .splash-neon-logo,
+      .splash-zoom-logo,
+      .splash-minimal-logo,
+      .splash-ripple-logo {
+        animation: none !important;
+        background-position: 25% 50%;
+      }
     }
 
     .app-topbar-logo-text {
@@ -939,7 +969,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v689';
+    window.__DUMP_BUILD__ = 'v691';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -8224,7 +8254,7 @@
       filter: drop-shadow(0 0 12px rgba(110, 168, 254, 0.7));
       will-change: opacity, transform;
       backface-visibility: hidden;
-      animation: neonFlicker 1.4s ease-in-out infinite alternate;
+      animation: neonFlicker 1.4s ease-in-out infinite alternate, dumpLogoGradFlow 9s ease-in-out infinite;
       position: relative;
     }
 
@@ -8356,7 +8386,7 @@
       font-size: 42px;
       filter: drop-shadow(0 0 22px rgba(110, 168, 254, 0.55));
       will-change: transform, opacity;
-      animation: zoomThroughAnim 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: zoomThroughAnim 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, dumpLogoGradFlow 9s ease-in-out infinite;
     }
 
     @keyframes zoomThroughAnim {
@@ -8638,6 +8668,7 @@
 
     .splash-briefing-item {
       --item-accent: var(--t-accent, #6ea8fe);
+      flex-shrink: 0;
       padding: 10px 13px;
       border-radius: 14px;
       background: var(--t-surface, rgba(17, 22, 33, 0.9));
@@ -8705,6 +8736,58 @@
       --item-accent: #0e7490;
     }
 
+    .splash-briefing-item.is-calendar {
+      --item-accent: #f472b6;
+    }
+
+    html[data-theme-tone="light"] .splash-briefing-item.is-calendar {
+      --item-accent: #db2777;
+    }
+
+    .splash-briefing-cal-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .splash-briefing-cal-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--t-text, #eef2f7);
+    }
+
+    .splash-briefing-cal-row.is-now {
+      color: var(--item-accent);
+      font-weight: 800;
+    }
+
+    .splash-briefing-cal-time {
+      flex-shrink: 0;
+      min-width: 88px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text-muted, #9aa7bc);
+    }
+
+    .splash-briefing-cal-row.is-now .splash-briefing-cal-time {
+      color: var(--item-accent);
+    }
+
+    .splash-briefing-cal-title {
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .splash-briefing-cal-empty {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--t-text-muted, #9aa7bc);
+    }
+
     .splash-briefing-label {
       font-size: 10px;
       font-weight: 800;
@@ -8720,10 +8803,6 @@
       color: var(--t-text, #eef2f7);
       white-space: pre-line;
       word-break: break-word;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
     .splash-briefing-item.is-goal .splash-briefing-value {
@@ -9796,6 +9875,18 @@
       background: rgba(217, 119, 6, 0.12);
       border-color: rgba(217, 119, 6, 0.32);
       color: #b45309;
+    }
+
+    .home-tool-btn--lap .home-tool-icon {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.34);
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--lap .home-tool-icon {
+      background: rgba(5, 150, 105, 0.12);
+      border-color: rgba(5, 150, 105, 0.32);
+      color: #047857;
     }
 
     .home-tool-meta {
@@ -12380,7 +12471,8 @@
     }
 
     body:has(#home-mode.active) #cross-device-sync-btn,
-    body:has(#metronome-mode.active) #cross-device-sync-btn {
+    body:has(#metronome-mode.active) #cross-device-sync-btn,
+    body:has(#lap-mode.active) #cross-device-sync-btn {
       display: none !important;
     }
 
@@ -12540,6 +12632,382 @@
         animation: none;
         opacity: 0.38;
       }
+    }
+
+    #lap-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: var(--app-topbar-h);
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow: hidden;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #lap-mode .lap-shell {
+      max-width: 680px;
+      margin: 0 auto;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 0.85rem 1rem 1rem;
+      gap: 0.75rem;
+    }
+
+    .lap-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .lap-tap-zone {
+      width: 100%;
+      min-height: 11rem;
+      padding: 1.15rem 1rem;
+      border-radius: 1.4rem;
+      background: var(--t-surface);
+      border: 1.5px solid var(--t-border-strong);
+      box-shadow: var(--t-shadow);
+      color: var(--t-text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      text-align: center;
+      flex-shrink: 0;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .lap-tap-zone:active:not(.is-paused) {
+      transform: scale(0.985);
+    }
+
+    .lap-tap-zone.is-running {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: radial-gradient(circle at 50% 25%, rgba(16, 185, 129, 0.2), var(--t-surface) 72%);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16), var(--t-shadow);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running {
+      border-color: rgba(5, 150, 105, 0.5);
+      background: radial-gradient(circle at 50% 25%, rgba(16, 185, 129, 0.14), var(--t-surface) 75%);
+    }
+
+    .lap-tap-zone.is-paused {
+      opacity: 0.78;
+      border-color: var(--t-border);
+      cursor: default;
+    }
+
+    .lap-tap-zone.is-lap-pulse {
+      animation: lapTapPulse 280ms ease-out;
+    }
+
+    @keyframes lapTapPulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.58), var(--t-shadow);
+        border-color: #34d399;
+      }
+      100% {
+        box-shadow: 0 0 0 14px rgba(16, 185, 129, 0), var(--t-shadow);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lap-tap-zone.is-lap-pulse {
+        animation: none;
+      }
+    }
+
+    .lap-status-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+    }
+
+    .lap-tap-zone.is-running .lap-status-badge {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.42);
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running .lap-status-badge {
+      background: rgba(5, 150, 105, 0.12);
+      border-color: rgba(5, 150, 105, 0.35);
+      color: #047857;
+    }
+
+    .lap-current-time {
+      font-size: clamp(2.85rem, 12vw, 4.25rem);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text);
+    }
+
+    .lap-tap-hint {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+    }
+
+    .lap-last-banner {
+      margin-top: 0.2rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .lap-last-banner {
+      background: rgba(5, 150, 105, 0.1);
+      border-color: rgba(5, 150, 105, 0.28);
+      color: #047857;
+    }
+
+    .lap-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .lap-stat-card {
+      border-radius: 1rem;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      padding: 0.65rem 0.6rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+
+    .lap-stat-card.is-avg {
+      border-color: rgba(16, 185, 129, 0.42);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.12), var(--t-surface));
+    }
+
+    html[data-theme-tone="light"] .lap-stat-card.is-avg {
+      border-color: rgba(5, 150, 105, 0.36);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.1), var(--t-surface));
+    }
+
+    .lap-stat-label {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+    }
+
+    .lap-stat-value {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .lap-stat-card.is-avg .lap-stat-value {
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .lap-stat-card.is-avg .lap-stat-value {
+      color: #047857;
+    }
+
+    .lap-stat-sub {
+      font-size: 0.66rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+    }
+
+    .lap-history-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 1.2rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      overflow: hidden;
+    }
+
+    .lap-history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--t-border);
+      flex-shrink: 0;
+    }
+
+    .lap-history-title {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: var(--t-text);
+    }
+
+    .lap-undo-btn {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0.22rem 0.6rem;
+      border-radius: 9999px;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text-muted);
+    }
+
+    .lap-undo-btn:active {
+      transform: scale(0.95);
+    }
+
+    .lap-history-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.35rem 0.75rem 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .lap-history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.5rem 0.65rem;
+      border-radius: 0.8rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lap-history-row.is-latest {
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+
+    .lap-history-num {
+      font-size: 0.76rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      min-width: 2.5rem;
+    }
+
+    .lap-history-time {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--t-text);
+      margin-right: auto;
+    }
+
+    .lap-history-diff {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0.14rem 0.48rem;
+      border-radius: 9999px;
+      color: var(--t-text-muted);
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+    }
+
+    .lap-history-diff.is-fast {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .lap-history-diff.is-slow {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.12);
+    }
+
+    html[data-theme-tone="light"] .lap-history-diff.is-fast {
+      color: #047857;
+    }
+
+    html[data-theme-tone="light"] .lap-history-diff.is-slow {
+      color: #be123c;
+    }
+
+    .lap-history-empty {
+      margin: auto;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      padding: 1.5rem 0.75rem;
+    }
+
+    .lap-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      flex-shrink: 0;
+    }
+
+    .lap-controls button {
+      height: 2.85rem;
+      border-radius: 0.95rem;
+      font-size: 0.92rem;
+      font-weight: 900;
+    }
+
+    .lap-controls button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .lap-controls button:disabled {
+      opacity: 0.45;
+    }
+
+    #lap-toggle-btn {
+      background: linear-gradient(90deg, #059669, #0891b2);
+      color: #fff;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    #lap-toggle-btn.is-running {
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      border: 1px solid var(--t-border-strong);
+    }
+
+    #lap-reset-btn {
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      border: 1px solid var(--t-border-strong);
     }
 
     #qr-video-wrap {
@@ -16243,6 +16711,70 @@
         return { countdown: countdown, dateLabel: formatted, tone: tone };
       }
 
+      function splashReadTodayCalendar() {
+        var cache = null;
+        try {
+          cache = JSON.parse(localStorage.getItem('dump_boot_calendar_today') || 'null');
+        } catch (_) {
+          cache = null;
+        }
+        if (!cache || !Array.isArray(cache.events)) return null;
+        var now = new Date();
+        var today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        if (cache.date !== today) return null;
+        var nowMs = now.getTime();
+        return cache.events.filter(function (ev) {
+          return ev && Number(ev.end) > nowMs;
+        }).map(function (ev) {
+          return {
+            title: String(ev.title || '').trim() || '(タイトルなし)',
+            start: Number(ev.start),
+            end: Number(ev.end),
+            allDay: !!ev.allDay,
+            isNow: !ev.allDay && Number(ev.start) <= nowMs
+          };
+        });
+      }
+
+      function splashFormatClock(ms) {
+        var d = new Date(ms);
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function splashBuildCalendarInner(events) {
+        var html = '<div class="splash-briefing-label">◇ 今日の予定</div>';
+        if (!events.length) {
+          return html + '<div class="splash-briefing-cal-empty">今日の残りの予定はありません</div>';
+        }
+        return html + '<div class="splash-briefing-cal-list">' + events.map(function (ev) {
+          var timeLabel = ev.allDay ? '終日' : (splashFormatClock(ev.start) + '–' + splashFormatClock(ev.end));
+          return '<div class="splash-briefing-cal-row' + (ev.isNow ? ' is-now' : '') + '">'
+            + '<span class="splash-briefing-cal-time">' + splashEscapeHtml(timeLabel) + '</span>'
+            + '<span class="splash-briefing-cal-title">' + splashEscapeHtml(ev.title) + '</span>'
+            + '</div>';
+        }).join('') + '</div>';
+      }
+
+      window.__refreshSplashCalendar = function () {
+        var events = splashReadTodayCalendar();
+        if (!events) return;
+        var hosts = document.querySelectorAll('.splash-briefing-item.is-calendar');
+        if (hosts.length) {
+          for (var i = 0; i < hosts.length; i++) hosts[i].innerHTML = splashBuildCalendarInner(events);
+          return;
+        }
+        var lists = document.querySelectorAll('.splash-briefing-list');
+        for (var j = 0; j < lists.length; j++) {
+          var el = document.createElement('div');
+          el.className = 'splash-briefing-item is-calendar';
+          el.innerHTML = splashBuildCalendarInner(events);
+          var anchor = lists[j].querySelector('.splash-briefing-item.is-deadline');
+          if (anchor && anchor.nextSibling) lists[j].insertBefore(el, anchor.nextSibling);
+          else if (anchor) lists[j].appendChild(el);
+          else lists[j].insertBefore(el, lists[j].querySelector('.splash-briefing-item.is-folder'));
+        }
+      };
+
       window.__renderSplashContent = function (target, style) {
         if (!target) return;
         var b = window.__DUMP_BUILD__ || 'v440';
@@ -16292,6 +16824,8 @@
           if (mission.constraint) rows.push({ cls: 'is-constraint', label: '制約', value: mission.constraint });
           var deadlineInfo = mission.deadline ? splashFormatMissionDeadline(mission.deadline) : null;
           if (deadlineInfo) rows.push({ cls: 'is-deadline', label: '期限', deadline: deadlineInfo });
+          var calendarEvents = splashReadTodayCalendar();
+          if (calendarEvents) rows.push({ cls: 'is-calendar', calendar: calendarEvents });
           splashPickMissionFolderItems().forEach(function (pick) {
             rows.push(pick);
           });
@@ -16300,6 +16834,11 @@
           if (rows.length) {
             listHtml = '<div class="splash-briefing-list">' + rows.map(function (row, idx) {
               var delay = (0.10 + idx * 0.15).toFixed(2) + 's';
+              if (row.calendar) {
+                return '<div class="splash-briefing-item ' + row.cls + '" style="animation-delay:' + delay + '">'
+                  + splashBuildCalendarInner(row.calendar)
+                  + '</div>';
+              }
               if (row.deadline) {
                 var toneCls = row.deadline.tone === 'urgent' ? ' is-urgent' : (row.deadline.tone === 'soon' ? ' is-soon' : '');
                 return '<div class="splash-briefing-item ' + row.cls + toneCls + '" style="animation-delay:' + delay + '">'
@@ -17872,6 +18411,14 @@
               </span>
               <span class="home-tool-arrow" aria-hidden="true">›</span>
             </button>
+            <button type="button" id="home-btn-lap" onclick="switchTab('lap-mode')" class="home-tool-btn home-tool-btn--lap">
+              <span class="home-tool-icon" aria-hidden="true">⏱️</span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">ラップ計測</span>
+                <span id="home-lap-sub" class="home-tool-desc">タップで記録・平均時間</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true">›</span>
+            </button>
           </div>
         </section>
       </div>
@@ -19325,6 +19872,49 @@
             <button type="button" id="metronome-start-btn" onclick="startMetronome()">開始</button>
             <button type="button" id="metronome-stop-btn" onclick="stopMetronome()" disabled>停止</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="lap-mode" class="tab-content">
+      <div class="lap-shell">
+        <div class="lap-top">
+          <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+          <span class="text-sm font-black">ラップ計測</span>
+        </div>
+        <button type="button" id="lap-tap-zone" class="lap-tap-zone" onclick="handleLapTapZone()" aria-live="off">
+          <span id="lap-status-badge" class="lap-status-badge">待機中</span>
+          <span id="lap-current-time" class="lap-current-time">00:00</span>
+          <span id="lap-tap-hint" class="lap-tap-hint">タップで計測スタート</span>
+          <span id="lap-last-banner" class="lap-last-banner hidden"></span>
+        </button>
+        <div class="lap-stats">
+          <div class="lap-stat-card is-avg">
+            <span class="lap-stat-label">平均時間</span>
+            <span id="lap-avg-time" class="lap-stat-value">--:--</span>
+          </div>
+          <div class="lap-stat-card">
+            <span class="lap-stat-label">前回ラップ</span>
+            <span id="lap-last-time" class="lap-stat-value">--:--</span>
+          </div>
+          <div class="lap-stat-card">
+            <span class="lap-stat-label">ラップ数</span>
+            <span id="lap-count-val" class="lap-stat-value">0回</span>
+            <span id="lap-total-val" class="lap-stat-sub">計 00:00</span>
+          </div>
+        </div>
+        <div class="lap-history-card">
+          <div class="lap-history-head">
+            <span class="lap-history-title">ラップ履歴（1秒未満切り捨て）</span>
+            <button type="button" id="lap-undo-btn" onclick="undoLastLap()" class="lap-undo-btn hidden">直前を取消</button>
+          </div>
+          <div id="lap-history-list" class="lap-history-list">
+            <p class="lap-history-empty">タップするとラップを記録し、次の計測が自動で始まります</p>
+          </div>
+        </div>
+        <div class="lap-controls">
+          <button type="button" id="lap-toggle-btn" onclick="toggleLapTimerRunning()">開始</button>
+          <button type="button" id="lap-reset-btn" onclick="resetLapTimer()" disabled>リセット</button>
         </div>
       </div>
     </div>

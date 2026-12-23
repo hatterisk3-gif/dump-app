@@ -76,6 +76,7 @@
       'syncGanttCalendarEvent',
       'deleteGanttCalendarEvent',
       'syncAllGanttToCalendar',
+      'getTodayCalendarEvents',
       'lookupJanProduct',
       'fetchJanImage',
       'getAssistantTasksBridgeStatus',

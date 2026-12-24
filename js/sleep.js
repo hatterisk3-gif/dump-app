@@ -514,6 +514,7 @@
       const totalMinutes = list.reduce((sum, r) => sum + (r.durationMinutes || 0), 0);
       let primary = null;
       list.forEach((r) => {
+        if (r.source === 'nap') return;
         if (!primary || r.durationMinutes > primary.durationMinutes) primary = r;
       });
       return { date: d, records: list, totalMinutes, primary };
@@ -823,6 +824,9 @@
   }
 
   function getSleepSourceBadge(source) {
+    if (source === 'nap') {
+      return { label: '😴 仮眠', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/35' };
+    }
     if (source === 'auto_screen') {
       return { label: '📱 自動(画面)', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35' };
     }
@@ -1069,11 +1073,31 @@
     updateSleepEditPreview();
   }
 
-  function openSleepEditModal(recordId) {
+  function openSleepNapModal() {
+    openSleepEditModal(null, { isNap: true });
+  }
+
+  function applySleepNapDurationPreset(minutes) {
+    const mins = Math.max(1, parseInt(minutes, 10) || 20);
+    const startEl = document.getElementById('sleep-edit-start');
+    const endEl = document.getElementById('sleep-edit-end');
+    if (!startEl || !endEl) return;
+    const end = fromLocalDatetimeInputValue(endEl.value) || new Date();
+    endEl.value = toLocalDatetimeInputValue(end);
+    const start = new Date(end.getTime() - mins * 60000);
+    startEl.value = toLocalDatetimeInputValue(start);
+    updateSleepEditPreview();
+  }
+
+  function openSleepEditModal(recordId, options) {
     const modal = document.getElementById('modal-sleep-edit');
     if (!modal) return;
+    const opts = options && typeof options === 'object' ? options : {};
+    const iconEl = document.getElementById('sleep-edit-modal-icon');
     const titleEl = document.getElementById('sleep-edit-modal-title');
     const idEl = document.getElementById('sleep-edit-id');
+    const sourceEl = document.getElementById('sleep-edit-source');
+    const napPresetsEl = document.getElementById('sleep-nap-presets');
     const startEl = document.getElementById('sleep-edit-start');
     const endEl = document.getElementById('sleep-edit-end');
     const awakeEl = document.getElementById('sleep-edit-awake');
@@ -1087,9 +1111,14 @@
     }
 
     const existing = recordId ? sleepState.records.find((r) => r.id === recordId) : null;
+    const isNap = existing ? existing.source === 'nap' : !!opts.isNap;
+    if (napPresetsEl) napPresetsEl.classList.toggle('hidden', !isNap);
+    if (iconEl) iconEl.textContent = isNap ? '😴' : '🌙';
+
     if (existing) {
-      if (titleEl) titleEl.textContent = '睡眠記録を編集';
+      if (titleEl) titleEl.textContent = isNap ? '仮眠記録を編集' : '睡眠記録を編集';
       if (idEl) idEl.value = existing.id;
+      if (sourceEl) sourceEl.value = existing.source || 'manual';
       if (startEl) startEl.value = toLocalDatetimeInputValue(existing.startAt);
       if (endEl) endEl.value = toLocalDatetimeInputValue(existing.endAt);
       if (awakeEl) awakeEl.value = String(existing.awakeMinutes || 0);
@@ -1098,10 +1127,11 @@
       if (delBtn) delBtn.classList.remove('hidden');
     } else {
       const now = new Date();
-      const defaultGoal = (sleepState.settings && sleepState.settings.goalMinutes) || 450;
-      const defaultStart = new Date(now.getTime() - defaultGoal * 60000);
-      if (titleEl) titleEl.textContent = '睡眠を記録';
+      const defaultMinutes = isNap ? 20 : ((sleepState.settings && sleepState.settings.goalMinutes) || 450);
+      const defaultStart = new Date(now.getTime() - defaultMinutes * 60000);
+      if (titleEl) titleEl.textContent = isNap ? '仮眠を記録' : '睡眠を記録';
       if (idEl) idEl.value = '';
+      if (sourceEl) sourceEl.value = isNap ? 'nap' : 'manual';
       if (startEl) startEl.value = toLocalDatetimeInputValue(defaultStart);
       if (endEl) endEl.value = toLocalDatetimeInputValue(now);
       if (awakeEl) awakeEl.value = '0';
@@ -1162,12 +1192,14 @@
     if (saveBtn) saveBtn.disabled = true;
     try {
       const existing = id ? sleepState.records.find((r) => r.id === id) : null;
+      const selectedSource = String((document.getElementById('sleep-edit-source') || {}).value || '').trim();
+      const finalSource = selectedSource || (existing ? existing.source : 'manual');
       const res = await callAPI('upsertSleepRecord', {
         id: id || null,
         startAt: start.toISOString(),
         endAt: end.toISOString(),
         awakeMinutes: awake,
-        source: existing ? existing.source : 'manual',
+        source: finalSource,
         quality: sleepEditQuality,
         memo
       });
@@ -1178,7 +1210,7 @@
       upsertLocalSleepRecord(res.record);
       closeSleepEditModal();
       renderSleepAll();
-      setSleepSyncStatus('睡眠記録を保存しました', 'ok');
+      setSleepSyncStatus(finalSource === 'nap' ? '仮眠記録を保存しました' : '睡眠記録を保存しました', 'ok');
     } finally {
       if (saveBtn) saveBtn.disabled = false;
     }
@@ -1477,6 +1509,8 @@
   window.copySleepWebhookUrl = copySleepWebhookUrl;
   window.copySleepWebhookToken = copySleepWebhookToken;
   window.openSleepSensorDeepLink = openSleepSensorDeepLink;
+  window.openSleepNapModal = openSleepNapModal;
+  window.applySleepNapDurationPreset = applySleepNapDurationPreset;
   window.openNativeUsageSettings = openNativeUsageSettings;
   window.toggleNativeSleepAutoSync = toggleNativeSleepAutoSync;
   window.syncNativeSleepNow = syncNativeSleepNow;

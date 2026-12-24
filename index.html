@@ -968,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v693';
+    window.__DUMP_BUILD__ = 'v694';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -11853,6 +11853,25 @@
     body:has(#modal-sleep-settings:not(.hidden)) #app-bottom-nav,
     body:has(#modal-sleep-edit:not(.hidden)) #health-sub-nav,
     body:has(#modal-sleep-settings:not(.hidden)) #health-sub-nav {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #sleep-fab-add {
+      display: none !important;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    #sleep-mode.active~#sleep-fab-add,
+    body:has(#sleep-mode.active) #sleep-fab-add {
+      display: flex !important;
+    }
+
+    body:not(:has(#sleep-mode.active)) #sleep-fab-add,
+    body:has(#modal-sleep-edit:not(.hidden)) #sleep-fab-add,
+    body:has(#modal-sleep-settings:not(.hidden)) #sleep-fab-add {
       display: none !important;
       pointer-events: none !important;
     }
@@ -24567,6 +24586,15 @@
     </button>
   </div>
 
+  <!-- 睡眠タブ用フローティングアクション（仮眠登録） -->
+  <button type="button" id="sleep-fab-add" onclick="openSleepNapModal()" aria-label="仮眠を記録"
+    title="仮眠を記録"
+    class="fixed z-[55] w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-400 text-white shadow-[0_10px_25px_rgba(99,102,241,0.5)] items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
+    style="display: none; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem; width: 56px; height: 56px;">
+    <span class="text-3xl font-light leading-none select-none pb-0.5"
+      style="display:inline-block; line-height: 1;">＋</span>
+  </button>
+
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
     <div class="w-full grid grid-cols-5 h-20">
@@ -25650,7 +25678,7 @@
       class="sleep-modal-panel w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] min-h-0 rounded-none sm:rounded-3xl flex flex-col overflow-hidden">
       <div class="px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3 border-b border-slate-500/20 flex items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-lg">🌙</span>
+          <span id="sleep-edit-modal-icon" class="text-lg">🌙</span>
           <h3 id="sleep-edit-modal-title" class="font-black text-base">睡眠を記録</h3>
         </div>
         <button type="button" onclick="closeSleepEditModal()"
@@ -25659,6 +25687,21 @@
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
         <input type="hidden" id="sleep-edit-id" value="">
+        <input type="hidden" id="sleep-edit-source" value="manual">
+
+        <div id="sleep-nap-presets" class="hidden sleep-subcard rounded-2xl p-2.5 space-y-1.5">
+          <span class="sleep-muted block text-[10px] font-bold">仮眠クイック設定（終了時刻から逆算）</span>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" onclick="applySleepNapDurationPreset(15)"
+              class="sleep-card h-8 rounded-xl text-xs font-black active:scale-95 transition">15分</button>
+            <button type="button" onclick="applySleepNapDurationPreset(20)"
+              class="sleep-card h-8 rounded-xl text-xs font-black active:scale-95 transition">20分</button>
+            <button type="button" onclick="applySleepNapDurationPreset(30)"
+              class="sleep-card h-8 rounded-xl text-xs font-black active:scale-95 transition">30分</button>
+            <button type="button" onclick="applySleepNapDurationPreset(60)"
+              class="sleep-card h-8 rounded-xl text-xs font-black active:scale-95 transition">60分</button>
+          </div>
+        </div>
 
         <div class="sleep-subcard rounded-2xl p-3 flex items-center justify-between">
           <span class="sleep-muted text-xs font-bold">睡眠時間プレビュー</span>

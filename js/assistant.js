@@ -25,7 +25,10 @@
     fallbackReason: null,
     busy: false,
     listening: false,
-    recognition: null
+    listeningWanted: false,
+    recognition: null,
+    micRestartTimer: null,
+    micCommittedText: ''
   };
 
   function getWorkerBaseUrl() {
@@ -167,7 +170,7 @@
       return;
     }
     btn.disabled = false;
-    if (state.listening) {
+    if (state.listening || state.listeningWanted) {
       btn.textContent = tr('⏹ 聴き取り停止');
       btn.className = 'h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(244,63,94,0.4)]';
     } else {
@@ -190,13 +193,158 @@
         : tr('💾 保存する項目がありません');
   }
 
-  function stopMic() {
+  function appendTranscript(base, extra) {
+    const a = String(base || '').replace(/\s+$/g, '');
+    const b = String(extra || '').trim();
+    if (!a) return b;
+    if (!b) return a;
+    if (/[\s。．.!?！？、,]$/.test(a) || /^[\s。．.!?！？、,]/.test(b)) return a + b;
+    if (/[\u3040-\u30FF\u4E00-\u9FFF]$/.test(a) || /^[\u3040-\u30FF\u4E00-\u9FFF]/.test(b)) return a + b;
+    return a + ' ' + b;
+  }
+
+  function clearMicRestartTimer() {
+    if (state.micRestartTimer) {
+      clearTimeout(state.micRestartTimer);
+      state.micRestartTimer = null;
+    }
+  }
+
+  function currentAssistantInputText() {
+    const inputEl = document.getElementById('dump-assistant-input');
+    return inputEl ? String(inputEl.value || '').trim() : '';
+  }
+
+  function setAssistantInputText(text) {
+    const inputEl = document.getElementById('dump-assistant-input');
+    if (inputEl) inputEl.value = text;
+  }
+
+  function promptParseAfterMic() {
+    if (currentAssistantInputText()) {
+      setStatus('内容を確認して「解析する」を押してください。', 'normal');
+    } else {
+      setStatus('話した内容を入力欄に文字起こしできます。', 'normal');
+    }
+  }
+
+  function stopMic(opts = {}) {
+    state.listeningWanted = false;
+    clearMicRestartTimer();
     if (state.recognition) {
+      try { state.recognition.onend = null; } catch (_) { }
+      try { state.recognition.onerror = null; } catch (_) { }
       try { state.recognition.abort(); } catch (_) { }
       state.recognition = null;
     }
     state.listening = false;
     updateMicButtonUI();
+    if (opts.promptParse) promptParseAfterMic();
+  }
+
+  function scheduleMicRestart() {
+    if (!state.listeningWanted) return;
+    clearMicRestartTimer();
+    state.listening = true;
+    updateMicButtonUI();
+    state.micRestartTimer = setTimeout(() => {
+      state.micRestartTimer = null;
+      if (!state.listeningWanted) return;
+      beginMicRecognition();
+    }, 180);
+  }
+
+  function beginMicRecognition() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || !state.listeningWanted) return;
+
+    const rec = new SR();
+    rec.lang = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+
+    let sessionFinal = '';
+
+    rec.onstart = () => {
+      if (!state.listeningWanted) {
+        try { rec.abort(); } catch (_) { }
+        return;
+      }
+      state.listening = true;
+      updateMicButtonUI();
+      setStatus('🎙️ 聴き取り中… そのまま話してください', 'active');
+    };
+
+    rec.onresult = (event) => {
+      let interim = '';
+      let finals = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const t = (res && res[0] && res[0].transcript) ? String(res[0].transcript) : '';
+        if (res.isFinal) finals += t;
+        else interim += t;
+      }
+      sessionFinal = finals.trim();
+      const committed = appendTranscript(state.micCommittedText, sessionFinal);
+      const combined = appendTranscript(committed, interim);
+      if (combined) setAssistantInputText(combined);
+    };
+
+    rec.onerror = (ev) => {
+      const err = ev && ev.error ? String(ev.error) : 'error';
+      if (err === 'aborted') return;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        state.listeningWanted = false;
+        state.listening = false;
+        state.recognition = null;
+        updateMicButtonUI();
+        setStatus('マイク権限が拒否されました。ブラウザの設定で許可してください。', 'error');
+        return;
+      }
+      if (err === 'no-speech') {
+        return;
+      }
+      if (state.listeningWanted) {
+        return;
+      }
+      state.listening = false;
+      state.recognition = null;
+      updateMicButtonUI();
+      setStatus(`音声認識エラー (${err})。テキスト入力も利用できます。`, 'error');
+    };
+
+    rec.onend = () => {
+      const displayed = currentAssistantInputText();
+      if (sessionFinal) {
+        state.micCommittedText = appendTranscript(state.micCommittedText, sessionFinal);
+      } else if (displayed) {
+        state.micCommittedText = displayed;
+      }
+      if (state.micCommittedText) setAssistantInputText(state.micCommittedText);
+      state.recognition = null;
+      if (state.listeningWanted) {
+        scheduleMicRestart();
+        return;
+      }
+      state.listening = false;
+      updateMicButtonUI();
+      promptParseAfterMic();
+    };
+
+    state.recognition = rec;
+    try {
+      rec.start();
+    } catch (err) {
+      state.recognition = null;
+      if (state.listeningWanted) {
+        scheduleMicRestart();
+        return;
+      }
+      state.listening = false;
+      updateMicButtonUI();
+      setStatus('音声認識を開始できませんでした。', 'error');
+    }
   }
 
   function startMic() {
@@ -213,76 +361,11 @@
       return;
     }
     stopMic();
-    const rec = new SR();
-    rec.lang = (window.dumpI18n && typeof window.dumpI18n.getBcp47 === 'function') ? window.dumpI18n.getBcp47() : 'ja-JP';
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-
-    const inputEl = document.getElementById('dump-assistant-input');
-    let finalTranscript = '';
-    let hasRecognizedText = false;
-
-    rec.onstart = () => {
-      state.listening = true;
-      updateMicButtonUI();
-      setStatus('🎙️ 聴き取り中… そのまま話してください', 'active');
-    };
-
-    rec.onresult = (event) => {
-      let interim = '';
-      let finals = '';
-      for (let i = 0; i < event.results.length; i++) {
-        const res = event.results[i];
-        const t = (res && res[0] && res[0].transcript) ? String(res[0].transcript) : '';
-        if (res.isFinal) finals += t;
-        else interim += t;
-      }
-      finalTranscript = finals.trim();
-      const combined = (finals + interim).trim();
-      if (combined) {
-        hasRecognizedText = true;
-        if (inputEl) inputEl.value = combined;
-      }
-    };
-
-    rec.onerror = (ev) => {
-      state.listening = false;
-      state.recognition = null;
-      updateMicButtonUI();
-      const err = ev && ev.error ? String(ev.error) : 'error';
-      if (err === 'aborted') return;
-      if (err === 'not-allowed' || err === 'service-not-allowed') {
-        setStatus('マイク権限が拒否されました。ブラウザの設定で許可してください。', 'error');
-      } else if (err === 'no-speech') {
-        setStatus('音声が検出されませんでした。もう一度試すか文字で入力してください。', 'error');
-      } else {
-        setStatus(`音声認識エラー (${err})。テキスト入力も利用できます。`, 'error');
-      }
-    };
-
-    rec.onend = () => {
-      const wasListening = state.listening;
-      state.listening = false;
-      state.recognition = null;
-      updateMicButtonUI();
-      const currentText = inputEl ? String(inputEl.value || '').trim() : finalTranscript;
-      if (wasListening && hasRecognizedText && currentText) {
-        runDumpAssistantParse();
-      } else if (wasListening && !currentText) {
-        setStatus('話した内容を入力欄に文字起こしできます。', 'normal');
-      }
-    };
-
-    state.recognition = rec;
-    try {
-      rec.start();
-    } catch (err) {
-      state.listening = false;
-      state.recognition = null;
-      updateMicButtonUI();
-      setStatus('音声認識を開始できませんでした。', 'error');
-    }
+    state.micCommittedText = currentAssistantInputText();
+    state.listeningWanted = true;
+    state.listening = true;
+    updateMicButtonUI();
+    beginMicRecognition();
   }
 
   function renderPreviewList() {
@@ -566,6 +649,8 @@
   };
 
   async function runDumpAssistantParse() {
+    if (state.busy) return;
+    if (state.listening || state.listeningWanted) stopMic();
     const inputEl = document.getElementById('dump-assistant-input');
     const parseBtn = document.getElementById('dump-assistant-parse-btn');
     const text = inputEl ? String(inputEl.value || '').trim() : '';
@@ -728,9 +813,7 @@
     updateCommitButtonUI();
     setStatus('例: 「プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加」', 'normal');
 
-    if (opts.autoParse && inputEl && inputEl.value.trim()) {
-      runDumpAssistantParse();
-    } else if (opts.autoMic) {
+    if (opts.autoMic) {
       setTimeout(() => startMic(), 180);
     } else if (inputEl) {
       setTimeout(() => {
@@ -747,7 +830,7 @@
   }
 
   function toggleDumpAssistantMic() {
-    if (state.listening) stopMic();
+    if (state.listening || state.listeningWanted) stopMic({ promptParse: true });
     else startMic();
   }
 

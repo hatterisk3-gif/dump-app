@@ -968,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v694';
+    window.__DUMP_BUILD__ = 'v700';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12517,6 +12517,10 @@
     }
 
     #metronome-flash.is-on {
+      opacity: 1;
+    }
+
+    #metronome-flash.is-on.is-css-pulse {
       animation: metronomeFlashPulse 90ms ease-out forwards;
     }
 
@@ -12686,10 +12690,24 @@
       flex-shrink: 0;
     }
 
+    .lap-wall-clock {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      font-size: clamp(1.35rem, 6vw, 1.85rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: var(--t-text);
+    }
+
     .lap-tap-zone {
+      position: relative;
+      overflow: hidden;
       width: 100%;
       min-height: 11rem;
-      padding: 1.15rem 1rem;
+      padding: 1.15rem 1rem 1.35rem;
       border-radius: 1.4rem;
       background: var(--t-surface);
       border: 1.5px solid var(--t-border-strong);
@@ -12707,6 +12725,206 @@
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
       transition: transform 0.1s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .lap-flash-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 50% 42%, rgba(110, 231, 183, 0.42), rgba(16, 185, 129, 0.14) 48%, transparent 74%);
+    }
+
+    .lap-tap-zone.is-avg-near .lap-flash-layer {
+      background: radial-gradient(circle at 50% 42%, rgba(253, 224, 71, 0.46), rgba(245, 158, 11, 0.16) 48%, transparent 74%);
+    }
+
+    .lap-tap-zone.is-avg-over .lap-flash-layer {
+      background: radial-gradient(circle at 50% 42%, rgba(253, 164, 175, 0.5), rgba(244, 63, 94, 0.18) 48%, transparent 74%);
+    }
+
+    .lap-tap-zone.is-sec-flash .lap-flash-layer {
+      animation: lapSecFlash 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes lapSecFlash {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .lap-avg-rail {
+      position: absolute;
+      left: 1rem;
+      right: 1rem;
+      bottom: 0.62rem;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .lap-tap-zone.is-running .lap-avg-rail.is-on,
+    .lap-tap-zone.is-paused .lap-avg-rail.is-on {
+      opacity: 1;
+    }
+
+    .lap-avg-rail-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #34d399, #6ee7b7);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+      transition: width 0.12s linear, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .lap-tap-zone.is-avg-near .lap-avg-rail-fill {
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+
+    .lap-tap-zone.is-avg-over .lap-avg-rail-fill {
+      background: linear-gradient(90deg, #fb7185, #fda4af);
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.55);
+    }
+
+    .lap-pace-hint {
+      min-height: 1.05rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: transparent;
+      transition: color 0.16s ease;
+    }
+
+    .lap-tap-zone.is-avg-near .lap-pace-hint {
+      color: #fbbf24;
+    }
+
+    .lap-tap-zone.is-avg-over .lap-pace-hint {
+      color: #fb7185;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-near .lap-pace-hint {
+      color: #b45309;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-over .lap-pace-hint {
+      color: #be123c;
+    }
+
+    .lap-tap-zone.is-running.is-avg-near {
+      border-color: rgba(251, 191, 36, 0.62);
+      background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.2), var(--t-surface) 72%);
+      animation: lapAvgNearBlink 0.92s ease-in-out infinite;
+    }
+
+    .lap-tap-zone.is-running.is-avg-over {
+      border-color: rgba(251, 113, 133, 0.7);
+      background: radial-gradient(circle at 50% 25%, rgba(244, 63, 94, 0.22), var(--t-surface) 72%);
+      animation: lapAvgOverBlink 0.5s ease-in-out infinite;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-near {
+      border-color: rgba(217, 119, 6, 0.55);
+      background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.16), var(--t-surface) 75%);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-over {
+      border-color: rgba(225, 29, 72, 0.5);
+      background: radial-gradient(circle at 50% 25%, rgba(244, 63, 94, 0.14), var(--t-surface) 75%);
+    }
+
+    @keyframes lapAvgNearBlink {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18), var(--t-shadow);
+        filter: brightness(1);
+      }
+      50% {
+        box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.55), 0 0 22px rgba(245, 158, 11, 0.28), var(--t-shadow);
+        filter: brightness(1.08);
+      }
+    }
+
+    @keyframes lapAvgOverBlink {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.22), var(--t-shadow);
+        filter: brightness(1);
+      }
+      50% {
+        box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.7), 0 0 26px rgba(244, 63, 94, 0.34), var(--t-shadow);
+        filter: brightness(1.12);
+      }
+    }
+
+    .lap-tap-zone.is-running.is-avg-near .lap-current-time {
+      color: #fde68a;
+    }
+
+    .lap-tap-zone.is-running.is-avg-over .lap-current-time {
+      color: #fecdd3;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-near .lap-current-time {
+      color: #b45309;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-over .lap-current-time {
+      color: #be123c;
+    }
+
+    .lap-tap-zone.is-running.is-avg-near .lap-status-badge {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(251, 191, 36, 0.46);
+      color: #fde68a;
+    }
+
+    .lap-tap-zone.is-running.is-avg-over .lap-status-badge {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-near .lap-status-badge {
+      background: rgba(217, 119, 6, 0.12);
+      border-color: rgba(217, 119, 6, 0.38);
+      color: #b45309;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-avg-over .lap-status-badge {
+      background: rgba(225, 29, 72, 0.1);
+      border-color: rgba(225, 29, 72, 0.34);
+      color: #be123c;
+    }
+
+    .lap-stat-card.is-avg.is-near {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.16), var(--t-surface));
+    }
+
+    .lap-stat-card.is-avg.is-over {
+      border-color: rgba(251, 113, 133, 0.52);
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.16), var(--t-surface));
+    }
+
+    .lap-stat-card.is-avg.is-near .lap-stat-value {
+      color: #fde68a;
+    }
+
+    .lap-stat-card.is-avg.is-over .lap-stat-value {
+      color: #fecdd3;
+    }
+
+    html[data-theme-tone="light"] .lap-stat-card.is-avg.is-near .lap-stat-value {
+      color: #b45309;
+    }
+
+    html[data-theme-tone="light"] .lap-stat-card.is-avg.is-over .lap-stat-value {
+      color: #be123c;
     }
 
     .lap-tap-zone:active:not(.is-paused) {
@@ -12745,8 +12963,15 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .lap-tap-zone.is-lap-pulse {
+      .lap-tap-zone.is-lap-pulse,
+      .lap-tap-zone.is-sec-flash .lap-flash-layer,
+      .lap-tap-zone.is-running.is-avg-near,
+      .lap-tap-zone.is-running.is-avg-over {
         animation: none;
+      }
+
+      .lap-tap-zone.is-sec-flash .lap-flash-layer {
+        opacity: 0.34;
       }
     }
 
@@ -12780,30 +13005,6 @@
       letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
       color: var(--t-text);
-    }
-
-    .lap-tap-hint {
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: var(--t-text-muted);
-    }
-
-    .lap-last-banner {
-      margin-top: 0.2rem;
-      padding: 0.25rem 0.7rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: #6ee7b7;
-    }
-
-    html[data-theme-tone="light"] .lap-last-banner {
-      background: rgba(5, 150, 105, 0.1);
-      border-color: rgba(5, 150, 105, 0.28);
-      color: #047857;
     }
 
     .lap-stats {
@@ -12882,6 +13083,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 0.5rem;
       padding: 0.65rem 0.85rem;
       border-bottom: 1px solid var(--t-border);
@@ -12892,6 +13094,15 @@
       font-size: 0.78rem;
       font-weight: 900;
       color: var(--t-text);
+    }
+
+    .lap-history-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-left: auto;
     }
 
     .lap-undo-btn {
@@ -12906,6 +13117,12 @@
 
     .lap-undo-btn:active {
       transform: scale(0.95);
+    }
+
+    .lap-restore-btn {
+      color: var(--t-text);
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.12);
     }
 
     .lap-history-list {
@@ -19926,16 +20143,20 @@
       <div class="lap-shell">
         <div class="lap-top">
           <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+          <time id="lap-wall-clock" class="lap-wall-clock" datetime="" aria-live="off">--:--:--</time>
           <span class="text-sm font-black">ラップ計測</span>
         </div>
         <button type="button" id="lap-tap-zone" class="lap-tap-zone" onclick="handleLapTapZone()" aria-live="off">
+          <span id="lap-flash-layer" class="lap-flash-layer" aria-hidden="true"></span>
           <span id="lap-status-badge" class="lap-status-badge">待機中</span>
           <span id="lap-current-time" class="lap-current-time">00:00</span>
-          <span id="lap-tap-hint" class="lap-tap-hint">タップで計測スタート</span>
-          <span id="lap-last-banner" class="lap-last-banner hidden"></span>
+          <span id="lap-pace-hint" class="lap-pace-hint"></span>
+          <span id="lap-avg-rail" class="lap-avg-rail" aria-hidden="true">
+            <span id="lap-avg-rail-fill" class="lap-avg-rail-fill"></span>
+          </span>
         </button>
         <div class="lap-stats">
-          <div class="lap-stat-card is-avg">
+          <div id="lap-avg-card" class="lap-stat-card is-avg">
             <span class="lap-stat-label">平均時間</span>
             <span id="lap-avg-time" class="lap-stat-value">--:--</span>
           </div>
@@ -19952,7 +20173,10 @@
         <div class="lap-history-card">
           <div class="lap-history-head">
             <span class="lap-history-title">ラップ履歴（1秒未満切り捨て）</span>
-            <button type="button" id="lap-undo-btn" onclick="undoLastLap()" class="lap-undo-btn hidden">直前を取消</button>
+            <div class="lap-history-actions">
+              <button type="button" id="lap-restore-btn" onclick="restoreLastLapRecord()" class="lap-undo-btn lap-restore-btn hidden">直前の記録を復元</button>
+              <button type="button" id="lap-undo-btn" onclick="undoLastLap()" class="lap-undo-btn hidden">直前を取消</button>
+            </div>
           </div>
           <div id="lap-history-list" class="lap-history-list">
             <p class="lap-history-empty">タップするとラップを記録し、次の計測が自動で始まります</p>
@@ -25732,7 +25956,7 @@
             class="sleep-input w-full h-11 rounded-xl px-3 text-sm font-bold font-mono">
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div id="sleep-edit-extra-fields" class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <label for="sleep-edit-awake" class="text-xs font-black">途中覚醒（分）</label>
             <input type="number" id="sleep-edit-awake" min="0" max="720" step="5" value="0"
@@ -26644,7 +26868,7 @@
           </button>
           <button type="button" id="dump-assistant-parse-btn" onclick="runDumpAssistantParse()"
             class="h-10 px-3.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5">
-            ✨ 自動解析する
+            ✨ 解析する
           </button>
         </div>
 
@@ -26652,7 +26876,7 @@
           <div class="text-[11px] font-extrabold text-cyan-300/90 mb-2">振り分けプレビュー（編集・チェック切替可能）</div>
           <div id="dump-assistant-preview-empty"
             class="rounded-2xl border border-dashed border-slate-700/80 bg-black/20 p-4 text-center text-xs font-bold text-slate-500">
-            「音声入力」または「自動解析する」を押すと、ここに振り分け結果が表示されます
+            「音声入力」または「解析する」を押すと、ここに振り分け結果が表示されます
           </div>
           <div id="dump-assistant-preview-list" class="space-y-2.5"></div>
         </div>

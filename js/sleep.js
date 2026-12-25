@@ -1098,6 +1098,7 @@
     const idEl = document.getElementById('sleep-edit-id');
     const sourceEl = document.getElementById('sleep-edit-source');
     const napPresetsEl = document.getElementById('sleep-nap-presets');
+    const extraFieldsEl = document.getElementById('sleep-edit-extra-fields');
     const startEl = document.getElementById('sleep-edit-start');
     const endEl = document.getElementById('sleep-edit-end');
     const awakeEl = document.getElementById('sleep-edit-awake');
@@ -1113,6 +1114,7 @@
     const existing = recordId ? sleepState.records.find((r) => r.id === recordId) : null;
     const isNap = existing ? existing.source === 'nap' : !!opts.isNap;
     if (napPresetsEl) napPresetsEl.classList.toggle('hidden', !isNap);
+    if (extraFieldsEl) extraFieldsEl.classList.toggle('hidden', isNap);
     if (iconEl) iconEl.textContent = isNap ? '😴' : '🌙';
 
     if (existing) {
@@ -1157,9 +1159,11 @@
   async function saveSleepEditModal() {
     if (typeof callAPI !== 'function') return;
     const id = String((document.getElementById('sleep-edit-id') || {}).value || '').trim();
+    const selectedSource = String((document.getElementById('sleep-edit-source') || {}).value || '').trim();
     const start = fromLocalDatetimeInputValue((document.getElementById('sleep-edit-start') || {}).value);
     const end = fromLocalDatetimeInputValue((document.getElementById('sleep-edit-end') || {}).value);
-    const awake = Math.max(0, parseInt((document.getElementById('sleep-edit-awake') || {}).value || '0', 10) || 0);
+    const isNapSave = selectedSource === 'nap';
+    const awake = isNapSave ? 0 : Math.max(0, parseInt((document.getElementById('sleep-edit-awake') || {}).value || '0', 10) || 0);
     const memo = String((document.getElementById('sleep-edit-memo') || {}).value || '').trim();
     const errEl = document.getElementById('sleep-edit-error');
     const saveBtn = document.getElementById('sleep-edit-save-btn');
@@ -1192,7 +1196,6 @@
     if (saveBtn) saveBtn.disabled = true;
     try {
       const existing = id ? sleepState.records.find((r) => r.id === id) : null;
-      const selectedSource = String((document.getElementById('sleep-edit-source') || {}).value || '').trim();
       const finalSource = selectedSource || (existing ? existing.source : 'manual');
       const res = await callAPI('upsertSleepRecord', {
         id: id || null,
@@ -1200,7 +1203,7 @@
         endAt: end.toISOString(),
         awakeMinutes: awake,
         source: finalSource,
-        quality: sleepEditQuality,
+        quality: finalSource === 'nap' ? null : sleepEditQuality,
         memo
       });
       if (!res || res.error || res.success === false || !res.record) {

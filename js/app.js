@@ -777,7 +777,7 @@
           window.__pendingDumpAssistantLaunch = {
             autoMic: autoMicRaw === '1' || autoMicRaw === 'true',
             initialText: qText,
-            autoParse: Boolean(qText)
+            autoParse: false
           };
           try {
             var u = new URL(location.href);
@@ -38151,19 +38151,25 @@
     const METRONOME_BPM_DEFAULT = 120;
     const METRONOME_BEATS = 4;
     const METRONOME_LOOKAHEAD_MS = 25;
-    const METRONOME_SCHEDULE_AHEAD_S = 0.12;
+    const METRONOME_SCHEDULE_AHEAD_S = 0.2;
     const METRONOME_FLASH_MS = 90;
+    const METRONOME_CLOCK_WAIT_MS = 500;
 
     let metronomeBpm = METRONOME_BPM_DEFAULT;
     let metronomeRunning = false;
+    let metronomeStarting = false;
+    let metronomeStartToken = 0;
     let metronomeAudioCtx = null;
     let metronomeNextNoteTime = 0;
     let metronomeBeatIndex = 0;
     let metronomeSchedulerTimer = null;
-    let metronomeFlashTimers = [];
+    let metronomeFlashQueue = [];
+    let metronomeFlashRaf = 0;
     let metronomeFlashOffTimer = null;
+    let metronomeFlashAnim = null;
     let metronomeWakeLock = null;
     let metronomeFallbackNextAt = 0;
+    let metronomeReduceMotion = false;
 
     function clampMetronomeBpm(value) {
       const n = Math.round(Number(value));
@@ -38212,60 +38218,112 @@
       } catch (_) { }
     }
 
+    function cancelMetronomeFlashAnim() {
+      if (!metronomeFlashAnim) return;
+      try { metronomeFlashAnim.cancel(); } catch (_) { }
+      metronomeFlashAnim = null;
+    }
+
+    function stopMetronomeFlashLoop() {
+      if (metronomeFlashRaf) {
+        cancelAnimationFrame(metronomeFlashRaf);
+        metronomeFlashRaf = 0;
+      }
+      metronomeFlashQueue = [];
+    }
+
     function clearMetronomeFlashTimers() {
-      metronomeFlashTimers.forEach((id) => clearTimeout(id));
-      metronomeFlashTimers = [];
+      stopMetronomeFlashLoop();
       if (metronomeFlashOffTimer) {
         clearTimeout(metronomeFlashOffTimer);
         metronomeFlashOffTimer = null;
       }
-    }
-
-    function rememberMetronomeTimer(timerId) {
-      metronomeFlashTimers.push(timerId);
+      cancelMetronomeFlashAnim();
     }
 
     function resetMetronomeFlashUi() {
       const root = document.getElementById('metronome-mode');
       const flash = document.getElementById('metronome-flash');
       if (root) root.classList.remove('is-beat-flash', 'is-accent-flash');
-      if (flash) flash.classList.remove('is-on', 'is-accent');
+      if (flash) {
+        flash.classList.remove('is-on', 'is-accent', 'is-css-pulse');
+        flash.style.opacity = '';
+      }
     }
 
     function flashMetronomeBeat(beatNumber) {
       const root = document.getElementById('metronome-mode');
       const flash = document.getElementById('metronome-flash');
       const accent = beatNumber === 4;
+      const holdMs = metronomeReduceMotion ? 160 : METRONOME_FLASH_MS;
       if (root) {
         root.classList.remove('is-beat-flash', 'is-accent-flash');
-        void root.offsetWidth;
         root.classList.add(accent ? 'is-accent-flash' : 'is-beat-flash');
       }
       if (flash) {
-        flash.classList.remove('is-on', 'is-accent');
-        void flash.offsetWidth;
-        if (accent) flash.classList.add('is-accent');
+        cancelMetronomeFlashAnim();
+        flash.classList.toggle('is-accent', accent);
+        flash.classList.remove('is-css-pulse');
         flash.classList.add('is-on');
+        if (metronomeReduceMotion) {
+          flash.style.opacity = '0.38';
+        } else if (typeof flash.animate === 'function') {
+          flash.style.opacity = '1';
+          metronomeFlashAnim = flash.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: holdMs, easing: 'ease-out', fill: 'forwards' }
+          );
+        } else {
+          flash.style.opacity = '';
+          flash.classList.remove('is-on');
+          requestAnimationFrame(() => {
+            if (!metronomeRunning) return;
+            flash.classList.add('is-on', 'is-css-pulse');
+          });
+        }
       }
-      const holdMs = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        ? 160
-        : METRONOME_FLASH_MS;
       if (metronomeFlashOffTimer) clearTimeout(metronomeFlashOffTimer);
       metronomeFlashOffTimer = setTimeout(() => {
         metronomeFlashOffTimer = null;
         if (root) root.classList.remove('is-beat-flash', 'is-accent-flash');
-        if (flash) flash.classList.remove('is-on');
+        if (flash) {
+          flash.classList.remove('is-on', 'is-css-pulse');
+          flash.style.opacity = '';
+        }
+        cancelMetronomeFlashAnim();
       }, holdMs);
     }
 
-    function scheduleMetronomeFlash(beatNumber, audioTime) {
+    function getMetronomeClockNow() {
       const ctx = metronomeAudioCtx;
-      const delayMs = ctx ? Math.max(0, (audioTime - ctx.currentTime) * 1000) : 0;
-      const timerId = setTimeout(() => {
-        metronomeFlashTimers = metronomeFlashTimers.filter((id) => id !== timerId);
-        if (metronomeRunning) flashMetronomeBeat(beatNumber);
-      }, delayMs);
-      rememberMetronomeTimer(timerId);
+      if (ctx) return ctx.currentTime;
+      return performance.now();
+    }
+
+    function enqueueMetronomeFlash(beatNumber, time) {
+      metronomeFlashQueue.push({ beatNumber, time });
+    }
+
+    function drainMetronomeFlashQueue() {
+      if (!metronomeRunning || !metronomeFlashQueue.length) return;
+      const now = getMetronomeClockNow();
+      let due = null;
+      while (metronomeFlashQueue.length && metronomeFlashQueue[0].time <= now) {
+        due = metronomeFlashQueue.shift();
+      }
+      if (due) flashMetronomeBeat(due.beatNumber);
+    }
+
+    function metronomeFlashLoop() {
+      metronomeFlashRaf = 0;
+      if (!metronomeRunning) return;
+      drainMetronomeFlashQueue();
+      metronomeFlashRaf = requestAnimationFrame(metronomeFlashLoop);
+    }
+
+    function startMetronomeFlashLoop() {
+      if (metronomeFlashRaf) cancelAnimationFrame(metronomeFlashRaf);
+      metronomeFlashRaf = requestAnimationFrame(metronomeFlashLoop);
     }
 
     function metronomeScheduler() {
@@ -38276,7 +38334,7 @@
         while (metronomeNextNoteTime < ctx.currentTime + METRONOME_SCHEDULE_AHEAD_S) {
           const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
           playMetronomeClick(metronomeNextNoteTime, beatNumber === 4);
-          scheduleMetronomeFlash(beatNumber, metronomeNextNoteTime);
+          enqueueMetronomeFlash(beatNumber, metronomeNextNoteTime);
           metronomeNextNoteTime += secondsPerBeat;
           metronomeBeatIndex += 1;
         }
@@ -38285,15 +38343,40 @@
       const now = performance.now();
       while (metronomeFallbackNextAt <= now + (METRONOME_SCHEDULE_AHEAD_S * 1000)) {
         const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
-        const delayMs = Math.max(0, metronomeFallbackNextAt - now);
-        const timerId = setTimeout(() => {
-          metronomeFlashTimers = metronomeFlashTimers.filter((id) => id !== timerId);
-          if (metronomeRunning) flashMetronomeBeat(beatNumber);
-        }, delayMs);
-        rememberMetronomeTimer(timerId);
+        enqueueMetronomeFlash(beatNumber, metronomeFallbackNextAt);
         metronomeFallbackNextAt += secondsPerBeat * 1000;
         metronomeBeatIndex += 1;
       }
+    }
+
+    function warmMetronomeAudioCtx(ctx) {
+      if (!ctx) return;
+      try {
+        const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (_) { }
+    }
+
+    function waitForMetronomeAudioClock(ctx) {
+      return new Promise((resolve) => {
+        if (!ctx) {
+          resolve();
+          return;
+        }
+        const startTime = ctx.currentTime;
+        const deadline = performance.now() + METRONOME_CLOCK_WAIT_MS;
+        const tick = () => {
+          if (!ctx || ctx.state === 'closed' || ctx.currentTime > startTime || performance.now() >= deadline) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
     }
 
     async function requestMetronomeWakeLock() {
@@ -38322,11 +38405,11 @@
       const status = document.getElementById('metronome-status');
       if (bpmEl) bpmEl.textContent = String(metronomeBpm);
       if (slider && Number(slider.value) !== metronomeBpm) slider.value = String(metronomeBpm);
-      if (startBtn) startBtn.disabled = !!metronomeRunning;
-      if (stopBtn) stopBtn.disabled = !metronomeRunning;
+      if (startBtn) startBtn.disabled = !!(metronomeRunning || metronomeStarting);
+      if (stopBtn) stopBtn.disabled = !(metronomeRunning || metronomeStarting);
       if (status) {
         status.textContent = '停止中';
-        status.classList.toggle('is-hidden', !!metronomeRunning);
+        status.classList.toggle('is-hidden', !!(metronomeRunning || metronomeStarting));
       }
     }
 
@@ -38346,23 +38429,45 @@
     }
 
     async function startMetronome() {
-      if (metronomeRunning) return;
-      const ctx = getMetronomeAudioCtx();
-      if (ctx && ctx.state === 'suspended') {
-        try { await ctx.resume(); } catch (_) { }
-      }
-      metronomeRunning = true;
-      metronomeBeatIndex = 0;
-      metronomeNextNoteTime = ctx ? (ctx.currentTime + 0.06) : 0;
-      metronomeFallbackNextAt = performance.now() + 60;
-      if (metronomeSchedulerTimer) clearInterval(metronomeSchedulerTimer);
-      metronomeScheduler();
-      metronomeSchedulerTimer = setInterval(metronomeScheduler, METRONOME_LOOKAHEAD_MS);
+      if (metronomeRunning || metronomeStarting) return;
+      metronomeStarting = true;
+      const startToken = ++metronomeStartToken;
       renderMetronomeUi();
-      requestMetronomeWakeLock();
+      try {
+        const ctx = getMetronomeAudioCtx();
+        if (ctx && ctx.state === 'suspended') {
+          try { await ctx.resume(); } catch (_) { }
+        }
+        if (startToken !== metronomeStartToken) return;
+        if (ctx) {
+          warmMetronomeAudioCtx(ctx);
+          await waitForMetronomeAudioClock(ctx);
+        }
+        if (startToken !== metronomeStartToken) return;
+        metronomeReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        metronomeRunning = true;
+        metronomeStarting = false;
+        metronomeBeatIndex = 0;
+        metronomeFlashQueue = [];
+        metronomeNextNoteTime = ctx ? (ctx.currentTime + 0.06) : 0;
+        metronomeFallbackNextAt = performance.now() + 60;
+        if (metronomeSchedulerTimer) clearInterval(metronomeSchedulerTimer);
+        metronomeScheduler();
+        metronomeSchedulerTimer = setInterval(metronomeScheduler, METRONOME_LOOKAHEAD_MS);
+        startMetronomeFlashLoop();
+        renderMetronomeUi();
+        requestMetronomeWakeLock();
+      } finally {
+        if (startToken === metronomeStartToken && !metronomeRunning) {
+          metronomeStarting = false;
+          renderMetronomeUi();
+        }
+      }
     }
 
     function stopMetronome() {
+      metronomeStartToken += 1;
+      metronomeStarting = false;
       metronomeRunning = false;
       if (metronomeSchedulerTimer) {
         clearInterval(metronomeSchedulerTimer);
@@ -38394,7 +38499,9 @@
     let lapTickTimer = null;
     let lapWakeLock = null;
     let lapFlashTimer = null;
+    let lapSecFlashTimer = null;
     let lapLastPaintedSec = -1;
+    let lapWallClockTimer = null;
 
     function formatLapSeconds(totalSec) {
       const s = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -38434,11 +38541,18 @@
         const laps = Array.isArray(parsed.laps)
           ? parsed.laps
               .filter((item) => item && Number.isFinite(Number(item.sec)))
-              .map((item, idx) => ({
-                num: idx + 1,
-                sec: Math.max(0, Math.floor(Number(item.sec))),
-                recordedAt: Number.isFinite(Number(item.recordedAt)) ? Number(item.recordedAt) : Date.now()
-              }))
+              .map((item, idx) => {
+                const sec = Math.max(0, Math.floor(Number(item.sec)));
+                const elapsedMs = Number.isFinite(Number(item.elapsedMs))
+                  ? Math.max(0, Number(item.elapsedMs))
+                  : sec * 1000;
+                return {
+                  num: idx + 1,
+                  sec,
+                  elapsedMs,
+                  recordedAt: Number.isFinite(Number(item.recordedAt)) ? Number(item.recordedAt) : Date.now()
+                };
+              })
           : [];
         const running = !!parsed.running && Number.isFinite(Number(parsed.lapStartAt));
         const paused = !running && !!parsed.paused;
@@ -38485,24 +38599,131 @@
       }
     }
 
+    function getLapAvgWarnWindowSec(avgSec) {
+      const avg = Math.max(0, Math.floor(Number(avgSec) || 0));
+      if (avg <= 2) return 1;
+      if (avg <= 8) return 2;
+      return 3;
+    }
+
+    function getLapPaceInfo() {
+      const avg = getLapAverageSec(lapState.laps);
+      const elapsedMs = getLapCurrentElapsedMs();
+      const elapsedSec = Math.floor(elapsedMs / 1000);
+      if (avg === null || (!lapState.running && !lapState.paused)) {
+        return { state: '', avg: null, elapsedSec, remainSec: null, overSec: 0, progress: 0 };
+      }
+      const progress = avg > 0 ? Math.min(1, elapsedMs / (avg * 1000)) : 1;
+      if (elapsedSec >= avg) {
+        return {
+          state: 'over',
+          avg,
+          elapsedSec,
+          remainSec: 0,
+          overSec: elapsedSec - avg,
+          progress: 1
+        };
+      }
+      const remainSec = avg - elapsedSec;
+      const warnWindow = getLapAvgWarnWindowSec(avg);
+      return {
+        state: remainSec <= warnWindow ? 'near' : 'ok',
+        avg,
+        elapsedSec,
+        remainSec,
+        overSec: 0,
+        progress
+      };
+    }
+
+    function clearLapLiveFx() {
+      const zone = document.getElementById('lap-tap-zone');
+      const avgCard = document.getElementById('lap-avg-card');
+      const hintEl = document.getElementById('lap-pace-hint');
+      const railEl = document.getElementById('lap-avg-rail');
+      const fillEl = document.getElementById('lap-avg-rail-fill');
+      if (zone) {
+        zone.classList.remove('is-sec-flash', 'is-avg-near', 'is-avg-over');
+      }
+      if (avgCard) avgCard.classList.remove('is-near', 'is-over');
+      if (hintEl) hintEl.textContent = '';
+      if (railEl) railEl.classList.remove('is-on');
+      if (fillEl) fillEl.style.width = '0%';
+      if (lapSecFlashTimer) {
+        clearTimeout(lapSecFlashTimer);
+        lapSecFlashTimer = null;
+      }
+    }
+
+    function triggerLapSecondFlash() {
+      const zone = document.getElementById('lap-tap-zone');
+      if (!zone || !lapState.running) return;
+      zone.classList.remove('is-sec-flash');
+      void zone.offsetWidth;
+      zone.classList.add('is-sec-flash');
+      if (lapSecFlashTimer) clearTimeout(lapSecFlashTimer);
+      lapSecFlashTimer = setTimeout(() => {
+        lapSecFlashTimer = null;
+        zone.classList.remove('is-sec-flash');
+      }, 280);
+    }
+
+    function updateLapLiveFx(secChanged) {
+      const zone = document.getElementById('lap-tap-zone');
+      const avgCard = document.getElementById('lap-avg-card');
+      const hintEl = document.getElementById('lap-pace-hint');
+      const railEl = document.getElementById('lap-avg-rail');
+      const fillEl = document.getElementById('lap-avg-rail-fill');
+      const pace = getLapPaceInfo();
+      const live = lapState.running || lapState.paused;
+      const hasAvg = pace.avg !== null && live;
+
+      if (zone) {
+        zone.classList.toggle('is-avg-near', lapState.running && pace.state === 'near');
+        zone.classList.toggle('is-avg-over', lapState.running && pace.state === 'over');
+      }
+      if (avgCard) {
+        avgCard.classList.toggle('is-near', lapState.running && pace.state === 'near');
+        avgCard.classList.toggle('is-over', lapState.running && pace.state === 'over');
+      }
+      if (hintEl) {
+        if (lapState.running && pace.state === 'near') {
+          hintEl.textContent = `平均まで あと ${pace.remainSec}秒`;
+        } else if (lapState.running && pace.state === 'over') {
+          hintEl.textContent = pace.overSec > 0 ? `平均 +${pace.overSec}秒` : '平均到達';
+        } else {
+          hintEl.textContent = '';
+        }
+      }
+      if (railEl) railEl.classList.toggle('is-on', hasAvg);
+      if (fillEl) fillEl.style.width = hasAvg ? `${Math.round(pace.progress * 1000) / 10}%` : '0%';
+
+      if (secChanged && lapState.running && pace.elapsedSec > 0) {
+        triggerLapSecondFlash();
+      }
+    }
+
     function renderLapClockOnly(force) {
       const timeEl = document.getElementById('lap-current-time');
-      if (!timeEl) return;
+      if (!timeEl) return false;
       const sec = Math.floor(getLapCurrentElapsedMs() / 1000);
-      if (!force && sec === lapLastPaintedSec) return;
+      if (!force && sec === lapLastPaintedSec) return false;
       lapLastPaintedSec = sec;
       timeEl.textContent = formatLapSeconds(sec);
+      return true;
     }
 
     function startLapTickLoop() {
       stopLapTickLoop();
       renderLapClockOnly(true);
+      updateLapLiveFx(false);
       lapTickTimer = setInterval(() => {
         if (!lapState.running) {
           stopLapTickLoop();
           return;
         }
-        renderLapClockOnly(false);
+        const changed = renderLapClockOnly(false);
+        updateLapLiveFx(changed);
       }, LAP_TICK_MS);
     }
 
@@ -38550,13 +38771,12 @@
     function renderLapTimerUi() {
       const zone = document.getElementById('lap-tap-zone');
       const badge = document.getElementById('lap-status-badge');
-      const hint = document.getElementById('lap-tap-hint');
-      const banner = document.getElementById('lap-last-banner');
       const avgEl = document.getElementById('lap-avg-time');
       const lastEl = document.getElementById('lap-last-time');
       const countEl = document.getElementById('lap-count-val');
       const totalEl = document.getElementById('lap-total-val');
       const undoBtn = document.getElementById('lap-undo-btn');
+      const restoreBtn = document.getElementById('lap-restore-btn');
       const toggleBtn = document.getElementById('lap-toggle-btn');
       const resetBtn = document.getElementById('lap-reset-btn');
 
@@ -38575,25 +38795,13 @@
           : (lapState.paused ? '一時停止中' : '待機中');
       }
       renderLapClockOnly(true);
-      if (hint) {
-        hint.textContent = lapState.running
-          ? 'タップでラップ記録＆次をスタート'
-          : (lapState.paused ? '「再開」を押して計測を続ける' : 'タップで計測スタート');
-      }
-      if (banner) {
-        if (lastLap) {
-          banner.textContent = `直前 #${lastLap.num}: ${formatLapSeconds(lastLap.sec)}`;
-          banner.classList.remove('hidden');
-        } else {
-          banner.textContent = '';
-          banner.classList.add('hidden');
-        }
-      }
+      updateLapLiveFx(false);
       if (avgEl) avgEl.textContent = avg !== null ? formatLapSeconds(avg) : '--:--';
       if (lastEl) lastEl.textContent = lastLap ? formatLapSeconds(lastLap.sec) : '--:--';
       if (countEl) countEl.textContent = `${laps.length}回`;
       if (totalEl) totalEl.textContent = `計 ${formatLapSeconds(total)}`;
       if (undoBtn) undoBtn.classList.toggle('hidden', laps.length === 0);
+      if (restoreBtn) restoreBtn.classList.toggle('hidden', laps.length === 0);
       if (toggleBtn) {
         toggleBtn.textContent = lapState.running ? '一時停止' : (lapState.paused ? '再開' : '開始');
         toggleBtn.classList.toggle('is-running', lapState.running);
@@ -38610,14 +38818,17 @@
       if (lapState.running) {
         const now = Date.now();
         const startAt = Number.isFinite(lapState.lapStartAt) ? lapState.lapStartAt : now;
-        const sec = Math.floor(Math.max(0, now - startAt) / 1000);
+        const elapsedMs = Math.max(0, now - startAt);
+        const sec = Math.floor(elapsedMs / 1000);
         lapState.laps.push({
           num: lapState.laps.length + 1,
           sec,
+          elapsedMs,
           recordedAt: now
         });
         lapState.lapStartAt = now;
         lapState.pausedElapsedMs = 0;
+        lapLastPaintedSec = -1;
         saveLapTimerState();
         triggerLapTapPulse();
         try {
@@ -38647,6 +38858,7 @@
         lapState.lapStartAt = null;
         stopLapTickLoop();
         releaseLapWakeLock();
+        clearLapLiveFx();
       } else if (lapState.paused) {
         lapState.running = true;
         lapState.paused = false;
@@ -38666,11 +38878,33 @@
       renderLapTimerUi();
     }
 
+    function getLapRecordedElapsedMs(lap) {
+      if (!lap) return 0;
+      if (Number.isFinite(Number(lap.elapsedMs))) return Math.max(0, Number(lap.elapsedMs));
+      return Math.max(0, Math.floor(Number(lap.sec) || 0)) * 1000;
+    }
+
     function undoLastLap() {
       loadLapTimerState();
       if (!lapState.laps.length) return;
       lapState.laps.pop();
       saveLapTimerState();
+      renderLapTimerUi();
+    }
+
+    function restoreLastLapRecord() {
+      loadLapTimerState();
+      if (!lapState.laps.length) return;
+      const last = lapState.laps.pop();
+      const restoredMs = getLapRecordedElapsedMs(last) + getLapCurrentElapsedMs();
+      lapState.running = true;
+      lapState.paused = false;
+      lapState.lapStartAt = Date.now() - restoredMs;
+      lapState.pausedElapsedMs = 0;
+      lapLastPaintedSec = -1;
+      saveLapTimerState();
+      startLapTickLoop();
+      requestLapWakeLock();
       renderLapTimerUi();
     }
 
@@ -38685,13 +38919,44 @@
         laps: []
       };
       lapLastPaintedSec = -1;
+      clearLapLiveFx();
       saveLapTimerState();
       renderLapTimerUi();
+    }
+
+    function formatLapWallClock(date) {
+      const d = date instanceof Date ? date : new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function renderLapWallClock() {
+      const el = document.getElementById('lap-wall-clock');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = formatLapWallClock(now);
+      el.setAttribute('datetime', now.toISOString());
+    }
+
+    function stopLapWallClock() {
+      if (lapWallClockTimer) {
+        clearInterval(lapWallClockTimer);
+        lapWallClockTimer = null;
+      }
+    }
+
+    function startLapWallClock() {
+      stopLapWallClock();
+      renderLapWallClock();
+      lapWallClockTimer = setInterval(renderLapWallClock, 1000);
     }
 
     function initLapTab() {
       loadLapTimerState();
       renderLapTimerUi();
+      startLapWallClock();
       if (lapState.running) {
         startLapTickLoop();
         requestLapWakeLock();
@@ -38700,7 +38965,14 @@
 
     function leaveLapTab() {
       stopLapTickLoop();
+      stopLapWallClock();
       releaseLapWakeLock();
+      const zone = document.getElementById('lap-tap-zone');
+      if (zone) zone.classList.remove('is-sec-flash');
+      if (lapSecFlashTimer) {
+        clearTimeout(lapSecFlashTimer);
+        lapSecFlashTimer = null;
+      }
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -38709,7 +38981,7 @@
         return;
       }
       const root = document.getElementById('lap-mode');
-      if (root && root.classList.contains('active') && lapState.running) {
+      if (root && root.classList.contains('active')) {
         initLapTab();
       }
     });

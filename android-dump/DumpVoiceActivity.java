@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -67,7 +69,11 @@ public final class DumpVoiceActivity extends Activity {
 
     private SpeechRecognizer speechRecognizer;
     private boolean isListening;
+    private boolean listeningWanted;
     private boolean isBusy;
+    private String committedVoiceText = "";
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable restartListenRunnable = this::startListeningSession;
     private List<AssistantApiClient.ParsedAssistantAction> parsedActions = Collections.emptyList();
 
     @Override
@@ -93,6 +99,7 @@ public final class DumpVoiceActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopVoiceCapture();
+        mainHandler.removeCallbacks(restartListenRunnable);
         if (speechRecognizer != null) {
             try {
                 speechRecognizer.destroy();
@@ -359,6 +366,7 @@ public final class DumpVoiceActivity extends Activity {
 
     private void clearInputAndPreview() {
         if (etVoiceText != null) etVoiceText.setText("");
+        committedVoiceText = "";
         parsedActions = Collections.emptyList();
         if (tvVoiceEngineBadge != null) tvVoiceEngineBadge.setVisibility(View.GONE);
         if (voicePreviewContainer != null) voicePreviewContainer.removeAllViews();
@@ -410,7 +418,12 @@ public final class DumpVoiceActivity extends Activity {
         if (!initialText.isEmpty()) {
             etVoiceText.setText(initialText);
             etVoiceText.setSelection(initialText.length());
-            parseCurrentText();
+            committedVoiceText = initialText;
+            if (autoMic) {
+                requestAndStartVoice();
+            } else {
+                setStatus("内容を確認して「解析する」を押してください", COLOR_TEXT_MUTED);
+            }
         } else {
             clearInputAndPreview();
             if (autoMic) {
@@ -447,10 +460,11 @@ public final class DumpVoiceActivity extends Activity {
         if (matches != null && !matches.isEmpty()) {
             String text = matches.get(0);
             if (text != null && !text.trim().isEmpty()) {
-                String clean = text.trim();
-                etVoiceText.setText(clean);
-                etVoiceText.setSelection(clean.length());
-                parseCurrentText();
+                String current = etVoiceText.getText() == null ? "" : etVoiceText.getText().toString().trim();
+                String combined = appendVoiceText(current, text.trim());
+                committedVoiceText = combined;
+                showVoiceText(combined);
+                setStatus("内容を確認して「解析する」を押してください", COLOR_TEXT_MUTED);
             }
         }
     }
@@ -470,89 +484,158 @@ public final class DumpVoiceActivity extends Activity {
             return;
         }
 
-        if (speechRecognizer == null) {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            speechRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {
-                    isListening = true;
-                    updateMicButtonUI();
+        listeningWanted = true;
+        committedVoiceText = etVoiceText.getText() == null ? "" : etVoiceText.getText().toString().trim();
+        ensureSpeechRecognizer();
+        startListeningSession();
+    }
+
+    private void ensureSpeechRecognizer() {
+        if (speechRecognizer != null) return;
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {
+                isListening = true;
+                updateMicButtonUI();
+                setStatus("🎙️ 聴き取り中… そのまま話してください", COLOR_INDIGO_LIGHT);
+            }
+
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+
+            @Override public void onEndOfSpeech() {
+                if (listeningWanted) {
                     setStatus("🎙️ 聴き取り中… そのまま話してください", COLOR_INDIGO_LIGHT);
-                }
-
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-
-                @Override public void onEndOfSpeech() {
+                } else {
                     setStatus("文字起こしを確定中…", COLOR_TEXT_MUTED);
                 }
+            }
 
-                @Override public void onError(int error) {
-                    isListening = false;
+            @Override public void onError(int error) {
+                isListening = false;
+                if (!listeningWanted) {
                     updateMicButtonUI();
-                    String msg;
-                    if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        msg = "音声を認識できませんでした。もう一度押すか文字入力してください。";
-                    } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                        msg = "マイク権限が必要です。";
-                    } else if (error == SpeechRecognizer.ERROR_NETWORK
-                            || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
-                        msg = "音声認識のネットワークエラーです。";
-                    } else {
-                        msg = "音声認識エラー (" + error + ")";
+                    if (committedVoiceText != null && !committedVoiceText.isEmpty()) {
+                        setStatus("内容を確認して「解析する」を押してください", COLOR_TEXT_MUTED);
                     }
-                    setStatus(msg, COLOR_AMBER);
+                    return;
                 }
-
-                @Override public void onPartialResults(Bundle partialResults) {
-                    ArrayList<String> list = partialResults == null
-                            ? null : partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (list != null && !list.isEmpty() && list.get(0) != null) {
-                        String partial = list.get(0).trim();
-                        if (!partial.isEmpty()) {
-                            etVoiceText.setText(partial);
-                            etVoiceText.setSelection(partial.length());
-                        }
-                    }
+                if (error == SpeechRecognizer.ERROR_NO_MATCH
+                        || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                        || error == SpeechRecognizer.ERROR_CLIENT
+                        || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                    scheduleListenRestart();
+                    return;
                 }
+                listeningWanted = false;
+                updateMicButtonUI();
+                String msg;
+                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    msg = "音声を認識できませんでした。もう一度押すか文字入力してください。";
+                } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    msg = "マイク権限が必要です。";
+                } else if (error == SpeechRecognizer.ERROR_NETWORK
+                        || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                    msg = "音声認識のネットワークエラーです。";
+                } else {
+                    msg = "音声認識エラー (" + error + ")";
+                }
+                setStatus(msg, COLOR_AMBER);
+            }
 
-                @Override public void onResults(Bundle results) {
-                    isListening = false;
-                    updateMicButtonUI();
-                    ArrayList<String> list = results == null
-                            ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String text = (list != null && !list.isEmpty() && list.get(0) != null)
-                            ? list.get(0).trim() : "";
-                    if (!text.isEmpty()) {
-                        etVoiceText.setText(text);
-                        etVoiceText.setSelection(text.length());
-                        parseCurrentText();
-                    } else {
-                        setStatus("認識結果が空でした。もう一度お試しください。", COLOR_AMBER);
+            @Override public void onPartialResults(Bundle partialResults) {
+                ArrayList<String> list = partialResults == null
+                        ? null : partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (list != null && !list.isEmpty() && list.get(0) != null) {
+                    String partial = list.get(0).trim();
+                    if (!partial.isEmpty()) {
+                        showVoiceText(appendVoiceText(committedVoiceText, partial));
                     }
                 }
+            }
 
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-        }
+            @Override public void onResults(Bundle results) {
+                isListening = false;
+                ArrayList<String> list = results == null
+                        ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                String text = (list != null && !list.isEmpty() && list.get(0) != null)
+                        ? list.get(0).trim() : "";
+                if (!text.isEmpty()) {
+                    committedVoiceText = appendVoiceText(committedVoiceText, text);
+                    showVoiceText(committedVoiceText);
+                } else if (etVoiceText != null) {
+                    String displayed = etVoiceText.getText() == null ? "" : etVoiceText.getText().toString().trim();
+                    if (!displayed.isEmpty()) committedVoiceText = displayed;
+                }
+                if (listeningWanted) {
+                    scheduleListenRestart();
+                    return;
+                }
+                updateMicButtonUI();
+                if (committedVoiceText.isEmpty()) {
+                    setStatus("認識結果が空でした。もう一度お試しください。", COLOR_AMBER);
+                } else {
+                    setStatus("内容を確認して「解析する」を押してください", COLOR_TEXT_MUTED);
+                }
+            }
 
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+    }
+
+    private void startListeningSession() {
+        if (!listeningWanted) return;
+        if (speechRecognizer == null) ensureSpeechRecognizer();
         Intent recIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP");
         recIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         recIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        recIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000);
+        recIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3500);
+        recIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 20000);
         try {
             speechRecognizer.startListening(recIntent);
             isListening = true;
             updateMicButtonUI();
         } catch (Exception e) {
+            if (listeningWanted) {
+                scheduleListenRestart();
+                return;
+            }
             isListening = false;
             updateMicButtonUI();
             setStatus("音声認識を開始できませんでした。", COLOR_ROSE);
         }
     }
 
+    private void scheduleListenRestart() {
+        if (!listeningWanted) return;
+        isListening = true;
+        updateMicButtonUI();
+        mainHandler.removeCallbacks(restartListenRunnable);
+        mainHandler.postDelayed(restartListenRunnable, 220);
+    }
+
+    private String appendVoiceText(String base, String extra) {
+        String a = base == null ? "" : base.trim();
+        String b = extra == null ? "" : extra.trim();
+        if (a.isEmpty()) return b;
+        if (b.isEmpty()) return a;
+        return a + b;
+    }
+
+    private void showVoiceText(String text) {
+        if (etVoiceText == null) return;
+        String clean = text == null ? "" : text;
+        etVoiceText.setText(clean);
+        etVoiceText.setSelection(clean.length());
+    }
+
     private void stopVoiceCapture() {
+        listeningWanted = false;
+        mainHandler.removeCallbacks(restartListenRunnable);
         if (isListening && speechRecognizer != null) {
             try {
                 speechRecognizer.stopListening();
@@ -564,7 +647,7 @@ public final class DumpVoiceActivity extends Activity {
     }
 
     private void updateMicButtonUI() {
-        if (isListening) {
+        if (isListening || listeningWanted) {
             btnVoiceMic.setText("⏹ 停止");
             btnVoiceMic.setBackground(rounded(COLOR_ROSE, 12, 0, 0));
         } else {

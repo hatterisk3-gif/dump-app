@@ -27251,11 +27251,11 @@
     function toggleAbstinenceDnsLongRunMode() {
       const days = getAbstinenceCurrentDays();
       const state = getAbstinenceDnsLockState();
-      const unlock = getAbstinenceDnsUnlockInfo(days);
       if (state.longRunMode) {
-        if (unlock.isLongRunLocked) {
-          alert(`ロングランモードでロック中のため、目標（${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達）まで通常モードへ戻せません。`);
-          return;
+        if (state.osLocked && !state.unlockedConfirmed) {
+          if (!confirm('DNSロングランモードをOFFにしますか？\n\n解除目標が通常モード（平均＋1日＋スリップ）に戻ります。通常条件をすでに満たしていれば、すぐに解除できます。')) {
+            return;
+          }
         }
         saveAbstinenceDnsLockState({
           longRunMode: false,
@@ -27272,7 +27272,7 @@
           const goalLabel = previewThreshold != null
             ? `${formatAbstinenceDnsThreshold(previewThreshold)}日到達`
             : '過去最長＋スリップ＋無意識日数到達';
-          if (!confirm(`DNSロングランモードをONにしますか？\n\n現在ロック中のため、解除目標が「最長＋スリップ＋無意識（${goalLabel}）」に引き上げられ、達成するまで解除もOFFもできなくなります。`)) {
+          if (!confirm(`DNSロングランモードをONにしますか？\n\n現在ロック中のため、解除目標が「最長＋スリップ＋無意識（${goalLabel}）」に引き上げられ、目標到達まで解除できません。OFFは確認後に戻せます。`)) {
             return;
           }
         }
@@ -27322,7 +27322,7 @@
             : kind === 'ios'
               ? 'Safari で構成プロファイルを入れ、Cloudflare Family DNS を有効にします（アプリからは自動変更できません）。'
               : 'Android のプライベート DNS に <code class="text-violet-200">family.cloudflare-dns.com</code> を設定します（アプリからは自動変更できません）。';
-          descEl.innerHTML = `<strong class="text-amber-300">ロングランモードON</strong>：過去チャレンジの<strong class="text-amber-200">最長日数</strong>に、今回の<strong class="text-rose-200">スリップ日数＋無意識日数</strong>を足した日数に到達するまで解除できません（ロック中は通常モードに戻せません）。${platformTail}`;
+          descEl.innerHTML = `<strong class="text-amber-300">ロングランモードON</strong>：過去チャレンジの<strong class="text-amber-200">最長日数</strong>に、今回の<strong class="text-rose-200">スリップ日数＋無意識日数</strong>を足した日数に到達するまで解除できません。${platformTail}`;
         } else {
           descEl.innerHTML = kind === 'windows'
             ? '過去チャレンジの<strong class="text-violet-200">平均日数＋1日</strong>に、今回のスリップ・無意識イベント<strong class="text-rose-200">1回ごとに＋1日</strong>した日数を超えたら解除できます。Windows ヘルパーが DNS を Cloudflare Family（1.1.1.3）に切り替えます。'
@@ -27370,11 +27370,8 @@
       }
       if (longRunToggleEl) {
         longRunToggleEl.setAttribute('aria-pressed', String(unlock.longRunMode));
-        longRunToggleEl.disabled = unlock.isLongRunLocked;
-        if (unlock.isLongRunLocked) {
-          longRunToggleEl.textContent = '🔒 ロック中';
-          longRunToggleEl.className = 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-rose-700/50 bg-rose-950/50 text-rose-200 opacity-70 cursor-not-allowed';
-        } else if (unlock.longRunMode) {
+        longRunToggleEl.disabled = false;
+        if (unlock.longRunMode) {
           longRunToggleEl.textContent = 'OFFにする';
           longRunToggleEl.className = 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-black border border-amber-500/50 bg-amber-900/50 hover:bg-amber-800/60 text-amber-100 transition active:scale-95';
         } else {
@@ -27384,7 +27381,7 @@
       }
       if (longRunLockNoteEl) {
         if (unlock.isLongRunLocked) {
-          longRunLockNoteEl.textContent = `🔒 ロングランロック中：目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達まで解除・モード切替はできません（あと${unlock.remainingDays}日）`;
+          longRunLockNoteEl.textContent = `🔒 ロングランロック中：目標 ${formatAbstinenceDnsThreshold(unlock.thresholdDays)}日到達まで解除できません（あと${unlock.remainingDays}日）`;
           longRunLockNoteEl.classList.remove('hidden');
         } else {
           longRunLockNoteEl.textContent = '';

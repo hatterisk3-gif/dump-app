@@ -39537,6 +39537,7 @@
     }
 
     function getAppLocationKey() {
+      if (isModalOpenById('dump-table-modal')) return 'modal:table';
       if (isModalOpenById('input-dup-modal')) return 'modal:dup';
       if (isModalOpenById('abstinence-reset-modal')) return 'modal:abstinence-reset';
       if (isModalOpenById('move-file-modal')) return 'modal:move-file';
@@ -39618,6 +39619,10 @@
       const hwt = document.getElementById('modal-housework-task');
       if (hwt && !hwt.classList.contains('hidden') && hwt.style.display !== 'none') {
         if (typeof closeHouseworkTaskModal === 'function') closeHouseworkTaskModal();
+        return true;
+      }
+      if (isModalOpenById('dump-table-modal') && typeof closeDumpTableModal === 'function') {
+        closeDumpTableModal();
         return true;
       }
       if (isModalOpenById('input-dup-modal') && typeof closeInputDupModal === 'function') {
@@ -40276,6 +40281,7 @@
           clearDumpComposeImages({ skipDraftSync: true });
         }
         if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+        if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
       };
 
       const looksLikeDumpedEcho = (value) => {
@@ -44126,27 +44132,427 @@
       return base ? (base + '\n' + lines.join('\n')) : lines.join('\n');
     }
 
-    function setDumpContentDisplay(el, content) {
-      if (!el) return;
-      el.setAttribute('data-no-i18n', '1');
-      const raw = String(content || '');
-      if (!raw) {
-        el.textContent = '';
-        return;
+    const DUMP_TABLE_MAX_ROWS = 200;
+    const DUMP_TABLE_MAX_COLS = 30;
+    const DUMP_TABLE_DEFAULT_ROWS = 3;
+    const DUMP_TABLE_DEFAULT_COLS = 3;
+
+    function hasUnescapedPipe(line) {
+      const s = String(line || '');
+      let escaped = false;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+        if (ch === '\\') {
+          escaped = true;
+          continue;
+        }
+        if (ch === '|') return true;
       }
-      if (raw.indexOf('📷') === -1) {
-        el.textContent = raw;
-        return;
+      return false;
+    }
+
+    function splitMarkdownTableRowRaw(line) {
+      let s = String(line || '').trim();
+      if (s.startsWith('|')) s = s.slice(1);
+      if (s.endsWith('|')) {
+        let backslashes = 0;
+        for (let k = s.length - 2; k >= 0 && s[k] === '\\'; k--) backslashes++;
+        if (backslashes % 2 === 0) s = s.slice(0, -1);
       }
+      const cells = [];
+      let cur = '';
+      let escaped = false;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (escaped) {
+          if (ch === '|' || ch === '\\') cur += ch;
+          else cur += '\\' + ch;
+          escaped = false;
+          continue;
+        }
+        if (ch === '\\') {
+          escaped = true;
+          continue;
+        }
+        if (ch === '|') {
+          cells.push(cur.trim());
+          cur = '';
+          continue;
+        }
+        cur += ch;
+      }
+      if (escaped) cur += '\\';
+      cells.push(cur.trim());
+      return cells;
+    }
+
+    function splitMarkdownTableRow(line) {
+      return splitMarkdownTableRowRaw(line).map((cell) =>
+        cell.replace(/<br\s*\/?>/gi, '\n')
+      );
+    }
+
+    function isMarkdownTableSeparatorRow(line) {
+      const s = String(line || '').trim();
+      if (!s || !hasUnescapedPipe(s)) return false;
+      const cells = splitMarkdownTableRowRaw(s);
+      if (!cells.length) return false;
+      return cells.every((c) => /^:?-{2,}:?$/.test(c.trim()));
+    }
+
+    function findDumpMarkdownTables(text) {
+      const raw = String(text || '');
+      if (!raw || raw.indexOf('|') === -1 || raw.indexOf('--') === -1) return [];
+      const lines = [];
+      let pos = 0;
+      while (pos <= raw.length) {
+        const lf = raw.indexOf('\n', pos);
+        if (lf === -1) {
+          lines.push({ text: raw.slice(pos), start: pos, end: raw.length });
+          break;
+        }
+        const hasCr = lf > pos && raw[lf - 1] === '\r';
+        lines.push({
+          text: raw.slice(pos, hasCr ? lf - 1 : lf),
+          start: pos,
+          end: lf + 1,
+          contentEnd: hasCr ? lf - 1 : lf
+        });
+        pos = lf + 1;
+      }
+
+      const tables = [];
+      let i = 0;
+      while (i + 1 < lines.length) {
+        const headerLine = lines[i].text;
+        const sepLine = lines[i + 1].text;
+        const headerTrim = headerLine.trim();
+        if (!headerTrim || headerLine.indexOf('📷') !== -1 || !hasUnescapedPipe(headerLine)
+          || !isMarkdownTableSeparatorRow(sepLine)) {
+          i++;
+          continue;
+        }
+        const headerCells = splitMarkdownTableRow(headerLine);
+        const sepCells = splitMarkdownTableRowRaw(sepLine);
+        const explicitOuterPipes = headerTrim.startsWith('|') && headerTrim.endsWith('|');
+        const validCols = headerCells.length >= 2 || (explicitOuterPipes && headerCells.length === 1);
+        if (!validCols || headerCells.length !== sepCells.length) {
+          i++;
+          continue;
+        }
+        const rows = [headerCells];
+        let j = i + 2;
+        while (j < lines.length) {
+          const bodyLine = lines[j].text;
+          if (!bodyLine.trim() || bodyLine.indexOf('📷') !== -1 || !hasUnescapedPipe(bodyLine)) {
+            break;
+          }
+          rows.push(splitMarkdownTableRow(bodyLine));
+          j++;
+        }
+        let colCount = headerCells.length;
+        rows.forEach((r) => {
+          if (r.length > colCount) colCount = r.length;
+        });
+        const normRows = rows.map((r) => {
+          const out = r.slice(0, colCount);
+          while (out.length < colCount) out.push('');
+          return out;
+        });
+        const lastLine = lines[j - 1];
+        const endOffset = lastLine.contentEnd != null ? lastLine.contentEnd : lastLine.end;
+        tables.push({
+          startOffset: lines[i].start,
+          endOffset,
+          rows: normRows
+        });
+        i = j;
+      }
+      return tables;
+    }
+
+    function hasDumpMarkdownTable(text) {
+      const raw = String(text || '');
+      if (!raw || raw.indexOf('|') === -1 || raw.indexOf('--') === -1) return false;
+      return findDumpMarkdownTables(raw).length > 0;
+    }
+
+    function trimDumpTableMatrix(rows) {
+      const src = Array.isArray(rows) ? rows : [];
+      if (!src.length) return [];
+      let maxCols = 0;
+      src.forEach((r) => {
+        if (Array.isArray(r) && r.length > maxCols) maxCols = r.length;
+      });
+      if (!maxCols) return [];
+      const norm = src.map((r) => {
+        const out = [];
+        for (let c = 0; c < maxCols; c++) {
+          out.push(String((r && r[c] != null) ? r[c] : '').replace(/\r\n/g, '\n').replace(/\r/g, '\n'));
+        }
+        return out;
+      });
+      let lastRow = -1;
+      let lastCol = -1;
+      for (let r = 0; r < norm.length; r++) {
+        for (let c = 0; c < maxCols; c++) {
+          if (norm[r][c].trim() !== '') {
+            if (r > lastRow) lastRow = r;
+            if (c > lastCol) lastCol = c;
+          }
+        }
+      }
+      if (lastRow < 0 || lastCol < 0) return [];
+      return norm.slice(0, lastRow + 1).map((r) => r.slice(0, lastCol + 1));
+    }
+
+    function escapeMarkdownTableCell(val) {
+      return String(val == null ? '' : val)
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/\\/g, '\\\\')
+        .replace(/\|/g, '\\|')
+        .replace(/\n/g, '<br>')
+        .trim();
+    }
+
+    function serializeDumpTableToMarkdown(rows) {
+      const trimmed = trimDumpTableMatrix(rows);
+      if (!trimmed.length) return '';
+      const colCount = trimmed[0].length;
+      const formatRow = (r) => '| ' + r.map((cell) => escapeMarkdownTableCell(cell)).join(' | ') + ' |';
+      const sepRow = '| ' + Array.from({ length: colCount }, () => '---').join(' | ') + ' |';
+      const lines = [formatRow(trimmed[0]), sepRow];
+      for (let i = 1; i < trimmed.length; i++) {
+        lines.push(formatRow(trimmed[i]));
+      }
+      return lines.join('\n');
+    }
+
+    function serializeDumpTableToTsv(rows) {
+      const trimmed = trimDumpTableMatrix(rows);
+      if (!trimmed.length) return '';
+      return trimmed.map((r) => r.map((cell) => {
+        const s = String(cell == null ? '' : cell).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        if (/[\t\n"]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }).join('\t')).join('\n');
+    }
+
+    function parseDelimitedTableMatrix(text, delimiter) {
+      const src = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (src[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+          continue;
+        }
+        if (ch === '"' && field === '') {
+          inQuotes = true;
+          continue;
+        }
+        if (ch === delimiter) {
+          row.push(field);
+          field = '';
+          continue;
+        }
+        if (ch === '\n') {
+          row.push(field);
+          rows.push(row);
+          row = [];
+          field = '';
+          continue;
+        }
+        field += ch;
+      }
+      if (field !== '' || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      } else if (src.endsWith('\n') && rows.length > 0) {
+        // single trailing newline from spreadsheet copy: do not add bogus blank row
+      }
+      if (rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '' && src.endsWith('\n')) {
+        rows.pop();
+      }
+      return rows;
+    }
+
+    function extractHtmlTableCellText(cell) {
+      if (!cell) return '';
+      const clone = cell.cloneNode(true);
+      clone.querySelectorAll('br').forEach((br) => {
+        br.replaceWith(cell.ownerDocument.createTextNode('\n'));
+      });
+      clone.querySelectorAll('p, div, li').forEach((block, idx) => {
+        if (idx > 0 || (block.previousSibling && String(block.previousSibling.textContent || '').trim() !== '')) {
+          block.parentNode.insertBefore(cell.ownerDocument.createTextNode('\n'), block);
+        }
+      });
+      return String(clone.textContent || '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/^\n+|\n+$/g, '')
+        .trim();
+    }
+
+    function parseHtmlTableMatrix(html) {
+      const raw = String(html || '');
+      if (!raw || raw.toLowerCase().indexOf('<table') === -1 || typeof DOMParser === 'undefined') return null;
+      let doc = null;
+      try {
+        doc = new DOMParser().parseFromString(raw, 'text/html');
+      } catch (_) {
+        return null;
+      }
+      const table = doc && doc.querySelector ? doc.querySelector('table') : null;
+      if (!table) return null;
+      const trs = Array.from(table.querySelectorAll('tr'));
+      if (!trs.length) return null;
+      const grid = [];
+      let maxCols = 0;
+      trs.forEach((tr, rIdx) => {
+        if (!grid[rIdx]) grid[rIdx] = [];
+        let cIdx = 0;
+        const cells = Array.from(tr.children || []).filter((el) => {
+          const tag = String(el.tagName || '').toLowerCase();
+          return tag === 'td' || tag === 'th';
+        });
+        cells.forEach((cell) => {
+          while (grid[rIdx][cIdx] !== undefined) cIdx++;
+          const val = extractHtmlTableCellText(cell);
+          const colspan = Math.max(1, Math.min(DUMP_TABLE_MAX_COLS, parseInt(cell.getAttribute('colspan'), 10) || 1));
+          const rowspan = Math.max(1, Math.min(DUMP_TABLE_MAX_ROWS, parseInt(cell.getAttribute('rowspan'), 10) || 1));
+          for (let dr = 0; dr < rowspan; dr++) {
+            const rr = rIdx + dr;
+            if (!grid[rr]) grid[rr] = [];
+            for (let dc = 0; dc < colspan; dc++) {
+              grid[rr][cIdx + dc] = (dr === 0 && dc === 0) ? val : '';
+            }
+          }
+          cIdx += colspan;
+          if (cIdx > maxCols) maxCols = cIdx;
+        });
+      });
+      if (!grid.length || !maxCols) return null;
+      if (grid.length === 1 && maxCols === 1) return null;
+      return grid.map((r) => {
+        const out = [];
+        for (let c = 0; c < maxCols; c++) out.push(r && r[c] != null ? String(r[c]) : '');
+        return out;
+      });
+    }
+
+    function parseTabularClipboardData(plainText, htmlText) {
+      // 1. HTML <table>
+      if (htmlText) {
+        const htmlMatrix = parseHtmlTableMatrix(htmlText);
+        if (htmlMatrix && htmlMatrix.length) return htmlMatrix;
+      }
+      const plainRaw = String(plainText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      if (!plainRaw) return null;
+
+      // 2. TSV (tab-separated)
+      if (plainRaw.indexOf('\t') !== -1) {
+        const tsv = parseDelimitedTableMatrix(plainRaw, '\t');
+        if (tsv.length) {
+          let maxCols = 0;
+          tsv.forEach((r) => { if (r.length > maxCols) maxCols = r.length; });
+          if (tsv.length > 1 || maxCols > 1) {
+            return tsv.map((r) => {
+              const out = r.slice(0, maxCols);
+              while (out.length < maxCols) out.push('');
+              return out;
+            });
+          }
+        }
+      }
+
+      // 3. Markdown pipe table
+      const mdTables = findDumpMarkdownTables(plainRaw);
+      if (mdTables.length) {
+        return mdTables[0].rows;
+      }
+
+      // 4. Multi-line CSV (consistent >=2 columns)
+      const trimmedOneTrailingNl = plainRaw.replace(/\n$/, '');
+      if (trimmedOneTrailingNl.indexOf('\n') !== -1 && trimmedOneTrailingNl.indexOf(',') !== -1) {
+        const csv = parseDelimitedTableMatrix(trimmedOneTrailingNl, ',');
+        if (csv.length >= 2) {
+          const cols = csv[0].length;
+          if (cols >= 2 && csv.every((r) => r.length === cols)) {
+            return csv;
+          }
+        }
+      }
+
+      // 5. Pipe-separated lines without separator row (consistent >=2 cols)
+      if (trimmedOneTrailingNl.indexOf('\n') !== -1 && trimmedOneTrailingNl.indexOf('|') !== -1) {
+        const rawLines = trimmedOneTrailingNl.split('\n').filter((l) => l.trim() !== '');
+        if (rawLines.length >= 2 && rawLines.every((l) => hasUnescapedPipe(l))) {
+          const parsed = rawLines.map((l) => splitMarkdownTableRow(l));
+          const cols = parsed[0].length;
+          if (cols >= 2 && parsed.every((r) => r.length === cols)) {
+            return parsed;
+          }
+        }
+      }
+
+      // 6. Multi-line single-column text
+      if (trimmedOneTrailingNl.indexOf('\n') !== -1) {
+        return trimmedOneTrailingNl.split('\n').map((l) => [l]);
+      }
+
+      // 7. Single-line plain text -> let browser handle default paste
+      return null;
+    }
+
+    function escapeDumpTableCellHtml(val) {
+      const esc = typeof escapeHtmlText === 'function'
+        ? escapeHtmlText(val == null ? '' : val)
+        : String(val == null ? '' : val)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return esc.replace(/\n/g, '<br>');
+    }
+
+    function renderDumpMarkdownTableHtml(tableBlock) {
+      const rows = (tableBlock && Array.isArray(tableBlock.rows)) ? tableBlock.rows : [];
+      if (!rows.length) return '';
+      const headHtml = '<thead><tr>' + rows[0].map((c) => '<th>' + escapeDumpTableCellHtml(c) + '</th>').join('') + '</tr></thead>';
+      const bodyRows = rows.slice(1);
+      const bodyHtml = bodyRows.length
+        ? '<tbody>' + bodyRows.map((r) => '<tr>' + r.map((c) => '<td>' + escapeDumpTableCellHtml(c) + '</td>').join('') + '</tr>').join('') + '</tbody>'
+        : '';
+      return '<div class="dump-content-table-wrap" data-no-i18n="1"><table class="dump-content-table">' + headHtml + bodyHtml + '</table></div>';
+    }
+
+    function renderDumpMediaTextHtml(rawText) {
+      const raw = String(rawText || '');
+      if (!raw) return '';
+      const esc = typeof escapeHtmlText === 'function' ? escapeHtmlText(raw) : raw
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      if (raw.indexOf('📷') === -1) return esc;
       const hasDrive = /📷\s*https:\/\/drive\.google\.com\//.test(raw);
       const hasR2 = /📷\s*https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\//.test(raw);
       const hasPlaceholder = /📷‹(dimg-[A-Za-z0-9-]+)›/.test(raw);
-      if (!hasDrive && !hasR2 && !hasPlaceholder) {
-        el.textContent = raw;
-        return;
-      }
-      const esc = typeof escapeHtmlText === 'function' ? escapeHtmlText(raw) : raw
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (!hasDrive && !hasR2 && !hasPlaceholder) return esc;
       let html = esc;
       if (hasDrive) {
         html = html.replace(
@@ -44192,6 +44598,47 @@
             + '<span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-cyan-300 font-bold px-1.5 py-0.5 rounded shadow pointer-events-none animate-pulse">送信中…</span>'
             + '</div>';
         });
+      }
+      return html;
+    }
+
+    function setDumpContentDisplay(el, content) {
+      if (!el) return;
+      el.setAttribute('data-no-i18n', '1');
+      const raw = String(content || '');
+      if (!raw) {
+        el.textContent = '';
+        return;
+      }
+      const hasCam = raw.indexOf('📷') !== -1;
+      const mayHaveTable = raw.indexOf('|') !== -1 && raw.indexOf('--') !== -1;
+      if (!hasCam && !mayHaveTable) {
+        el.textContent = raw;
+        return;
+      }
+      const tables = mayHaveTable ? findDumpMarkdownTables(raw) : [];
+      const hasDrive = hasCam && /📷\s*https:\/\/drive\.google\.com\//.test(raw);
+      const hasR2 = hasCam && /📷\s*https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\//.test(raw);
+      const hasPlaceholder = hasCam && /📷‹(dimg-[A-Za-z0-9-]+)›/.test(raw);
+      if (!tables.length && !hasDrive && !hasR2 && !hasPlaceholder) {
+        el.textContent = raw;
+        return;
+      }
+      let html = '';
+      if (!tables.length) {
+        html = renderDumpMediaTextHtml(raw);
+      } else {
+        let cursor = 0;
+        tables.forEach((tbl, idx) => {
+          let before = raw.slice(cursor, tbl.startOffset);
+          if (idx > 0) before = before.replace(/^\r?\n/, '');
+          before = before.replace(/\r?\n$/, '');
+          if (before) html += renderDumpMediaTextHtml(before);
+          html += renderDumpMarkdownTableHtml(tbl);
+          cursor = tbl.endOffset;
+        });
+        let after = raw.slice(cursor).replace(/^\r?\n/, '');
+        if (after) html += renderDumpMediaTextHtml(after);
       }
       el.innerHTML = html;
       el.querySelectorAll('.dump-content-image-wrap.is-pending-upload').forEach((wrap) => {
@@ -44379,6 +44826,9 @@
         });
       });
       paintDumpComposeImages();
+      setTimeout(() => {
+        if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
+      }, 0);
       return stripDumpImageTokens(src);
     }
 
@@ -44480,6 +44930,10 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+        if (typeof isModalOpenById === 'function' && isModalOpenById('dump-table-modal')) {
+          closeDumpTableModal();
+          return;
+        }
         const composeWrap = document.getElementById('dump-compose-attach-wrap');
         if (composeWrap && composeWrap.classList.contains('is-open')) {
           closeDumpComposeAttachMenu();
@@ -45538,6 +45992,797 @@
         const el = document.getElementById('check-blocks-expand-status');
         if (el && el.textContent === msg) setCheckBlocksExpandStatus('');
       }, 2200);
+    }
+
+    // ===== 表エディタモーダル（＋ボタンから作成・セル分け貼付・保存） =====
+    const dumpTableState = {
+      open: false,
+      target: 'compose',
+      rows: [],
+      activeRow: 0,
+      activeCol: 0,
+      targetRange: null,
+      cursorStart: 0,
+      cursorEnd: 0,
+      undoStack: [],
+      redoStack: [],
+      initialSig: '',
+      dirty: false,
+      inputUndoTimer: 0,
+      inputUndoPending: false,
+      statusTimer: 0
+    };
+
+    function makeBlankDumpTableRows(rowCount, colCount) {
+      const r = Math.max(1, Math.min(DUMP_TABLE_MAX_ROWS, rowCount || DUMP_TABLE_DEFAULT_ROWS));
+      const c = Math.max(1, Math.min(DUMP_TABLE_MAX_COLS, colCount || DUMP_TABLE_DEFAULT_COLS));
+      return Array.from({ length: r }, () => Array.from({ length: c }, () => ''));
+    }
+
+    function cloneDumpTableRows(rows) {
+      return (Array.isArray(rows) ? rows : []).map((r) => (Array.isArray(r) ? r.slice() : []));
+    }
+
+    function dumpTableSignature(rows) {
+      return JSON.stringify(rows || []);
+    }
+
+    function dumpTableColLabel(index) {
+      let n = Math.max(0, Number(index) || 0);
+      let label = '';
+      while (true) {
+        label = String.fromCharCode(65 + (n % 26)) + label;
+        n = Math.floor(n / 26) - 1;
+        if (n < 0) break;
+      }
+      return label;
+    }
+
+    function setDumpTableStatus(msg, tone) {
+      const el = document.getElementById('dump-table-status');
+      if (!el) return;
+      if (dumpTableState.statusTimer) {
+        clearTimeout(dumpTableState.statusTimer);
+        dumpTableState.statusTimer = 0;
+      }
+      el.textContent = msg || '';
+      if (tone === 'error') {
+        el.className = 'px-3 sm:px-5 pt-1.5 text-xs font-bold text-center min-h-[1.35rem] shrink-0 text-rose-400';
+      } else if (tone === 'ok') {
+        el.className = 'px-3 sm:px-5 pt-1.5 text-xs font-bold text-center min-h-[1.35rem] shrink-0 text-emerald-400';
+      } else {
+        el.className = 'px-3 sm:px-5 pt-1.5 text-xs font-bold text-center min-h-[1.35rem] shrink-0 text-cyan-300';
+      }
+      if (msg) {
+        const expected = msg;
+        dumpTableState.statusTimer = setTimeout(() => {
+          dumpTableState.statusTimer = 0;
+          if (el.textContent === expected) el.textContent = '';
+        }, 2600);
+      }
+    }
+
+    function dumpTablePushUndo(snapshotRows) {
+      const snap = cloneDumpTableRows(snapshotRows || dumpTableState.rows);
+      const sig = dumpTableSignature(snap);
+      const top = dumpTableState.undoStack.length
+        ? dumpTableState.undoStack[dumpTableState.undoStack.length - 1]
+        : null;
+      if (top && dumpTableSignature(top) === sig) return;
+      dumpTableState.undoStack.push(snap);
+      if (dumpTableState.undoStack.length > 50) dumpTableState.undoStack.shift();
+      dumpTableState.redoStack = [];
+      syncDumpTableMeta();
+    }
+
+    function syncDumpTableMeta() {
+      const rows = dumpTableState.rows;
+      const rCount = rows.length;
+      const cCount = rCount ? rows[0].length : 0;
+      const badge = document.getElementById('dump-table-size-badge');
+      if (badge) badge.textContent = rCount + '行 × ' + cCount + '列';
+      const delRowBtn = document.getElementById('dump-table-del-row-btn');
+      if (delRowBtn) delRowBtn.disabled = rCount <= 1;
+      const delColBtn = document.getElementById('dump-table-del-col-btn');
+      if (delColBtn) delColBtn.disabled = cCount <= 1;
+      const undoBtn = document.getElementById('dump-table-undo-btn');
+      if (undoBtn) undoBtn.disabled = dumpTableState.undoStack.length === 0;
+      const redoBtn = document.getElementById('dump-table-redo-btn');
+      if (redoBtn) redoBtn.disabled = dumpTableState.redoStack.length === 0;
+      const newBtn = document.getElementById('dump-table-new-btn');
+      if (newBtn) newBtn.classList.toggle('hidden', !dumpTableState.targetRange);
+      const titleEl = document.getElementById('dump-table-title');
+      if (titleEl) titleEl.textContent = dumpTableState.targetRange ? '📊 表を編集' : '📊 表を作成';
+      const applyBtn = document.getElementById('dump-table-apply-btn');
+      if (applyBtn) {
+        applyBtn.textContent = dumpTableState.target === 'checkblock' ? '反映して閉じる' : '入力欄に反映';
+      }
+      const directWrap = document.getElementById('dump-table-direct-save-wrap');
+      if (directWrap) directWrap.classList.toggle('hidden', dumpTableState.target !== 'compose');
+      const directLabel = document.getElementById('dump-table-direct-save-label');
+      if (directLabel) {
+        directLabel.textContent = (typeof pendingInputHistoryReplace !== 'undefined' && pendingInputHistoryReplace)
+          ? 'このまま上書き保存'
+          : 'このまま保存';
+      }
+      dumpTableState.dirty = dumpTableSignature(rows) !== dumpTableState.initialSig;
+    }
+
+    function autoSizeDumpTableCell(ta) {
+      if (!ta) return;
+      ta.style.height = 'auto';
+      const next = Math.max(38, Math.min(220, ta.scrollHeight || 38));
+      ta.style.height = next + 'px';
+    }
+
+    function updateDumpTableActiveHighlight() {
+      const grid = document.getElementById('dump-table-grid');
+      if (!grid) return;
+      grid.querySelectorAll('thead th[data-col]').forEach((th) => {
+        th.classList.toggle('is-active-col', Number(th.getAttribute('data-col')) === dumpTableState.activeCol);
+      });
+      grid.querySelectorAll('th.dump-table-row-num[data-row]').forEach((th) => {
+        th.classList.toggle('is-active-row', Number(th.getAttribute('data-row')) === dumpTableState.activeRow);
+      });
+    }
+
+    function focusDumpTableCell(r, c, opts) {
+      opts = opts || {};
+      const rows = dumpTableState.rows;
+      if (!rows.length || !rows[0].length) return;
+      const rr = Math.max(0, Math.min(rows.length - 1, r));
+      const cc = Math.max(0, Math.min(rows[0].length - 1, c));
+      dumpTableState.activeRow = rr;
+      dumpTableState.activeCol = cc;
+      updateDumpTableActiveHighlight();
+      const grid = document.getElementById('dump-table-grid');
+      if (!grid) return;
+      const el = grid.querySelector('textarea.dump-table-cell-input[data-row="' + rr + '"][data-col="' + cc + '"]');
+      if (!el) return;
+      try { el.focus({ preventScroll: !!opts.preventScroll }); } catch (_) {
+        try { el.focus(); } catch (__) { }
+      }
+      if (opts.selectAll) {
+        try { el.select(); } catch (_) { }
+      } else if (opts.caret === 'end') {
+        try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) { }
+      } else if (opts.caret === 'start') {
+        try { el.setSelectionRange(0, 0); } catch (_) { }
+      }
+    }
+
+    function renderDumpTableGrid() {
+      const grid = document.getElementById('dump-table-grid');
+      if (!grid) return;
+      const rows = dumpTableState.rows;
+      const rCount = rows.length;
+      const cCount = rCount ? rows[0].length : 0;
+      const thead = document.createElement('thead');
+      const headTr = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.className = 'dump-table-corner';
+      corner.setAttribute('aria-hidden', 'true');
+      headTr.appendChild(corner);
+      for (let c = 0; c < cCount; c++) {
+        const th = document.createElement('th');
+        th.setAttribute('data-col', String(c));
+        th.textContent = dumpTableColLabel(c);
+        th.title = dumpTableColLabel(c) + '列を選択';
+        headTr.appendChild(th);
+      }
+      thead.appendChild(headTr);
+
+      const tbody = document.createElement('tbody');
+      for (let r = 0; r < rCount; r++) {
+        const tr = document.createElement('tr');
+        const rowTh = document.createElement('th');
+        rowTh.className = 'dump-table-row-num';
+        rowTh.setAttribute('data-row', String(r));
+        rowTh.textContent = String(r + 1);
+        rowTh.title = (r + 1) + '行を選択';
+        tr.appendChild(rowTh);
+        for (let c = 0; c < cCount; c++) {
+          const td = document.createElement('td');
+          if (r === 0) td.className = 'is-header-cell';
+          const ta = document.createElement('textarea');
+          ta.rows = 1;
+          ta.className = 'dump-table-cell-input';
+          ta.setAttribute('data-row', String(r));
+          ta.setAttribute('data-col', String(c));
+          ta.setAttribute('data-no-i18n', '1');
+          ta.setAttribute('aria-label', dumpTableColLabel(c) + (r + 1));
+          ta.value = rows[r][c] != null ? String(rows[r][c]) : '';
+          if (r === 0 && rCount <= 6 && cCount <= 6 && !ta.value) {
+            ta.placeholder = '見出し ' + (c + 1);
+          }
+          td.appendChild(ta);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      grid.innerHTML = '';
+      grid.appendChild(thead);
+      grid.appendChild(tbody);
+      grid.querySelectorAll('textarea.dump-table-cell-input').forEach(autoSizeDumpTableCell);
+      updateDumpTableActiveHighlight();
+      syncDumpTableMeta();
+    }
+
+    function renderDumpTableLaneButtons() {
+      const host = document.getElementById('dump-table-lane-grid');
+      if (!host) return;
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      host.style.setProperty('--dump-lane-count', String(Math.max(specs.length, 1)));
+      host.innerHTML = '';
+      specs.forEach((spec) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (spec.builtin && typeof DUMP_LANE_BUILTIN_CLASS === 'object' && DUMP_LANE_BUILTIN_CLASS[spec.key]) {
+          btn.className = DUMP_LANE_BUILTIN_CLASS[spec.key];
+        } else {
+          btn.className = 'dump-lane-btn dump-lane-extra active:scale-[0.98] text-white font-extrabold rounded-xl transition duration-150 text-[11px] sm:text-sm border';
+          if (spec.tone) btn.setAttribute('data-lane-tone', spec.tone);
+        }
+        btn.setAttribute('data-dump-table-lane', spec.key);
+        btn.textContent = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.key;
+        btn.addEventListener('click', () => submitDumpTableDirect(spec.key));
+        host.appendChild(btn);
+      });
+    }
+
+    function getDumpTableTargetTextarea(target) {
+      return target === 'checkblock'
+        ? document.getElementById('check-blocks-editor')
+        : document.getElementById('input-content');
+    }
+
+    function pasteMatrixIntoDumpTable(startRow, startCol, matrix) {
+      if (!Array.isArray(matrix) || !matrix.length) return false;
+      const srcRows = matrix.length;
+      let srcCols = 0;
+      matrix.forEach((r) => {
+        if (Array.isArray(r) && r.length > srcCols) srcCols = r.length;
+      });
+      if (!srcCols) return false;
+      dumpTablePushUndo();
+      const rows = cloneDumpTableRows(dumpTableState.rows);
+      const curRows = rows.length;
+      const curCols = curRows ? rows[0].length : 0;
+      const neededRows = Math.min(DUMP_TABLE_MAX_ROWS, Math.max(curRows, startRow + srcRows));
+      const neededCols = Math.min(DUMP_TABLE_MAX_COLS, Math.max(curCols, startCol + srcCols));
+      const truncated = (startRow + srcRows > DUMP_TABLE_MAX_ROWS) || (startCol + srcCols > DUMP_TABLE_MAX_COLS);
+
+      for (let r = 0; r < neededRows; r++) {
+        if (!rows[r]) rows[r] = Array.from({ length: neededCols }, () => '');
+        while (rows[r].length < neededCols) rows[r].push('');
+      }
+      const maxDr = Math.min(srcRows, neededRows - startRow);
+      const maxDc = Math.min(srcCols, neededCols - startCol);
+      for (let dr = 0; dr < maxDr; dr++) {
+        for (let dc = 0; dc < maxDc; dc++) {
+          const val = matrix[dr] && matrix[dr][dc] != null ? String(matrix[dr][dc]) : '';
+          rows[startRow + dr][startCol + dc] = val;
+        }
+      }
+      dumpTableState.rows = rows;
+      dumpTableState.activeRow = Math.min(startRow, neededRows - 1);
+      dumpTableState.activeCol = Math.min(startCol, neededCols - 1);
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, dumpTableState.activeCol, { caret: 'end' });
+      let msg = maxDr + '行 × ' + maxDc + '列を貼り付けました';
+      if (truncated) msg += '（上限超過分は省略）';
+      setDumpTableStatus(msg, 'ok');
+      return true;
+    }
+
+    function flushDumpTablePendingInputUndo() {
+      if (dumpTableState.inputUndoTimer) {
+        clearTimeout(dumpTableState.inputUndoTimer);
+        dumpTableState.inputUndoTimer = 0;
+      }
+      dumpTableState.inputUndoPending = false;
+    }
+
+    function dumpTableUndo() {
+      flushDumpTablePendingInputUndo();
+      if (!dumpTableState.undoStack.length) return;
+      dumpTableState.redoStack.push(cloneDumpTableRows(dumpTableState.rows));
+      dumpTableState.rows = dumpTableState.undoStack.pop();
+      const rCount = dumpTableState.rows.length;
+      const cCount = rCount ? dumpTableState.rows[0].length : 0;
+      dumpTableState.activeRow = Math.max(0, Math.min(dumpTableState.activeRow, rCount - 1));
+      dumpTableState.activeCol = Math.max(0, Math.min(dumpTableState.activeCol, cCount - 1));
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, dumpTableState.activeCol, { caret: 'end' });
+      setDumpTableStatus('元に戻しました', 'info');
+    }
+
+    function dumpTableRedo() {
+      flushDumpTablePendingInputUndo();
+      if (!dumpTableState.redoStack.length) return;
+      dumpTableState.undoStack.push(cloneDumpTableRows(dumpTableState.rows));
+      dumpTableState.rows = dumpTableState.redoStack.pop();
+      const rCount = dumpTableState.rows.length;
+      const cCount = rCount ? dumpTableState.rows[0].length : 0;
+      dumpTableState.activeRow = Math.max(0, Math.min(dumpTableState.activeRow, rCount - 1));
+      dumpTableState.activeCol = Math.max(0, Math.min(dumpTableState.activeCol, cCount - 1));
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, dumpTableState.activeCol, { caret: 'end' });
+      setDumpTableStatus('やり直しました', 'info');
+    }
+
+    function dumpTableAddRow(opts) {
+      opts = opts || {};
+      const rows = dumpTableState.rows;
+      if (rows.length >= DUMP_TABLE_MAX_ROWS) {
+        setDumpTableStatus('行の上限（' + DUMP_TABLE_MAX_ROWS + '行）に達しています', 'error');
+        return false;
+      }
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      const cCount = rows.length ? rows[0].length : DUMP_TABLE_DEFAULT_COLS;
+      const insertAt = opts.atEnd
+        ? rows.length
+        : Math.max(0, Math.min(rows.length, dumpTableState.activeRow + 1));
+      rows.splice(insertAt, 0, Array.from({ length: cCount }, () => ''));
+      dumpTableState.activeRow = insertAt;
+      renderDumpTableGrid();
+      focusDumpTableCell(insertAt, opts.focusCol != null ? opts.focusCol : dumpTableState.activeCol);
+      return true;
+    }
+
+    function dumpTableAddCol() {
+      const rows = dumpTableState.rows;
+      const cCount = rows.length ? rows[0].length : 0;
+      if (cCount >= DUMP_TABLE_MAX_COLS) {
+        setDumpTableStatus('列の上限（' + DUMP_TABLE_MAX_COLS + '列）に達しています', 'error');
+        return false;
+      }
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      const insertAt = Math.max(0, Math.min(cCount, dumpTableState.activeCol + 1));
+      rows.forEach((r) => r.splice(insertAt, 0, ''));
+      dumpTableState.activeCol = insertAt;
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, insertAt);
+      return true;
+    }
+
+    function dumpTableDeleteRow() {
+      const rows = dumpTableState.rows;
+      if (rows.length <= 1) return false;
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      const delAt = Math.max(0, Math.min(rows.length - 1, dumpTableState.activeRow));
+      rows.splice(delAt, 1);
+      dumpTableState.activeRow = Math.max(0, Math.min(delAt, rows.length - 1));
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, dumpTableState.activeCol);
+      return true;
+    }
+
+    function dumpTableDeleteCol() {
+      const rows = dumpTableState.rows;
+      const cCount = rows.length ? rows[0].length : 0;
+      if (cCount <= 1) return false;
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      const delAt = Math.max(0, Math.min(cCount - 1, dumpTableState.activeCol));
+      rows.forEach((r) => r.splice(delAt, 1));
+      dumpTableState.activeCol = Math.max(0, Math.min(delAt, cCount - 2));
+      renderDumpTableGrid();
+      focusDumpTableCell(dumpTableState.activeRow, dumpTableState.activeCol);
+      return true;
+    }
+
+    function dumpTableClear() {
+      const hasData = dumpTableState.rows.some((r) => r.some((c) => String(c || '').trim() !== ''));
+      if (hasData && !confirm('表の内容をすべてクリアしますか？')) return;
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      dumpTableState.rows = makeBlankDumpTableRows(DUMP_TABLE_DEFAULT_ROWS, DUMP_TABLE_DEFAULT_COLS);
+      dumpTableState.activeRow = 0;
+      dumpTableState.activeCol = 0;
+      renderDumpTableGrid();
+      focusDumpTableCell(0, 0);
+      setDumpTableStatus('表をクリアしました', 'info');
+    }
+
+    function dumpTableSwitchToNew() {
+      if (dumpTableState.dirty && !confirm('編集中の内容を破棄して、新しい表を作成しますか？')) return;
+      flushDumpTablePendingInputUndo();
+      dumpTableState.targetRange = null;
+      dumpTableState.rows = makeBlankDumpTableRows(DUMP_TABLE_DEFAULT_ROWS, DUMP_TABLE_DEFAULT_COLS);
+      dumpTableState.initialSig = dumpTableSignature(dumpTableState.rows);
+      dumpTableState.activeRow = 0;
+      dumpTableState.activeCol = 0;
+      dumpTableState.undoStack = [];
+      dumpTableState.redoStack = [];
+      renderDumpTableGrid();
+      focusDumpTableCell(0, 0);
+      setDumpTableStatus('新規の表を作成できます', 'info');
+    }
+
+    async function pasteFromClipboardToDumpTable() {
+      let html = '';
+      let plain = '';
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            if (!html && item.types && item.types.includes('text/html')) {
+              const blob = await item.getType('text/html');
+              html = await blob.text();
+            }
+            if (!plain && item.types && item.types.includes('text/plain')) {
+              const blob = await item.getType('text/plain');
+              plain = await blob.text();
+            }
+          }
+        }
+      } catch (_) { }
+      if (!plain && !html && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        try {
+          plain = await navigator.clipboard.readText();
+        } catch (_) {
+          setDumpTableStatus('クリップボードを読み取れませんでした（セル内で長押しペーストしてください）', 'error');
+          return;
+        }
+      }
+      if (!plain && !html) {
+        setDumpTableStatus('クリップボードが空です', 'info');
+        return;
+      }
+      const matrix = parseTabularClipboardData(plain, html);
+      if (matrix) {
+        pasteMatrixIntoDumpTable(dumpTableState.activeRow, dumpTableState.activeCol, matrix);
+        return;
+      }
+      // Single-cell plain text fallback
+      flushDumpTablePendingInputUndo();
+      dumpTablePushUndo();
+      const rr = dumpTableState.activeRow;
+      const cc = dumpTableState.activeCol;
+      if (dumpTableState.rows[rr]) {
+        dumpTableState.rows[rr][cc] = plain;
+      }
+      renderDumpTableGrid();
+      focusDumpTableCell(rr, cc, { caret: 'end' });
+      setDumpTableStatus('セルに貼り付けました', 'ok');
+    }
+
+    async function copyDumpTableAsTsv() {
+      const tsv = serializeDumpTableToTsv(dumpTableState.rows);
+      if (!tsv) {
+        setDumpTableStatus('コピーする内容がありません', 'error');
+        return;
+      }
+      try {
+        const ok = typeof copyPlainTextRobust === 'function'
+          ? await copyPlainTextRobust(tsv)
+          : false;
+        setDumpTableStatus(ok ? 'TSV形式でコピーしました' : 'コピーに失敗しました', ok ? 'ok' : 'error');
+      } catch (_) {
+        setDumpTableStatus('コピーに失敗しました', 'error');
+      }
+    }
+
+    function bindDumpTableGridEvents() {
+      if (bindDumpTableGridEvents._bound) return;
+      const grid = document.getElementById('dump-table-grid');
+      if (!grid) return;
+      bindDumpTableGridEvents._bound = true;
+
+      grid.addEventListener('focusin', (e) => {
+        const target = e.target;
+        if (!target || !target.classList || !target.classList.contains('dump-table-cell-input')) return;
+        dumpTableState.activeRow = Number(target.getAttribute('data-row')) || 0;
+        dumpTableState.activeCol = Number(target.getAttribute('data-col')) || 0;
+        updateDumpTableActiveHighlight();
+      });
+
+      grid.addEventListener('input', (e) => {
+        const target = e.target;
+        if (!target || !target.classList || !target.classList.contains('dump-table-cell-input')) return;
+        const r = Number(target.getAttribute('data-row')) || 0;
+        const c = Number(target.getAttribute('data-col')) || 0;
+        if (!dumpTableState.inputUndoPending) {
+          dumpTableState.inputUndoPending = true;
+          dumpTablePushUndo();
+        }
+        if (dumpTableState.inputUndoTimer) clearTimeout(dumpTableState.inputUndoTimer);
+        dumpTableState.inputUndoTimer = setTimeout(() => {
+          dumpTableState.inputUndoTimer = 0;
+          dumpTableState.inputUndoPending = false;
+        }, 650);
+        if (dumpTableState.rows[r]) {
+          dumpTableState.rows[r][c] = target.value;
+        }
+        autoSizeDumpTableCell(target);
+        dumpTableState.dirty = dumpTableSignature(dumpTableState.rows) !== dumpTableState.initialSig;
+      });
+
+      grid.addEventListener('paste', (e) => {
+        const target = e.target;
+        if (!target || !target.classList || !target.classList.contains('dump-table-cell-input')) return;
+        const cd = e.clipboardData || window.clipboardData;
+        if (!cd) return;
+        let plain = '';
+        let html = '';
+        try { plain = cd.getData('text/plain') || cd.getData('Text') || ''; } catch (_) { }
+        try { html = cd.getData('text/html') || ''; } catch (_) { }
+        const matrix = parseTabularClipboardData(plain, html);
+        if (!matrix) return; // single-cell paste falls through to native behavior
+        e.preventDefault();
+        flushDumpTablePendingInputUndo();
+        const r = Number(target.getAttribute('data-row')) || 0;
+        const c = Number(target.getAttribute('data-col')) || 0;
+        pasteMatrixIntoDumpTable(r, c, matrix);
+      });
+
+      grid.addEventListener('keydown', (e) => {
+        const target = e.target;
+        if (!target || !target.classList || !target.classList.contains('dump-table-cell-input')) return;
+        if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+          const k = String(e.key || '').toLowerCase();
+          if (k === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) dumpTableRedo();
+            else dumpTableUndo();
+            return;
+          }
+          if (k === 'y') {
+            e.preventDefault();
+            dumpTableRedo();
+            return;
+          }
+        }
+        if (e.isComposing || e.keyCode === 229) return;
+        const r = Number(target.getAttribute('data-row')) || 0;
+        const c = Number(target.getAttribute('data-col')) || 0;
+        const rCount = dumpTableState.rows.length;
+        const cCount = rCount ? dumpTableState.rows[0].length : 0;
+
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            if (c > 0) focusDumpTableCell(r, c - 1);
+            else if (r > 0) focusDumpTableCell(r - 1, cCount - 1);
+          } else {
+            if (c + 1 < cCount) focusDumpTableCell(r, c + 1);
+            else if (r + 1 < rCount) focusDumpTableCell(r + 1, 0);
+            else dumpTableAddRow({ atEnd: true, focusCol: 0 });
+          }
+          return;
+        }
+        if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          if (r + 1 < rCount) focusDumpTableCell(r + 1, c);
+          else dumpTableAddRow({ atEnd: true, focusCol: c });
+          return;
+        }
+        const val = target.value || '';
+        const selStart = target.selectionStart != null ? target.selectionStart : 0;
+        const selEnd = target.selectionEnd != null ? target.selectionEnd : 0;
+        if (e.key === 'ArrowUp' && selStart === 0 && selEnd === 0 && r > 0) {
+          e.preventDefault();
+          focusDumpTableCell(r - 1, c, { caret: 'end' });
+        } else if (e.key === 'ArrowDown' && selStart === val.length && selEnd === val.length && r + 1 < rCount) {
+          e.preventDefault();
+          focusDumpTableCell(r + 1, c, { caret: 'start' });
+        } else if (e.key === 'ArrowLeft' && selStart === 0 && selEnd === 0 && c > 0) {
+          e.preventDefault();
+          focusDumpTableCell(r, c - 1, { caret: 'end' });
+        } else if (e.key === 'ArrowRight' && selStart === val.length && selEnd === val.length && c + 1 < cCount) {
+          e.preventDefault();
+          focusDumpTableCell(r, c + 1, { caret: 'start' });
+        }
+      });
+
+      grid.addEventListener('click', (e) => {
+        const colTh = e.target && e.target.closest ? e.target.closest('thead th[data-col]') : null;
+        if (colTh) {
+          const c = Number(colTh.getAttribute('data-col')) || 0;
+          focusDumpTableCell(dumpTableState.activeRow, c);
+          return;
+        }
+        const rowTh = e.target && e.target.closest ? e.target.closest('th.dump-table-row-num[data-row]') : null;
+        if (rowTh) {
+          const r = Number(rowTh.getAttribute('data-row')) || 0;
+          focusDumpTableCell(r, dumpTableState.activeCol);
+        }
+      });
+    }
+
+    function openDumpTableEditor(opts) {
+      opts = opts || {};
+      const target = opts.target === 'checkblock' ? 'checkblock' : 'compose';
+      const mode = opts.mode || 'auto';
+      const ta = getDumpTableTargetTextarea(target);
+      if (!ta) return;
+      const modal = document.getElementById('dump-table-modal');
+      if (!modal) return;
+
+      const text = String(ta.value || '');
+      const selStart = typeof ta.selectionStart === 'number' ? ta.selectionStart : text.length;
+      const selEnd = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : text.length;
+      const tables = findDumpMarkdownTables(text);
+      let matched = null;
+      if (tables.length) {
+        if (mode === 'edit') {
+          matched = tables.find((t) => selStart >= t.startOffset && selStart <= t.endOffset) || tables[0];
+        } else if (mode === 'auto') {
+          matched = tables.find((t) => selStart >= t.startOffset && selStart <= t.endOffset) || null;
+          if (!matched && tables.length === 1) {
+            const before = text.slice(0, tables[0].startOffset).trim();
+            const after = text.slice(tables[0].endOffset).trim();
+            if (!before && !after) matched = tables[0];
+          }
+        }
+      }
+
+      dumpTableState.open = true;
+      dumpTableState.target = target;
+      dumpTableState.cursorStart = selStart;
+      dumpTableState.cursorEnd = selEnd;
+      dumpTableState.targetRange = matched ? { startOffset: matched.startOffset, endOffset: matched.endOffset } : null;
+      dumpTableState.rows = matched
+        ? cloneDumpTableRows(matched.rows)
+        : makeBlankDumpTableRows(DUMP_TABLE_DEFAULT_ROWS, DUMP_TABLE_DEFAULT_COLS);
+      dumpTableState.initialSig = dumpTableSignature(dumpTableState.rows);
+      dumpTableState.dirty = false;
+      dumpTableState.activeRow = 0;
+      dumpTableState.activeCol = 0;
+      dumpTableState.undoStack = [];
+      dumpTableState.redoStack = [];
+      flushDumpTablePendingInputUndo();
+
+      if (typeof pushAppNavLocation === 'function' && typeof getAppLocationKey === 'function') {
+        pushAppNavLocation(getAppLocationKey());
+      }
+      bindDumpTableGridEvents();
+      renderDumpTableGrid();
+      renderDumpTableLaneButtons();
+      setDumpTableStatus('');
+
+      modal.removeAttribute('inert');
+      modal.setAttribute('aria-hidden', 'false');
+      modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.classList.add('opacity-100', 'scale-100');
+
+      requestAnimationFrame(() => {
+        focusDumpTableCell(0, 0);
+      });
+    }
+
+    function openDumpTableEditorFromComposeMenu() {
+      closeDumpComposeAttachMenu();
+      openDumpTableEditor({ target: 'compose', mode: 'auto' });
+    }
+
+    function openDumpTableEditorFromCheckBlockMenu() {
+      closeCheckBlockAttachMenu();
+      openDumpTableEditor({ target: 'checkblock', mode: 'auto' });
+    }
+
+    function openDumpTableEditorForExisting(target) {
+      openDumpTableEditor({ target: target === 'checkblock' ? 'checkblock' : 'compose', mode: 'edit' });
+    }
+
+    function closeDumpTableModal(opts) {
+      opts = opts || {};
+      const modal = document.getElementById('dump-table-modal');
+      if (!modal || modal.classList.contains('pointer-events-none')) {
+        dumpTableState.open = false;
+        return true;
+      }
+      if (!opts.force && dumpTableState.dirty) {
+        if (!confirm('編集中の表を破棄して閉じますか？')) return false;
+      }
+      flushDumpTablePendingInputUndo();
+      dumpTableState.open = false;
+      modal.classList.add('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.classList.remove('opacity-100', 'scale-100');
+      modal.setAttribute('aria-hidden', 'true');
+      try { modal.setAttribute('inert', ''); } catch (_) { }
+      setDumpTableStatus('');
+      return true;
+    }
+
+    function applyDumpTableToTarget(opts) {
+      opts = opts || {};
+      flushDumpTablePendingInputUndo();
+      const md = serializeDumpTableToMarkdown(dumpTableState.rows);
+      if (!md) {
+        setDumpTableStatus('セルに内容を入力してください', 'error');
+        return false;
+      }
+      const target = dumpTableState.target;
+      const ta = getDumpTableTargetTextarea(target);
+      if (!ta) return false;
+      const prev = String(ta.value || '');
+      let next = '';
+      let caretPos = 0;
+      if (dumpTableState.targetRange) {
+        const { startOffset, endOffset } = dumpTableState.targetRange;
+        next = prev.slice(0, startOffset) + md + prev.slice(endOffset);
+        caretPos = startOffset + md.length;
+      } else {
+        const s = Math.max(0, Math.min(prev.length, dumpTableState.cursorStart));
+        const e = Math.max(s, Math.min(prev.length, dumpTableState.cursorEnd));
+        const before = prev.slice(0, s);
+        const after = prev.slice(e);
+        const prefix = before.length === 0 ? '' : (/\n\n$/.test(before) ? '' : (/\n$/.test(before) ? '\n' : '\n\n'));
+        const suffix = after.length === 0 ? '' : (/^\n\n/.test(after) ? '' : (/^\n/.test(after) ? '\n' : '\n\n'));
+        next = before + prefix + md + suffix + after;
+        caretPos = (before + prefix + md).length;
+      }
+      ta.value = next;
+      try { ta.setSelectionRange(caretPos, caretPos); } catch (_) { }
+      try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { }
+      if (typeof textUndoRemember === 'function') textUndoRemember(ta, prev);
+
+      if (target === 'compose') {
+        if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
+        if (!pendingInputHistoryReplace && typeof onLiveInputDraftChanged === 'function') {
+          onLiveInputDraftChanged({ reason: 'apply_table' });
+        }
+        if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+        if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
+      } else {
+        if (typeof syncCheckBlockTableEditButton === 'function') syncCheckBlockTableEditButton();
+        if (typeof scheduleCheckBlockPersist === 'function') scheduleCheckBlockPersist();
+      }
+
+      closeDumpTableModal({ force: true });
+
+      if (!opts.silentStatus) {
+        try { ta.focus({ preventScroll: true }); } catch (_) {
+          try { ta.focus(); } catch (__) { }
+        }
+        const msg = dumpTableState.targetRange ? '表を更新しました' : '表を反映しました';
+        if (target === 'compose') {
+          const status = document.getElementById('input-status');
+          if (status) {
+            status.textContent = msg;
+            status.className = 'text-sm sm:text-base mt-1 text-center font-bold text-emerald-300';
+            setTimeout(() => {
+              if (status.textContent === msg) status.textContent = '';
+            }, 2200);
+          }
+        } else if (typeof setCheckBlocksExpandStatus === 'function') {
+          setCheckBlocksExpandStatus(msg, 'ok');
+          setTimeout(() => {
+            const el = document.getElementById('check-blocks-expand-status');
+            if (el && el.textContent === msg) setCheckBlocksExpandStatus('');
+          }, 2200);
+        }
+      }
+      return true;
+    }
+
+    function submitDumpTableDirect(laneKey) {
+      if (dumpTableState.target !== 'compose') return;
+      if (!applyDumpTableToTarget({ silentStatus: true })) return;
+      if (typeof submitInbox === 'function') {
+        void submitInbox(laneKey || 'inbox');
+      }
+    }
+
+    function syncDumpComposeTableEditButton() {
+      const btn = document.getElementById('dump-compose-table-edit-btn');
+      if (!btn) return;
+      const ta = document.getElementById('input-content');
+      const show = !!(ta && hasDumpMarkdownTable(ta.value));
+      btn.classList.toggle('hidden', !show);
+    }
+
+    function syncCheckBlockTableEditButton() {
+      const btn = document.getElementById('check-blocks-table-edit-btn');
+      if (!btn) return;
+      const ta = document.getElementById('check-blocks-editor');
+      const show = !!(ta && hasDumpMarkdownTable(ta.value));
+      btn.classList.toggle('hidden', !show);
     }
 
     async function loadImageElementFromBlob(file) {
@@ -48114,7 +49359,11 @@
         syncInputTabHistoryLock();
         onLiveInputDraftChanged({ reason });
       };
-      ta.addEventListener('input', () => handleDraftSync('input'));
+      ta.addEventListener('input', () => {
+        handleDraftSync('input');
+        if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
+      });
+      if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
       ta.addEventListener('change', () => handleDraftSync('change'));
       ta.addEventListener('blur', () => {
         syncDumpLaneSparkle();
@@ -48565,7 +49814,9 @@
       const hasImages = (typeof listDumpImageUrls === 'function' ? listDumpImageUrls(rawContent).length > 0 : false)
         || /📷\s*https:\/\/drive\.google\.com\//.test(rawContent)
         || /📷‹dimg-/.test(rawContent);
+      const hasTable = typeof hasDumpMarkdownTable === 'function' && hasDumpMarkdownTable(rawContent);
       if (hasImages) item.classList.add('has-image');
+      if (hasTable) item.classList.add('has-table');
       const plainText = typeof stripDumpImageTokens === 'function'
         ? stripDumpImageTokens(rawContent)
         : rawContent;
@@ -48615,7 +49866,7 @@
       toolbar.appendChild(toolbarRight);
 
       const preview = document.createElement('div');
-      preview.className = hasImages
+      preview.className = (hasImages || hasTable)
         ? 'ith-preview whitespace-pre-wrap text-sm leading-relaxed bg-[#02040a]/60 p-2.5 border border-cyan-900/50 rounded-xl'
         : 'ith-preview whitespace-pre-wrap line-clamp-8 text-sm leading-relaxed bg-[#02040a]/60 p-2.5 border border-cyan-900/50 rounded-xl';
       preview.title = editing ? '編集中（タップで再読込）' : 'タップで入力欄へ';
@@ -48626,7 +49877,8 @@
 
         const textBody = document.createElement('div');
         textBody.className = 'dump-content-text-body';
-        textBody.textContent = plainText;
+        if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(textBody, plainText);
+        else textBody.textContent = plainText;
         textWrap.appendChild(textBody);
 
         const textCopyBtn = document.createElement('button');
@@ -49873,10 +51125,13 @@
         (typeof listDumpImageUrls === 'function' && listDumpImageUrls(rawContent).length > 0)
         || /📷‹dimg-[A-Za-z0-9-]+›/.test(rawContent)
       );
+      const hasTable = typeof hasDumpMarkdownTable === 'function' && hasDumpMarkdownTable(rawContent);
       card.className = 'check-block-card w-full text-left rounded-2xl border-2 px-3.5 py-3 transition active:scale-[0.99] '
-        + laneClass + (hasImage ? ' has-image' : '');
+        + laneClass + (hasImage ? ' has-image' : '') + (hasTable ? ' has-table' : '');
       const body = document.createElement('div');
-      body.className = 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed dump-memo-font';
+      body.className = hasTable
+        ? 'check-block-card-body whitespace-pre-wrap text-sm leading-relaxed dump-memo-font'
+        : 'check-block-card-body whitespace-pre-wrap line-clamp-5 text-sm leading-relaxed dump-memo-font';
       if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(body, rawContent);
       else body.textContent = rawContent;
       const main = document.createElement('div');
@@ -50569,7 +51824,10 @@
       bindCheckBlockImageUi._bound = true;
       if (editor) {
         bindTextareaImagePaste(editor, addCheckBlockImageFiles);
-        editor.addEventListener('input', () => scheduleCheckBlockPersist());
+        editor.addEventListener('input', () => {
+          scheduleCheckBlockPersist();
+          if (typeof syncCheckBlockTableEditButton === 'function') syncCheckBlockTableEditButton();
+        });
       }
       bindImageDropTargets([expandView, editor], addCheckBlockImageFiles, importJsonFilesIntoCheckBlock);
     }
@@ -50600,6 +51858,7 @@
       editor.value = '';
       clearCheckBlockImages();
       if (typeof textUndoReset === 'function') textUndoReset(editor);
+      if (typeof syncCheckBlockTableEditButton === 'function') syncCheckBlockTableEditButton();
       setCheckBlocksExpandStatus('入力をクリアしました', 'ok');
       try { editor.focus({ preventScroll: true }); } catch (_) { }
     }
@@ -50680,6 +51939,7 @@
         if (typeof textUndoReset === 'function') textUndoReset(editor);
         editor.focus({ preventScroll: true });
       }
+      if (typeof syncCheckBlockTableEditButton === 'function') syncCheckBlockTableEditButton();
       syncCheckBlockExpandActions();
       setCheckBlocksExpandStatus('');
       setCheckBlocksExpandVisible(true);
@@ -50713,6 +51973,7 @@
         else if (typeof textUndoReset === 'function') textUndoReset(editor);
         editor.focus({ preventScroll: true });
       }
+      if (typeof syncCheckBlockTableEditButton === 'function') syncCheckBlockTableEditButton();
       syncCheckBlockExpandActions();
       setCheckBlocksExpandStatus('');
       setCheckBlocksExpandVisible(true);
@@ -51443,6 +52704,7 @@
       if (typeof textUndoRemember === 'function') textUndoRemember(textarea, prevInput);
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
+      if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
       paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : []);
       const status = document.getElementById('input-status');
       if (status) {
@@ -64297,7 +65559,8 @@
           textWrap.className = 'dump-content-text-wrap';
           const textBody = document.createElement('div');
           textBody.className = 'dump-content-text-body';
-          textBody.textContent = plainText;
+          if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(textBody, plainText);
+          else textBody.textContent = plainText;
           textWrap.appendChild(textBody);
           const textCopyBtn = document.createElement('button');
           textCopyBtn.type = 'button';

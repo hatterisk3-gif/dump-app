@@ -968,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v701';
+    window.__DUMP_BUILD__ = 'v702';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4438,6 +4438,296 @@
     .dump-compose-attach-menu button:focus-visible {
       background: var(--t-accent-soft);
       outline: none;
+    }
+
+    /* ===== メモ内Markdown表・表エディタ ===== */
+    .dump-content-table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+      margin: 0.35rem 0;
+      border-radius: 0.65rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      touch-action: pan-x pan-y;
+      white-space: normal;
+    }
+
+    .ith-preview .dump-content-table-wrap,
+    .check-block-card-body .dump-content-table-wrap,
+    .search-result-content .dump-content-table-wrap {
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .dump-content-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--t-text);
+    }
+
+    .dump-content-table th,
+    .dump-content-table td {
+      padding: 0.38rem 0.6rem;
+      border-right: 1px solid var(--t-border);
+      border-bottom: 1px solid var(--t-border);
+      text-align: left;
+      vertical-align: top;
+      min-width: 4.5rem;
+      max-width: 24rem;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .dump-content-table th:last-child,
+    .dump-content-table td:last-child {
+      border-right: 0;
+    }
+
+    .dump-content-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .dump-content-table thead th {
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
+      font-weight: 800;
+      border-bottom: 1px solid var(--t-border-strong);
+    }
+
+    .dump-content-table tbody tr:nth-child(even) td {
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    #dump-table-modal {
+      background: rgba(2, 6, 23, 0.78);
+    }
+
+    #dump-table-dialog {
+      background: var(--t-surface-solid);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+      box-shadow: var(--t-shadow);
+    }
+
+    #dump-table-header {
+      border-bottom: 1px solid var(--t-border);
+    }
+
+    #dump-table-title {
+      color: var(--t-text);
+    }
+
+    #dump-table-size-badge {
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent-strong);
+    }
+
+    .dump-table-hdr-btn {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .dump-table-hdr-btn:hover:not(:disabled) {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent-border);
+    }
+
+    .dump-table-hdr-btn:disabled {
+      opacity: 0.4;
+    }
+
+    .dump-table-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+    }
+
+    .dump-table-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      height: 2rem;
+      padding: 0 0.62rem;
+      border-radius: 0.6rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-solid);
+      color: var(--t-text);
+      font-size: 0.72rem;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+    }
+
+    .dump-table-tool-btn:hover:not(:disabled) {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent-border);
+      color: var(--t-accent-strong);
+    }
+
+    .dump-table-tool-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .dump-table-tool-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .dump-table-tool-btn.is-accent {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent-border);
+      color: var(--t-accent-strong);
+    }
+
+    #dump-table-hint {
+      color: var(--t-text-muted);
+      border-bottom: 1px solid var(--t-border);
+    }
+
+    #dump-table-grid-scroll {
+      flex: 1 1 auto;
+      min-height: 160px;
+      overflow: auto;
+      background: var(--t-input-bg);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .dump-table-grid {
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 100%;
+      width: max-content;
+      table-layout: fixed;
+      color: var(--t-text);
+    }
+
+    .dump-table-grid thead th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      height: 1.75rem;
+      min-width: 7.25rem;
+      padding: 0 0.4rem;
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
+      border-right: 1px solid var(--t-border);
+      border-bottom: 1px solid var(--t-border-strong);
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-align: center;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .dump-table-grid thead th.dump-table-corner {
+      left: 0;
+      z-index: 4;
+      width: 2.35rem;
+      min-width: 2.35rem;
+      max-width: 2.35rem;
+      cursor: default;
+    }
+
+    .dump-table-grid th.dump-table-row-num {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      width: 2.35rem;
+      min-width: 2.35rem;
+      max-width: 2.35rem;
+      padding: 0.35rem 0.2rem;
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
+      border-right: 1px solid var(--t-border-strong);
+      border-bottom: 1px solid var(--t-border);
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-align: center;
+      vertical-align: middle;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .dump-table-grid thead th.is-active-col,
+    .dump-table-grid th.dump-table-row-num.is-active-row {
+      background: var(--t-accent-soft);
+      color: var(--t-accent-strong);
+    }
+
+    .dump-table-grid td {
+      padding: 0;
+      min-width: 7.25rem;
+      border-right: 1px solid var(--t-border);
+      border-bottom: 1px solid var(--t-border);
+      vertical-align: top;
+      background: var(--t-input-bg);
+    }
+
+    .dump-table-grid td.is-header-cell {
+      background: var(--t-accent-soft);
+    }
+
+    .dump-table-cell-input {
+      display: block;
+      width: 100%;
+      min-width: 7.25rem;
+      min-height: 2.35rem;
+      margin: 0;
+      padding: 0.48rem 0.55rem;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--t-text);
+      font-size: 0.85rem;
+      line-height: 1.4;
+      resize: none;
+      overflow: hidden;
+      outline: none;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+
+    .dump-table-grid td.is-header-cell .dump-table-cell-input {
+      font-weight: 800;
+      color: var(--t-accent-strong);
+    }
+
+    .dump-table-cell-input:focus {
+      box-shadow: inset 0 0 0 2px var(--t-accent);
+      background: var(--t-accent-soft);
+    }
+
+    #dump-table-footer {
+      border-top: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+    }
+
+    #dump-table-apply-btn {
+      background: var(--t-surface-solid);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    #dump-table-apply-btn:hover {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent-border);
+      color: var(--t-accent-strong);
+    }
+
+    #dump-table-direct-save-label {
+      color: var(--t-text-muted);
     }
 
     .dump-content-image-wrap {
@@ -12075,7 +12365,16 @@
 
     body:not(:has(#housework-mode.active)) #modal-housework-task,
     body:not(:has(#housework-mode.active)) #modal-housework-log,
-    body:not(:has(#housework-mode.active)) #modal-housework-expense {
+    body:not(:has(#housework-mode.active)) #modal-housework-expense,
+    body:not(:has(#housework-mode.active)) #housework-undo-bar {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    body:has(#modal-housework-task:not(.hidden)) #housework-undo-bar,
+    body:has(#modal-housework-log:not(.hidden)) #housework-undo-bar,
+    body:has(#modal-housework-expense:not(.hidden)) #housework-undo-bar,
+    body:has(#modal-housework-categories[open]) #housework-undo-bar {
       display: none !important;
       pointer-events: none !important;
     }
@@ -12254,8 +12553,54 @@
       animation: hwCheckBadgePop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
+    #housework-undo-bar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      width: min(calc(100% - 1.5rem), 40rem);
+      z-index: 60;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(52, 211, 153, 0.35);
+    }
+
+    html[data-theme-tone="light"] #housework-undo-bar {
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(5, 150, 105, 0.35);
+    }
+
     #housework-undo-bar.is-hw-undo-pop {
       animation: hwUndoBarPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .hw-cancel-btn {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: #fbbf24;
+    }
+
+    .hw-cancel-btn:hover {
+      background: rgba(245, 158, 11, 0.24);
+    }
+
+    html[data-theme-tone="light"] .hw-cancel-btn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(217, 119, 6, 0.45);
+      color: #b45309;
+    }
+
+    .hw-quick-cancel-btn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.32);
+      color: #fbbf24;
+    }
+
+    .hw-quick-cancel-btn:hover {
+      background: rgba(245, 158, 11, 0.24);
+    }
+
+    html[data-theme-tone="light"] .hw-quick-cancel-btn {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(217, 119, 6, 0.32);
+      color: #b45309;
     }
 
     .hw-fx-layer {
@@ -12364,8 +12709,8 @@
     }
 
     @keyframes hwUndoBarPop {
-      0% { opacity: 0; transform: translateY(-6px) scale(0.97); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
     }
 
     @keyframes hwFxRingExpand {
@@ -17993,15 +18338,19 @@
                     <button type="button" id="dump-compose-attach-plus"
                       class="dump-compose-image-add dump-compose-attach-plus"
                       onclick="toggleDumpComposeAttachMenu(event)"
-                      title="写真・Googleフォト・JSONを追加" aria-label="添付を追加" aria-haspopup="menu"
+                      title="写真・Googleフォト・JSON・表を追加" aria-label="添付を追加" aria-haspopup="menu"
                       aria-expanded="false" aria-controls="dump-compose-attach-menu">＋</button>
                     <div id="dump-compose-attach-menu" class="dump-compose-attach-menu" role="menu"
                       aria-label="添付メニュー">
                       <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()">📷 写真</button>
                       <button type="button" role="menuitem" onclick="pickDumpComposeGooglePhotosFromMenu()">🖼️ Googleフォト</button>
                       <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()">{ } JSON</button>
+                      <button type="button" role="menuitem" onclick="openDumpTableEditorFromComposeMenu()">📊 表</button>
                     </div>
                   </div>
+                  <button type="button" id="dump-compose-table-edit-btn" class="dump-compose-image-add hidden"
+                    onclick="openDumpTableEditorForExisting('compose')"
+                    title="入力欄の表をセル画面で編集">📊 表を編集</button>
                   <input type="file" id="dump-compose-image-input" class="hidden" accept="image/*" multiple
                     onchange="onDumpComposeImageInputChange(this)">
                   <input type="file" id="dump-compose-json-input" class="hidden" accept="application/json,.json" multiple
@@ -18337,9 +18686,6 @@
     <div id="blocks-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-4 sm:p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50 pb-28 relative overflow-hidden min-h-[70vh]">
       <div id="check-blocks-list-view" class="flex flex-col min-h-0">
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <h2 class="text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">ブロック</h2>
-        </div>
         <button type="button" id="check-blocks-new-btn" onclick="openCheckBlockNew()"
           class="w-full mb-3 rounded-2xl border-2 border-dashed border-cyan-600/50 bg-cyan-950/20 hover:bg-cyan-950/40 hover:border-cyan-400/70 px-4 py-4 text-center transition active:scale-[0.99]">
           <span class="text-cyan-200 font-extrabold text-base tracking-wide">＋新規登録</span>
@@ -18394,17 +18740,21 @@
             <button type="button" id="check-blocks-attach-plus"
               class="dump-compose-image-add dump-compose-attach-plus"
               onclick="toggleCheckBlockAttachMenu(event)"
-              title="写真・Googleフォト・JSONを追加" aria-label="添付を追加" aria-haspopup="menu"
+              title="写真・Googleフォト・JSON・表を追加" aria-label="添付を追加" aria-haspopup="menu"
               aria-expanded="false" aria-controls="check-blocks-attach-menu">＋</button>
             <div id="check-blocks-attach-menu" class="dump-compose-attach-menu" role="menu"
               aria-label="ブロック添付メニュー">
               <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()">📷 写真</button>
               <button type="button" role="menuitem" onclick="pickCheckBlockGooglePhotosFromMenu()">🖼️ Googleフォト</button>
               <button type="button" role="menuitem" onclick="pickCheckBlockJsonFromMenu()">{ } JSON</button>
+              <button type="button" role="menuitem" onclick="openDumpTableEditorFromCheckBlockMenu()">📊 表</button>
             </div>
           </div>
+          <button type="button" id="check-blocks-table-edit-btn" class="dump-compose-image-add hidden"
+            onclick="openDumpTableEditorForExisting('checkblock')"
+            title="メモ内の表をセル画面で編集">📊 表を編集</button>
 
-          <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・＋で写真・JSONを追加</span>
+          <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・＋で写真・JSON・表を追加</span>
           <input type="file" id="check-blocks-image-input" class="hidden" accept="image/*" multiple
             onchange="onCheckBlockImageInputChange(this)">
           <input type="file" id="check-blocks-json-input" class="hidden" accept="application/json,.json" multiple
@@ -19446,18 +19796,6 @@
                 class="h-8 px-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition">
                 ＋ 出費
               </button>
-            </div>
-          </div>
-
-          <!-- 直前完了の取り消しバー -->
-          <div id="housework-undo-bar"
-            class="hidden housework-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-emerald-500/40">
-            <span id="housework-undo-text" class="text-xs font-black truncate hw-amount-pos"></span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="undoLastHouseworkCompletion()"
-                class="h-7 px-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black active:scale-95">↺ 取り消す</button>
-              <button type="button" onclick="hideHwUndoBar()" aria-label="閉じる"
-                class="housework-subcard w-7 h-7 rounded-lg text-[11px] font-black flex items-center justify-center">✕</button>
             </div>
           </div>
 
@@ -25685,6 +26023,56 @@
     </div>
   </div>
 
+  <!-- Table editor modal (accessible from memo compose & check-blocks + menu) -->
+  <div id="dump-table-modal" role="dialog" aria-modal="true" aria-labelledby="dump-table-title" aria-hidden="true" inert
+    class="fixed inset-0 backdrop-blur-sm z-[120] flex items-center justify-center p-2 sm:p-4 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200"
+    onclick="if(event.target===this)closeDumpTableModal()">
+    <div id="dump-table-dialog" tabindex="-1"
+      class="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl overflow-hidden">
+      <div id="dump-table-header" class="flex items-center justify-between gap-2 px-3 sm:px-5 py-3 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 id="dump-table-title" class="font-black text-base sm:text-lg tracking-wide truncate">📊 表を作成</h3>
+          <span id="dump-table-size-badge"
+            class="shrink-0 text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums">3行 × 3列</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="dump-table-undo-btn" onclick="dumpTableUndo()" title="元に戻す"
+            aria-label="元に戻す" disabled
+            class="dump-table-hdr-btn inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-sm">↶</button>
+          <button type="button" id="dump-table-redo-btn" onclick="dumpTableRedo()" title="やり直す"
+            aria-label="やり直す" disabled
+            class="dump-table-hdr-btn inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-sm">↷</button>
+          <button type="button" onclick="closeDumpTableModal()" aria-label="表エディタを閉じる" title="閉じる"
+            class="dump-table-hdr-btn inline-flex items-center justify-center w-9 h-9 rounded-full font-black text-lg leading-none">×</button>
+        </div>
+      </div>
+      <div class="dump-table-toolbar shrink-0" role="toolbar" aria-label="表の編集操作">
+        <button type="button" class="dump-table-tool-btn is-accent" onclick="dumpTableAddRow()" title="選択中の行の下に行を追加">＋ 行</button>
+        <button type="button" class="dump-table-tool-btn is-accent" onclick="dumpTableAddCol()" title="選択中の列の右に列を追加">＋ 列</button>
+        <button type="button" id="dump-table-del-row-btn" class="dump-table-tool-btn" onclick="dumpTableDeleteRow()" title="選択中の行を削除">－ 行</button>
+        <button type="button" id="dump-table-del-col-btn" class="dump-table-tool-btn" onclick="dumpTableDeleteCol()" title="選択中の列を削除">－ 列</button>
+        <button type="button" class="dump-table-tool-btn" onclick="pasteFromClipboardToDumpTable()" title="クリップボードの表を現在のセルから貼り付け">📋 貼付</button>
+        <button type="button" class="dump-table-tool-btn" onclick="copyDumpTableAsTsv()" title="TSV形式でコピー">TSVコピー</button>
+        <button type="button" id="dump-table-new-btn" class="dump-table-tool-btn hidden" onclick="dumpTableSwitchToNew()" title="新しく別の表を挿入">新規</button>
+        <button type="button" class="dump-table-tool-btn" onclick="dumpTableClear()" title="表の内容をクリア">クリア</button>
+      </div>
+      <p id="dump-table-hint" class="px-3 sm:px-5 py-1.5 text-[11px] font-bold leading-snug shrink-0">
+        左上のセルなどに表形式データを貼り付けると、各セルに自動で振り分けられます（1行目は見出し）</p>
+      <div id="dump-table-grid-scroll">
+        <table id="dump-table-grid" class="dump-table-grid" data-no-i18n="1" aria-label="表のセル編集"></table>
+      </div>
+      <p id="dump-table-status" class="px-3 sm:px-5 pt-1.5 text-xs font-bold text-center min-h-[1.35rem] shrink-0"></p>
+      <div id="dump-table-footer" class="px-3 sm:px-5 py-2.5 sm:py-3 space-y-2 shrink-0">
+        <button type="button" id="dump-table-apply-btn" onclick="applyDumpTableToTarget()"
+          class="w-full h-11 rounded-xl font-extrabold text-sm transition active:scale-[0.98]">入力欄に反映</button>
+        <div id="dump-table-direct-save-wrap" class="space-y-1.5">
+          <div id="dump-table-direct-save-label" class="text-[11px] font-extrabold text-center">このまま保存</div>
+          <div id="dump-table-lane-grid" class="dump-lane-grid" role="group" aria-label="保存先"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="abstinence-reset-modal" role="dialog" aria-modal="true" aria-labelledby="abstinence-reset-title"
     aria-hidden="true" inert
     class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[85] flex items-center justify-center p-5 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200">
@@ -26613,6 +27001,18 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== 🧹 直前完了の取り消しバー（フローティング） ===== -->
+  <div id="housework-undo-bar" role="status" aria-live="polite"
+    class="hidden housework-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-emerald-500/40">
+    <span id="housework-undo-text" class="text-xs font-black truncate hw-amount-pos"></span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="undoLastHouseworkCompletion()"
+        class="hw-cancel-btn h-7 px-2.5 rounded-lg text-[11px] font-black whitespace-nowrap active:scale-95">↺ 取り消す</button>
+      <button type="button" onclick="hideHwUndoBar()" aria-label="閉じる"
+        class="housework-subcard w-7 h-7 rounded-lg text-[11px] font-black flex items-center justify-center">✕</button>
     </div>
   </div>
 

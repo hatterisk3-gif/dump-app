@@ -75,8 +75,10 @@
   let hwBreakdownType = 'chores'; // 'chores' | 'expenses'
   let hwChartInstance = null;
 
-  let hwLastUndoLogId = '';
+  let hwUndoStack = [];
   let hwUndoTimer = null;
+  const HW_UNDO_MAX = 20;
+  const HW_UNDO_TIMEOUT_MS = 10000;
 
   // モーダル一時状態
   let hwTaskModalCategory = '掃除';
@@ -456,6 +458,8 @@
       if (snap.updatedAtIso) localStorage.setItem(HW_UPDATED_AT_KEY, snap.updatedAtIso);
     } catch (_) { }
     clearHwDirty();
+    const undoBar = document.getElementById('housework-undo-bar');
+    if (undoBar && !undoBar.classList.contains('hidden')) renderHwUndoBar(false);
     return true;
   }
 
@@ -762,25 +766,62 @@
   // ==========================================
   // ワンタップ家事完了・取り消し・出費クイック追加
   // ==========================================
-  function showHwUndoBar(logId, text) {
-    hwLastUndoLogId = logId;
+  function pruneHwUndoStack() {
+    hwUndoStack = hwUndoStack.filter((entry) => {
+      if (!entry || !entry.id) return false;
+      const log = hwLogs.find((l) => l.id === entry.id);
+      return !!log && !log.approved;
+    });
+  }
+
+  function renderHwUndoBar(animate = false) {
+    pruneHwUndoStack();
+    if (!hwUndoStack.length) {
+      hideHwUndoBar();
+      return;
+    }
+    const entry = hwUndoStack[hwUndoStack.length - 1];
     const bar = document.getElementById('housework-undo-bar');
     const txt = document.getElementById('housework-undo-text');
-    if (txt) txt.textContent = text;
+    if (txt) txt.textContent = entry.text;
     if (bar) {
       bar.classList.remove('hidden');
-      bar.classList.remove('is-hw-undo-pop');
-      void bar.offsetWidth;
-      bar.classList.add('is-hw-undo-pop');
+      if (animate) {
+        bar.classList.remove('is-hw-undo-pop');
+        void bar.offsetWidth;
+        bar.classList.add('is-hw-undo-pop');
+      }
     }
     if (hwUndoTimer) clearTimeout(hwUndoTimer);
     hwUndoTimer = setTimeout(() => {
       hideHwUndoBar();
-    }, 6500);
+    }, HW_UNDO_TIMEOUT_MS);
+  }
+
+  function showHwUndoBar(logId, text) {
+    if (!logId) return;
+    hwUndoStack = hwUndoStack.filter((entry) => entry && entry.id !== logId);
+    hwUndoStack.push({ id: logId, text: String(text || '') });
+    while (hwUndoStack.length > HW_UNDO_MAX) {
+      hwUndoStack.shift();
+    }
+    renderHwUndoBar(true);
+  }
+
+  function removeHwUndoStackById(logId) {
+    if (!logId) return;
+    const prevLen = hwUndoStack.length;
+    hwUndoStack = hwUndoStack.filter((entry) => entry && entry.id !== logId);
+    if (hwUndoStack.length !== prevLen) {
+      const bar = document.getElementById('housework-undo-bar');
+      if (bar && !bar.classList.contains('hidden')) {
+        renderHwUndoBar(false);
+      }
+    }
   }
 
   function hideHwUndoBar() {
-    hwLastUndoLogId = '';
+    hwUndoStack = [];
     if (hwUndoTimer) {
       clearTimeout(hwUndoTimer);
       hwUndoTimer = null;
@@ -790,14 +831,27 @@
   }
 
   function undoLastHouseworkCompletion() {
-    if (!hwLastUndoLogId) return;
-    const targetId = hwLastUndoLogId;
-    const idx = hwLogs.findIndex((l) => l.id === targetId);
-    hideHwUndoBar();
-    if (idx < 0) return;
+    if (!hwLoaded) loadHouseworkFromLocal();
+    pruneHwUndoStack();
+    const entry = hwUndoStack.pop();
+    if (!entry) {
+      hideHwUndoBar();
+      return;
+    }
+    const idx = hwLogs.findIndex((l) => l.id === entry.id);
+    if (idx < 0) {
+      if (hwUndoStack.length > 0) renderHwUndoBar(false);
+      else hideHwUndoBar();
+      return;
+    }
     const removed = hwLogs.splice(idx, 1)[0];
     saveHouseworkToLocal();
     renderHouseworkAll();
+    if (hwUndoStack.length > 0) {
+      renderHwUndoBar(false);
+    } else {
+      hideHwUndoBar();
+    }
     notifyHouseworkToast('「' + removed.taskName + '」の完了を取り消しました');
   }
 
@@ -1005,13 +1059,48 @@
     notifyHouseworkToast(msg);
   }
 
+  function cancelHouseworkTaskCompletion(taskId) {
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const data = getPeriodFilteredData();
+    const target = data.pendingLogs.find((l) => l.taskId === taskId)
+      || hwLogs.find((l) => !l.approved && l.taskId === taskId);
+    if (!target) return;
+    const count = Number(target.count) || 1;
+    if (count > 1) {
+      target.count = count - 1;
+      target.amount = (Number(target.unitPrice) || 0) * target.count;
+      saveHouseworkToLocal();
+      renderHouseworkAll();
+      notifyHouseworkToast('「' + target.taskName + '」の完了を1回取り消しました（残り' + target.count + '回）');
+      return;
+    }
+    const idx = hwLogs.findIndex((l) => l.id === target.id);
+    if (idx < 0) return;
+    hwLogs.splice(idx, 1);
+    removeHwUndoStackById(target.id);
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    notifyHouseworkToast('「' + target.taskName + '」の完了を取り消しました');
+  }
+
+  function cancelHouseworkLog(logId) {
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const idx = hwLogs.findIndex((l) => l.id === logId);
+    if (idx < 0 || hwLogs[idx].approved) return;
+    const removed = hwLogs.splice(idx, 1)[0];
+    removeHwUndoStackById(logId);
+    saveHouseworkToLocal();
+    renderHouseworkAll();
+    notifyHouseworkToast('「' + removed.taskName + '」の完了を取り消しました');
+  }
+
   function approveHouseworkLog(logId) {
     if (!hwLoaded) loadHouseworkFromLocal();
     const log = hwLogs.find((l) => l.id === logId);
     if (!log || log.approved) return;
     log.approved = true;
     log.approvedAt = new Date().toISOString();
-    if (hwLastUndoLogId === log.id) hideHwUndoBar();
+    removeHwUndoStackById(log.id);
     saveHouseworkToLocal();
     renderHouseworkAll();
     notifyHouseworkToast('✅ 「' + log.taskName + '」を承認しました (+' + formatYen(log.amount) + ')');
@@ -1720,16 +1809,32 @@
       } else {
         const renderQuickTask = (t) => {
           const safeId = safeAttr(t.id);
-          return '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(this.dataset.hwQuickBtnId, this, event)" '
-            + 'class="hw-quick-task-btn housework-subcard rounded-2xl p-2.5 text-left flex items-center gap-2 hover:border-emerald-500/50 active:scale-[0.98] transition">'
+          const pendingCount = data.pendingLogs
+            .filter((l) => l.taskId === t.id)
+            .reduce((acc, l) => acc + (Number(l.count) || 1), 0);
+          return '<div class="hw-quick-task-card housework-subcard rounded-2xl flex items-stretch overflow-hidden hover:border-emerald-500/50 transition">'
+            + '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(this.dataset.hwQuickBtnId, this, event)" '
+            + 'class="hw-quick-task-btn flex-1 min-w-0 p-2.5 text-left flex items-center gap-2 active:scale-[0.98] transition">'
             + '<span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base shrink-0">'
             + escapeHouseworkHtml(t.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
             + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(t.name) + '</p>'
+            + '<div class="flex items-center gap-1">'
             + '<p class="text-[11px] font-black hw-amount-pos tabular-nums">+' + formatYen(t.unitPrice) + '</p>'
+            + (pendingCount > 0
+              ? '<span class="px-1 py-0.2 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[9px] leading-tight font-black tabular-nums">⏳' + pendingCount + '</span>'
+              : '')
+            + '</div>'
             + '</div>'
             + '<span class="hw-quick-check-badge w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">✓</span>'
-            + '</button>';
+            + '</button>'
+            + (pendingCount > 0
+              ? '<button type="button" data-hw-quick-cancel-id="' + safeId + '" onclick="cancelHouseworkTaskCompletion(this.dataset.hwQuickCancelId)" '
+                + 'title="直前の完了を取り消す" aria-label="直前の完了を取り消す" '
+                + 'class="hw-quick-cancel-btn shrink-0 px-2 border-l text-[11px] font-black flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">'
+                + '<span>↺</span><span class="text-[9px] leading-none">取消</span></button>'
+              : '')
+            + '</div>';
         };
         const groups = groupHouseworkTasksByCategory(sortHouseworkTasks(hwTasks, 'category'));
         quickWrap.innerHTML = groups.map(([cat, items]) => {
@@ -1821,7 +1926,9 @@
             + (isLog ? '+' : '-') + formatYen(item.amount)
             + '</span>'
             + (isPending
-              ? '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+              ? '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
+                + 'class="hw-cancel-btn h-7 px-2 rounded-lg text-[10px] font-black active:scale-95 transition">取消</button>'
+                + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
                 + 'class="h-7 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/45 text-emerald-400 text-[10px] font-black active:scale-95 transition">✓ 承認</button>'
               : '')
             + '</div>'
@@ -1852,7 +1959,9 @@
         + items.map((l) => {
           const safeId = safeAttr(l.id);
           const actionBtn = isPending
-            ? '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+            ? '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
+              + 'class="hw-cancel-btn h-8 px-2 rounded-xl text-[11px] font-black active:scale-95 transition shrink-0">取消</button>'
+              + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
               + 'class="h-8 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition shrink-0">✓ 承認</button>'
             : '<button type="button" onclick="unapproveHouseworkLog(\'' + safeId + '\')" title="未承認へ戻す" aria-label="未承認へ戻す" '
               + 'class="housework-card h-7 px-2 rounded-lg text-[10px] font-bold housework-muted active:scale-95 transition shrink-0">戻す</button>';
@@ -1958,6 +2067,11 @@
           + '</div>'
           + '</div>'
           + '<div class="flex items-center gap-1.5 shrink-0">'
+          + (pendingCount > 0
+            ? '<button type="button" data-hw-cancel-task-id="' + safeId + '" onclick="cancelHouseworkTaskCompletion(this.dataset.hwCancelTaskId)" '
+              + 'title="直前の未承認完了を取り消す" aria-label="直前の完了を取り消す" '
+              + 'class="hw-cancel-btn h-8 px-2 rounded-xl text-[11px] font-black active:scale-95 transition flex items-center gap-0.5 whitespace-nowrap">↺ 取消</button>'
+            : '')
           + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
           + 'class="hw-chore-complete-btn h-8 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-[11px] sm:text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1 whitespace-nowrap">'
           + '<span>✓ 完了</span><span class="hidden sm:inline tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
@@ -2612,6 +2726,7 @@
       existing.approvedAt = existing.approved
         ? (wasApproved && existing.approvedAt ? existing.approvedAt : new Date().toISOString())
         : '';
+      if (existing.approved) removeHwUndoStackById(existing.id);
     } else {
       const nowIso = new Date().toISOString();
       const created = normalizeLog({
@@ -2646,6 +2761,7 @@
     if (idx < 0) return;
     if (!confirm('この完了記録を削除しますか？')) return;
     hwLogs.splice(idx, 1);
+    removeHwUndoStackById(id);
     saveHouseworkToLocal();
     closeHouseworkLogModal();
     renderHouseworkAll();
@@ -3012,6 +3128,8 @@
   window.setHouseworkLogViewFilter = setHouseworkLogViewFilter;
   window.openPendingChoresReview = openPendingChoresReview;
   window.completeHouseworkTask = completeHouseworkTask;
+  window.cancelHouseworkTaskCompletion = cancelHouseworkTaskCompletion;
+  window.cancelHouseworkLog = cancelHouseworkLog;
   window.approveHouseworkLog = approveHouseworkLog;
   window.unapproveHouseworkLog = unapproveHouseworkLog;
   window.approveAllPendingHouseworkLogs = approveAllPendingHouseworkLogs;

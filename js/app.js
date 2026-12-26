@@ -38493,7 +38493,10 @@
       paused: false,
       lapStartAt: null,
       pausedElapsedMs: 0,
-      laps: []
+      laps: [],
+      deadlineTime: '',
+      remainingCount: null,
+      remainingAtLapCount: 0
     };
     let lapStateLoaded = false;
     let lapTickTimer = null;
@@ -38530,6 +38533,176 @@
       return Math.floor(getLapTotalSec(laps) / laps.length);
     }
 
+    function normalizeLapDeadlineTime(raw) {
+      const text = String(raw == null ? '' : raw).trim();
+      if (!text) return '';
+      const match = /^(\d{1,2}):(\d{2})$/.exec(text);
+      if (!match) return '';
+      const hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours > 23 || minutes > 59) return '';
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    function getLapRemainingCount() {
+      if (lapState.remainingCount === null || lapState.remainingCount === undefined) return null;
+      const base = Math.max(0, Math.min(9999, Math.floor(Number(lapState.remainingCount) || 0)));
+      const at = Math.max(0, Math.floor(Number(lapState.remainingAtLapCount) || 0));
+      const lapsLen = Array.isArray(lapState.laps) ? lapState.laps.length : 0;
+      return Math.max(0, base - (lapsLen - at));
+    }
+
+    function resolveLapDeadlineDate(hhmm, now) {
+      const normalized = normalizeLapDeadlineTime(hhmm);
+      if (!normalized) return null;
+      const parts = normalized.split(':');
+      const deadline = new Date(now.getTime());
+      deadline.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+      if (deadline.getTime() < now.getTime()) {
+        deadline.setDate(deadline.getDate() + 1);
+      }
+      return deadline;
+    }
+
+    function getLapCurrentRemainSec(avgSec) {
+      if (!lapState.running && !lapState.paused) return null;
+      const avg = Math.max(0, Math.floor(Number(avgSec) || 0));
+      const elapsedSec = Math.floor(getLapCurrentElapsedMs() / 1000);
+      return Math.max(0, avg - elapsedSec);
+    }
+
+    function getLapDeadlineCapacity(avgSec, remainSec) {
+      const avg = Math.floor(Number(avgSec) || 0);
+      const remain = Math.max(0, Math.floor(Number(remainSec) || 0));
+      if (avg <= 0) return null;
+      const currentRemain = getLapCurrentRemainSec(avg);
+      if (currentRemain === null) return Math.floor(remain / avg);
+      if (currentRemain > remain) return 0;
+      return 1 + Math.floor((remain - currentRemain) / avg);
+    }
+
+    function getLapFinishDurationSec(avgSec, remaining) {
+      const avg = Math.floor(Number(avgSec) || 0);
+      const count = Math.max(0, Math.floor(Number(remaining) || 0));
+      if (count <= 0 || avg <= 0) return 0;
+      const currentRemain = getLapCurrentRemainSec(avg);
+      if (currentRemain === null) return count * avg;
+      return currentRemain + (count - 1) * avg;
+    }
+
+    function isLapSameCalendarDay(a, b) {
+      return a.getFullYear() === b.getFullYear()
+        && a.getMonth() === b.getMonth()
+        && a.getDate() === b.getDate();
+    }
+
+    function formatLapForecastClock(date, now) {
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      if (isLapSameCalendarDay(date, now)) return `${hh}:${mm}`;
+      const tomorrow = new Date(now.getTime());
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (isLapSameCalendarDay(date, tomorrow)) return `翌 ${hh}:${mm}`;
+      return `${date.getMonth() + 1}/${date.getDate()} ${hh}:${mm}`;
+    }
+
+    function syncLapForecastInputs() {
+      const deadlineInput = document.getElementById('lap-deadline-input');
+      const remainingInput = document.getElementById('lap-remaining-input');
+      if (deadlineInput && document.activeElement !== deadlineInput) {
+        deadlineInput.value = lapState.deadlineTime || '';
+      }
+      if (remainingInput && document.activeElement !== remainingInput) {
+        const live = getLapRemainingCount();
+        remainingInput.value = live === null ? '' : String(live);
+      }
+    }
+
+    function renderLapForecast() {
+      const countEl = document.getElementById('lap-deadline-count');
+      const remainEl = document.getElementById('lap-deadline-remain');
+      const finishEl = document.getElementById('lap-finish-time');
+      const finishSubEl = document.getElementById('lap-finish-sub');
+      const hintEl = document.getElementById('lap-forecast-hint');
+      if (!countEl && !finishEl) return;
+
+      loadLapTimerState();
+      syncLapForecastInputs();
+
+      const now = new Date();
+      const avg = getLapAverageSec(lapState.laps);
+      const hasAvg = avg !== null && avg > 0;
+      const deadlineDate = resolveLapDeadlineDate(lapState.deadlineTime, now);
+      const remaining = getLapRemainingCount();
+      const needsAvg = (!!deadlineDate || remaining !== null) && !hasAvg;
+
+      if (hintEl) hintEl.classList.toggle('hidden', !needsAvg);
+
+      if (countEl && remainEl) {
+        if (!deadlineDate) {
+          countEl.textContent = '--';
+          remainEl.textContent = '期限を設定';
+        } else {
+          const remainSec = Math.max(0, Math.floor((deadlineDate.getTime() - now.getTime()) / 1000));
+          remainEl.textContent = `あと ${formatLapSeconds(remainSec)}`;
+          if (!hasAvg) {
+            countEl.textContent = '--';
+          } else {
+            const capacity = getLapDeadlineCapacity(avg, remainSec);
+            countEl.textContent = `期限までに ${capacity}個`;
+          }
+        }
+      }
+
+      if (finishEl && finishSubEl) {
+        if (remaining === null) {
+          finishEl.textContent = '--:--';
+          finishSubEl.textContent = '終了予定';
+        } else if (remaining <= 0) {
+          finishEl.textContent = '完了';
+          finishSubEl.textContent = '残り 0個';
+        } else if (!hasAvg) {
+          finishEl.textContent = '--:--';
+          finishSubEl.textContent = `残り ${remaining}個`;
+        } else {
+          const durationSec = getLapFinishDurationSec(avg, remaining);
+          const finishAt = new Date(now.getTime() + durationSec * 1000);
+          finishEl.textContent = formatLapForecastClock(finishAt, now);
+          finishSubEl.textContent = `残り ${remaining}個 · 終了予定`;
+        }
+      }
+    }
+
+    function setLapDeadlineTime(raw) {
+      loadLapTimerState();
+      const text = String(raw == null ? '' : raw).trim();
+      if (!text) {
+        lapState.deadlineTime = '';
+      } else {
+        const normalized = normalizeLapDeadlineTime(text);
+        if (!normalized) return;
+        lapState.deadlineTime = normalized;
+      }
+      saveLapTimerState();
+      renderLapForecast();
+    }
+
+    function setLapRemainingCount(raw) {
+      loadLapTimerState();
+      const text = String(raw == null ? '' : raw).trim();
+      if (!text) {
+        lapState.remainingCount = null;
+        lapState.remainingAtLapCount = 0;
+      } else {
+        const parsed = Math.floor(Number(text));
+        if (!Number.isFinite(parsed)) return;
+        lapState.remainingCount = Math.max(0, Math.min(9999, parsed));
+        lapState.remainingAtLapCount = Array.isArray(lapState.laps) ? lapState.laps.length : 0;
+      }
+      saveLapTimerState();
+      renderLapForecast();
+    }
+
     function loadLapTimerState(force) {
       if (lapStateLoaded && !force) return lapState;
       lapStateLoaded = true;
@@ -38556,12 +38729,23 @@
           : [];
         const running = !!parsed.running && Number.isFinite(Number(parsed.lapStartAt));
         const paused = !running && !!parsed.paused;
+        const remainingCount = (parsed.remainingCount === null || parsed.remainingCount === undefined || parsed.remainingCount === '')
+          ? null
+          : (Number.isFinite(Number(parsed.remainingCount))
+            ? Math.max(0, Math.min(9999, Math.floor(Number(parsed.remainingCount))))
+            : null);
+        const remainingAtLapCount = Number.isFinite(Number(parsed.remainingAtLapCount))
+          ? Math.max(0, Math.floor(Number(parsed.remainingAtLapCount)))
+          : (remainingCount === null ? 0 : laps.length);
         lapState = {
           running,
           paused,
           lapStartAt: running ? Number(parsed.lapStartAt) : null,
           pausedElapsedMs: paused ? Math.max(0, Number(parsed.pausedElapsedMs) || 0) : 0,
-          laps
+          laps,
+          deadlineTime: normalizeLapDeadlineTime(parsed.deadlineTime),
+          remainingCount,
+          remainingAtLapCount
         };
       } catch (_) { }
       return lapState;
@@ -38724,6 +38908,7 @@
         }
         const changed = renderLapClockOnly(false);
         updateLapLiveFx(changed);
+        if (changed) renderLapForecast();
       }, LAP_TICK_MS);
     }
 
@@ -38810,6 +38995,7 @@
         resetBtn.disabled = !lapState.running && !lapState.paused && laps.length === 0;
       }
       renderLapHistory();
+      renderLapForecast();
       if (typeof updateHomeLapBadge === 'function') updateHomeLapBadge();
     }
 
@@ -38909,6 +39095,9 @@
     }
 
     function resetLapTimer() {
+      loadLapTimerState();
+      const deadlineTime = lapState.deadlineTime || '';
+      const liveRemaining = getLapRemainingCount();
       stopLapTickLoop();
       releaseLapWakeLock();
       lapState = {
@@ -38916,7 +39105,10 @@
         paused: false,
         lapStartAt: null,
         pausedElapsedMs: 0,
-        laps: []
+        laps: [],
+        deadlineTime,
+        remainingCount: liveRemaining,
+        remainingAtLapCount: 0
       };
       lapLastPaintedSec = -1;
       clearLapLiveFx();
@@ -38938,6 +39130,7 @@
       const now = new Date();
       el.textContent = formatLapWallClock(now);
       el.setAttribute('datetime', now.toISOString());
+      renderLapForecast();
     }
 
     function stopLapWallClock() {
@@ -51118,9 +51311,11 @@
       const bar = document.getElementById('input-history-replace-bar');
       const hint = document.getElementById('input-history-replace-hint');
       const cancelBtn = document.getElementById('capture-cancel-replace-btn');
+      const deleteBtn = document.getElementById('capture-delete-replace-btn');
       if (bar) bar.classList.toggle('hidden', !visible);
       if (hint) hint.classList.toggle('hidden', !visible);
       if (cancelBtn) cancelBtn.classList.toggle('hidden', !visible);
+      if (deleteBtn) deleteBtn.classList.toggle('hidden', !visible);
       if (typeof updateDirectSaveButton === 'function') updateDirectSaveButton();
       if (typeof paintDumpLaneCurrent === 'function') paintDumpLaneCurrent();
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
@@ -51141,11 +51336,11 @@
       opts = opts || {};
       pendingInputHistoryReplace = null;
       inputHistoryReplaceBackup = '';
-      setInputHistoryReplaceHint(false);
       const textarea = document.getElementById('input-content');
       if (textarea && opts.clearTextarea) textarea.value = '';
       if (opts.clearTextarea && typeof clearDumpComposeImages === 'function') clearDumpComposeImages({ skipDraftSync: true });
       if (opts.clearTextarea && typeof clearLiveInputDraft === 'function') clearLiveInputDraft({ immediateCloud: true });
+      setInputHistoryReplaceHint(false);
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
       if (opts.focus && textarea) textarea.focus();
     }
@@ -51201,6 +51396,33 @@
           if (status.textContent === '編集を取り消しました') status.textContent = '';
         }, 1600);
       }
+    }
+
+    async function deleteEditingInputHistoryReplace() {
+      const pending = pendingInputHistoryReplace;
+      if (!pending) {
+        setInputHistoryReplaceHint(false);
+        return;
+      }
+      const localList = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
+      const localHit = localList.find((e) => e && (
+        (pending.id && sameInputHistoryId(e.id, pending.id)) ||
+        dumpContentEquals(e.content, pending.content)
+      ));
+      const entry = {
+        ...(localHit || {}),
+        id: (localHit && localHit.id) || pending.id,
+        content: pending.content != null && pending.content !== ''
+          ? pending.content
+          : (localHit ? localHit.content : ''),
+        folder: (localHit && localHit.folder) || pending.folder || 'INBOX',
+        file: (localHit && localHit.file) || pending.file || '未整理',
+        dumpId: pending.dumpId || (localHit && localHit.dumpId) || '',
+        dumpIsInbox: pending.dumpIsInbox != null
+          ? pending.dumpIsInbox
+          : (localHit ? localHit.dumpIsInbox : null)
+      };
+      await deleteInputTabHistoryEntry(entry, { fromOverlap: false });
     }
 
     function clearQuickInput() {

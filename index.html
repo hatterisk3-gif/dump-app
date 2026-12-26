@@ -968,7 +968,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v700';
+    window.__DUMP_BUILD__ = 'v701';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -7803,7 +7803,8 @@
     #capture-overlay.capture-open-shield #input-tab-history *,
     #capture-overlay.capture-open-shield #capture-dump-bar,
     #capture-overlay.capture-open-shield #capture-dump-bar *,
-    #capture-overlay.capture-open-shield #capture-cancel-replace-btn {
+    #capture-overlay.capture-open-shield #capture-cancel-replace-btn,
+    #capture-overlay.capture-open-shield #capture-delete-replace-btn {
       pointer-events: none !important;
     }
 
@@ -12706,8 +12707,8 @@
       position: relative;
       overflow: hidden;
       width: 100%;
-      min-height: 11rem;
-      padding: 1.15rem 1rem 1.35rem;
+      min-height: 9.25rem;
+      padding: 0.95rem 1rem 1.2rem;
       border-radius: 1.4rem;
       background: var(--t-surface);
       border: 1.5px solid var(--t-border-strong);
@@ -13066,6 +13067,99 @@
       font-variant-numeric: tabular-nums;
       color: var(--t-text-muted);
       white-space: nowrap;
+    }
+
+    .lap-forecast-card {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.55rem 0.7rem 0.6rem;
+      border-radius: 1rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+    }
+
+    .lap-forecast-row {
+      display: grid;
+      grid-template-columns: minmax(7.4rem, 0.92fr) minmax(0, 1.2fr);
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .lap-forecast-field {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+
+    .lap-forecast-label {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+    }
+
+    .lap-forecast-field input {
+      width: 100%;
+      min-width: 0;
+      height: 2.05rem;
+      padding: 0 0.45rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      font-size: 0.86rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lap-forecast-field input:focus {
+      outline: none;
+      border-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .lap-forecast-result {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.05rem;
+      text-align: right;
+    }
+
+    .lap-forecast-value {
+      font-size: 0.98rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+
+    html[data-theme-tone="light"] .lap-forecast-value {
+      color: #047857;
+    }
+
+    .lap-forecast-sub {
+      font-size: 0.64rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+    }
+
+    .lap-forecast-hint {
+      margin: 0;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      text-align: center;
+    }
+
+    .lap-forecast-hint.hidden {
+      display: none;
     }
 
     .lap-history-card {
@@ -17856,7 +17950,13 @@
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" id="capture-cancel-replace-btn" onclick="cancelInputHistoryReplace()"
                 title="登録チェックの読み込みを取り消す" aria-label="登録チェックの読み込みを取り消す"
-                class="hidden inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-amber-950/70 border border-amber-600/60 text-[11px] font-extrabold text-amber-200 hover:text-amber-50 hover:border-amber-400 active:scale-95 transition">取り消し</button>
+                class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-950/70 border border-amber-600/60 text-amber-200 hover:text-amber-50 hover:border-amber-400 active:scale-95 transition">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 14 4 9l5-5"></path>
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+                </svg>
+              </button>
               <button type="button" id="capture-undo-btn" onclick="undoCaptureInput()" title="入力を元に戻す"
                 aria-label="入力を元に戻す" disabled
                 class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40">↶</button>
@@ -17866,6 +17966,18 @@
               <button type="button" id="capture-clear-btn" onclick="clearQuickInput()" title="入力欄をクリア"
                 aria-label="入力欄をクリア"
                 class="inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-slate-950/70 border border-slate-600/60 text-[11px] font-extrabold text-slate-200 hover:text-white hover:border-slate-400 active:scale-95 transition">クリア</button>
+              <button type="button" id="capture-delete-replace-btn" onclick="deleteEditingInputHistoryReplace()"
+                title="編集中の項目を削除" aria-label="編集中の項目を削除"
+                class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-rose-950/70 border border-rose-600/60 text-rose-200 hover:text-rose-50 hover:border-rose-400 active:scale-95 transition">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  <line x1="10" y1="11" x2="10" y2="17"></line>
+                  <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+              </button>
             </div>
           </div>
           <div id="capture-scroll-body" class="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -20169,6 +20281,30 @@
             <span id="lap-count-val" class="lap-stat-value">0回</span>
             <span id="lap-total-val" class="lap-stat-sub">計 00:00</span>
           </div>
+        </div>
+        <div class="lap-forecast-card">
+          <div class="lap-forecast-row">
+            <label class="lap-forecast-field" for="lap-deadline-input">
+              <span class="lap-forecast-label">期限</span>
+              <input type="time" id="lap-deadline-input" onchange="setLapDeadlineTime(this.value)" oninput="setLapDeadlineTime(this.value)">
+            </label>
+            <div class="lap-forecast-result">
+              <span id="lap-deadline-count" class="lap-forecast-value">--</span>
+              <span id="lap-deadline-remain" class="lap-forecast-sub">期限を設定</span>
+            </div>
+          </div>
+          <div class="lap-forecast-row">
+            <label class="lap-forecast-field" for="lap-remaining-input">
+              <span class="lap-forecast-label">残り</span>
+              <input type="number" id="lap-remaining-input" min="0" max="9999" step="1" inputmode="numeric" placeholder="個数"
+                onchange="setLapRemainingCount(this.value)" oninput="setLapRemainingCount(this.value)">
+            </label>
+            <div class="lap-forecast-result">
+              <span id="lap-finish-time" class="lap-forecast-value">--:--</span>
+              <span id="lap-finish-sub" class="lap-forecast-sub">終了予定</span>
+            </div>
+          </div>
+          <p id="lap-forecast-hint" class="lap-forecast-hint hidden">平均が出てから計算します</p>
         </div>
         <div class="lap-history-card">
           <div class="lap-history-head">

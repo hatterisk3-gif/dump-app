@@ -63980,6 +63980,11 @@
 
     function keepAiSortCandidate(key) {
       if (!key) return;
+      const target = aiSortState.candidates.find((c) => c && c.key === key);
+      if (target && target.isEditing) {
+        flushAiSortEditIfOpen(target);
+        target.isEditing = false;
+      }
       flushMovedAiSortCards();
       aiSortState.keptKeys.add(key);
       updateAiSortPanelUI();
@@ -63993,10 +63998,174 @@
       renderAiSortView();
     }
 
-    function openAiSortCandidateLocation(key) {
+    function setAiSortSaveStatusDom(key, text, tone) {
+      let targetEl = null;
+      document.querySelectorAll('[data-ai-sort-save-status]').forEach((el) => {
+        if (el.dataset && el.dataset.aiSortSaveStatus === key) targetEl = el;
+      });
+      if (!targetEl) return;
+      targetEl.textContent = text || '';
+      const colorCls = tone === 'ok'
+        ? 'text-emerald-300'
+        : (tone === 'busy' ? 'text-sky-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-400'));
+      targetEl.className = `text-[10px] font-bold ${colorCls}`;
+    }
+
+    function commitAiSortEditSave(entry) {
+      if (!entry || !entry.item || entry.item.id == null) return Promise.resolve(true);
+      if (entry._editSaveTimer) {
+        clearTimeout(entry._editSaveTimer);
+        entry._editSaveTimer = null;
+      }
+      const draftText = String(entry.editDraft != null ? entry.editDraft : '');
+      const urls = Array.isArray(entry.editImageUrls) ? entry.editImageUrls : [];
+      const nextContent = urls.length
+        ? (typeof appendDumpImageTokens === 'function' ? appendDumpImageTokens(draftText, urls) : draftText.trim())
+        : draftText.trim();
+
+      if (!nextContent.trim()) {
+        entry.editStatusText = '空のメモは保存されません';
+        entry.editStatusTone = 'error';
+        setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+        return Promise.resolve(false);
+      }
+
+      const oldContent = String(entry.item.content || '');
+      if (nextContent === oldContent) {
+        entry.editStatusText = '✓ 自動保存済み';
+        entry.editStatusTone = 'ok';
+        setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+        return Promise.resolve(true);
+      }
+
+      const seq = (entry._editSaveSeq = (entry._editSaveSeq || 0) + 1);
+      entry.item.content = nextContent;
+      if (typeof patchStoredDumpById === 'function') {
+        patchStoredDumpById(entry.item.id, { content: nextContent });
+      }
+      try {
+        if (typeof getLocalInputHistory === 'function' && typeof cacheLocalInputHistory === 'function') {
+          const hist = getLocalInputHistory();
+          let changed = false;
+          const oldKey = typeof dumpContentKey === 'function' ? dumpContentKey(oldContent) : oldContent;
+          const updated = hist.map((h) => {
+            if (!h) return h;
+            const matchId = h.dumpId != null && String(h.dumpId) === String(entry.item.id);
+            const matchText = oldKey && (typeof dumpContentKey === 'function' ? dumpContentKey(h.content) : h.content) === oldKey;
+            if (matchId || matchText) {
+              changed = true;
+              return { ...h, content: nextContent, updatedAt: new Date().toISOString() };
+            }
+            return h;
+          });
+          if (changed) cacheLocalInputHistory(updated);
+        }
+      } catch (_) { }
+
+      entry.editStatusText = '保存中…';
+      entry.editStatusTone = 'busy';
+      setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+
+      const prevChain = entry._editSavePromise || Promise.resolve(true);
+      const task = prevChain.catch(() => false).then(async () => {
+        try {
+          const res = await updateDumpByKnownId(entry.item.id, nextContent, isSearchInboxItem(entry.item));
+          if (!res || !res.success) throw new Error((res && res.error) || 'save_failed');
+          if (seq === entry._editSaveSeq) {
+            entry.editStatusText = '✓ 自動保存済み';
+            entry.editStatusTone = 'ok';
+            setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+          }
+          logOperation('EDIT', 'AI振り分けからメモを編集', {
+            folder: entry.item.folder,
+            file: entry.item.file,
+            oldContent,
+            content: nextContent
+          });
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+          return true;
+        } catch (err) {
+          console.warn('AI sort inline edit save failed:', err);
+          if (seq === entry._editSaveSeq) {
+            entry.editStatusText = '⚠️ 保存に失敗しました（再編集で再試行）';
+            entry.editStatusTone = 'error';
+            setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+          }
+          return false;
+        }
+      });
+      entry._editSavePromise = task;
+      return task;
+    }
+
+    function scheduleAiSortEditAutoSave(entry) {
+      if (!entry) return;
+      if (entry._editSaveTimer) clearTimeout(entry._editSaveTimer);
+      entry.editStatusText = '編集中…（自動保存）';
+      entry.editStatusTone = 'muted';
+      setAiSortSaveStatusDom(entry.key, entry.editStatusText, entry.editStatusTone);
+      entry._editSaveTimer = setTimeout(() => {
+        entry._editSaveTimer = null;
+        void commitAiSortEditSave(entry);
+      }, 650);
+    }
+
+    function flushAiSortEditIfOpen(entry) {
+      if (!entry) return Promise.resolve(true);
+      if (entry._editSaveTimer) {
+        clearTimeout(entry._editSaveTimer);
+        entry._editSaveTimer = null;
+      }
+      if (entry.isEditing) {
+        return commitAiSortEditSave(entry);
+      }
+      return entry._editSavePromise || Promise.resolve(true);
+    }
+
+    function toggleAiSortCardEdit(key) {
       const entry = aiSortState.candidates.find((c) => c && c.key === key);
-      if (!entry || !entry.item) return;
-      openSearchResultLocationItem(entry.item, { openDetail: true, instant: true });
+      if (!entry || !entry.item || entry.movedState) return;
+      if (entry.isEditing) {
+        void flushAiSortEditIfOpen(entry);
+        entry.isEditing = false;
+        renderAiSortView();
+        return;
+      }
+      aiSortState.candidates.forEach((other) => {
+        if (other && other !== entry && other.isEditing) {
+          void flushAiSortEditIfOpen(other);
+          other.isEditing = false;
+        }
+      });
+      entry.isEditing = true;
+      entry.editImageUrls = typeof listDumpImageUrls === 'function' ? listDumpImageUrls(entry.item.content || '') : [];
+      entry.editDraft = typeof stripDumpImageTokens === 'function'
+        ? stripDumpImageTokens(entry.item.content || '')
+        : String(entry.item.content || '');
+      entry.editStatusText = '変更すると自動保存されます';
+      entry.editStatusTone = 'muted';
+      renderAiSortView();
+      setTimeout(() => {
+        let ta = null;
+        document.querySelectorAll('[data-ai-sort-editor]').forEach((el) => {
+          if (el.dataset && el.dataset.aiSortEditor === key) ta = el;
+        });
+        if (ta) {
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(220, Math.max(84, ta.scrollHeight)) + 'px';
+          ta.focus();
+          try {
+            const len = ta.value.length;
+            ta.setSelectionRange(len, len);
+          } catch (_) { }
+        }
+      }, 0);
     }
 
     function buildAiSortLaneCatalog(allItems, specs) {
@@ -64355,11 +64524,76 @@
       }
       card.appendChild(header);
 
-      const contentEl = document.createElement('div');
-      contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-24 overflow-y-auto';
-      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
-      else contentEl.textContent = item.content || '';
-      card.appendChild(contentEl);
+      if (entry.isEditing) {
+        const editorWrap = document.createElement('div');
+        editorWrap.className = 'space-y-1';
+
+        const ta = document.createElement('textarea');
+        ta.dataset.aiSortEditor = entry.key;
+        ta.value = entry.editDraft != null ? String(entry.editDraft) : '';
+        ta.rows = 3;
+        ta.placeholder = 'メモを編集…（自動保存）';
+        ta.className = 'w-full dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/70 p-2.5 rounded-xl border-2 border-cyan-500/60 focus:outline-none focus:border-cyan-300 resize-y min-h-[84px] max-h-[220px]';
+        const fitHeight = () => {
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(220, Math.max(84, ta.scrollHeight)) + 'px';
+        };
+        ta.addEventListener('compositionstart', () => { entry._isComposing = true; });
+        ta.addEventListener('compositionend', () => {
+          entry._isComposing = false;
+          entry.editDraft = ta.value;
+          fitHeight();
+          scheduleAiSortEditAutoSave(entry);
+        });
+        ta.addEventListener('input', () => {
+          entry.editDraft = ta.value;
+          fitHeight();
+          if (!entry._isComposing) scheduleAiSortEditAutoSave(entry);
+        });
+        ta.addEventListener('blur', () => {
+          entry.editDraft = ta.value;
+          if (entry._editSaveTimer) {
+            clearTimeout(entry._editSaveTimer);
+            entry._editSaveTimer = null;
+          }
+          void commitAiSortEditSave(entry);
+        });
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            ta.blur();
+            toggleAiSortCardEdit(entry.key);
+          }
+        });
+        editorWrap.appendChild(ta);
+
+        const statusRow = document.createElement('div');
+        statusRow.className = 'flex items-center justify-between gap-2 px-1';
+        const statusEl = document.createElement('span');
+        statusEl.dataset.aiSortSaveStatus = entry.key;
+        const tone = entry.editStatusTone || 'muted';
+        const colorCls = tone === 'ok'
+          ? 'text-emerald-300'
+          : (tone === 'busy' ? 'text-sky-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-400'));
+        statusEl.className = `text-[10px] font-bold ${colorCls}`;
+        statusEl.textContent = entry.editStatusText || '変更すると自動保存されます';
+        statusRow.appendChild(statusEl);
+
+        if (Array.isArray(entry.editImageUrls) && entry.editImageUrls.length) {
+          const imgHint = document.createElement('span');
+          imgHint.className = 'text-[10px] font-bold text-cyan-400/85 whitespace-nowrap';
+          imgHint.textContent = `📷 画像${entry.editImageUrls.length}枚保持`;
+          statusRow.appendChild(imgHint);
+        }
+        editorWrap.appendChild(statusRow);
+        card.appendChild(editorWrap);
+      } else {
+        const contentEl = document.createElement('div');
+        contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-24 overflow-y-auto';
+        if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
+        else contentEl.textContent = item.content || '';
+        card.appendChild(contentEl);
+      }
 
       const nonCurrentOptions = (Array.isArray(entry.options) ? entry.options : [])
         .filter((o) => o && o.key !== entry.currentLane && specByKey.has(o.key));
@@ -64396,7 +64630,7 @@
       }
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)_minmax(0,0.55fr)_auto] gap-1.5 sm:gap-2 pt-0.5';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)_auto_auto] gap-1.5 sm:gap-2 pt-0.5';
 
       const moveBtn = document.createElement('button');
       moveBtn.type = 'button';
@@ -64410,11 +64644,16 @@
       keepBtn.textContent = '✅ そのまま';
       keepBtn.onclick = () => keepAiSortCandidate(entry.key);
 
-      const openBtn = document.createElement('button');
-      openBtn.type = 'button';
-      openBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-[11px] sm:text-xs font-extrabold transition active:scale-95';
-      openBtn.textContent = '開く';
-      openBtn.onclick = () => openAiSortCandidateLocation(entry.key);
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = entry.isEditing
+        ? 'inline-flex items-center justify-center w-9 sm:w-10 py-2 rounded-xl border border-cyan-400 bg-cyan-900/80 text-cyan-50 ring-2 ring-cyan-400/50 transition active:scale-95 shrink-0'
+        : 'inline-flex items-center justify-center w-9 sm:w-10 py-2 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 transition active:scale-95 shrink-0';
+      editBtn.title = entry.isEditing ? '編集を閉じる' : '直接編集（自動保存）';
+      editBtn.setAttribute('aria-label', entry.isEditing ? '編集を閉じる' : '直接編集');
+      editBtn.setAttribute('aria-pressed', entry.isEditing ? 'true' : 'false');
+      editBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+      editBtn.onclick = () => toggleAiSortCardEdit(entry.key);
 
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
@@ -64426,7 +64665,7 @@
 
       actions.appendChild(moveBtn);
       actions.appendChild(keepBtn);
-      actions.appendChild(openBtn);
+      actions.appendChild(editBtn);
       actions.appendChild(deleteBtn);
       card.appendChild(actions);
       return card;
@@ -64502,6 +64741,8 @@
       if (idx < 0) return;
       const entry = aiSortState.candidates[idx];
       if (entry.movedState) return;
+      const pendingEditSave = entry.isEditing ? flushAiSortEditIfOpen(entry) : (entry._editSavePromise || null);
+      if (entry.isEditing) entry.isEditing = false;
       const item = entry.item;
       const snap = { ...item };
       const dest = dumpLaneDest(targetLaneKey);
@@ -64537,6 +64778,9 @@
       renderAiSortView();
 
       ms.movePromise = (async () => {
+        if (pendingEditSave) {
+          try { await pendingEditSave; } catch (_) { }
+        }
         if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
         try {
           const match = {
@@ -64661,6 +64905,11 @@
       const idx = aiSortState.candidates.findIndex((c) => c && c.key === key);
       if (idx < 0) return;
       const entry = aiSortState.candidates[idx];
+      if (entry._editSaveTimer) {
+        clearTimeout(entry._editSaveTimer);
+        entry._editSaveTimer = null;
+      }
+      entry.isEditing = false;
       const item = entry.item;
       if (!item || item.id == null) return;
       if (!confirm('このメモを「🗑️ ゴミ箱 / 削除履歴」へ移動しますか？\n（※操作履歴から元に戻せます）')) return;
@@ -64727,6 +64976,12 @@
     async function commitAiSortBulkMove() {
       flushMovedAiSortCards();
       const targets = getPendingAiSortCandidates().filter((c) => c.tier === 'high');
+      targets.forEach((t) => {
+        if (t && t.isEditing) {
+          void flushAiSortEditIfOpen(t);
+          t.isEditing = false;
+        }
+      });
       if (!targets.length) return;
       if (!confirm(`高確信度の移動候補 ${targets.length} 件をそれぞれの提案フォルダへまとめて振り分けますか？`)) return;
 

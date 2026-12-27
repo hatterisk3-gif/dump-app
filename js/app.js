@@ -41282,6 +41282,8 @@
         ];
         const res = await callBatch(ops, { silent: true });
         if (isApiFailure(res)) return false;
+        const addedId = res && Array.isArray(res.results) && res.results[1] && res.results[1].id;
+        if (addedId) match.id = String(addedId);
         match.isInbox = true;
         match.folder = 'INBOX';
         match.file = '未整理';
@@ -63865,6 +63867,16 @@
       return aiSortState.candidates.filter((c) => c && !aiSortState.keptKeys.has(c.key));
     }
 
+    function getPendingAiSortCandidates() {
+      return getVisibleAiSortCandidates().filter((c) => !c.movedState);
+    }
+
+    function flushMovedAiSortCards(excludeKey) {
+      aiSortState.candidates = aiSortState.candidates.filter(
+        (c) => c && (!c.movedState || (excludeKey && c.key === excludeKey))
+      );
+    }
+
     function sortAiSortCandidates() {
       aiSortState.candidates.sort((a, b) => {
         const at = a.tier === 'high' ? 0 : 1;
@@ -63915,7 +63927,7 @@
         } else if (aiSortState.hasScanned || aiSortState.stopped) {
           const parts = [
             `${aiSortState.stopped ? '途中停止: ' : '全'}${aiSortState.scannedCount}件スキャン`,
-            `移動候補 ${getVisibleAiSortCandidates().length}件`,
+            `移動候補 ${getPendingAiSortCandidates().length}件`,
             `適正 ${aiSortState.okCount}件`
           ];
           if (aiSortState.movedCount > 0) parts.push(`移動済み ${aiSortState.movedCount}件`);
@@ -63968,12 +63980,14 @@
 
     function keepAiSortCandidate(key) {
       if (!key) return;
+      flushMovedAiSortCards();
       aiSortState.keptKeys.add(key);
       updateAiSortPanelUI();
       renderAiSortView();
     }
 
     function restoreAiSortKeptItems() {
+      flushMovedAiSortCards();
       aiSortState.keptKeys.clear();
       updateAiSortPanelUI();
       renderAiSortView();
@@ -64266,6 +64280,38 @@
 
     function buildAiSortCardElement(entry) {
       const item = entry.item;
+      if (entry.movedState) {
+        const ms = entry.movedState;
+        const card = document.createElement('div');
+        card.className = 'p-3 border-2 border-emerald-500/50 bg-emerald-950/20 rounded-2xl text-sm space-y-2';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2';
+
+        const msg = document.createElement('div');
+        msg.className = 'text-xs font-extrabold text-emerald-200 leading-snug min-w-0';
+        msg.textContent = `✓ 「${entry.currentLabel}」→「${ms.dest.label}」へ移動しました`;
+        row.appendChild(msg);
+
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.disabled = !!ms.undoing;
+        undoBtn.className = 'whitespace-nowrap shrink-0 px-3 py-1.5 rounded-xl border border-slate-500/70 bg-slate-800/90 hover:bg-slate-700 text-slate-100 text-xs font-black transition active:scale-95 disabled:opacity-60';
+        undoBtn.textContent = ms.undoing ? '戻しています…' : '↩️ 元に戻す';
+        undoBtn.onclick = () => undoAiSortMovedCandidate(entry.key);
+        row.appendChild(undoBtn);
+        card.appendChild(row);
+
+        const previewText = aiSortStripPlainText(item.content) || String(item.content || '');
+        if (previewText) {
+          const preview = document.createElement('div');
+          preview.className = 'text-xs text-slate-300/85 dump-memo-font line-clamp-2 whitespace-pre-wrap bg-black/35 px-2.5 py-1.5 rounded-xl border border-emerald-900/40';
+          preview.textContent = previewText;
+          card.appendChild(preview);
+        }
+        return card;
+      }
+
       const isHigh = entry.tier === 'high';
       const pct = Math.round(Math.max(0, Math.min(1, Number(entry.confidence) || 0)) * 100);
       const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
@@ -64401,14 +64447,15 @@
       }
 
       const visible = getVisibleAiSortCandidates();
-      const highCount = visible.filter((c) => c.tier === 'high').length;
+      const pending = getPendingAiSortCandidates();
+      const highCount = pending.filter((c) => c.tier === 'high').length;
 
       if (visible.length > 0) {
         const bar = document.createElement('div');
         bar.className = 'sticky top-0 z-10 mb-3 p-2.5 rounded-2xl border border-sky-500/45 bg-[#07111e]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-lg';
         const label = document.createElement('span');
         label.className = 'text-xs font-black text-sky-200 whitespace-nowrap';
-        label.textContent = `移動候補: ${visible.length}件（高確信度 ${highCount}件）`;
+        label.textContent = `移動候補: ${pending.length}件（高確信度 ${highCount}件）`;
         bar.appendChild(label);
 
         if (highCount > 0 && !aiSortState.isScanning) {
@@ -64450,9 +64497,11 @@
     }
 
     function moveAiSortCandidate(key, targetLaneKey) {
+      flushMovedAiSortCards(key);
       const idx = aiSortState.candidates.findIndex((c) => c && c.key === key);
       if (idx < 0) return;
       const entry = aiSortState.candidates[idx];
+      if (entry.movedState) return;
       const item = entry.item;
       const snap = { ...item };
       const dest = dumpLaneDest(targetLaneKey);
@@ -64463,14 +64512,31 @@
         return;
       }
 
-      aiSortState.candidates.splice(idx, 1);
+      const origDest = {
+        lane: searchItemLane(snap) || '',
+        folder: snap.folder || 'INBOX',
+        file: snap.file || '未整理',
+        isInbox: isSearchInboxItem(snap),
+        label: entry.currentLabel
+      };
+      const ms = {
+        snap,
+        origDest,
+        dest,
+        movedId: '',
+        logId: '',
+        moveSucceeded: false,
+        undoing: false,
+        movePromise: null
+      };
+      entry.movedState = ms;
       aiSortState.keptKeys.delete(key);
       aiSortState.movedCount += 1;
       applySearchItemLaneLocal(item, dest);
       updateAiSortPanelUI();
       renderAiSortView();
 
-      runInBackground(async () => {
+      ms.movePromise = (async () => {
         if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
         try {
           const match = {
@@ -64482,7 +64548,12 @@
           };
           const ok = await moveDumpMatchToDest(match, dest.folder, dest.file, dest.isInbox);
           if (!ok) throw new Error('move_failed');
-          logOperation('MOVE', `AI振り分けで「${entry.currentLabel}」→「${dest.label}」へ移動`, {
+          if (match.id && String(match.id) !== String(item.id)) {
+            item.id = match.id;
+          }
+          ms.movedId = String(match.id || item.id || '');
+          ms.moveSucceeded = true;
+          ms.logId = logOperation('MOVE', `AI振り分けで「${entry.currentLabel}」→「${dest.label}」へ移動`, {
             oldFolder: snap.folder,
             oldFile: snap.file,
             newFolder: dest.folder,
@@ -64500,26 +64571,93 @@
           }
           if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
         }
-      }, {
-        onError: () => {
-          applySearchItemLaneLocal(item, {
-            lane: searchItemLane(snap) || '',
-            folder: snap.folder || 'INBOX',
-            file: snap.file || '未整理',
-            isInbox: isSearchInboxItem(snap),
-            label: ''
-          });
-          aiSortState.candidates.push(entry);
-          aiSortState.movedCount = Math.max(0, aiSortState.movedCount - 1);
-          sortAiSortCandidates();
+      })().catch((err) => {
+        console.warn('moveAiSortCandidate failed:', err);
+        if (ms.undoing) return;
+        delete entry.movedState;
+        applySearchItemLaneLocal(item, origDest);
+        aiSortState.movedCount = Math.max(0, aiSortState.movedCount - 1);
+        updateAiSortPanelUI();
+        renderAiSortView();
+        alert(`「${dest.label}」への移動に失敗しました。元の場所に戻しました。`);
+      });
+    }
+
+    async function undoAiSortMovedCandidate(key) {
+      const entry = aiSortState.candidates.find((c) => c && c.key === key);
+      if (!entry || !entry.movedState || entry.movedState.undoing) return;
+      const ms = entry.movedState;
+      const item = entry.item;
+      ms.undoing = true;
+      renderAiSortView();
+
+      try {
+        if (ms.movePromise) await ms.movePromise;
+      } catch (_) { }
+
+      if (!ms.moveSucceeded) {
+        if (entry.movedState === ms) {
+          delete entry.movedState;
           updateAiSortPanelUI();
           renderAiSortView();
-          alert(`「${dest.label}」への移動に失敗しました。元の場所に戻しました。`);
+        }
+        return;
+      }
+
+      delete entry.movedState;
+      aiSortState.movedCount = Math.max(0, aiSortState.movedCount - 1);
+      applySearchItemLaneLocal(item, ms.origDest);
+      if (ms.logId) rollbackLoggedOperation(ms.logId);
+      updateAiSortPanelUI();
+      renderAiSortView();
+
+      runInBackground(async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          let reverseId = ms.movedId || item.id;
+          if (ms.dest.isInbox && !ms.movedId) {
+            const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+            const inboxRows = (data && Array.isArray(data.inbox)) ? data.inbox : [];
+            const hit = inboxRows.find((row) => row && row.id != null && dumpContentEquals(row.content, item.content));
+            if (hit) reverseId = String(hit.id);
+          }
+          const reverseMatch = {
+            id: reverseId,
+            folder: ms.dest.isInbox ? 'INBOX' : ms.dest.folder,
+            file: ms.dest.file,
+            isInbox: !!ms.dest.isInbox,
+            content: item.content
+          };
+          const ok = await moveDumpMatchToDest(reverseMatch, ms.origDest.folder, ms.origDest.file, ms.origDest.isInbox);
+          if (!ok) throw new Error('undo_move_failed');
+          if (reverseMatch.id && String(reverseMatch.id) !== String(item.id)) {
+            item.id = reverseMatch.id;
+          }
+          if (typeof updateBadge === 'function') updateBadge();
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+        }
+      }, {
+        onError: () => {
+          applySearchItemLaneLocal(item, ms.dest);
+          aiSortState.candidates = aiSortState.candidates.filter((c) => c && c.key !== key);
+          aiSortState.movedCount += 1;
+          updateAiSortPanelUI();
+          renderAiSortView();
+          alert('元に戻す処理に失敗しました。操作履歴からやり直してください。');
         }
       });
     }
 
     function deleteAiSortCandidate(key) {
+      flushMovedAiSortCards();
       const idx = aiSortState.candidates.findIndex((c) => c && c.key === key);
       if (idx < 0) return;
       const entry = aiSortState.candidates[idx];
@@ -64587,7 +64725,8 @@
     }
 
     async function commitAiSortBulkMove() {
-      const targets = getVisibleAiSortCandidates().filter((c) => c.tier === 'high');
+      flushMovedAiSortCards();
+      const targets = getPendingAiSortCandidates().filter((c) => c.tier === 'high');
       if (!targets.length) return;
       if (!confirm(`高確信度の移動候補 ${targets.length} 件をそれぞれの提案フォルダへまとめて振り分けますか？`)) return;
 

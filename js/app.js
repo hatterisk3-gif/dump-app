@@ -64853,6 +64853,7 @@
       skippedCount: 0,
       failedBatches: 0,
       movedCount: 0,
+      deletedCount: 0,
       candidates: [],
       keptKeys: new Set(),
       model: null,
@@ -64925,6 +64926,7 @@
             `適正 ${aiSortState.okCount}件`
           ];
           if (aiSortState.movedCount > 0) parts.push(`移動済み ${aiSortState.movedCount}件`);
+          if (aiSortState.deletedCount > 0) parts.push(`削除済み ${aiSortState.deletedCount}件`);
           if (aiSortState.skippedCount > 0) parts.push(`テキストなし除外 ${aiSortState.skippedCount}件`);
           if (aiSortState.failedBatches > 0) parts.push(`失敗バッチ ${aiSortState.failedBatches}件`);
           summary.textContent = parts.join(' · ');
@@ -65052,6 +65054,7 @@
       aiSortState.skippedCount = 0;
       aiSortState.failedBatches = 0;
       aiSortState.movedCount = 0;
+      aiSortState.deletedCount = 0;
       aiSortState.candidates = [];
       aiSortState.keptKeys = new Set();
       aiSortState.model = null;
@@ -65351,7 +65354,7 @@
       }
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.6fr)] gap-1.5 sm:gap-2 pt-0.5';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)_minmax(0,0.55fr)_auto] gap-1.5 sm:gap-2 pt-0.5';
 
       const moveBtn = document.createElement('button');
       moveBtn.type = 'button';
@@ -65371,9 +65374,18 @@
       openBtn.textContent = '開く';
       openBtn.onclick = () => openAiSortCandidateLocation(entry.key);
 
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'inline-flex items-center justify-center w-9 sm:w-10 py-2 rounded-xl border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 transition active:scale-95 shrink-0';
+      deleteBtn.title = 'ゴミ箱へ移動';
+      deleteBtn.setAttribute('aria-label', 'ゴミ箱へ移動');
+      deleteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+      deleteBtn.onclick = () => deleteAiSortCandidate(entry.key);
+
       actions.appendChild(moveBtn);
       actions.appendChild(keepBtn);
       actions.appendChild(openBtn);
+      actions.appendChild(deleteBtn);
       card.appendChild(actions);
       return card;
     }
@@ -65426,10 +65438,13 @@
 
       const emptyBox = document.createElement('div');
       emptyBox.className = 'text-center py-8 px-4 rounded-2xl border border-sky-800/40 bg-sky-950/15 space-y-2';
-      if (aiSortState.movedCount > 0) {
+      if (aiSortState.movedCount > 0 || aiSortState.deletedCount > 0) {
+        const doneParts = [];
+        if (aiSortState.movedCount > 0) doneParts.push(`移動済み: ${aiSortState.movedCount}件`);
+        if (aiSortState.deletedCount > 0) doneParts.push(`削除済み: ${aiSortState.deletedCount}件`);
         emptyBox.innerHTML = `
           <div class="text-sm font-extrabold text-sky-200">✨ 移動候補の仕分けが完了しました</div>
-          <div class="text-xs font-bold text-slate-300">移動済み: ${aiSortState.movedCount}件</div>`;
+          <div class="text-xs font-bold text-slate-300">${doneParts.join(' · ')}</div>`;
       } else {
         emptyBox.innerHTML = `
           <div class="text-sm font-extrabold text-sky-200">✨ すべてのメモが適切なフォルダに入っています</div>
@@ -65504,6 +65519,73 @@
           updateAiSortPanelUI();
           renderAiSortView();
           alert(`「${dest.label}」への移動に失敗しました。元の場所に戻しました。`);
+        }
+      });
+    }
+
+    function deleteAiSortCandidate(key) {
+      const idx = aiSortState.candidates.findIndex((c) => c && c.key === key);
+      if (idx < 0) return;
+      const entry = aiSortState.candidates[idx];
+      const item = entry.item;
+      if (!item || item.id == null) return;
+      if (!confirm('このメモを「🗑️ ゴミ箱 / 削除履歴」へ移動しますか？\n（※操作履歴から元に戻せます）')) return;
+
+      const wasInbox = isSearchInboxItem(item);
+      const historySnapshot = getLocalInputHistory();
+      const historyViewSnapshot = Array.isArray(inputHistoryView) ? inputHistoryView.slice() : [];
+
+      aiSortState.candidates.splice(idx, 1);
+      aiSortState.keptKeys.delete(key);
+      aiSortState.deletedCount += 1;
+
+      unshieldDumpContentFromTrash(item.content);
+      suppressReplacedHistoryContent(item.content);
+      dropInputHistoryEntries((e) => dumpContentEquals(e.content, item.content));
+      if (wasInbox && typeof bumpBadgeOptimistic === 'function') {
+        bumpBadgeOptimistic(-1);
+      }
+
+      updateAiSortPanelUI();
+      renderAiSortView();
+
+      const deleteLogId = logOperation('DELETE', 'AI振り分けから 1件を削除', {
+        oldFolder: item.folder,
+        oldFile: item.file,
+        newFolder: '🗑️ ゴミ箱',
+        newFile: '削除履歴',
+        contents: [item.content]
+      });
+
+      runInBackground(async () => {
+        const move = { id: String(item.id), folder: '🗑️ ゴミ箱', file: '削除履歴' };
+        const inboxMoves = wasInbox ? [move] : [];
+        const dataMoves = wasInbox ? [] : [move];
+        await syncBulkTrashMoves(inboxMoves, dataMoves, { silent: true });
+        if (!isDumpContentShieldedFromTrash(item.content)) {
+          try { await removeInputHistoryByContent(item.content); } catch (e) { console.warn(e); }
+        }
+        updateBadge();
+        invalidateStoredItemsCache({ ids: [item.id], contents: [item.content] });
+        if (typeof paintInputTabHistory === 'function') {
+          paintInputTabHistory(getLocalInputHistory(), { force: true, skipDupSchedule: true });
+        }
+        if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+      }, {
+        onError: () => {
+          rollbackLoggedOperation(deleteLogId);
+          aiSortState.candidates.push(entry);
+          aiSortState.deletedCount = Math.max(0, aiSortState.deletedCount - 1);
+          sortAiSortCandidates();
+          cacheLocalInputHistory(historySnapshot);
+          inputHistoryView = historyViewSnapshot;
+          unsuppressReplacedHistoryContents([item.content]);
+          if (wasInbox && typeof bumpBadgeOptimistic === 'function') {
+            bumpBadgeOptimistic(1);
+          }
+          updateAiSortPanelUI();
+          renderAiSortView();
+          alert('削除に失敗しました。候補に戻しました。');
         }
       });
     }

@@ -38493,6 +38493,7 @@
       pausedElapsedMs: 0,
       laps: [],
       deadlineTime: '',
+      breakMinutes: 0,
       remainingCount: null,
       remainingAtLapCount: 0
     };
@@ -38531,6 +38532,16 @@
       return Math.floor(getLapTotalSec(laps) / laps.length);
     }
 
+    function formatLapHourlyRate(avgSec) {
+      const avg = Math.floor(Number(avgSec) || 0);
+      if (avg <= 0) return '--';
+      const rate = 3600 / avg;
+      if (rate >= 100) return `${Math.round(rate)}個`;
+      const rounded = Math.round(rate * 10) / 10;
+      if (rounded <= 0) return '<0.1個';
+      return Number.isInteger(rounded) ? `${rounded}個` : `${rounded.toFixed(1)}個`;
+    }
+
     function normalizeLapDeadlineTime(raw) {
       const text = String(raw == null ? '' : raw).trim();
       if (!text) return '';
@@ -38540,6 +38551,13 @@
       const minutes = Number(match[2]);
       if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours > 23 || minutes > 59) return '';
       return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    function normalizeLapBreakMinutes(raw) {
+      if (raw === null || raw === undefined || raw === '') return 0;
+      const parsed = Math.floor(Number(raw));
+      if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+      return Math.min(1440, parsed);
     }
 
     function getLapRemainingCount() {
@@ -38573,6 +38591,7 @@
       const avg = Math.floor(Number(avgSec) || 0);
       const remain = Math.max(0, Math.floor(Number(remainSec) || 0));
       if (avg <= 0) return null;
+      if (remain <= 0) return 0;
       const currentRemain = getLapCurrentRemainSec(avg);
       if (currentRemain === null) return Math.floor(remain / avg);
       if (currentRemain > remain) return 0;
@@ -38607,6 +38626,8 @@
     function syncLapForecastInputs() {
       const deadlineInput = document.getElementById('lap-deadline-input');
       const remainingInput = document.getElementById('lap-remaining-input');
+      const breakInput = document.getElementById('lap-break-input');
+      const breakMinutes = normalizeLapBreakMinutes(lapState.breakMinutes);
       if (deadlineInput && document.activeElement !== deadlineInput) {
         deadlineInput.value = lapState.deadlineTime || '';
       }
@@ -38614,6 +38635,14 @@
         const live = getLapRemainingCount();
         remainingInput.value = live === null ? '' : String(live);
       }
+      if (breakInput && document.activeElement !== breakInput) {
+        breakInput.value = breakMinutes > 0 ? String(breakMinutes) : '';
+      }
+      document.querySelectorAll('[data-lap-break-min]').forEach((btn) => {
+        const active = Number(btn.getAttribute('data-lap-break-min')) === breakMinutes;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
     }
 
     function renderLapForecast() {
@@ -38631,6 +38660,8 @@
       const avg = getLapAverageSec(lapState.laps);
       const hasAvg = avg !== null && avg > 0;
       const deadlineDate = resolveLapDeadlineDate(lapState.deadlineTime, now);
+      const breakMinutes = normalizeLapBreakMinutes(lapState.breakMinutes);
+      const breakSec = breakMinutes * 60;
       const remaining = getLapRemainingCount();
       const needsAvg = (!!deadlineDate || remaining !== null) && !hasAvg;
 
@@ -38641,12 +38672,15 @@
           countEl.textContent = '--';
           remainEl.textContent = '期限を設定';
         } else {
-          const remainSec = Math.max(0, Math.floor((deadlineDate.getTime() - now.getTime()) / 1000));
-          remainEl.textContent = `あと ${formatLapSeconds(remainSec)}`;
+          const rawRemainSec = Math.max(0, Math.floor((deadlineDate.getTime() - now.getTime()) / 1000));
+          const effectiveRemainSec = Math.max(0, rawRemainSec - breakSec);
+          remainEl.textContent = breakMinutes > 0
+            ? `実働 ${formatLapSeconds(effectiveRemainSec)}（休憩-${breakMinutes}分）`
+            : `あと ${formatLapSeconds(rawRemainSec)}`;
           if (!hasAvg) {
             countEl.textContent = '--';
           } else {
-            const capacity = getLapDeadlineCapacity(avg, remainSec);
+            const capacity = getLapDeadlineCapacity(avg, effectiveRemainSec);
             countEl.textContent = `期限までに ${capacity}個`;
           }
         }
@@ -38682,6 +38716,19 @@
         lapState.deadlineTime = normalized;
       }
       saveLapTimerState();
+      renderLapForecast();
+    }
+
+    function setLapBreakMinutes(raw, syncInput) {
+      loadLapTimerState();
+      lapState.breakMinutes = normalizeLapBreakMinutes(raw);
+      saveLapTimerState();
+      if (syncInput) {
+        const breakInput = document.getElementById('lap-break-input');
+        if (breakInput) {
+          breakInput.value = lapState.breakMinutes > 0 ? String(lapState.breakMinutes) : '';
+        }
+      }
       renderLapForecast();
     }
 
@@ -38742,6 +38789,7 @@
           pausedElapsedMs: paused ? Math.max(0, Number(parsed.pausedElapsedMs) || 0) : 0,
           laps,
           deadlineTime: normalizeLapDeadlineTime(parsed.deadlineTime),
+          breakMinutes: normalizeLapBreakMinutes(parsed.breakMinutes),
           remainingCount,
           remainingAtLapCount
         };
@@ -38847,7 +38895,7 @@
       lapSecFlashTimer = setTimeout(() => {
         lapSecFlashTimer = null;
         zone.classList.remove('is-sec-flash');
-      }, 280);
+      }, 400);
     }
 
     function updateLapLiveFx(secChanged) {
@@ -38923,6 +38971,121 @@
       }, 300);
     }
 
+    function renderLapChart() {
+      const bodyEl = document.getElementById('lap-chart-body');
+      const summaryEl = document.getElementById('lap-chart-summary');
+      if (!bodyEl) return;
+      const laps = lapState.laps;
+      if (!laps.length) {
+        if (summaryEl) summaryEl.textContent = '';
+        bodyEl.innerHTML = '<p class="lap-chart-empty">ラップを記録すると推移グラフを表示します</p>';
+        return;
+      }
+      const secs = laps.map((l) => Math.max(0, Math.floor(Number(l.sec) || 0)));
+      const minSec = Math.min(...secs);
+      const maxSec = Math.max(...secs);
+      const avg = getLapAverageSec(laps);
+      if (summaryEl) {
+        summaryEl.textContent = laps.length === 1
+          ? `1件 · ${formatLapSeconds(minSec)}`
+          : `最速 ${formatLapSeconds(minSec)} · 最遅 ${formatLapSeconds(maxSec)}`;
+      }
+      const svgH = 118;
+      const padL = 36;
+      const padR = 14;
+      const padT = 16;
+      const padB = 20;
+      const plotH = svgH - padT - padB;
+      const scrollable = laps.length > 12;
+      const svgW = scrollable ? Math.max(320, padL + padR + (laps.length - 1) * 26) : 320;
+      const plotW = svgW - padL - padR;
+
+      let yMin;
+      let yMax;
+      if (maxSec === minSec) {
+        const pad = Math.max(2, Math.ceil(maxSec * 0.15));
+        yMin = Math.max(0, minSec - pad);
+        yMax = maxSec + pad;
+        if (yMax === yMin) yMax = yMin + 10;
+      } else {
+        const span = maxSec - minSec;
+        const pad = Math.max(1, Math.ceil(span * 0.15));
+        yMin = Math.max(0, minSec - pad);
+        yMax = maxSec + pad;
+      }
+
+      const xAt = (i) => (laps.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (laps.length - 1));
+      const yAt = (sec) => padT + plotH - ((sec - yMin) / (yMax - yMin)) * plotH;
+
+      const ticks = [yMax, Math.round((yMin + yMax) / 2), yMin];
+      const gridSvg = ticks.map((val) => {
+        const y = yAt(val).toFixed(1);
+        return `<line class="lap-chart-grid" x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}"/>`
+          + `<text class="lap-chart-axis" x="${padL - 4}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end">${formatLapSeconds(val)}</text>`;
+      }).join('');
+
+      let avgSvg = '';
+      if (avg !== null) {
+        const yAvg = yAt(avg);
+        const avgLabelY = Math.max(padT + 8, yAvg - 3);
+        avgSvg = `<line class="lap-chart-avg-line" x1="${padL}" y1="${yAvg.toFixed(1)}" x2="${svgW - padR}" y2="${yAvg.toFixed(1)}"/>`
+          + `<text class="lap-chart-avg-label" x="${svgW - padR}" y="${avgLabelY.toFixed(1)}" text-anchor="end">平均</text>`;
+      }
+
+      const pts = secs.map((s, i) => ({ x: xAt(i), y: yAt(s), sec: s, num: laps[i].num }));
+      let areaAndLineSvg = '';
+      if (pts.length >= 2) {
+        const linePoints = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const baselineY = (padT + plotH).toFixed(1);
+        const areaPoints = `${pts[0].x.toFixed(1)},${baselineY} ${linePoints} ${pts[pts.length - 1].x.toFixed(1)},${baselineY}`;
+        areaAndLineSvg = `<polygon points="${areaPoints}" fill="url(#lap-chart-area-grad)"/>`
+          + `<polyline class="lap-chart-line" points="${linePoints}"/>`;
+      }
+
+      const step = laps.length <= 8 ? 1 : Math.ceil(laps.length / 6);
+      const xAxisSvg = pts.map((p, i) => {
+        const isLast = i === pts.length - 1;
+        const show = i === 0 || isLast || (i % step === 0 && (pts.length - 1 - i) >= step * 0.6);
+        if (!show) return '';
+        return `<text class="lap-chart-axis" x="${p.x.toFixed(1)}" y="${svgH - 5}" text-anchor="middle">#${p.num}</text>`;
+      }).join('');
+
+      const dotsSvg = pts.map((p, i) => {
+        const isLatest = i === pts.length - 1;
+        const isSlow = avg !== null && p.sec > avg;
+        const slowCls = isSlow ? ' is-slow' : '';
+        const ring = isLatest
+          ? `<circle class="lap-chart-dot-ring${slowCls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6.8"/>`
+          : '';
+        const dot = `<circle class="lap-chart-dot${slowCls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isLatest ? 4 : 3.1}">`
+          + `<title>#${p.num}: ${formatLapSeconds(p.sec)}</title></circle>`;
+        let label = '';
+        if (isLatest || laps.length <= 6) {
+          const ly = Math.max(10, p.y - 8);
+          const nearRight = isLatest && laps.length > 1 && p.x > svgW - padR - 22;
+          const anchor = nearRight ? 'end' : 'middle';
+          const lx = nearRight ? svgW - padR : p.x;
+          label = `<text class="lap-chart-val-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${formatLapSeconds(p.sec)}</text>`;
+        }
+        return ring + dot + label;
+      }).join('');
+
+      const widthStyle = scrollable ? `${svgW}px` : '100%';
+      bodyEl.innerHTML = `<div class="lap-chart-scroll">`
+        + `<svg class="lap-chart-svg" viewBox="0 0 ${svgW} ${svgH}" style="width:${widthStyle}" role="img" aria-label="ラップ計測グラフ">`
+        + `<defs><linearGradient id="lap-chart-area-grad" x1="0" y1="0" x2="0" y2="1">`
+        + `<stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>`
+        + `<stop offset="100%" stop-color="#10b981" stop-opacity="0.02"/>`
+        + `</linearGradient></defs>`
+        + gridSvg + areaAndLineSvg + avgSvg + xAxisSvg + dotsSvg
+        + `</svg></div>`;
+
+      if (scrollable) {
+        const sc = bodyEl.querySelector('.lap-chart-scroll');
+        if (sc) sc.scrollLeft = sc.scrollWidth;
+      }
+    }
+
     function renderLapHistory() {
       const listEl = document.getElementById('lap-history-list');
       if (!listEl) return;
@@ -38955,7 +39118,7 @@
       const zone = document.getElementById('lap-tap-zone');
       const badge = document.getElementById('lap-status-badge');
       const avgEl = document.getElementById('lap-avg-time');
-      const lastEl = document.getElementById('lap-last-time');
+      const hourlyEl = document.getElementById('lap-hourly-count');
       const countEl = document.getElementById('lap-count-val');
       const totalEl = document.getElementById('lap-total-val');
       const undoBtn = document.getElementById('lap-undo-btn');
@@ -38966,7 +39129,6 @@
       const laps = lapState.laps;
       const avg = getLapAverageSec(laps);
       const total = getLapTotalSec(laps);
-      const lastLap = laps.length > 0 ? laps[laps.length - 1] : null;
 
       if (zone) {
         zone.classList.toggle('is-running', lapState.running);
@@ -38980,7 +39142,7 @@
       renderLapClockOnly(true);
       updateLapLiveFx(false);
       if (avgEl) avgEl.textContent = avg !== null ? formatLapSeconds(avg) : '--:--';
-      if (lastEl) lastEl.textContent = lastLap ? formatLapSeconds(lastLap.sec) : '--:--';
+      if (hourlyEl) hourlyEl.textContent = formatLapHourlyRate(avg);
       if (countEl) countEl.textContent = `${laps.length}回`;
       if (totalEl) totalEl.textContent = `計 ${formatLapSeconds(total)}`;
       if (undoBtn) undoBtn.classList.toggle('hidden', laps.length === 0);
@@ -38992,6 +39154,7 @@
       if (resetBtn) {
         resetBtn.disabled = !lapState.running && !lapState.paused && laps.length === 0;
       }
+      renderLapChart();
       renderLapHistory();
       renderLapForecast();
       if (typeof updateHomeLapBadge === 'function') updateHomeLapBadge();
@@ -39095,6 +39258,7 @@
     function resetLapTimer() {
       loadLapTimerState();
       const deadlineTime = lapState.deadlineTime || '';
+      const breakMinutes = normalizeLapBreakMinutes(lapState.breakMinutes);
       const liveRemaining = getLapRemainingCount();
       stopLapTickLoop();
       releaseLapWakeLock();
@@ -39105,6 +39269,7 @@
         pausedElapsedMs: 0,
         laps: [],
         deadlineTime,
+        breakMinutes,
         remainingCount: liveRemaining,
         remainingAtLapCount: 0
       };
@@ -49981,12 +50146,46 @@
       return (entries || []).find((e) => historyOverlapKey(e) === key) || null;
     }
 
+    /** pointerup 直後に WebView が発行する合成 click（ゴーストタップ）を1回だけ抑止する */
+    function suppressNextGhostClick(maxMs = 550) {
+      if (typeof suppressNextGhostClick._cleanup === 'function') {
+        suppressNextGhostClick._cleanup();
+      }
+      let timer = null;
+      const cleanup = () => {
+        if (timer != null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        document.removeEventListener('pointerdown', onPointerDown, true);
+        document.removeEventListener('click', onClick, true);
+        if (suppressNextGhostClick._cleanup === cleanup) {
+          suppressNextGhostClick._cleanup = null;
+        }
+      };
+      const onPointerDown = () => {
+        // 次の本物のタップ（モーダル直後の選択など）は絶対に妨げない
+        cleanup();
+      };
+      const onClick = (ev) => {
+        cleanup();
+        if (ev.detail === 0 && ev.clientX === 0 && ev.clientY === 0) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      };
+      suppressNextGhostClick._cleanup = cleanup;
+      document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('click', onClick, true);
+      timer = setTimeout(cleanup, maxMs);
+    }
+
     /** 登録チェック操作ボタン: キーボード表示中でも1タップで反応させる */
     function bindInputHistoryActionButton(btn, handler) {
       if (!btn || typeof handler !== 'function') return;
       let activePointer = null;
       let startX = 0;
       let startY = 0;
+      let handledTouchUpAt = 0;
       const clearPressed = () => {
         activePointer = null;
         btn.classList.remove('is-pressed');
@@ -50011,8 +50210,19 @@
         e.stopPropagation();
         try { btn.releasePointerCapture(e.pointerId); } catch (_) { }
         if (moved) return;
+        if (e.pointerType !== 'mouse') {
+          handledTouchUpAt = Date.now();
+        }
+        suppressNextGhostClick(550);
         try { handler(e); } catch (err) { console.warn('history action failed', err); }
       });
+      btn.addEventListener('touchend', (e) => {
+        if (handledTouchUpAt && Date.now() - handledTouchUpAt < 250) {
+          handledTouchUpAt = 0;
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+        }
+      }, { passive: false });
       btn.addEventListener('pointercancel', (e) => {
         clearPressed();
         try { btn.releasePointerCapture(e.pointerId); } catch (_) { }
@@ -61962,7 +62172,7 @@
       const overlay = document.getElementById('dump-copy-chooser');
       if (!overlay) return;
       const vv = window.visualViewport;
-      if (!vv) {
+      if (!vv || !vv.width || !vv.height) {
         overlay.style.top = '0px';
         overlay.style.left = '0px';
         overlay.style.width = '100%';
@@ -62001,8 +62211,24 @@
       const overlay = document.createElement('div');
       overlay.id = 'dump-copy-chooser';
       overlay.style.cssText = 'position:fixed;z-index:100000;background:rgba(2,4,10,0.72);display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box;';
+      const openedAt = Date.now();
+      let hasFreshPointerDown = false;
+      let backdropPointerDown = false;
+      overlay.addEventListener('pointerdown', (e) => {
+        hasFreshPointerDown = true;
+        backdropPointerDown = (e.target === overlay);
+      }, true);
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closeDumpCopyChooser();
+        const isKeyboardClick = e.detail === 0 && e.clientX === 0 && e.clientY === 0;
+        if (!isKeyboardClick && !hasFreshPointerDown && Date.now() - openedAt < 600) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+      overlay.addEventListener('click', (e) => {
+        const allowClose = backdropPointerDown || (!hasFreshPointerDown && Date.now() - openedAt >= 600);
+        backdropPointerDown = false;
+        if (e.target === overlay && allowClose) closeDumpCopyChooser();
       });
       const onViewport = () => syncDumpCopyChooserViewport();
       if (window.visualViewport) {

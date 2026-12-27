@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v704';
+    window.__DUMP_BUILD__ = 'v705';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13319,7 +13319,9 @@
       top: var(--app-topbar-h);
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       z-index: 35;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
       background: var(--t-shell-bg) !important;
       border: none;
       border-radius: 0;
@@ -13331,11 +13333,11 @@
     #lap-mode .lap-shell {
       max-width: 680px;
       margin: 0 auto;
-      height: 100%;
+      min-height: 100%;
       display: flex;
       flex-direction: column;
       padding: 0.85rem 1rem 1rem;
-      gap: 0.75rem;
+      gap: 0.65rem;
     }
 
     .lap-top {
@@ -13360,6 +13362,7 @@
 
     .lap-tap-zone {
       position: relative;
+      isolation: isolate;
       overflow: hidden;
       width: 100%;
       min-height: 9.25rem;
@@ -13369,6 +13372,7 @@
       border: 1.5px solid var(--t-border-strong);
       box-shadow: var(--t-shadow);
       color: var(--t-text);
+      --lap-sec-glow: rgba(52, 211, 153, 0.9);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -13383,30 +13387,130 @@
       transition: transform 0.1s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
     }
 
+    html[data-theme-tone="light"] .lap-tap-zone {
+      --lap-sec-glow: rgba(5, 150, 105, 0.7);
+    }
+
     .lap-flash-layer {
       position: absolute;
       inset: 0;
+      z-index: 0;
       pointer-events: none;
       opacity: 0;
       border-radius: inherit;
-      background: radial-gradient(circle at 50% 42%, rgba(110, 231, 183, 0.42), rgba(16, 185, 129, 0.14) 48%, transparent 74%);
+      background: radial-gradient(ellipse at 50% 45%, rgba(167, 243, 208, 0.92), rgba(52, 211, 153, 0.62) 48%, rgba(16, 185, 129, 0.34) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(167, 243, 208, 0.95), inset 0 0 32px rgba(52, 211, 153, 0.65);
+    }
+
+    html[data-theme-tone="light"] .lap-flash-layer {
+      background: radial-gradient(ellipse at 50% 45%, rgba(16, 185, 129, 0.72), rgba(5, 150, 105, 0.44) 52%, rgba(16, 185, 129, 0.22) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(5, 150, 105, 0.85), inset 0 0 28px rgba(16, 185, 129, 0.48);
+    }
+
+    .lap-tap-zone.is-avg-near {
+      --lap-sec-glow: rgba(251, 191, 36, 0.92);
+    }
+
+    .lap-tap-zone.is-avg-over {
+      --lap-sec-glow: rgba(251, 113, 133, 0.95);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-near {
+      --lap-sec-glow: rgba(217, 119, 6, 0.72);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-over {
+      --lap-sec-glow: rgba(225, 29, 72, 0.75);
     }
 
     .lap-tap-zone.is-avg-near .lap-flash-layer {
-      background: radial-gradient(circle at 50% 42%, rgba(253, 224, 71, 0.46), rgba(245, 158, 11, 0.16) 48%, transparent 74%);
+      background: radial-gradient(ellipse at 50% 45%, rgba(254, 240, 138, 0.94), rgba(251, 191, 36, 0.66) 48%, rgba(245, 158, 11, 0.36) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(254, 240, 138, 0.96), inset 0 0 32px rgba(251, 191, 36, 0.68);
     }
 
     .lap-tap-zone.is-avg-over .lap-flash-layer {
-      background: radial-gradient(circle at 50% 42%, rgba(253, 164, 175, 0.5), rgba(244, 63, 94, 0.18) 48%, transparent 74%);
+      background: radial-gradient(ellipse at 50% 45%, rgba(254, 205, 211, 0.95), rgba(251, 113, 133, 0.68) 48%, rgba(244, 63, 94, 0.38) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(254, 205, 211, 0.98), inset 0 0 34px rgba(244, 63, 94, 0.72);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-near .lap-flash-layer {
+      background: radial-gradient(ellipse at 50% 45%, rgba(245, 158, 11, 0.72), rgba(217, 119, 6, 0.44) 52%, rgba(245, 158, 11, 0.22) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(217, 119, 6, 0.85), inset 0 0 28px rgba(245, 158, 11, 0.48);
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-avg-over .lap-flash-layer {
+      background: radial-gradient(ellipse at 50% 45%, rgba(244, 63, 94, 0.72), rgba(225, 29, 72, 0.44) 52%, rgba(244, 63, 94, 0.22) 100%);
+      box-shadow: inset 0 0 0 2.5px rgba(225, 29, 72, 0.85), inset 0 0 28px rgba(244, 63, 94, 0.48);
     }
 
     .lap-tap-zone.is-sec-flash .lap-flash-layer {
-      animation: lapSecFlash 260ms cubic-bezier(0.16, 1, 0.3, 1);
+      animation: lapSecFlash 380ms ease-out forwards;
     }
 
     @keyframes lapSecFlash {
       0% { opacity: 1; }
+      22% { opacity: 0.94; }
       100% { opacity: 0; }
+    }
+
+    .lap-tap-zone.is-sec-flash .lap-current-time {
+      animation: lapSecNumFlash 340ms ease-out forwards;
+    }
+
+    @keyframes lapSecNumFlash {
+      0% {
+        transform: scale(1.06);
+        text-shadow: 0 0 22px rgba(255, 255, 255, 0.92), 0 0 38px var(--lap-sec-glow);
+        filter: brightness(1.25);
+      }
+      24% {
+        transform: scale(1.03);
+        text-shadow: 0 0 18px rgba(255, 255, 255, 0.72), 0 0 28px var(--lap-sec-glow);
+        filter: brightness(1.16);
+      }
+      100% {
+        transform: scale(1);
+        text-shadow: none;
+        filter: brightness(1);
+      }
+    }
+
+    .lap-tap-zone.is-running.is-sec-flash:not(.is-avg-near):not(.is-avg-over):not(.is-lap-pulse) {
+      animation: lapSecZoneGlow 380ms ease-out forwards;
+    }
+
+    html[data-theme-tone="light"] .lap-tap-zone.is-running.is-sec-flash:not(.is-avg-near):not(.is-avg-over):not(.is-lap-pulse) {
+      animation: lapSecZoneGlowLight 380ms ease-out forwards;
+    }
+
+    @keyframes lapSecZoneGlow {
+      0% {
+        border-color: rgba(167, 243, 208, 0.98);
+        box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.58), 0 0 30px rgba(16, 185, 129, 0.58), var(--t-shadow);
+      }
+      22% {
+        border-color: rgba(110, 231, 183, 0.9);
+        box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.44), 0 0 22px rgba(16, 185, 129, 0.44), var(--t-shadow);
+      }
+      100% {
+        border-color: rgba(16, 185, 129, 0.55);
+        box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16), var(--t-shadow);
+      }
+    }
+
+    @keyframes lapSecZoneGlowLight {
+      0% {
+        border-color: rgba(5, 150, 105, 0.95);
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45), 0 0 26px rgba(5, 150, 105, 0.38), var(--t-shadow);
+      }
+      22% {
+        border-color: rgba(5, 150, 105, 0.82);
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.32), 0 0 18px rgba(5, 150, 105, 0.28), var(--t-shadow);
+      }
+      100% {
+        border-color: rgba(5, 150, 105, 0.5);
+        box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16), var(--t-shadow);
+      }
     }
 
     .lap-avg-rail {
@@ -13414,6 +13518,7 @@
       left: 1rem;
       right: 1rem;
       bottom: 0.62rem;
+      z-index: 1;
       height: 3px;
       border-radius: 9999px;
       background: rgba(148, 163, 184, 0.18);
@@ -13449,6 +13554,8 @@
     }
 
     .lap-pace-hint {
+      position: relative;
+      z-index: 1;
       min-height: 1.05rem;
       font-size: 0.72rem;
       font-weight: 800;
@@ -13621,17 +13728,21 @@
     @media (prefers-reduced-motion: reduce) {
       .lap-tap-zone.is-lap-pulse,
       .lap-tap-zone.is-sec-flash .lap-flash-layer,
+      .lap-tap-zone.is-sec-flash .lap-current-time,
+      .lap-tap-zone.is-running.is-sec-flash:not(.is-avg-near):not(.is-avg-over):not(.is-lap-pulse),
       .lap-tap-zone.is-running.is-avg-near,
       .lap-tap-zone.is-running.is-avg-over {
         animation: none;
       }
 
       .lap-tap-zone.is-sec-flash .lap-flash-layer {
-        opacity: 0.34;
+        opacity: 0.55;
       }
     }
 
     .lap-status-badge {
+      position: relative;
+      z-index: 1;
       font-size: 0.72rem;
       font-weight: 800;
       letter-spacing: 0.06em;
@@ -13655,6 +13766,8 @@
     }
 
     .lap-current-time {
+      position: relative;
+      z-index: 1;
       font-size: clamp(2.85rem, 12vw, 4.25rem);
       font-weight: 900;
       line-height: 1.05;
@@ -13803,6 +13916,9 @@
       font-variant-numeric: tabular-nums;
       color: var(--t-text-muted);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .lap-forecast-hint {
@@ -13817,9 +13933,207 @@
       display: none;
     }
 
+    .lap-forecast-break-row {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .lap-break-field input {
+      width: 3.6rem;
+      flex-shrink: 0;
+      height: 1.85rem;
+      padding: 0 0.35rem;
+      text-align: center;
+    }
+
+    .lap-forecast-unit {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+    }
+
+    .lap-break-presets {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.28rem;
+      min-width: 0;
+    }
+
+    .lap-break-chip {
+      flex: 0 1 auto;
+      min-width: 1.85rem;
+      height: 1.85rem;
+      padding: 0 0.38rem;
+      border-radius: 0.6rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text-muted);
+      font-size: 0.7rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+
+    .lap-break-chip:active {
+      transform: scale(0.95);
+    }
+
+    .lap-break-chip.is-active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.52);
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .lap-break-chip.is-active {
+      background: rgba(5, 150, 105, 0.12);
+      border-color: rgba(5, 150, 105, 0.42);
+      color: #047857;
+    }
+
+    .lap-chart-card {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 1.15rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      overflow: hidden;
+    }
+
+    .lap-chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.8rem 0.35rem;
+    }
+
+    .lap-chart-title {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .lap-chart-summary {
+      font-size: 0.66rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lap-chart-body {
+      padding: 0 0.55rem 0.5rem;
+    }
+
+    .lap-chart-scroll {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .lap-chart-svg {
+      display: block;
+      height: 118px;
+    }
+
+    .lap-chart-grid {
+      stroke: var(--t-border);
+      stroke-width: 1;
+    }
+
+    .lap-chart-axis {
+      fill: var(--t-text-muted);
+      font-size: 9px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lap-chart-avg-line {
+      stroke: rgba(251, 191, 36, 0.78);
+      stroke-width: 1.25;
+      stroke-dasharray: 4 3;
+    }
+
+    html[data-theme-tone="light"] .lap-chart-avg-line {
+      stroke: rgba(217, 119, 6, 0.72);
+    }
+
+    .lap-chart-avg-label {
+      fill: #fbbf24;
+      font-size: 9px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    html[data-theme-tone="light"] .lap-chart-avg-label {
+      fill: #b45309;
+    }
+
+    .lap-chart-line {
+      fill: none;
+      stroke: #34d399;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    html[data-theme-tone="light"] .lap-chart-line {
+      stroke: #059669;
+    }
+
+    .lap-chart-dot {
+      fill: #34d399;
+      stroke: var(--t-surface);
+      stroke-width: 1.8;
+    }
+
+    html[data-theme-tone="light"] .lap-chart-dot {
+      fill: #059669;
+    }
+
+    .lap-chart-dot.is-slow {
+      fill: #fb7185;
+    }
+
+    html[data-theme-tone="light"] .lap-chart-dot.is-slow {
+      fill: #e11d48;
+    }
+
+    .lap-chart-dot-ring {
+      fill: none;
+      stroke: rgba(52, 211, 153, 0.55);
+      stroke-width: 1.8;
+    }
+
+    .lap-chart-dot-ring.is-slow {
+      stroke: rgba(251, 113, 133, 0.58);
+    }
+
+    .lap-chart-val-label {
+      fill: var(--t-text);
+      font-size: 9px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lap-chart-empty {
+      margin: 0;
+      padding: 0.75rem 0.5rem 0.9rem;
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+    }
+
     .lap-history-card {
-      flex: 1;
-      min-height: 0;
+      flex: 1 0 auto;
+      min-height: 9.5rem;
       display: flex;
       flex-direction: column;
       border-radius: 1.2rem;
@@ -13877,6 +14191,7 @@
     .lap-history-list {
       flex: 1;
       min-height: 0;
+      max-height: 16rem;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       padding: 0.35rem 0.75rem 0.65rem;
@@ -20956,8 +21271,8 @@
             <span id="lap-avg-time" class="lap-stat-value">--:--</span>
           </div>
           <div class="lap-stat-card">
-            <span class="lap-stat-label">前回ラップ</span>
-            <span id="lap-last-time" class="lap-stat-value">--:--</span>
+            <span class="lap-stat-label">1時間あたり</span>
+            <span id="lap-hourly-count" class="lap-stat-value">--</span>
           </div>
           <div class="lap-stat-card">
             <span class="lap-stat-label">ラップ数</span>
@@ -20976,6 +21291,21 @@
               <span id="lap-deadline-remain" class="lap-forecast-sub">期限を設定</span>
             </div>
           </div>
+          <div class="lap-forecast-row lap-forecast-break-row">
+            <label class="lap-forecast-field lap-break-field" for="lap-break-input">
+              <span class="lap-forecast-label">休憩</span>
+              <input type="number" id="lap-break-input" min="0" max="1440" step="1" inputmode="numeric" placeholder="0"
+                onchange="setLapBreakMinutes(this.value, true)" oninput="setLapBreakMinutes(this.value)">
+              <span class="lap-forecast-unit">分</span>
+            </label>
+            <div class="lap-break-presets" role="group" aria-label="休憩時間プリセット">
+              <button type="button" class="lap-break-chip" data-lap-break-min="0" onclick="setLapBreakMinutes(0, true)">0</button>
+              <button type="button" class="lap-break-chip" data-lap-break-min="15" onclick="setLapBreakMinutes(15, true)">15</button>
+              <button type="button" class="lap-break-chip" data-lap-break-min="30" onclick="setLapBreakMinutes(30, true)">30</button>
+              <button type="button" class="lap-break-chip" data-lap-break-min="45" onclick="setLapBreakMinutes(45, true)">45</button>
+              <button type="button" class="lap-break-chip" data-lap-break-min="60" onclick="setLapBreakMinutes(60, true)">60</button>
+            </div>
+          </div>
           <div class="lap-forecast-row">
             <label class="lap-forecast-field" for="lap-remaining-input">
               <span class="lap-forecast-label">残り</span>
@@ -20988,6 +21318,15 @@
             </div>
           </div>
           <p id="lap-forecast-hint" class="lap-forecast-hint hidden">平均が出てから計算します</p>
+        </div>
+        <div id="lap-chart-card" class="lap-chart-card">
+          <div class="lap-chart-head">
+            <span class="lap-chart-title">ラップ計測グラフ</span>
+            <span id="lap-chart-summary" class="lap-chart-summary"></span>
+          </div>
+          <div id="lap-chart-body" class="lap-chart-body">
+            <p class="lap-chart-empty">ラップを記録すると推移グラフを表示します</p>
+          </div>
         </div>
         <div class="lap-history-card">
           <div class="lap-history-head">

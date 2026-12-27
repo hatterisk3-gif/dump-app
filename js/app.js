@@ -1773,6 +1773,7 @@
       state.exactKeySetRef = exactKeySet;
 
       itemCard.innerHTML = '';
+      itemCard.dataset.similarItemCard = '1';
       itemCard.className = 'p-2 sm:p-3 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-1.5 transition hover:border-cyan-700/50';
 
       const header = document.createElement('div');
@@ -2005,7 +2006,13 @@
       deleteBtn.title = 'ゴミ箱へ移動';
       deleteBtn.setAttribute('aria-label', 'ゴミ箱へ移動');
       deleteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
-      deleteBtn.onclick = () => deleteSimilarItem(item, itemCard);
+      deleteBtn.onclick = (e) => {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        deleteSimilarItem(item, itemCard);
+      };
 
       actions.appendChild(autoBtn);
       actions.appendChild(copyBtn);
@@ -2052,12 +2059,14 @@
       }
 
       const heading = document.createElement('div');
+      heading.id = 'similar-groups-heading';
       heading.className = 'text-sm font-black text-amber-300 mb-4 pb-2 border-b border-amber-800/50 flex justify-between items-center gap-2 flex-wrap';
-      heading.innerHTML = `<span>🔍 類似・重複の可能性があるデータ (${safeGroups.length}グループ · ${timingLabel})</span><span class="text-xs text-amber-400/80 font-normal">一致率 ${thresholdPct}% 以上</span>`;
+      heading.innerHTML = `<span>🔍 類似・重複の可能性があるデータ (<span id="similar-groups-count-label">${safeGroups.length}</span>グループ · ${timingLabel})</span><span class="text-xs text-amber-400/80 font-normal">一致率 ${thresholdPct}% 以上</span>`;
       resultsContainer.appendChild(heading);
 
       const createGroupCard = (group, gIdx) => {
         const groupCard = document.createElement('div');
+        groupCard.dataset.similarGroupCard = '1';
         groupCard.className = 'bg-black/40 border-2 border-amber-900/50 rounded-2xl p-2.5 sm:p-4 mb-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
 
         const groupExactClusters = extractExact100ClustersFromGroups([group]);
@@ -2066,6 +2075,7 @@
         const groupHeader = document.createElement('div');
         groupHeader.className = 'flex flex-wrap justify-between items-center gap-2 mb-3 pb-2 border-b border-amber-900/40';
         const groupTitle = document.createElement('span');
+        groupTitle.dataset.similarGroupTitle = '1';
         groupTitle.className = 'text-xs font-black text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700/50 whitespace-nowrap';
         groupTitle.textContent = `グループ ${gIdx + 1} (${group.length}件)`;
         groupHeader.appendChild(groupTitle);
@@ -2084,6 +2094,7 @@
         groupCard.appendChild(groupHeader);
 
         const itemsContainer = document.createElement('div');
+        itemsContainer.dataset.similarGroupItems = '1';
         itemsContainer.className = 'space-y-3';
 
         group.forEach((item) => {
@@ -65115,14 +65126,27 @@
     }
 
     async function deleteSimilarItem(item, cardElement) {
+      if (cardElement && cardElement.dataset && cardElement.dataset.deleting === '1') return;
       if (!confirm('この類似データを削除してもよろしいですか？')) return;
-      unshieldDumpContentFromTrash(item && item.content);
       if (!item || item.id == null) {
         alert('この項目は削除できません');
         return;
       }
+      if (cardElement && cardElement.dataset) cardElement.dataset.deleting = '1';
+
+      const stateKey = typeof getSimilarCardStateKey === 'function' ? getSimilarCardStateKey(item) : '';
+      if (stateKey && typeof similarCardUiState !== 'undefined' && similarCardUiState.has(stateKey)) {
+        const uiState = similarCardUiState.get(stateKey);
+        if (uiState && uiState._editSaveTimer) {
+          clearTimeout(uiState._editSaveTimer);
+          uiState._editSaveTimer = null;
+        }
+        if (uiState) uiState.isEditing = false;
+        similarCardUiState.delete(stateKey);
+      }
+
       const isInbox = isSearchInboxItem(item);
-      const targetId = item.id;
+      const targetId = String(item.id);
       const deletedContent = item.content;
       const folder = item.folder;
       const file = item.file;
@@ -65134,20 +65158,95 @@
           return uk && uk !== removedUk && String(it.content || '').trim() === exactKey;
         }));
 
-      if (cardElement) {
-        cardElement.style.transition = 'all 0.3s ease';
-        cardElement.style.opacity = '0';
-        cardElement.style.transform = 'scale(0.95)';
-        setTimeout(() => { cardElement.remove(); }, 300);
+      unshieldDumpContentFromTrash(deletedContent);
+      if (hasOtherSameContent) {
+        if (typeof rememberRecentDumpTrash === 'function') rememberRecentDumpTrash({ ids: [targetId] });
+      } else {
+        if (typeof rememberRecentDumpTrash === 'function') rememberRecentDumpTrash({ ids: [targetId], contents: [deletedContent] });
+        if (typeof removeFavoriteById === 'function') removeFavoriteById(targetId);
+        if (deletedContent && typeof suppressReplacedHistoryContent === 'function') suppressReplacedHistoryContent(deletedContent);
+        if (deletedContent && typeof dropInputHistoryEntries === 'function') {
+          dropInputHistoryEntries((e) => dumpContentEquals(e.content, deletedContent));
+        }
       }
+
       if (removedUk) {
         const removedKeySet = new Set([removedUk]);
         if (similarScanCache && Array.isArray(similarScanCache.allItems)) {
-          similarScanCache.allItems = similarScanCache.allItems.filter((it) => getSimilarItemUniqueKey(it) !== removedUk);
+          similarScanCache.allItems = similarScanCache.allItems.filter((it) => {
+            if (!it) return false;
+            const uk = getSimilarItemUniqueKey(it);
+            if (uk) return uk !== removedUk;
+            return !(String(it.id) === targetId && isSearchInboxItem(it) === isInbox);
+          });
+          similarScanCache.bundle = null;
         }
+        if (typeof markSimilarityIndexDirty === 'function') markSimilarityIndexDirty();
         similarLastGroups = pruneAndRescoreSimilarGroups(similarLastGroups, removedKeySet);
         updateSimilarExactMergeBar(similarLastGroups);
       }
+
+      const countLabel = document.getElementById('similar-groups-count-label');
+      if (countLabel) countLabel.textContent = String(similarLastGroups.length);
+
+      const resultsContainer = document.getElementById('search-results');
+      if (resultsContainer) {
+        const prevToast = document.getElementById('similar-delete-toast');
+        if (prevToast) prevToast.remove();
+        const toast = document.createElement('div');
+        toast.id = 'similar-delete-toast';
+        toast.className = 'text-xs font-bold text-emerald-300 mb-2 bg-emerald-950/35 border border-emerald-700/50 rounded-xl px-3 py-2 transition-opacity duration-300';
+        toast.textContent = '✓ 1件をゴミ箱へ移動しました（操作履歴から復元可能）';
+        resultsContainer.prepend(toast);
+        setTimeout(() => {
+          if (toast.isConnected) {
+            toast.style.opacity = '0';
+            setTimeout(() => { if (toast.isConnected) toast.remove(); }, 300);
+          }
+        }, 3500);
+      }
+
+      const groupCard = cardElement && typeof cardElement.closest === 'function'
+        ? cardElement.closest('[data-similar-group-card]')
+        : null;
+      const itemsContainer = cardElement && typeof cardElement.closest === 'function'
+        ? cardElement.closest('[data-similar-group-items]')
+        : null;
+
+      if (cardElement) {
+        cardElement.style.transition = 'all 0.18s ease';
+        cardElement.style.opacity = '0';
+        cardElement.style.transform = 'scale(0.95)';
+        cardElement.style.pointerEvents = 'none';
+        setTimeout(() => {
+          cardElement.remove();
+          if (itemsContainer) {
+            const remainingCards = itemsContainer.querySelectorAll('[data-similar-item-card]').length;
+            if (remainingCards < 2 && groupCard) {
+              groupCard.remove();
+            } else if (remainingCards >= 2 && groupCard) {
+              const titleEl = groupCard.querySelector('[data-similar-group-title]');
+              if (titleEl && titleEl.textContent) {
+                titleEl.textContent = titleEl.textContent.replace(/\(\d+件\)/, `(${remainingCards}件)`);
+              }
+            }
+          }
+          if (similarLastGroups.length === 0) {
+            renderSimilarGroupsView([], {
+              ...(similarLastMeta || {}),
+              autoPurgedCount: 0,
+              mergedNote: '✓ 1件をゴミ箱へ移動しました'
+            });
+          }
+        }, 180);
+      } else if (similarLastGroups.length === 0) {
+        renderSimilarGroupsView([], {
+          ...(similarLastMeta || {}),
+          autoPurgedCount: 0,
+          mergedNote: '✓ 1件をゴミ箱へ移動しました'
+        });
+      }
+
       if (isInbox) bumpBadgeOptimistic(-1);
 
       const deleteLogId = logOperation('DELETE', isInbox ? 'INBOXのデータを削除' : `${folder} のデータを削除`, {
@@ -65156,7 +65255,15 @@
         newFolder: '🗑️ ゴミ箱',
         newFile: '削除履歴',
         content: deletedContent,
-        id: targetId
+        id: targetId,
+        restoreItems: [{
+          id: targetId,
+          content: deletedContent,
+          oldFolder: isInbox ? 'INBOX' : (folder || ''),
+          oldFile: isInbox ? '未整理' : (file || ''),
+          isInbox
+        }],
+        skipHistorySyncOnUndo: hasOtherSameContent
       });
 
       runInBackground(async () => {
@@ -65175,12 +65282,23 @@
           }
         }
         if (isDumpContentShieldedFromTrash(deletedContent)) return;
+        if (!hasOtherSameContent && deletedContent) {
+          try { await removeInputHistoryByContent(deletedContent); } catch (e) { console.warn(e); }
+        }
         invalidateStoredItemsCache(hasOtherSameContent ? { ids: [targetId] } : { ids: [targetId], contents: [deletedContent] });
         updateBadge();
+        if (typeof paintInputTabHistory === 'function') {
+          paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+            force: true,
+            skipDupSchedule: true
+          });
+        }
+        if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
       }, {
         onError: () => {
           rollbackLoggedOperation(deleteLogId);
           if (isInbox) bumpBadgeOptimistic(1);
+          similarScanCache = null;
           alert('削除の同期に失敗しました。画面を更新して確認してください。');
           showSimilarItems();
         }

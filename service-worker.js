@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dump-app-v705';
+const CACHE_NAME = 'dump-app-v706';
 const PENDING_WRITES_CACHE = 'dump-pending-writes-v1';
 const PENDING_WRITES_CACHE_URL = './__pending_inbox_writes.json';
 const LIVE_INPUT_DRAFT_CACHE = 'dump-input-draft-v1';
@@ -763,7 +763,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (request.method === 'POST') return;
   if (isNativeShareImageRequest(request)) return;
-  if (['/dump.apk', '/android-login', '/gphotos-auth.html'].includes(new URL(request.url).pathname)) return;
+  if (['/dump.apk', '/android-login'].includes(new URL(request.url).pathname)) return;
   if (String(request.url || '').includes('script.google.com') || String(request.url || '').includes('.supabase.co') || String(request.url || '').includes('dump-media.hatterisk3.workers.dev')) return;
 
   const url = String(request.url || '');

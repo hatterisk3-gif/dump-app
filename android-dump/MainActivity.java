@@ -53,7 +53,6 @@ public final class MainActivity extends Activity {
     private long pendingInstallDownloadId = -1L;
     private boolean resumed;
     private boolean downloadReceiverRegistered;
-    private String pendingGphotosJs = null;
     private final Object shareLock = new Object();
     private String pendingShareJson = null;
     private final List<File> pendingShareFiles = new ArrayList<>();
@@ -142,11 +141,6 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView view, String url) {
-                if (url != null && url.startsWith(HOME) && pendingGphotosJs != null) {
-                    String js = pendingGphotosJs;
-                    pendingGphotosJs = null;
-                    view.evaluateJavascript(js, null);
-                }
                 if (url != null && url.startsWith(HOME)) deliverShareToWeb();
             }
 
@@ -161,12 +155,6 @@ public final class MainActivity extends Activity {
                 Uri uri = req.getUrl();
                 if (isAllowedApk(uri)) {
                     downloadApk(uri);
-                    return true;
-                }
-                // Google blocks OAuth inside WebView, so Google Photos sign-in runs in the external browser.
-                if ("dump-app.pages.dev".equals(uri.getEncodedAuthority())
-                        && "/gphotos-auth.html".equals(uri.getEncodedPath())) {
-                    openExternal(uri);
                     return true;
                 }
                 String path = uri.getPath();
@@ -625,11 +613,6 @@ public final class MainActivity extends Activity {
                 || !"dump-app.pages.dev".equals(uri.getEncodedAuthority())
                 || !"/android-login".equals(uri.getEncodedPath())) return false;
         setIntent(new Intent(this, MainActivity.class));
-        if (uri.getQueryParameter("gphotos_token") != null) {
-            // Google Photos sign-in returned from the browser. Keep the normal startup path (return false).
-            deliverGphotosToken(uri);
-            return false;
-        }
         String code = uri.getQueryParameter("code");
         if (code == null || !code.matches("[a-zA-Z0-9_-]{16,256}")) {
             toast("ログインを完了できませんでした。もう一度お試しください。");
@@ -637,28 +620,6 @@ public final class MainActivity extends Activity {
         }
         web.loadUrl(HOME + "?code=" + Uri.encode(code));
         return true;
-    }
-
-    // The page validates the one-time state it issued; a token without a matching pending request is ignored.
-    private void deliverGphotosToken(Uri uri) {
-        String token = uri.getQueryParameter("gphotos_token");
-        String exp = uri.getQueryParameter("gphotos_exp");
-        String state = uri.getQueryParameter("gphotos_state");
-        if (token == null || !token.matches("[A-Za-z0-9._~+/=-]{20,2048}")
-                || exp == null || !exp.matches("\\d{1,6}")
-                || state == null || !state.matches("[a-f0-9]{48}")) {
-            toast("Googleフォト連携を完了できませんでした。もう一度お試しください。");
-            return;
-        }
-        String js = "(function(){var d={token:" + org.json.JSONObject.quote(token)
-                + ",exp:" + exp + ",state:" + org.json.JSONObject.quote(state)
-                + "};if(window.dumpGphotosAndroidReceive){window.dumpGphotosAndroidReceive(d.token,d.exp,d.state);}"
-                + "else{window.__dumpPendingGphotos=d;}})();";
-        if (web != null && trusted()) {
-            web.evaluateJavascript(js, null);
-        } else {
-            pendingGphotosJs = js;
-        }
     }
 
     private boolean trusted() {

@@ -236,6 +236,9 @@
           || (json && Number(json.status) === 401 && String(json.error || '').toLowerCase() === 'unauthorized')
         );
         if (isAuth401) {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return { error: true, message: 'offline', isOffline: true, status: 0 };
+          }
           if (!options._authRetried && window.dumpSupabase && window.dumpSupabase.auth && typeof window.dumpSupabase.auth.refreshSession === 'function') {
             try {
               const ref = await window.dumpSupabase.auth.refreshSession();
@@ -264,14 +267,15 @@
         return json;
       } catch (error) {
         if (timer) { clearTimeout(timer); timer = null; }
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
         const isTimeout = !!(error && (error.name === 'AbortError' || String(error.message).includes('timeout') || String(error.message).includes('aborted')));
         if (isTimeout) {
           console.warn(`callAPI timeout after ${timeoutMs}ms:`, action);
-          return { error: true, message: 'timeout', isTimeout: true };
+          return { error: true, message: 'timeout', isTimeout: true, isOffline };
         }
         console.error("API Error:", error);
         if (!options.silent) alert("通信エラーが発生しました");
-        return { error: true, message: String(error && error.message ? error.message : error) };
+        return { error: true, message: String(error && error.message ? error.message : error), isOffline };
       }
     }
 
@@ -1576,12 +1580,15 @@
           if (typeof resumePendingInboxWrites === 'function') resumePendingInboxWrites({ silent: false });
         }
       });
-      window.addEventListener('online', () => {
+      window.addEventListener('online', async () => {
+        if (window.dumpAuth && typeof window.dumpAuth.refreshSessionOnOnline === 'function') {
+          try { await window.dumpAuth.refreshSessionOnOnline(); } catch (_) { }
+        }
+        if (typeof resumePendingInboxWrites === 'function') resumePendingInboxWrites({ silent: false });
         requestCrossDeviceSync({ force: true, reason: 'online' });
         if (typeof syncLiveInputDraftWithCloud === 'function') {
           syncLiveInputDraftWithCloud({ reason: 'online' }).catch(() => { });
         }
-        if (typeof resumePendingInboxWrites === 'function') resumePendingInboxWrites({ silent: false });
         if (typeof syncTreeLibrary === 'function') syncTreeLibrary({ render: false }).catch(() => { });
         if (typeof syncGanttLibrary === 'function') syncGanttLibrary({ render: false }).catch(() => { });
         if (typeof syncFavorites === 'function') syncFavorites().catch(() => { });
@@ -2990,6 +2997,7 @@
 
     function resumePendingInboxWrites(options) {
       options = options || {};
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
       const writes = getPendingInboxWrites();
       if (!writes.length) return 0;
       const token = ++pendingWriteResumeToken;
@@ -3053,6 +3061,13 @@
         }, {
           onError: (err) => {
             clearPendingWriteQueued(job.id);
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              console.warn('Pending inbox write paused while offline:', job.type, job.id);
+              if (showStatus) {
+                showPendingWriteStatus('オフライン待機中（オンライン復帰時に自動送信）', 'busy');
+              }
+              return;
+            }
             const attempts = bumpPendingInboxWriteAttempt(job.id);
             console.warn('Pending inbox write failed', job.type, job.id, err);
             if (attempts >= MAX_PENDING_WRITE_ATTEMPTS) {

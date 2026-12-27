@@ -1036,30 +1036,41 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
 }
 
 const DEFAULT_GEMINI_MODELS = [
+  "gemini-helium",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
+  "gemini-3.5-flash",
   "gemini-3.5-flash-lite"
 ];
 
-const DEFAULT_ASSISTANT_GEMINI_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-4-hydrogen",
-  "gemini-3.8-flash"
-];
+const DEFAULT_ASSISTANT_GEMINI_MODELS = DEFAULT_GEMINI_MODELS.slice();
+
+function buildGeminiModelChain(rawEnvValue, fallbackModels = DEFAULT_GEMINI_MODELS) {
+  const raw = String(rawEnvValue || "").trim();
+  if (!raw) return fallbackModels.slice();
+  const seen = new Set();
+  const out = [];
+  for (const candidate of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    if (!seen.has(candidate)) {
+      seen.add(candidate);
+      out.push(candidate);
+    }
+  }
+  for (const model of fallbackModels) {
+    if (!seen.has(model)) {
+      seen.add(model);
+      out.push(model);
+    }
+  }
+  return out.length ? out : fallbackModels.slice();
+}
 
 function getGeminiModelChain(env) {
-  const raw = String(env?.GEMINI_MODEL || "").trim();
-  if (!raw) return DEFAULT_GEMINI_MODELS.slice();
-  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
-  return list.length ? list : DEFAULT_GEMINI_MODELS.slice();
+  return buildGeminiModelChain(env?.GEMINI_MODEL, DEFAULT_GEMINI_MODELS);
 }
 
 function getAssistantGeminiModelChain(env) {
-  const raw = String(env?.GEMINI_ASSISTANT_MODEL || env?.GEMINI_MODEL || "").trim();
-  if (!raw) return DEFAULT_ASSISTANT_GEMINI_MODELS.slice();
-  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
-  return list.length ? list : DEFAULT_ASSISTANT_GEMINI_MODELS.slice();
+  return buildGeminiModelChain(env?.GEMINI_ASSISTANT_MODEL || env?.GEMINI_MODEL, DEFAULT_ASSISTANT_GEMINI_MODELS);
 }
 
 function buildGeminiGenerationConfig(model, { responseMimeType = "application/json", fast = false, maxOutputTokens = null } = {}) {
@@ -1070,13 +1081,32 @@ function buildGeminiGenerationConfig(model, { responseMimeType = "application/js
   }
   if (fast) {
     const m = String(model || "");
-    if (/gemini-3\.5-flash-lite|gemini-3\.6-flash|gemini-3\.1-flash-lite|gemini-3-flash-preview/i.test(m)) {
+    if (/gemini-(?:4-)?helium|gemini-3\.5-flash(?:-lite)?|gemini-3\.6-flash|gemini-3\.1-flash-lite|gemini-3-flash-preview/i.test(m)) {
       config.thinkingConfig = { thinkingLevel: "MINIMAL" };
     } else if (/gemini-(?:4-|3\.8-|3\.1-pro|3-pro|2\.5-)/i.test(m)) {
       config.thinkingConfig = { thinkingLevel: "LOW" };
     }
   }
   return config;
+}
+
+function extractGeminiResponseText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || !parts.length) return "";
+  const nonThoughtTexts = parts
+    .filter((p) => p && !p.thought && typeof p.text === "string")
+    .map((p) => p.text);
+  if (nonThoughtTexts.length) return nonThoughtTexts.join("");
+  const firstTextPart = parts.find((p) => p && typeof p.text === "string");
+  return firstTextPart ? firstTextPart.text : "";
+}
+
+function parseGeminiJsonText(rawText) {
+  let cleaned = String(rawText || "").trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  }
+  return JSON.parse(cleaned);
 }
 
 function compactAssistantContext(context) {
@@ -1131,7 +1161,7 @@ async function parseWithGemini(text, context, jstNow, env, lang) {
     '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":null,"memo":""}'
   ].join("\n");
 
-  let lastReason = "gemini_failed";
+  const attempts = [];
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
@@ -1152,25 +1182,25 @@ async function parseWithGemini(text, context, jstNow, env, lang) {
         })
       });
       if (!res.ok) {
-        lastReason = `${model}:http_${res.status}`;
+        attempts.push(`${model}:http_${res.status}`);
         continue;
       }
       const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(rawText);
+      const rawText = extractGeminiResponseText(data);
+      const parsed = parseGeminiJsonText(rawText);
       const actions = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.actions) ? parsed.actions : []);
       if (!actions.length) {
-        lastReason = `${model}:empty_actions`;
+        attempts.push(`${model}:empty_actions`);
         continue;
       }
       return { ok: true, actions, model };
     } catch (err) {
-      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, reason: lastReason };
+  return { ok: false, reason: attempts.length ? attempts.join(" -> ") : "gemini_failed" };
 }
 
 function extractAssistantAuth(request, url, body) {
@@ -1351,7 +1381,7 @@ async function translateBatchWithGemini(texts, lang, env) {
     `4. Keep UI labels concise and idiomatic in ${targetName}.`
   ].join("\n");
 
-  let lastReason = "gemini_failed";
+  const attempts = [];
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
@@ -1371,25 +1401,25 @@ async function translateBatchWithGemini(texts, lang, env) {
         })
       });
       if (!res.ok) {
-        lastReason = `${model}:http_${res.status}`;
+        attempts.push(`${model}:http_${res.status}`);
         continue;
       }
       const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(rawText);
+      const rawText = extractGeminiResponseText(data);
+      const parsed = parseGeminiJsonText(rawText);
       const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.translations) ? parsed.translations : null);
       if (!list || list.length !== texts.length) {
-        lastReason = `${model}:length_mismatch`;
+        attempts.push(`${model}:length_mismatch`);
         continue;
       }
       return { ok: true, translations: list.map((v, i) => (typeof v === "string" && v.trim() ? v : texts[i])) };
     } catch (err) {
-      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, reason: lastReason };
+  return { ok: false, reason: attempts.length ? attempts.join(" -> ") : "gemini_failed" };
 }
 
 async function handleI18nTranslate(request, env) {
@@ -1547,7 +1577,7 @@ async function analyzeCleanupCandidatesWithGemini(items, jstNow, env, lang) {
     "{\"candidates\":[{\"id\":\"<入力ID>\",\"score\":55〜100の整数,\"category\":\"expired|temporary|duplicate|fragment|done|noise\",\"reason\":\"25文字以内の簡潔な日本語理由\"}]}"
   ].join("\n");
 
-  let lastReason = "gemini_failed";
+  const attempts = [];
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
@@ -1566,17 +1596,17 @@ async function analyzeCleanupCandidatesWithGemini(items, jstNow, env, lang) {
         })
       });
       if (!res.ok) {
-        lastReason = `${model}:http_${res.status}`;
+        attempts.push(`${model}:http_${res.status}`);
         continue;
       }
       const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(rawText);
+      const rawText = extractGeminiResponseText(data);
+      const parsed = parseGeminiJsonText(rawText);
       const rawCandidates = Array.isArray(parsed)
         ? parsed
         : (Array.isArray(parsed?.candidates) ? parsed.candidates : null);
       if (!rawCandidates) {
-        lastReason = `${model}:bad_format`;
+        attempts.push(`${model}:bad_format`);
         continue;
       }
       const seenIds = new Set();
@@ -1597,12 +1627,12 @@ async function analyzeCleanupCandidatesWithGemini(items, jstNow, env, lang) {
       }
       return { ok: true, candidates, model };
     } catch (err) {
-      lastReason = err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`;
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, reason: lastReason };
+  return { ok: false, reason: attempts.length ? attempts.join(" -> ") : "gemini_failed" };
 }
 
 async function handleCleanupSuggest(request, env) {
@@ -1646,6 +1676,227 @@ async function handleCleanupSuggest(request, env) {
     fallbackReason: null,
     suggestions: gem.candidates || []
   });
+}
+
+const DEFAULT_DECISION_MODELS = ["gemini-decision-2", "gemini-decision-1"];
+const DECISION_ALLOWED_IMAGE_MIMES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif"
+]);
+const DECISION_BUILTIN_ROLE_HINTS = {
+  inbox: "未分類・一時メモ・他のどの特定フォルダにも明確に当てはまらない内容",
+  todo: "やること・タスク・買い物・予定・確認事項などこれから実行すること",
+  log: "日記・出来事・記録・感想・振り返り"
+};
+
+function getDecisionModelChain(env) {
+  return buildGeminiModelChain(env?.GEMINI_DECISION_MODEL, DEFAULT_DECISION_MODELS);
+}
+
+async function classifyDumpLaneWithGemini(content, images, lanes, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
+
+  const criteria = {};
+  const idToLane = new Map();
+  lanes.forEach((lane, idx) => {
+    const optId = `opt_${idx}`;
+    idToLane.set(optId, lane);
+    const roleHint = DECISION_BUILTIN_ROLE_HINTS[lane.key] || "";
+    const examples = (Array.isArray(lane.recentMemos) ? lane.recentMemos : [])
+      .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 90))
+      .filter(Boolean)
+      .slice(0, 6);
+    const parts = [`フォルダ名:「${lane.name}」`];
+    if (roleHint) parts.push(`役割: ${roleHint}`);
+    if (examples.length) parts.push(`直近メモ例: ${examples.map((e) => `「${e}」`).join(" / ")}`);
+    criteria[optId] = parts.join(" / ");
+  });
+
+  const inputBlocks = [];
+  const cleanText = String(content || "").trim();
+  if (cleanText) {
+    inputBlocks.push({ type: "text", text: cleanText.slice(0, 4000) });
+  } else {
+    inputBlocks.push({ type: "text", text: "添付画像のみのメモです。画像の内容に最も合うフォルダを選んでください。" });
+  }
+  for (const img of (Array.isArray(images) ? images : []).slice(0, 2)) {
+    inputBlocks.push({
+      type: "image",
+      data: img.data,
+      mime_type: img.mimeType,
+      resolution: "low"
+    });
+  }
+
+  const instructions = "このメモを個人メモアプリ「DUMP」のどのフォルダに保存すべきか選んでください。判断基準は(1)フォルダ名とメモ内容の一致度、(2)各フォルダの直近メモ例との傾向の一致度です。どの特定フォルダにも明確に当てはまらない雑記や一時メモはINBOXを選んでください。";
+
+  const models = getDecisionModelChain(env);
+  const attempts = [];
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input: inputBlocks,
+          questions: {
+            lane: {
+              type: "choice",
+              instructions,
+              criteria
+            }
+          }
+        })
+      });
+      if (!res.ok) {
+        attempts.push(`${model}:http_${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (data?.prompt_feedback?.block_reason) {
+        attempts.push(`${model}:blocked_${data.prompt_feedback.block_reason}`);
+        continue;
+      }
+      const answer = data?.answers?.lane;
+      if (!answer || answer.type !== "choice" || !answer.probabilities || typeof answer.probabilities !== "object") {
+        attempts.push(`${model}:bad_format`);
+        continue;
+      }
+      const ranked = [];
+      for (const [optId, rawProb] of Object.entries(answer.probabilities)) {
+        const lane = idToLane.get(optId);
+        if (!lane) continue;
+        const p = Number(rawProb);
+        ranked.push({
+          key: lane.key,
+          name: lane.name,
+          probability: Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0
+        });
+      }
+      if (!ranked.length) {
+        attempts.push(`${model}:empty_probabilities`);
+        continue;
+      }
+      ranked.sort((a, b) => b.probability - a.probability);
+      const top1 = ranked[0];
+      const top2 = ranked[1] || null;
+      const top3 = ranked[2] || null;
+      const confidence = top1.probability;
+      const margin = confidence - (top2 ? top2.probability : 0);
+      const mode = (confidence >= 0.72 && margin >= 0.25) ? "auto" : "suggest";
+      const candidates = [top1];
+      if (top2) candidates.push(top2);
+      if (top3 && (top3.probability >= 0.12 || (confidence < 0.55 && top3.probability >= 0.08))) {
+        candidates.push(top3);
+      }
+      return {
+        ok: true,
+        model,
+        fallbackUsed: idx > 0,
+        attempts,
+        mode,
+        choice: top1.key,
+        confidence,
+        margin,
+        candidates
+      };
+    } catch (err) {
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "decision_failed",
+    attempts
+  };
+}
+
+async function handleDumpClassifyLane(request, env) {
+  const startedAt = Date.now();
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawLanes = Array.isArray(body?.lanes) ? body.lanes : null;
+  if (!rawLanes || rawLanes.length < 2 || rawLanes.length > 30) {
+    return jsonResponse({ ok: false, error: "invalid_lanes" }, 400);
+  }
+  const seenKeys = new Set();
+  const lanes = [];
+  for (const raw of rawLanes) {
+    if (!raw || typeof raw !== "object") continue;
+    const key = String(raw.key || "").trim();
+    const name = String(raw.name || "").trim().slice(0, 60);
+    if (!key || !name || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    const recentMemos = Array.isArray(raw.recentMemos)
+      ? raw.recentMemos
+        .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 90))
+        .filter(Boolean)
+        .slice(0, 6)
+      : [];
+    lanes.push({ key, name, recentMemos });
+  }
+  if (lanes.length < 2) {
+    return jsonResponse({ ok: false, error: "invalid_lanes" }, 400);
+  }
+
+  const content = String(body?.content || "").trim();
+  const rawImages = Array.isArray(body?.images) ? body.images : [];
+  const images = [];
+  for (const rawImg of rawImages.slice(0, 2)) {
+    if (!rawImg || typeof rawImg !== "object") continue;
+    let mimeType = String(rawImg.mimeType || "").trim().toLowerCase();
+    let data = String(rawImg.data || "").replace(/\s+/g, "");
+    const m = data.match(/^data:([^;]+);base64,(.+)$/i);
+    if (m) {
+      mimeType = (m[1] || mimeType).toLowerCase();
+      data = m[2].replace(/\s+/g, "");
+    }
+    if (mimeType === "image/jpg") mimeType = "image/jpeg";
+    if (!data || data.length > 2000000 || !DECISION_ALLOWED_IMAGE_MIMES.has(mimeType)) continue;
+    images.push({ data, mimeType });
+  }
+
+  if (!content && !images.length) {
+    return jsonResponse({ ok: false, error: "empty_input" }, 400);
+  }
+
+  const res = await classifyDumpLaneWithGemini(content, images, lanes, env);
+  if (!res.ok) {
+    return jsonResponse({
+      ok: false,
+      error: res.reason || "decision_failed",
+      attempts: res.attempts || []
+    }, 502);
+  }
+  return jsonResponse({
+    ok: true,
+    ...res,
+    elapsedMs: Date.now() - startedAt
+  }, 200);
 }
 
 export default {
@@ -1739,6 +1990,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/cleanup/suggest") {
       return handleCleanupSuggest(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/dump/classify-lane") {
+      return handleDumpClassifyLane(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

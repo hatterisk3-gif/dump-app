@@ -335,6 +335,69 @@
       font-size: 1.75rem;
     }
 
+    #auth-screen .auth-last-login-hint {
+      background: rgba(8, 145, 178, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      color: #e0f2fe;
+    }
+
+    #auth-screen .auth-last-login-hint.hidden,
+    #auth-screen .auth-last-login-badge.hidden {
+      display: none !important;
+    }
+
+    #auth-screen .auth-last-login-title {
+      color: #cffafe;
+    }
+
+    #auth-screen .auth-last-login-provider-chip {
+      background: rgba(34, 211, 238, 0.2);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #a5f3fc;
+    }
+
+    #auth-screen .auth-last-login-email {
+      color: #bae6fd;
+      opacity: 0.92;
+    }
+
+    #auth-screen .auth-last-login-clear {
+      color: rgba(186, 230, 253, 0.72);
+    }
+
+    #auth-screen .auth-last-login-clear:hover {
+      background: rgba(34, 211, 238, 0.18);
+      color: #ffffff;
+    }
+
+    #auth-screen .auth-btn-recommended {
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.8), 0 0 18px rgba(34, 211, 238, 0.28);
+    }
+
+    #auth-screen .auth-last-login-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    #auth-screen .auth-last-login-badge-on-light {
+      background: #e0f2fe;
+      border: 1px solid rgba(2, 132, 199, 0.35);
+      color: #0369a1;
+    }
+
+    #auth-screen .auth-last-login-badge-on-color {
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      color: #ffffff;
+    }
+
     html.theme-soft #auth-screen {
       background: radial-gradient(circle at 50% 18%, rgba(229, 181, 103, 0.14) 0%, #151210 68%);
       color: #f2e8da;
@@ -447,6 +510,39 @@
       border-color: var(--t-border-strong, rgba(29, 78, 216, 0.34)) !important;
     }
 
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-hint {
+      background: rgba(14, 116, 144, 0.08);
+      border-color: rgba(14, 116, 144, 0.28);
+      color: #0f172a;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-title {
+      color: #0e7490;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-provider-chip {
+      background: rgba(14, 116, 144, 0.14);
+      border-color: rgba(14, 116, 144, 0.32);
+      color: #155e75;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-email {
+      color: #334155;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-clear {
+      color: #475569;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-last-login-clear:hover {
+      background: rgba(14, 116, 144, 0.12);
+      color: #0f172a;
+    }
+
+    html[data-theme-tone="light"] #auth-screen .auth-btn-recommended {
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.65), 0 6px 16px rgba(2, 132, 199, 0.16);
+    }
+
     html.theme-soft-light #auth-screen {
       background: radial-gradient(circle at 50% 18%, #f6efe3 0%, #e9dfd0 68%);
       color: #231b12;
@@ -469,6 +565,39 @@
       border-color: rgba(154, 74, 22, 0.36) !important;
     }
 
+    html.theme-soft-light #auth-screen .auth-last-login-hint {
+      background: rgba(154, 74, 22, 0.08);
+      border-color: rgba(154, 74, 22, 0.26);
+      color: #231b12;
+    }
+
+    html.theme-soft-light #auth-screen .auth-last-login-title {
+      color: #9a4a16;
+    }
+
+    html.theme-soft-light #auth-screen .auth-last-login-provider-chip {
+      background: rgba(154, 74, 22, 0.14);
+      border-color: rgba(154, 74, 22, 0.3);
+      color: #7c380d;
+    }
+
+    html.theme-soft-light #auth-screen .auth-last-login-email {
+      color: #4b3d2e;
+    }
+
+    html.theme-soft-light #auth-screen .auth-last-login-clear {
+      color: #6b5642;
+    }
+
+    html.theme-soft-light #auth-screen .auth-last-login-clear:hover {
+      background: rgba(154, 74, 22, 0.12);
+      color: #231b12;
+    }
+
+    html.theme-soft-light #auth-screen .auth-btn-recommended {
+      box-shadow: 0 0 0 2px rgba(154, 74, 22, 0.55), 0 6px 16px rgba(154, 74, 22, 0.14);
+    }
+
     html.theme-sage #auth-screen {
       background: radial-gradient(circle at 50% 18%, #eef5f1 0%, #dce8e2 68%);
       color: #0f241f;
@@ -489,6 +618,39 @@
       background: #ffffff !important;
       color: #0f241f !important;
       border-color: rgba(15, 118, 110, 0.36) !important;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-hint {
+      background: rgba(15, 118, 110, 0.08);
+      border-color: rgba(15, 118, 110, 0.26);
+      color: #0f241f;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-title {
+      color: #0f766e;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-provider-chip {
+      background: rgba(15, 118, 110, 0.14);
+      border-color: rgba(15, 118, 110, 0.3);
+      color: #115e59;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-email {
+      color: #2d4c45;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-clear {
+      color: #3f6259;
+    }
+
+    html.theme-sage #auth-screen .auth-last-login-clear:hover {
+      background: rgba(15, 118, 110, 0.12);
+      color: #0f241f;
+    }
+
+    html.theme-sage #auth-screen .auth-btn-recommended {
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.55), 0 6px 16px rgba(15, 118, 110, 0.14);
     }
 
     html.theme-silver #auth-screen {
@@ -968,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v703';
+    window.__DUMP_BUILD__ = 'v704';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4441,6 +4603,154 @@
     }
 
     /* ===== メモ内Markdown表・表エディタ ===== */
+    .dump-auto-classify-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      height: 2rem;
+      padding: 0 0.78rem;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(99, 102, 241, 0.32));
+      color: var(--t-accent-strong, #e0f2fe);
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+      transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease, border-color 0.14s ease;
+    }
+
+    .dump-auto-classify-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+      border-color: rgba(125, 211, 252, 0.85);
+    }
+
+    .dump-auto-classify-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .dump-auto-classify-btn.is-empty {
+      opacity: 0.68;
+    }
+
+    .dump-auto-classify-btn:disabled {
+      opacity: 0.72;
+      cursor: wait;
+    }
+
+    html[data-theme-tone="light"] .dump-auto-classify-btn {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border-color: rgba(14, 116, 144, 0.45);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(14, 116, 144, 0.22);
+    }
+
+    #dump-auto-classify-picker {
+      background: var(--t-surface-2, rgba(2, 6, 23, 0.88));
+      border-color: var(--t-accent-border, rgba(56, 189, 248, 0.45));
+    }
+
+    #dump-auto-classify-picker-title {
+      color: var(--t-accent-strong, #bae6fd);
+    }
+
+    .dump-auto-classify-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 2.25rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff !important;
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1.2;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .dump-auto-classify-option:active {
+      transform: scale(0.96);
+    }
+
+    .dump-auto-classify-option:hover {
+      filter: brightness(1.08);
+    }
+
+    .dump-auto-classify-option[data-lane="inbox"] {
+      background: linear-gradient(90deg, #06b6d4, #4f46e5);
+      border-color: rgba(103, 232, 249, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane="todo"] {
+      background: linear-gradient(90deg, #f59e0b, #ea580c);
+      border-color: rgba(252, 211, 77, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane="log"] {
+      background: linear-gradient(90deg, #8b5cf6, #a21caf);
+      border-color: rgba(196, 181, 253, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="emerald"] {
+      background: linear-gradient(90deg, #059669, #0f766e);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="rose"] {
+      background: linear-gradient(90deg, #e11d48, #be123c);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="sky"] {
+      background: linear-gradient(90deg, #0284c7, #0369a1);
+      border-color: rgba(125, 211, 252, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="lime"] {
+      background: linear-gradient(90deg, #65a30d, #4d7c0f);
+      border-color: rgba(190, 242, 100, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="orange"] {
+      background: linear-gradient(90deg, #ea580c, #c2410c);
+      border-color: rgba(253, 186, 116, 0.45);
+    }
+
+    .dump-auto-classify-option[data-lane-tone="teal"] {
+      background: linear-gradient(90deg, #0d9488, #0f766e);
+      border-color: rgba(94, 234, 212, 0.45);
+    }
+
+    .dump-auto-classify-option-pct {
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 0.1rem 0.35rem;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      color: #ffffff !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dump-auto-classify-option-fallback {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.25rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--t-border-strong, rgba(148, 163, 184, 0.45));
+      background: var(--t-surface, rgba(15, 23, 42, 0.7));
+      color: var(--t-text, #e2e8f0);
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
     .dump-content-table-wrap {
       overflow-x: auto;
       max-width: 100%;
@@ -16890,9 +17200,28 @@
         </a>
       </div>
       <div id="auth-message" class="hidden" role="alert"></div>
+      <div id="auth-last-login-hint" class="auth-last-login-hint hidden rounded-2xl px-3.5 py-3 flex items-start gap-2.5" role="status" aria-live="polite">
+        <span class="shrink-0 mt-0.5 text-cyan-400" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </span>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div id="auth-last-login-title" class="auth-last-login-title text-xs font-extrabold leading-snug">よくこちらでログインしています</div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="auth-last-login-provider" class="auth-last-login-provider-chip inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black"></span>
+            <span id="auth-last-login-email" data-no-i18n="1" class="auth-last-login-email hidden text-[11px] font-bold truncate max-w-full"></span>
+          </div>
+          <div id="auth-last-login-extra" class="hidden text-[10px] font-bold opacity-85"></div>
+        </div>
+        <button type="button" onclick="window.dumpAuth && window.dumpAuth.clearLoginHistory()"
+          class="auth-last-login-clear shrink-0 w-7 h-7 -mr-1 -mt-0.5 rounded-lg flex items-center justify-center transition"
+          aria-label="ログイン履歴の案内を消去" title="ログイン履歴の案内を消去">✕</button>
+      </div>
 
       <div id="auth-oauth-section" class="space-y-2.5">
-        <button type="button" onclick="window.dumpAuth && window.dumpAuth.signInWithGoogle()"
+        <button type="button" id="auth-btn-google" onclick="window.dumpAuth && window.dumpAuth.signInWithGoogle()"
           class="w-full h-12 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-sm flex items-center justify-center gap-3 shadow-md active:scale-[0.99] transition border border-slate-200">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
@@ -16901,14 +17230,16 @@
             <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
           </svg>
           <span>Googleで続ける</span>
+          <span id="auth-badge-google" class="auth-last-login-badge auth-last-login-badge-on-light hidden"></span>
         </button>
 
-        <button type="button" onclick="window.dumpAuth && window.dumpAuth.signInWithLine()"
+        <button type="button" id="auth-btn-line" onclick="window.dumpAuth && window.dumpAuth.signInWithLine()"
           class="w-full h-12 rounded-2xl bg-[#06C755] hover:bg-[#05b34c] text-white font-extrabold text-sm flex items-center justify-center gap-3 shadow-md active:scale-[0.99] transition">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
           </svg>
           <span>LINEで続ける</span>
+          <span id="auth-badge-line" class="auth-last-login-badge auth-last-login-badge-on-color hidden"></span>
         </button>
 
         <div class="flex items-center gap-3 pt-1">
@@ -16980,8 +17311,9 @@
           </div>
         </div>
         <button type="submit" id="auth-email-submit-btn"
-          class="w-full h-12 rounded-2xl bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white font-black text-sm shadow-[0_0_20px_rgba(34,211,238,0.25)] active:scale-[0.99] transition">
-          メールでログイン
+          class="w-full h-12 rounded-2xl bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(34,211,238,0.25)] active:scale-[0.99] transition">
+          <span id="auth-email-submit-label">メールでログイン</span>
+          <span id="auth-badge-email" class="auth-last-login-badge auth-last-login-badge-on-color hidden"></span>
         </button>
       </form>
 
@@ -18351,11 +18683,24 @@
                   <button type="button" id="dump-compose-table-edit-btn" class="dump-compose-image-add hidden"
                     onclick="openDumpTableEditorForExisting('compose')"
                     title="入力欄の表をセル画面で編集">📊 表を編集</button>
+                  <button type="button" id="dump-auto-classify-btn"
+                    class="dump-auto-classify-btn is-empty"
+                    onclick="runDumpAutoClassify()"
+                    title="フォルダ名と直近メモからAIが自動で保存先を判定します"
+                    aria-label="AI自動振り分けで保存">✨ 自動振り分け</button>
                   <input type="file" id="dump-compose-image-input" class="hidden" accept="image/*" multiple
                     onchange="onDumpComposeImageInputChange(this)">
                   <input type="file" id="dump-compose-json-input" class="hidden" accept="application/json,.json" multiple
                     onchange="onDumpComposeJsonInputChange(this)">
                 </div>
+              </div>
+              <div id="dump-auto-classify-picker" class="hidden mt-2 rounded-xl border border-cyan-500/40 bg-slate-950/85 p-2.5 shadow-lg" role="region" aria-label="保存先候補の提案">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <div id="dump-auto-classify-picker-title" class="text-[11px] font-extrabold text-cyan-200 leading-snug">✨ 似ているフォルダがあります。保存先を選んでください</div>
+                  <button type="button" onclick="dismissDumpAutoClassifyPicker()" aria-label="候補を閉じる"
+                    class="shrink-0 w-6 h-6 rounded-full border border-slate-700/70 bg-slate-900/70 text-slate-300 text-xs font-black leading-none flex items-center justify-center active:scale-95">×</button>
+                </div>
+                <div id="dump-auto-classify-options" class="flex flex-wrap gap-1.5"></div>
               </div>
               <div id="input-history-replace-bar" class="hidden mt-1.5">
                 <p id="input-history-replace-hint" class="text-[11px] text-amber-300/90 font-bold leading-relaxed">

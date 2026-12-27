@@ -401,6 +401,7 @@
       pendingInputHistoryReplace = null;
       inputHistoryReplaceBackup = '';
       setInputHistoryReplaceHint(false);
+      if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
       if (options.releaseLocks !== false) {
         releaseHistoryReplaceSubmitUi();
       }
@@ -40994,20 +40995,25 @@
           onError: (err) => {
             if (lastHistoryId && cancelledDumpHistoryIds.has(lastHistoryId)) return;
             clearPendingWriteQueued(replaceJob.id);
-            bumpPendingInboxWriteAttempt(replaceJob.id);
+            const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+            if (!isOfflineNow) {
+              bumpPendingInboxWriteAttempt(replaceJob.id);
+            }
             releaseCloudPause();
             const isTimeoutOrNetwork = err && (
               err.isTimeout === true
               || err.name === 'AbortError'
               || String(err.message).includes('timeout')
               || String(err.message).includes('aborted')
-              || !navigator.onLine
+              || isOfflineNow
             );
             if (isTimeoutOrNetwork) {
               console.warn('History replace deferred to pending writes (timeout/offline):', replaceJob.id);
               if (status) {
                 settleSyncGaugeJob(status, replaceJob.id, {
-                  doneText: `✓ 端末に保存しました（電波回復時に自動送信）`,
+                  doneText: isOfflineNow
+                    ? `✓ オフラインで端末に保存しました（オンライン復帰時に自動送信）`
+                    : `✓ 端末に保存しました（電波回復時に自動送信）`,
                   className: 'text-base mt-2 text-center font-bold text-cyan-300'
                 });
               }
@@ -44777,6 +44783,7 @@
         wrap.appendChild(chip);
       });
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
     }
 
@@ -45924,6 +45931,7 @@
         onLiveInputDraftChanged({ reason: 'import_json' });
       }
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
       try { ta.focus(); } catch (_) { }
 
@@ -47559,7 +47567,331 @@
       lastDumpSubmissionAt = 0;
     }
 
-    async function submitInbox(lane) {
+    let dumpAutoClassifyBusy = false;
+    let dumpAutoClassifyRequestSeq = 0;
+
+    function syncDumpAutoClassifyButtonState() {
+      const btn = document.getElementById('dump-auto-classify-btn');
+      if (!btn) return;
+      const hasDraft = hasInputContentDraft();
+      btn.classList.toggle('is-empty', !hasDraft && !dumpAutoClassifyBusy);
+      if (!dumpAutoClassifyBusy) {
+        btn.disabled = false;
+        btn.textContent = '✨ 自動振り分け';
+      }
+    }
+
+    function dismissDumpAutoClassifyPicker() {
+      const picker = document.getElementById('dump-auto-classify-picker');
+      const optsEl = document.getElementById('dump-auto-classify-options');
+      if (picker) picker.classList.add('hidden');
+      if (optsEl) optsEl.innerHTML = '';
+    }
+
+    function collectRecentMemosByLane(specs) {
+      const byLane = new Map();
+      const seenByLane = new Map();
+      (specs || []).forEach((spec) => {
+        byLane.set(spec.key, []);
+        seenByLane.set(spec.key, new Set());
+      });
+      const pushMemo = (entry) => {
+        if (!entry || !entry.content) return;
+        const laneKey = typeof historyEntryLane === 'function' ? historyEntryLane(entry) : 'inbox';
+        const bucket = byLane.get(laneKey);
+        const seen = seenByLane.get(laneKey);
+        if (!bucket || !seen || bucket.length >= 6) return;
+        const raw = typeof stripDumpImageTokens === 'function'
+          ? stripDumpImageTokens(entry.content)
+          : String(entry.content || '');
+        const clean = raw.replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        const canon = clean.toLowerCase();
+        if (seen.has(canon)) return;
+        seen.add(canon);
+        bucket.push(clean.slice(0, 90));
+      };
+
+      const merged = [];
+      try {
+        if (typeof getLocalInputHistory === 'function') {
+          const hist = getLocalInputHistory();
+          if (Array.isArray(hist)) merged.push(...hist);
+        }
+      } catch (_) { }
+      try {
+        if (typeof pendingDumpCache !== 'undefined' && Array.isArray(pendingDumpCache)) {
+          merged.push(...pendingDumpCache);
+        }
+      } catch (_) { }
+      merged.forEach(pushMemo);
+
+      return (specs || []).map((spec) => ({
+        key: spec.key,
+        name: (typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.folder) || spec.key,
+        builtin: !!spec.builtin,
+        recentMemos: (byLane.get(spec.key) || []).slice(0, 6)
+      }));
+    }
+
+    function collectComposeImagesForClassify() {
+      const out = [];
+      if (typeof dumpComposeImages === 'undefined' || !Array.isArray(dumpComposeImages)) return out;
+      for (const img of dumpComposeImages) {
+        if (out.length >= 2) break;
+        if (!img || typeof img.dataUrl !== 'string') continue;
+        const m = img.dataUrl.match(/^data:([^;]+);base64,(.+)$/i);
+        if (!m) continue;
+        let mimeType = (m[1] || img.mimeType || 'image/jpeg').toLowerCase();
+        if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+        const b64 = m[2].replace(/\s+/g, '');
+        if (!b64 || b64.length > 1800000) continue;
+        out.push({ data: b64, mimeType });
+      }
+      return out;
+    }
+
+    function renderDumpAutoClassifyPicker(result, specs) {
+      const picker = document.getElementById('dump-auto-classify-picker');
+      const titleEl = document.getElementById('dump-auto-classify-picker-title');
+      const optsEl = document.getElementById('dump-auto-classify-options');
+      if (!picker || !optsEl) return;
+
+      const specByKey = new Map((specs || []).map((s) => [s.key, s]));
+      const rawCandidates = Array.isArray(result && result.candidates) ? result.candidates : [];
+      const candidates = rawCandidates
+        .filter((c) => c && specByKey.has(c.key))
+        .slice(0, 3);
+      if (!candidates.length) {
+        dismissDumpAutoClassifyPicker();
+        return;
+      }
+
+      if (titleEl) {
+        const modelTag = result && result.fallbackUsed
+          ? 'Decision 1 (フォールバック)'
+          : 'Decision 2';
+        titleEl.textContent = `✨ 似ているフォルダがあります。保存先を選んでください · ${modelTag}`;
+      }
+
+      optsEl.innerHTML = '';
+      let hasInbox = false;
+      candidates.forEach((c) => {
+        const spec = specByKey.get(c.key);
+        if (!spec) return;
+        if (spec.key === 'inbox') hasInbox = true;
+        const label = (typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.folder) || spec.key;
+        const pct = Math.round(Math.max(0, Math.min(1, Number(c.probability) || 0)) * 100);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dump-auto-classify-option';
+        btn.setAttribute('data-lane', spec.key);
+        if (!spec.builtin && spec.tone) btn.setAttribute('data-lane-tone', spec.tone);
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = label;
+        const pctSpan = document.createElement('span');
+        pctSpan.className = 'dump-auto-classify-option-pct';
+        pctSpan.textContent = `${pct}%`;
+        btn.appendChild(nameSpan);
+        btn.appendChild(pctSpan);
+        btn.addEventListener('click', () => {
+          dismissDumpAutoClassifyPicker();
+          submitInbox(spec.key);
+        });
+        optsEl.appendChild(btn);
+      });
+
+      if (!hasInbox && specByKey.has('inbox')) {
+        const fbBtn = document.createElement('button');
+        fbBtn.type = 'button';
+        fbBtn.className = 'dump-auto-classify-option-fallback';
+        fbBtn.textContent = `${typeof dumpLaneLabel === 'function' ? dumpLaneLabel('inbox') : 'INBOX'}へ`;
+        fbBtn.addEventListener('click', () => {
+          dismissDumpAutoClassifyPicker();
+          submitInbox('inbox');
+        });
+        optsEl.appendChild(fbBtn);
+      }
+
+      picker.classList.remove('hidden');
+    }
+
+    async function runDumpAutoClassify() {
+      if (dumpAutoClassifyBusy) return;
+      await commitInputCompositionAsync();
+      const textarea = document.getElementById('input-content');
+      const status = document.getElementById('input-status');
+      const btn = document.getElementById('dump-auto-classify-btn');
+      const rawTyped = textarea ? String(textarea.value || '') : '';
+      const hasImages = typeof dumpComposeImages !== 'undefined' && Array.isArray(dumpComposeImages) && dumpComposeImages.length > 0;
+      const cleanContent = typeof stripDumpImageTokens === 'function' ? stripDumpImageTokens(rawTyped).trim() : rawTyped.trim();
+
+      if (!cleanContent && !hasImages) {
+        if (status) {
+          renderInputStatusBanner(
+            status,
+            '文字または写真を入力してから押してください',
+            'text-sm sm:text-base mt-1 text-center font-bold text-amber-300',
+            '',
+            2400
+          );
+        }
+        if (textarea) textarea.focus();
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (status) {
+          renderInputStatusBanner(
+            status,
+            'オフラインのためAI自動振り分けは使えません。下のフォルダボタンから保存してください（オンライン復帰時に自動同期）',
+            'text-xs sm:text-sm mt-1 text-center font-bold text-amber-300',
+            '',
+            4500
+          );
+        }
+        return;
+      }
+
+      if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+        if (status) {
+          renderInputStatusBanner(
+            status,
+            'AI判定に失敗しました。下のフォルダボタンから保存してください',
+            'text-xs sm:text-sm mt-1 text-center font-bold text-amber-300',
+            '',
+            3500
+          );
+        }
+        return;
+      }
+
+      let jwt = '';
+      try {
+        if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+          jwt = await window.dumpAuth.getAccessToken();
+        }
+      } catch (_) {
+        jwt = '';
+      }
+      if (!jwt) {
+        if (status) {
+          renderInputStatusBanner(
+            status,
+            '認証情報を取得できませんでした。下のフォルダボタンから保存してください',
+            'text-xs sm:text-sm mt-1 text-center font-bold text-amber-300',
+            '',
+            4000
+          );
+        }
+        return;
+      }
+
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      const lanes = collectRecentMemosByLane(specs);
+      if (lanes.length < 2) {
+        submitInbox('inbox');
+        return;
+      }
+      const images = collectComposeImagesForClassify();
+      const lang = (window.dumpI18n && typeof window.dumpI18n.getLang === 'function')
+        ? window.dumpI18n.getLang()
+        : 'ja';
+
+      const reqId = ++dumpAutoClassifyRequestSeq;
+      dumpAutoClassifyBusy = true;
+      dismissDumpAutoClassifyPicker();
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '✨ 判定中…';
+        btn.classList.remove('is-empty');
+      }
+      if (status) {
+        bumpInputStatusClearToken();
+        status.className = 'text-sm sm:text-base mt-1 text-center font-bold text-cyan-300';
+        status.textContent = '✨ AIが保存先を判定中…';
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => {
+        try { controller.abort(); } catch (_) { }
+      }, 15000) : null;
+
+      try {
+        const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+        const res = await fetch(`${workerBase}/dump/classify-lane`, {
+          method: 'POST',
+          signal: controller ? controller.signal : undefined,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${jwt}`
+          },
+          body: JSON.stringify({
+            content: cleanContent,
+            images,
+            lanes,
+            lang
+          })
+        });
+        if (reqId !== dumpAutoClassifyRequestSeq) return;
+        let data = null;
+        try { data = await res.json(); } catch (_) { data = null; }
+        if (!res.ok || !data || !data.ok) {
+          if (status) {
+            renderInputStatusBanner(
+              status,
+              'AI判定に失敗しました。下のフォルダボタンから保存してください',
+              'text-xs sm:text-sm mt-1 text-center font-bold text-amber-300',
+              '',
+              3800
+            );
+          }
+          return;
+        }
+        const chosenKey = String(data.choice || '');
+        const known = typeof isKnownDumpLane === 'function' ? isKnownDumpLane(chosenKey) : specs.some((s) => s.key === chosenKey);
+        if (data.mode === 'auto' && known) {
+          await submitInbox(chosenKey, {
+            autoClassified: {
+              label: typeof dumpLaneLabel === 'function' ? dumpLaneLabel(chosenKey) : chosenKey,
+              confidence: Number(data.confidence) || 0,
+              model: data.model || '',
+              fallbackUsed: !!data.fallbackUsed
+            }
+          });
+        } else {
+          if (status && status.textContent && status.textContent.includes('AIが保存先を判定中')) {
+            status.textContent = '';
+          }
+          renderDumpAutoClassifyPicker(data, specs);
+        }
+      } catch (err) {
+        if (reqId !== dumpAutoClassifyRequestSeq) return;
+        console.warn('runDumpAutoClassify failed:', err);
+        if (status) {
+          const offlineMsg = (typeof navigator !== 'undefined' && navigator.onLine === false)
+            ? 'オフラインのためAI自動振り分けは使えません。下のフォルダボタンから保存してください（オンライン復帰時に自動同期）'
+            : 'AI判定に失敗しました。下のフォルダボタンから保存してください';
+          renderInputStatusBanner(
+            status,
+            offlineMsg,
+            'text-xs sm:text-sm mt-1 text-center font-bold text-amber-300',
+            '',
+            4000
+          );
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (reqId === dumpAutoClassifyRequestSeq) {
+          dumpAutoClassifyBusy = false;
+          syncDumpAutoClassifyButtonState();
+        }
+      }
+    }
+
+    async function submitInbox(lane, opts) {
+      dismissDumpAutoClassifyPicker();
+      const autoClassified = (opts && opts.autoClassified) ? opts.autoClassified : null;
       const tapNow = Date.now();
       if (tapNow - lastSubmitInboxTapAt < SUBMIT_INBOX_COOLDOWN_MS) {
         console.warn('submitInbox rapid tap ignored (cooldown)');
@@ -47742,7 +48074,9 @@
       if (typeof recordDumpVolume === 'function') recordDumpVolume(addedChunks);
       setTimeout(() => { loadStats({ skipFetch: true }); }, 500);
 
-      let label = `✓ ${addedChunks.length}件を受け付けました`;
+      let label = autoClassified
+        ? `✨「${autoClassified.label}」へ自動保存中…`
+        : `✓ ${addedChunks.length}件を受け付けました`;
       if (replacedDupChunks.length > 0) label += ` (同一 ${replacedDupChunks.length}件は過去を削除して更新)`;
       const undoHtml = lastHistoryId && typeof syncUndoButtonHtml === 'function'
         ? syncUndoButtonHtml(lastHistoryId)
@@ -47786,7 +48120,9 @@
           removePendingInboxWrite(dumpJob.id);
           const purgedInboxCount = (result && result.purgedInboxCount) || 0;
           const replacedDupCount = (result && result.replacedDupCount) || replacedDupChunks.length;
-          let doneMsg = appendDupCheckTiming(`✓ ${addedChunks.length}件の保存が完了しました`);
+          let doneMsg = autoClassified
+            ? appendDupCheckTiming(`✨「${autoClassified.label}」に自動保存しました（${Math.round((autoClassified.confidence || 0) * 100)}%）`)
+            : appendDupCheckTiming(`✓ ${addedChunks.length}件の保存が完了しました`);
           if (replacedDupChunks.length > 0) doneMsg += ` (同一 ${replacedDupChunks.length}件は過去を削除して更新)`;
           if (purgedInboxCount > 0) doneMsg += ` (INBOX重複 ${purgedInboxCount}件を自動削除)`;
           if (replacedDupCount > 0 && replacedDupChunks.length === 0) {
@@ -47809,19 +48145,24 @@
         historyId: lastHistoryId,
         onError: (err) => {
           clearPendingWriteQueued(dumpJob.id);
-          bumpPendingInboxWriteAttempt(dumpJob.id);
+          const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (!isOfflineNow) {
+            bumpPendingInboxWriteAttempt(dumpJob.id);
+          }
           const isTimeoutOrNetwork = err && (
             err.isTimeout === true
             || err.name === 'AbortError'
             || String(err.message).includes('timeout')
             || String(err.message).includes('aborted')
-            || !navigator.onLine
+            || isOfflineNow
           );
           if (isTimeoutOrNetwork) {
             console.warn('Dump write deferred to pending writes queue (timeout/offline):', dumpJob.id);
             if (status) {
               settleSyncGaugeJob(status, dumpJob.id, {
-                doneText: `✓ 端末に保存しました（電波回復時に自動送信）`,
+                doneText: isOfflineNow
+                  ? `✓ オフラインで端末に保存しました（オンライン復帰時に自動送信）`
+                  : `✓ 端末に保存しました（電波回復時に自動送信）`,
                 className: 'text-base mt-2 text-center font-bold text-cyan-300'
               });
             }
@@ -48353,6 +48694,9 @@
       const active = style !== 'none' && isDumpLaneSparkleActive();
       if (bar.classList.contains('is-draft-sparkle') !== active) {
         bar.classList.toggle('is-draft-sparkle', active);
+      }
+      if (typeof syncDumpAutoClassifyButtonState === 'function') {
+        syncDumpAutoClassifyButtonState();
       }
     }
 
@@ -49357,6 +49701,7 @@
         onLiveInputDraftChanged({ reason });
       };
       ta.addEventListener('input', () => {
+        if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
         handleDraftSync('input');
         if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
       });
@@ -52638,6 +52983,7 @@
       }
       inputHistoryReplaceBackup = '';
       setInputHistoryReplaceHint(false);
+      if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
       if (typeof onLiveInputDraftChanged === 'function') {
         if (textarea && (String(textarea.value || '').trim() || (dumpComposeImages && dumpComposeImages.length))) {
           onLiveInputDraftChanged({ immediateCloud: true, reason: 'cancel_history_replace' });
@@ -52700,6 +53046,7 @@
       }
       if (typeof textUndoRemember === 'function') textUndoRemember(textarea, prevInput);
       if (typeof syncDumpLaneSparkle === 'function') syncDumpLaneSparkle();
+      if (typeof dismissDumpAutoClassifyPicker === 'function') dismissDumpAutoClassifyPicker();
       if (typeof syncInputTabHistoryLock === 'function') syncInputTabHistoryLock();
       if (typeof syncDumpComposeTableEditButton === 'function') syncDumpComposeTableEditButton();
       paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : []);

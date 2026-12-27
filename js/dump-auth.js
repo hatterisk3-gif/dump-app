@@ -6,13 +6,16 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dHJycWt4Y21rZmpibGJ3bGVvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NjEwMjAsImV4cCI6MjExMTAzNzAyMH0.Az8EYMaf1_3-AYqe7kf-lXU4UFswpcokD_J8kzL489o';
   const AUTH_STORAGE_KEY = 'dump_sb_auth_v1';
   const ACTIVE_USER_KEY = 'dump_active_user_id';
+  const LOGIN_HISTORY_KEY = 'dump_login_history_v1';
+  const PENDING_OAUTH_PROVIDER_KEY = 'dump_pending_oauth_provider_v1';
   const PRESERVED_DEVICE_KEYS = new Set([
     'setting_language',
     'setting_color_theme',
     'setting_ui_style',
     'setting_frame_style',
     'setting_lightweight_mode',
-    'dump_boot_splash_style'
+    'dump_boot_splash_style',
+    LOGIN_HISTORY_KEY
   ]);
   function tr(text) {
     return (window.dumpI18n && typeof window.dumpI18n.translateText === 'function')
@@ -32,6 +35,7 @@
   let legacyClaimStatusCache = null;
   let legacyPromptDismissedThisSession = false;
   let lastAuthMsg = { text: '', tone: '' };
+  let lastRecordedSignInToken = '';
 
   // WebView: keep Supabase's session outside the app's localStorage cache.
   // Only import on database creation, never fall back to a stale session after logout.
@@ -158,6 +162,287 @@
     return false;
   }
 
+  function normalizeHistoryProvider(rawProvider) {
+    const p = String(rawProvider || '').trim().toLowerCase();
+    if (p === 'google') return 'google';
+    if (p === 'custom:line' || p === 'line') return 'line';
+    if (p === 'email') return 'email';
+    return '';
+  }
+
+  function resolveUserHistoryProvider(user) {
+    if (!user) return '';
+    const appMeta = user.app_metadata || {};
+    const identities = Array.isArray(user.identities) ? user.identities : [];
+    if (identities.length > 1) {
+      let bestProvider = '';
+      let bestTs = -1;
+      identities.forEach((idn) => {
+        if (!idn) return;
+        const normalized = normalizeHistoryProvider(idn.provider);
+        if (!normalized) return;
+        const ts = idn.last_sign_in_at ? Date.parse(idn.last_sign_in_at) : 0;
+        if (Number.isFinite(ts) && ts > bestTs) {
+          bestTs = ts;
+          bestProvider = normalized;
+        }
+      });
+      if (bestProvider && bestTs > 0) return bestProvider;
+    }
+    const fromAppMeta = normalizeHistoryProvider(appMeta.provider);
+    if (fromAppMeta) return fromAppMeta;
+    const fromIdentity = identities[0] ? normalizeHistoryProvider(identities[0].provider) : '';
+    if (fromIdentity) return fromIdentity;
+    return 'email';
+  }
+
+  function maskEmailForHint(email) {
+    const clean = String(email || '').trim();
+    const at = clean.lastIndexOf('@');
+    if (at <= 0 || at >= clean.length - 1) return '';
+    const local = clean.slice(0, at);
+    const domain = clean.slice(at + 1);
+    let maskedLocal = '';
+    if (local.length <= 1) {
+      maskedLocal = local + '***';
+    } else if (local.length <= 3) {
+      maskedLocal = local.slice(0, 1) + '***';
+    } else {
+      maskedLocal = local.slice(0, 2) + '***';
+    }
+    return maskedLocal + '@' + domain;
+  }
+
+  function setPendingOAuthProvider(provider) {
+    const normalized = normalizeHistoryProvider(provider);
+    if (!normalized) return;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(PENDING_OAUTH_PROVIDER_KEY, normalized);
+      }
+    } catch (_) { }
+  }
+
+  function consumePendingOAuthProvider() {
+    try {
+      if (typeof sessionStorage === 'undefined') return '';
+      const raw = sessionStorage.getItem(PENDING_OAUTH_PROVIDER_KEY) || '';
+      if (raw) sessionStorage.removeItem(PENDING_OAUTH_PROVIDER_KEY);
+      return normalizeHistoryProvider(raw);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function readLoginHistory() {
+    try {
+      const raw = localStorage.getItem(LOGIN_HISTORY_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const lastProvider = normalizeHistoryProvider(parsed.lastProvider);
+      if (!lastProvider) return null;
+      const rawCounts = (parsed.counts && typeof parsed.counts === 'object') ? parsed.counts : {};
+      const rawHints = (parsed.lastEmailHints && typeof parsed.lastEmailHints === 'object') ? parsed.lastEmailHints : {};
+      return {
+        lastProvider,
+        lastLoginAt: Number(parsed.lastLoginAt) || 0,
+        counts: {
+          google: Math.max(0, Number(rawCounts.google) || 0),
+          line: Math.max(0, Number(rawCounts.line) || 0),
+          email: Math.max(0, Number(rawCounts.email) || 0)
+        },
+        lastEmailHints: {
+          google: typeof rawHints.google === 'string' ? rawHints.google : '',
+          line: typeof rawHints.line === 'string' ? rawHints.line : '',
+          email: typeof rawHints.email === 'string' ? rawHints.email : ''
+        }
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLoginHistory(history) {
+    try {
+      localStorage.setItem(LOGIN_HISTORY_KEY, JSON.stringify(history));
+    } catch (_) { }
+  }
+
+  function recordLoginHistory(user, options) {
+    const opts = options || {};
+    const isNewSignIn = !!opts.isNewSignIn;
+    const tokenKey = String(opts.tokenKey || '');
+    let provider = normalizeHistoryProvider(opts.explicitProvider);
+    if (!provider && isNewSignIn) {
+      provider = consumePendingOAuthProvider();
+    }
+    if (!provider) {
+      provider = resolveUserHistoryProvider(user);
+    }
+    if (!provider) return null;
+
+    const history = readLoginHistory() || {
+      lastProvider: '',
+      lastLoginAt: 0,
+      counts: { google: 0, line: 0, email: 0 },
+      lastEmailHints: { google: '', line: '', email: '' }
+    };
+
+    const emailHint = maskEmailForHint(user && user.email ? user.email : '');
+    if (isNewSignIn) {
+      const isDuplicateToken = !!(tokenKey && tokenKey === lastRecordedSignInToken);
+      if (!isDuplicateToken) {
+        if (tokenKey) lastRecordedSignInToken = tokenKey;
+        history.counts[provider] = (Number(history.counts[provider]) || 0) + 1;
+        history.lastLoginAt = Date.now();
+      }
+      history.lastProvider = provider;
+    } else {
+      history.lastProvider = provider;
+      history.counts[provider] = Math.max(1, Number(history.counts[provider]) || 0);
+      if (!history.lastLoginAt) {
+        history.lastLoginAt = Date.now();
+      }
+    }
+
+    if (emailHint) {
+      history.lastEmailHints[provider] = emailHint;
+    } else if (provider === 'line' && (!user || !user.email)) {
+      history.lastEmailHints[provider] = '';
+    }
+
+    writeLoginHistory(history);
+    return history;
+  }
+
+  function getLoginHistory() {
+    return readLoginHistory();
+  }
+
+  function clearLoginHistory() {
+    try {
+      localStorage.removeItem(LOGIN_HISTORY_KEY);
+    } catch (_) { }
+    renderLoginHistoryHint();
+  }
+
+  function getHistoryProviderDisplayLabel(provider) {
+    if (provider === 'google') return 'Google';
+    if (provider === 'line') return 'LINE';
+    if (provider === 'email') return tr('メール');
+    return tr(formatProviderLabel(provider));
+  }
+
+  function renderLoginHistoryHint() {
+    const banner = document.getElementById('auth-last-login-hint');
+    const titleEl = document.getElementById('auth-last-login-title');
+    const providerEl = document.getElementById('auth-last-login-provider');
+    const emailEl = document.getElementById('auth-last-login-email');
+    const extraEl = document.getElementById('auth-last-login-extra');
+
+    const controls = {
+      google: {
+        btn: document.getElementById('auth-btn-google'),
+        badge: document.getElementById('auth-badge-google')
+      },
+      line: {
+        btn: document.getElementById('auth-btn-line'),
+        badge: document.getElementById('auth-badge-line')
+      },
+      email: {
+        btn: document.getElementById('auth-email-submit-btn'),
+        badge: document.getElementById('auth-badge-email')
+      }
+    };
+
+    Object.keys(controls).forEach((key) => {
+      const item = controls[key];
+      if (item.btn) item.btn.classList.remove('auth-btn-recommended');
+      if (item.badge) {
+        item.badge.classList.add('hidden');
+        item.badge.textContent = '';
+      }
+    });
+
+    const history = readLoginHistory();
+    if (authMode !== 'login' || !history || !history.lastProvider) {
+      if (banner) banner.classList.add('hidden');
+      return;
+    }
+
+    const lastProvider = history.lastProvider;
+    const lastCount = Math.max(1, Number(history.counts[lastProvider]) || 1);
+    const providers = ['google', 'line', 'email'];
+    let topProvider = lastProvider;
+    let topCount = Number(history.counts[lastProvider]) || 0;
+    providers.forEach((p) => {
+      const c = Number(history.counts[p]) || 0;
+      if (c > topCount) {
+        topCount = c;
+        topProvider = p;
+      }
+    });
+    if (topCount < 2) {
+      topProvider = '';
+    }
+
+    if (titleEl) {
+      titleEl.textContent = tr(lastCount >= 2 ? 'よくこちらでログインしています' : '前回はこちらでログインしています');
+    }
+
+    if (providerEl) {
+      if (lastProvider === 'google' || lastProvider === 'line') {
+        providerEl.setAttribute('data-no-i18n', '1');
+      } else {
+        providerEl.removeAttribute('data-no-i18n');
+      }
+      providerEl.textContent = getHistoryProviderDisplayLabel(lastProvider);
+    }
+
+    const emailHint = (history.lastEmailHints && history.lastEmailHints[lastProvider]) || '';
+    if (emailEl) {
+      if (emailHint) {
+        emailEl.setAttribute('data-no-i18n', '1');
+        emailEl.textContent = emailHint;
+        emailEl.classList.remove('hidden');
+      } else {
+        emailEl.textContent = '';
+        emailEl.classList.add('hidden');
+      }
+    }
+
+    const hasDistinctTop = !!(topProvider && topProvider !== lastProvider && (Number(history.counts[topProvider]) || 0) >= 2);
+    if (extraEl) {
+      if (hasDistinctTop) {
+        extraEl.textContent = tr('よく使う方法: ') + getHistoryProviderDisplayLabel(topProvider);
+        extraEl.classList.remove('hidden');
+      } else {
+        extraEl.textContent = '';
+        extraEl.classList.add('hidden');
+      }
+    }
+
+    if (banner) banner.classList.remove('hidden');
+
+    const lastControl = controls[lastProvider];
+    if (lastControl) {
+      if (lastControl.btn) lastControl.btn.classList.add('auth-btn-recommended');
+      if (lastControl.badge) {
+        lastControl.badge.textContent = tr(lastCount >= 2 ? 'よく使用' : '前回ログイン');
+        lastControl.badge.classList.remove('hidden');
+      }
+    }
+
+    if (hasDistinctTop) {
+      const topControl = controls[topProvider];
+      if (topControl && topControl.badge) {
+        topControl.badge.textContent = tr('よく使用');
+        topControl.badge.classList.remove('hidden');
+      }
+    }
+  }
+
   function parseAuthParamsFromUrl() {
     const result = {
       hasOAuthParams: false,
@@ -274,6 +559,18 @@
     }
   }
 
+  function setEmailSubmitLabel(text) {
+    const labelEl = document.getElementById('auth-email-submit-label');
+    if (labelEl) {
+      labelEl.textContent = tr(text);
+      return;
+    }
+    const submitBtn = document.getElementById('auth-email-submit-btn');
+    if (submitBtn) {
+      submitBtn.textContent = tr(text);
+    }
+  }
+
   function setAuthLoading(busy, label) {
     authBusy = !!busy;
     const screen = document.getElementById('auth-screen');
@@ -290,11 +587,10 @@
         el.removeAttribute('data-prev-disabled');
       }
     });
-    const submitBtn = document.getElementById('auth-email-submit-btn');
-    if (submitBtn && label) {
-      submitBtn.textContent = tr(label);
-    } else if (submitBtn && !busy) {
-      submitBtn.textContent = tr(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
+    if (label) {
+      setEmailSubmitLabel(label);
+    } else if (!busy) {
+      setEmailSubmitLabel(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
     }
   }
 
@@ -310,7 +606,6 @@
     const displayNameWrap = document.getElementById('auth-display-name-wrap');
     const profileFieldsWrap = document.getElementById('auth-profile-fields-wrap');
     const forgotLink = document.getElementById('auth-forgot-btn');
-    const submitBtn = document.getElementById('auth-email-submit-btn');
     const passwordInput = document.getElementById('auth-password');
 
     setAuthMessage('');
@@ -335,12 +630,11 @@
     if (displayNameWrap) displayNameWrap.classList.toggle('hidden', authMode !== 'signup');
     if (profileFieldsWrap) profileFieldsWrap.classList.toggle('hidden', authMode !== 'signup');
     if (forgotLink) forgotLink.classList.toggle('hidden', authMode !== 'login');
-    if (submitBtn) {
-      submitBtn.textContent = tr(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
-    }
+    setEmailSubmitLabel(authMode === 'signup' ? 'アカウントを作成' : 'メールでログイン');
     if (passwordInput) {
       passwordInput.setAttribute('autocomplete', authMode === 'signup' ? 'new-password' : 'current-password');
     }
+    renderLoginHistoryHint();
   }
 
   function togglePasswordVisibility(inputId, btnEl) {
@@ -369,6 +663,7 @@
     }
     const androidUpdate = document.getElementById('auth-android-update');
     if (androidUpdate) androidUpdate.hidden = !/DumpAndroid\/1(\D|$)/.test(navigator.userAgent);
+    renderLoginHistoryHint();
     if (message) {
       setAuthMessage(message, tone || 'error');
     }
@@ -405,6 +700,31 @@
     onAuthenticatedCallback = typeof cb === 'function' ? cb : null;
   }
 
+  function isLikelyNetworkAuthError(err) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    if (!err) return false;
+    const text = typeof err === 'string'
+      ? err
+      : String((err.name || '') + ' ' + (err.message || '') + ' ' + (err.error_description || '') + ' ' + (err.msg || ''));
+    return /AuthRetryableFetchError|Failed to fetch|NetworkError|network|timeout|aborted/i.test(text);
+  }
+
+  async function readPersistedSessionRaw() {
+    try {
+      const raw = androidAuthStorage
+        ? await androidAuthStorage.getItem(AUTH_STORAGE_KEY)
+        : localStorage.getItem(AUTH_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (!parsed.user || !parsed.user.id) return null;
+      if (!parsed.access_token && !parsed.refresh_token) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
@@ -415,6 +735,19 @@
 
       const client = ensureClient();
       if (!client) {
+        if (!recoveryMode && !urlInfo.hasOAuthParams) {
+          const persisted = await readPersistedSessionRaw();
+          if (persisted) {
+            currentSession = persisted;
+            ensureLocalStorageMatchesUser(persisted.user.id);
+            return {
+              session: persisted,
+              error: '',
+              recoveryMode: false,
+              offlineFallback: true
+            };
+          }
+        }
         return {
           session: null,
           error: '認証ライブラリを読み込めませんでした。ネットワークを確認して再読み込みしてください。',
@@ -438,6 +771,10 @@
         }
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
           if (currentSession && currentSession.user && !recoveryMode) {
+            recordLoginHistory(currentSession.user, {
+              isNewSignIn: event === 'SIGNED_IN',
+              tokenKey: currentSession.access_token || ''
+            });
             ensureLocalStorageMatchesUser(currentSession.user.id);
             hideAuthGate();
             renderAccountCard();
@@ -448,6 +785,7 @@
 
       let session = null;
       let initError = '';
+      let rawErr = null;
       try {
         let res = await client.auth.getSession();
         if (androidAuthStorage && res.error?.name === 'AuthRetryableFetchError') {
@@ -456,12 +794,23 @@
           res = await client.auth.getSession();
         }
         if (res && res.error) {
+          rawErr = res.error;
           initError = translateAuthError(res.error);
         } else if (res && res.data && res.data.session) {
           session = res.data.session;
         }
       } catch (e) {
+        rawErr = e;
         initError = translateAuthError(e);
+      }
+
+      const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (!session && !recoveryMode && !urlInfo.hasOAuthParams && (isOfflineNow || isLikelyNetworkAuthError(rawErr))) {
+        const persisted = await readPersistedSessionRaw();
+        if (persisted) {
+          session = persisted;
+          initError = '';
+        }
       }
 
       if (urlInfo.error || urlInfo.errorDescription) {
@@ -474,6 +823,10 @@
 
       currentSession = session;
       if (session && session.user && !recoveryMode) {
+        recordLoginHistory(session.user, {
+          isNewSignIn: !!urlInfo.hasOAuthParams,
+          tokenKey: session.access_token || ''
+        });
         ensureLocalStorageMatchesUser(session.user.id);
       }
 
@@ -500,22 +853,74 @@
         return String(currentSession.access_token);
       }
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return getAccessTokenSync();
+    }
+    let networkFailed = false;
     try {
       const { data, error } = await client.auth.getSession();
+      if (error && isLikelyNetworkAuthError(error)) networkFailed = true;
       if (!error && data && data.session && data.session.access_token) {
         currentSession = data.session;
         return String(data.session.access_token);
       }
       if (currentSession && currentSession.refresh_token) {
         const refreshed = await client.auth.refreshSession();
+        if (refreshed && refreshed.error && isLikelyNetworkAuthError(refreshed.error)) {
+          networkFailed = true;
+        }
         if (refreshed && refreshed.data && refreshed.data.session && refreshed.data.session.access_token) {
           currentSession = refreshed.data.session;
           return String(refreshed.data.session.access_token);
         }
       }
-    } catch (_) { }
+    } catch (err) {
+      if (isLikelyNetworkAuthError(err)) networkFailed = true;
+    }
+    if (networkFailed) return '';
     currentSession = null;
     return '';
+  }
+
+  async function refreshSessionOnOnline() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    const client = ensureClient();
+    if (!client) return false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const exp = currentSession ? Number(currentSession.expires_at || 0) : 0;
+    const needsRefresh = !currentSession || !currentSession.access_token || (exp > 0 && exp - nowSec <= 120);
+    if (!needsRefresh) return true;
+    let timer = null;
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ timedOut: true }), 5000);
+    });
+    try {
+      const work = (async () => {
+        if (currentSession && currentSession.refresh_token) {
+          try {
+            const refreshed = await client.auth.refreshSession();
+            if (refreshed && refreshed.data && refreshed.data.session && refreshed.data.session.access_token) {
+              currentSession = refreshed.data.session;
+              return true;
+            }
+          } catch (_) { }
+        }
+        try {
+          const res = await client.auth.getSession();
+          if (res && res.data && res.data.session && res.data.session.access_token) {
+            currentSession = res.data.session;
+            return true;
+          }
+        } catch (_) { }
+        return false;
+      })();
+      const result = await Promise.race([work, timeoutPromise]);
+      return result === true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   function getSession() {
@@ -615,11 +1020,13 @@
       if (provider === 'google') {
         options.queryParams = { prompt: 'select_account' };
       }
+      setPendingOAuthProvider(provider);
       const { error } = await client.auth.signInWithOAuth({
         provider,
         options
       });
       if (error) {
+        consumePendingOAuthProvider();
         setAuthLoading(false);
         setAuthMessage(translateAuthError(error), 'error');
       } else if (androidApp) {
@@ -627,6 +1034,7 @@
         setAuthLoading(false);
       }
     } catch (e) {
+      consumePendingOAuthProvider();
       setAuthLoading(false);
       setAuthMessage(translateAuthError(e), 'error');
     }
@@ -668,6 +1076,11 @@
       recoveryMode = false;
       setAuthLoading(false);
       if (currentSession && currentSession.user) {
+        recordLoginHistory(currentSession.user, {
+          isNewSignIn: true,
+          explicitProvider: 'email',
+          tokenKey: currentSession.access_token || ''
+        });
         ensureLocalStorageMatchesUser(currentSession.user.id);
         hideAuthGate();
         renderAccountCard();
@@ -722,6 +1135,11 @@
       if (data && data.session && data.session.user) {
         currentSession = data.session;
         recoveryMode = false;
+        recordLoginHistory(data.session.user, {
+          isNewSignIn: true,
+          explicitProvider: 'email',
+          tokenKey: data.session.access_token || ''
+        });
         ensureLocalStorageMatchesUser(data.session.user.id);
         hideAuthGate();
         renderAccountCard();
@@ -914,6 +1332,11 @@
       return;
     }
     const client = ensureClient();
+    const activeUser = getUser();
+    if (activeUser) {
+      recordLoginHistory(activeUser, { isNewSignIn: false });
+    }
+    lastRecordedSignInToken = '';
     if (typeof showLoader === 'function') showLoader('ログアウト中...');
     try {
       if (client) {
@@ -1173,9 +1596,13 @@
     shouldShowAbstinenceTab,
     getAccessToken,
     getAccessTokenSync,
+    refreshSessionOnOnline,
     isRecoveryMode,
     ensureLocalStorageMatchesUser,
     clearUserLocalCaches,
+    getLoginHistory,
+    clearLoginHistory,
+    renderLoginHistoryHint,
     setOnAuthenticated,
     showAuthGate,
     hideAuthGate,
@@ -1206,6 +1633,7 @@
       setAuthMessage(lastAuthMsg.text, lastAuthMsg.tone);
     }
     setAuthLoading(authBusy);
+    renderLoginHistoryHint();
     renderAccountCard();
   });
 })();

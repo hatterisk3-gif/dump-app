@@ -578,19 +578,74 @@
       showSimilarItems({ rescan: true });
     }
 
+    let searchMediaActive = false;
+
+    function formatSearchCardTimestamp(ts) {
+      if (ts == null || ts === '') return '';
+      const raw = String(ts).trim();
+      if (!raw) return '';
+      // 既に短い表示形式（例: 26/08/19 20:17）や非ISO/日付っぽくない文字列はそのまま返す
+      if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(raw)) return raw;
+      const normalized = raw.includes('T') ? raw : raw.replace(/\//g, '-');
+      const d = new Date(normalized);
+      if (Number.isNaN(d.getTime())) return raw;
+      const yy = String(d.getFullYear()).slice(-2);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${yy}/${mm}/${dd} ${hh}:${min}`;
+    }
+
+    function openKeywordSearchMode() {
+      searchMediaActive = false;
+      currentSearchTabMode = 'search';
+      updateSimilarSearchPanelVisibility();
+      if (Array.isArray(searchResults) && searchResults.length > 0) {
+        renderSearchResultsView();
+      } else {
+        const kw = document.getElementById('search-keyword');
+        if (kw) {
+          setTimeout(() => { try { kw.focus(); } catch (_) { } }, 20);
+        }
+      }
+    }
+
     function updateSimilarSearchPanelVisibility() {
+      if (currentSearchTabMode !== 'search') searchMediaActive = false;
       const panel = document.getElementById('similar-search-panel');
       if (panel) panel.classList.toggle('hidden', currentSearchTabMode !== 'similar');
       const searchMode = document.getElementById('search-mode');
       const aiSortPanel = document.getElementById('ai-sort-panel');
       if (aiSortPanel) aiSortPanel.classList.toggle('hidden', currentSearchTabMode !== 'ai_sort');
-      if (searchMode) searchMode.classList.toggle('is-ai-sort-mode', currentSearchTabMode === 'ai_sort');
-      const aiSortBtn = document.getElementById('search-ai-sort-toggle-btn');
-      if (aiSortBtn) {
-        aiSortBtn.classList.toggle('ring-2', currentSearchTabMode === 'ai_sort');
-        aiSortBtn.classList.toggle('ring-sky-400/70', currentSearchTabMode === 'ai_sort');
-        aiSortBtn.classList.toggle('bg-sky-900/60', currentSearchTabMode === 'ai_sort');
+      if (searchMode) {
+        searchMode.classList.toggle('is-ai-sort-mode', currentSearchTabMode === 'ai_sort');
+        searchMode.classList.toggle('is-similar-mode', currentSearchTabMode === 'similar');
       }
+
+      const keywordBtn = document.getElementById('search-mode-keyword-btn');
+      if (keywordBtn) {
+        const showBackToSearch = currentSearchTabMode === 'ai_sort' || currentSearchTabMode === 'similar';
+        keywordBtn.classList.toggle('hidden', !showBackToSearch);
+      }
+
+      const selectBtn = document.getElementById('search-select-toggle-btn');
+      if (selectBtn) {
+        const allowSelect = currentSearchTabMode === 'search' || currentSearchTabMode === 'input_history';
+        selectBtn.classList.toggle('hidden', !allowSelect);
+      }
+
+      const setActive = (id, active, ringCls, bgCls) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('ring-2', !!active);
+        el.classList.toggle(ringCls, !!active);
+        el.classList.toggle(bgCls, !!active);
+      };
+      setActive('search-media-toggle-btn', currentSearchTabMode === 'search' && searchMediaActive, 'ring-cyan-400/70', 'bg-cyan-900/60');
+      setActive('search-similar-toggle-btn', currentSearchTabMode === 'similar', 'ring-amber-400/70', 'bg-amber-900/60');
+      setActive('search-ai-sort-toggle-btn', currentSearchTabMode === 'ai_sort', 'ring-sky-400/70', 'bg-sky-900/60');
+      setActive('search-history-toggle-btn', currentSearchTabMode === 'operation_history', 'ring-indigo-400/70', 'bg-indigo-900/60');
     }
 
     function bindSimilarThresholdControls() {
@@ -1718,7 +1773,7 @@
       state.exactKeySetRef = exactKeySet;
 
       itemCard.innerHTML = '';
-      itemCard.className = 'p-2.5 sm:p-3.5 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-2 transition hover:border-cyan-700/50';
+      itemCard.className = 'p-2 sm:p-3 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-1.5 transition hover:border-cyan-700/50';
 
       const header = document.createElement('div');
       header.className = 'flex flex-wrap justify-between items-center gap-x-2 gap-y-1';
@@ -1756,8 +1811,8 @@
       }
 
       const time = document.createElement('span');
-      time.className = 'text-[11px] text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
-      time.textContent = item.timestamp || '';
+      time.className = 'text-[10px] sm:text-[11px] text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
+      time.textContent = formatSearchCardTimestamp(item.timestamp);
 
       header.appendChild(badges);
       header.appendChild(time);
@@ -64350,7 +64405,7 @@
       });
       const toggleBtn = document.getElementById('search-select-toggle-btn');
       if (toggleBtn) {
-        toggleBtn.textContent = isSearchSelectMode ? '☑️ 選択中...' : '☑️ まとめて選択';
+        toggleBtn.textContent = isSearchSelectMode ? '☑️ 選択中' : '☑️ 選択';
         toggleBtn.classList.toggle('bg-rose-700/50', isSearchSelectMode);
       }
     }
@@ -65208,14 +65263,17 @@
       const badge = document.getElementById('ai-sort-engine-badge');
       if (badge) {
         if (aiSortState.isScanning) {
-          badge.textContent = '✨ スキャン中…';
-          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-400/60 bg-sky-500/20 text-sky-100';
+          badge.textContent = 'スキャン中…';
+          badge.title = 'AIスキャン実行中';
+          badge.className = 'whitespace-nowrap px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-400/60 bg-sky-500/20 text-sky-100 shrink-0';
         } else if (aiSortState.fallbackUsed) {
-          badge.textContent = 'Decision 1 (フォールバック)';
-          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200';
+          badge.textContent = 'D1予備';
+          badge.title = 'Decision 1 (フォールバック)';
+          badge.className = 'whitespace-nowrap px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200 shrink-0';
         } else {
-          badge.textContent = 'Decision 2';
-          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200';
+          badge.textContent = 'D2';
+          badge.title = 'Decision 2';
+          badge.className = 'whitespace-nowrap px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200 shrink-0';
         }
       }
 
@@ -65241,20 +65299,19 @@
         if (aiSortState.lastError) {
           summary.textContent = aiSortState.lastError;
         } else if (aiSortState.isScanning) {
-          summary.textContent = `✨ AI判定中: ${aiSortState.scannedCount} / ${aiSortState.totalEligible}件 · 移動候補 ${aiSortState.candidates.length}件`;
+          summary.textContent = `${aiSortState.scannedCount}/${aiSortState.totalEligible} · 候補${aiSortState.candidates.length}`;
         } else if (aiSortState.hasScanned || aiSortState.stopped) {
           const parts = [
-            `${aiSortState.stopped ? '途中停止: ' : '全'}${aiSortState.scannedCount}件スキャン`,
-            `移動候補 ${getPendingAiSortCandidates().length}件`,
-            `適正 ${aiSortState.okCount}件`
+            `${aiSortState.stopped ? '停止' : '全'}${aiSortState.scannedCount}`,
+            `候補${getPendingAiSortCandidates().length}`,
+            `適正${aiSortState.okCount}`
           ];
-          if (aiSortState.movedCount > 0) parts.push(`移動済み ${aiSortState.movedCount}件`);
-          if (aiSortState.deletedCount > 0) parts.push(`削除済み ${aiSortState.deletedCount}件`);
-          if (aiSortState.skippedCount > 0) parts.push(`テキストなし除外 ${aiSortState.skippedCount}件`);
-          if (aiSortState.failedBatches > 0) parts.push(`失敗バッチ ${aiSortState.failedBatches}件`);
+          if (aiSortState.movedCount > 0) parts.push(`移動${aiSortState.movedCount}`);
+          if (aiSortState.deletedCount > 0) parts.push(`削除${aiSortState.deletedCount}`);
+          if (aiSortState.failedBatches > 0) parts.push(`失敗${aiSortState.failedBatches}`);
           summary.textContent = parts.join(' · ');
         } else {
-          summary.textContent = '全メモをフォルダ名と直近メモから一括診断して、移動候補を提案します。';
+          summary.textContent = 'フォルダ名と直近メモから一括診断';
         }
       }
 
@@ -65806,38 +65863,38 @@
 
       const card = document.createElement('div');
       card.className = isHigh
-        ? 'p-3 border-2 border-sky-500/50 bg-sky-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-2'
-        : 'p-3 border-2 border-amber-800/50 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2';
+        ? 'p-2.5 sm:p-3 border border-sky-500/50 bg-sky-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-1.5'
+        : 'p-2.5 sm:p-3 border border-amber-800/50 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-1.5';
 
       const header = document.createElement('div');
-      header.className = 'flex flex-wrap items-center gap-1.5';
+      header.className = 'flex flex-wrap items-center gap-1';
 
       const curBadge = document.createElement('span');
-      curBadge.className = 'search-result-badge px-2 py-0.5 bg-slate-800/90 text-slate-300 font-extrabold rounded-md text-[11px] border border-slate-600/50';
-      curBadge.textContent = `現在: ${entry.currentLabel}`;
+      curBadge.className = 'search-result-badge px-1.5 py-0.5 bg-slate-800/90 text-slate-300 font-extrabold rounded-md text-[10px] border border-slate-600/50';
+      curBadge.textContent = entry.currentLabel;
       header.appendChild(curBadge);
 
       const arrow = document.createElement('span');
-      arrow.className = 'text-xs font-black text-sky-300';
+      arrow.className = 'text-[10px] font-black text-sky-300';
       arrow.textContent = '➜';
       header.appendChild(arrow);
 
       const destBadge = document.createElement('span');
-      destBadge.className = 'search-result-badge px-2 py-0.5 bg-sky-950 text-sky-200 font-extrabold rounded-md text-[11px] border border-sky-500/50';
+      destBadge.className = 'search-result-badge px-1.5 py-0.5 bg-sky-950 text-sky-200 font-extrabold rounded-md text-[10px] border border-sky-500/50';
       destBadge.textContent = `${entry.suggestedLabel} ${pct}%`;
       header.appendChild(destBadge);
 
       const tierBadge = document.createElement('span');
       tierBadge.className = isHigh
-        ? 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-emerald-950/80 text-emerald-200 font-extrabold rounded-md text-[10px] border border-emerald-500/45'
-        : 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[10px] border border-amber-600/50';
-      tierBadge.textContent = isHigh ? '✨ 高確信度' : '🤔 要確認';
+        ? 'search-result-badge whitespace-nowrap px-1.5 py-0.5 bg-emerald-950/80 text-emerald-200 font-extrabold rounded-md text-[10px] border border-emerald-500/45'
+        : 'search-result-badge whitespace-nowrap px-1.5 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[10px] border border-amber-600/50';
+      tierBadge.textContent = isHigh ? '✨ 高確信' : '🤔 要確認';
       header.appendChild(tierBadge);
 
       if (item.timestamp) {
         const ts = document.createElement('span');
         ts.className = 'text-[10px] text-cyan-500/80 font-mono ml-auto whitespace-nowrap';
-        ts.textContent = item.timestamp;
+        ts.textContent = formatSearchCardTimestamp(item.timestamp);
         header.appendChild(ts);
       }
       card.appendChild(header);
@@ -65907,7 +65964,7 @@
         card.appendChild(editorWrap);
       } else {
         const contentEl = document.createElement('div');
-        contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-24 overflow-y-auto';
+        contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2 rounded-xl border border-cyan-900/30 max-h-20 overflow-y-auto';
         if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
         else contentEl.textContent = item.content || '';
         card.appendChild(contentEl);
@@ -66009,17 +66066,17 @@
 
       if (visible.length > 0) {
         const bar = document.createElement('div');
-        bar.className = 'sticky top-0 z-10 mb-3 p-2.5 rounded-2xl border border-sky-500/45 bg-[#07111e]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-lg';
+        bar.className = 'sticky top-0 z-10 mb-2 px-2.5 py-1.5 rounded-xl border border-sky-500/45 bg-[#07111e]/95 backdrop-blur-md flex items-center justify-between gap-2 shadow-md';
         const label = document.createElement('span');
-        label.className = 'text-xs font-black text-sky-200 whitespace-nowrap';
-        label.textContent = `移動候補: ${pending.length}件（高確信度 ${highCount}件）`;
+        label.className = 'text-[11px] font-black text-sky-200 whitespace-nowrap';
+        label.textContent = `候補 ${pending.length}（高確信 ${highCount}）`;
         bar.appendChild(label);
 
         if (highCount > 0 && !aiSortState.isScanning) {
           const bulkBtn = document.createElement('button');
           bulkBtn.type = 'button';
-          bulkBtn.className = 'whitespace-nowrap text-xs font-black px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-[0_0_14px_rgba(56,189,248,0.3)] transition active:scale-95';
-          bulkBtn.textContent = `✨ 高確信度 ${highCount}件をまとめて振り分け`;
+          bulkBtn.className = 'ai-sort-bulk-btn whitespace-nowrap shrink-0 font-black rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-[0_0_12px_rgba(56,189,248,0.28)] transition active:scale-95';
+          bulkBtn.textContent = `✨ 高確信 ${highCount}件を一括`;
           bulkBtn.onclick = () => commitAiSortBulkMove();
           bar.appendChild(bulkBtn);
         }
@@ -66497,6 +66554,7 @@
     }
 
     async function showMediaItems() {
+      searchMediaActive = true;
       currentSearchTabMode = 'search';
       updateSimilarSearchPanelVisibility();
       if (isSearchSelectMode) toggleSearchSelectMode(false);
@@ -66552,6 +66610,7 @@
       const resultsContainer = document.getElementById('search-results');
       if (!keyword.trim()) return;
       const requestSeq = ++searchRequestSeq;
+      searchMediaActive = false;
       currentSearchTabMode = "search";
       updateSimilarSearchPanelVisibility();
       if (isSearchSelectMode) toggleSearchSelectMode(false);
@@ -66791,8 +66850,8 @@
         badges.appendChild(mediaBadge);
       }
       const time = document.createElement('span');
-      time.className = 'text-[11px] sm:text-xs text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
-      time.textContent = item.timestamp || '';
+      time.className = 'text-[10px] sm:text-xs text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
+      time.textContent = formatSearchCardTimestamp(item.timestamp);
       header.appendChild(badges);
       header.appendChild(time);
       const content = document.createElement('div');

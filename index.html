@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v713';
+    window.__DUMP_BUILD__ = 'v714';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -5156,53 +5156,128 @@
       max-height: 160px;
     }
 
-    #search-mode.tab-content.active.is-ai-sort-mode {
+    @media (max-width: 639px) {
+      #search-mode.tab-content.active {
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - var(--app-topbar-h) - 0.5rem - 9rem - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - var(--app-topbar-h) - 0.5rem - 9rem - env(safe-area-inset-bottom, 0px));
+        min-height: 0;
+        overflow: hidden;
+        padding: 0.45rem 0.6rem 0.3rem;
+      }
+
+      #search-mode.tab-content.active #search-results {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: 3.75rem !important;
+      }
+
+      #search-results .has-image .dump-content-image {
+        max-height: 112px;
+      }
+    }
+
+    #search-mode.tab-content.active.is-ai-sort-mode,
+    #search-mode.tab-content.active.is-similar-mode {
       display: flex;
       flex-direction: column;
-      height: calc(100dvh - var(--app-topbar-h) - 0.75rem - 9rem - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - var(--app-topbar-h) - 0.75rem - 9rem - env(safe-area-inset-bottom, 0px));
+      height: calc(100dvh - var(--app-topbar-h) - 0.5rem - 9rem - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - var(--app-topbar-h) - 0.5rem - 9rem - env(safe-area-inset-bottom, 0px));
       min-height: 0;
       overflow: hidden;
-      padding: 0.55rem 0.75rem 0.45rem;
+      padding: 0.45rem 0.6rem 0.3rem;
     }
 
-    #search-mode.is-ai-sort-mode #search-mode-heading {
+    #search-mode.is-ai-sort-mode #search-mode-heading,
+    #search-mode.is-similar-mode #search-mode-heading {
       display: none;
     }
 
-    #search-mode.is-ai-sort-mode #search-keyword-row {
+    #search-mode.is-ai-sort-mode #search-keyword-row,
+    #search-mode.is-similar-mode #search-keyword-row {
       display: none;
     }
 
-    #search-mode.is-ai-sort-mode #search-mode-actions {
-      margin-bottom: 0.4rem;
+    #search-mode-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      gap: 0.35rem;
+      margin-bottom: 0.45rem;
       flex-shrink: 0;
     }
 
-    #search-mode.is-ai-sort-mode #search-mode-actions button {
-      padding: 0.3rem 0.65rem;
+    #search-mode-actions::-webkit-scrollbar {
+      display: none;
     }
 
-    #search-mode.is-ai-sort-mode #ai-sort-panel {
+    /* グローバルの button 16px 上書きを検索タブ内で解除（input の 16px ズーム防止は維持） */
+    #search-mode-actions button {
+      font-size: 0.72rem !important;
+      line-height: 1.2 !important;
+      padding: 0.34rem 0.58rem !important;
+      min-height: 30px;
+      border-radius: 0.6rem;
+    }
+
+    #search-keyword-row button {
+      font-size: 0.85rem !important;
+      padding-left: 0.9rem;
+      padding-right: 0.9rem;
+    }
+
+    #similar-search-panel button,
+    #ai-sort-panel button {
+      font-size: 0.72rem !important;
+      line-height: 1.2 !important;
+      padding: 0.24rem 0.52rem !important;
+    }
+
+    #search-results button {
+      font-size: 0.75rem !important;
+      line-height: 1.25 !important;
+    }
+
+    #search-results .dump-auto-classify-option {
+      font-size: 0.72rem !important;
+      min-height: 1.7rem !important;
+      padding: 0.16rem 0.5rem !important;
+    }
+
+    #search-results .ai-sort-bulk-btn {
+      font-size: 0.72rem !important;
+      line-height: 1.2 !important;
+      padding: 0.3rem 0.6rem !important;
+    }
+
+    #search-mode.is-ai-sort-mode #ai-sort-panel,
+    #search-mode.is-similar-mode #similar-search-panel {
       flex-shrink: 0;
       margin-bottom: 0.4rem;
     }
 
-    #search-mode.is-ai-sort-mode #search-results {
+    #search-mode.is-ai-sort-mode #search-results,
+    #search-mode.is-similar-mode #search-results {
       flex: 1 1 auto;
       min-height: 0;
       max-height: none !important;
-      padding-bottom: 0.4rem !important;
+      padding-bottom: 3.75rem !important;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
 
     #search-mode.is-ai-sort-mode #search-results.space-y-4 > :not([hidden]) ~ :not([hidden]) {
-      margin-top: 0.5rem;
+      margin-top: 0.45rem;
     }
 
     #search-mode.is-ai-sort-mode #search-results .has-image .dump-content-image {
-      max-height: 96px;
+      max-height: 88px;
     }
 
     .search-result-content {
@@ -5226,19 +5301,22 @@
       justify-content: center;
       white-space: nowrap;
       min-width: 0;
+      font-size: 0.72rem !important;
+      height: 2.1rem;
+      min-height: 2.1rem;
       padding-left: 0.25rem;
       padding-right: 0.25rem;
     }
 
     @media (max-width: 360px) {
       #search-results .search-card-actions button {
-        font-size: 0.68rem;
+        font-size: 0.68rem !important;
         padding-left: 0.15rem;
         padding-right: 0.15rem;
       }
 
       .search-lane-triage-btn {
-        font-size: 0.64rem;
+        font-size: 0.64rem !important;
         padding: 0.3rem 0.25rem;
       }
     }
@@ -19227,82 +19305,86 @@
       </div>
     </div>
     <div id="search-mode"
-      class="tab-content bg-[#0b1021]/80 backdrop-blur-xl -mx-2 px-3 pt-3.5 pb-4 sm:mx-0 sm:p-6 rounded-2xl sm:rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50">
-      <h2 id="search-mode-heading" class="mb-2.5 sm:mb-4 text-base sm:text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
-      <div id="search-keyword-row" class="flex gap-2 mb-3">
+      class="tab-content bg-[#0b1021]/80 backdrop-blur-xl -mx-2 px-3 pt-2.5 pb-3 sm:mx-0 sm:p-6 rounded-2xl sm:rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50">
+      <h2 id="search-mode-heading" class="hidden sm:block mb-3 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">DUMPデータの検索</h2>
+      <div id="search-keyword-row" class="flex gap-2 mb-2 sm:mb-3 shrink-0">
         <input type="text" id="search-keyword"
-          class="flex-1 min-w-0 px-3.5 py-3 sm:p-4 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 focus:outline-none text-base h-12 sm:h-14 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]"
+          class="flex-1 min-w-0 px-3 py-2 sm:px-3.5 sm:py-2.5 border-2 border-cyan-800/50 bg-black/40 text-cyan-50 rounded-xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 focus:outline-none text-base h-10 sm:h-12 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]"
           placeholder="キーワードを入力...">
         <button onclick="executeSearch()"
-          class="shrink-0 whitespace-nowrap bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-500 hover:to-purple-600 text-white font-extrabold px-4 sm:px-6 rounded-xl transition duration-150 text-base h-12 sm:h-14 border border-indigo-400/30 shadow-[0_0_15px_rgba(99,102,241,0.3)]">検索</button>
+          class="shrink-0 whitespace-nowrap bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-500 hover:to-purple-600 text-white font-extrabold px-4 sm:px-6 rounded-xl transition duration-150 text-sm h-10 sm:h-12 border border-indigo-400/30 shadow-[0_0_15px_rgba(99,102,241,0.3)]">検索</button>
       </div>
-      <div id="search-mode-actions" class="flex justify-start sm:justify-end gap-1.5 sm:gap-2 mb-3.5 sm:mb-5 flex-wrap">
-        <button onclick="toggleSearchSelectMode()" id="search-select-toggle-btn"
-          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-rose-300 font-bold hover:text-rose-200 bg-rose-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-rose-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">☑️ まとめて選択</button>
-        <button onclick="showMediaItems()"
-          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-cyan-300 font-bold hover:text-cyan-200 bg-cyan-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-cyan-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">📷 メディア</button>
-        <button onclick="showSimilarItems()"
-          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-amber-300 font-bold hover:text-amber-200 bg-amber-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-amber-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔍 類似検索</button>
+      <div id="search-mode-actions" class="flex items-center justify-start sm:justify-end gap-1.5 sm:gap-2 mb-2 sm:mb-3 flex-nowrap overflow-x-auto">
+        <button type="button" onclick="openKeywordSearchMode()" id="search-mode-keyword-btn"
+          class="hidden whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-slate-200 font-bold hover:text-white bg-slate-900/70 rounded-lg border border-slate-700/70 shadow-sm transition active:scale-95 flex items-center gap-1">🔎 検索</button>
+        <button type="button" onclick="toggleSearchSelectMode()" id="search-select-toggle-btn"
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-rose-300 font-bold hover:text-rose-200 bg-rose-950/40 rounded-lg border border-rose-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">☑️ 選択</button>
+        <button type="button" onclick="showMediaItems()" id="search-media-toggle-btn"
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-cyan-300 font-bold hover:text-cyan-200 bg-cyan-950/40 rounded-lg border border-cyan-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">📷 メディア</button>
+        <button type="button" onclick="showSimilarItems()" id="search-similar-toggle-btn"
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-amber-300 font-bold hover:text-amber-200 bg-amber-950/40 rounded-lg border border-amber-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔍 類似</button>
         <button type="button" onclick="openAiSortMode()" id="search-ai-sort-toggle-btn"
-          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-sky-300 font-bold hover:text-sky-200 bg-sky-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-sky-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">✨ AI振り分け</button>
-        <button onclick="showOperationHistory()"
-          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-indigo-300 font-bold hover:text-indigo-200 bg-indigo-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-indigo-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔄 操作履歴</button>
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-sky-300 font-bold hover:text-sky-200 bg-sky-950/40 rounded-lg border border-sky-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">✨ AI振り分け</button>
+        <button type="button" onclick="showOperationHistory()" id="search-history-toggle-btn"
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-indigo-300 font-bold hover:text-indigo-200 bg-indigo-950/40 rounded-lg border border-indigo-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔄 履歴</button>
       </div>
       <div id="similar-search-panel"
-        class="hidden mb-4 rounded-xl border border-amber-900/45 bg-amber-950/15 px-3 py-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[11px] font-extrabold text-amber-300">類似検索の一致率しきい値</span>
-          <div class="flex items-center gap-2">
+        class="hidden mb-2 rounded-xl border border-amber-900/45 bg-amber-950/15 px-2.5 py-2 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold text-amber-300 whitespace-nowrap">類似しきい値</span>
+          <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="similar-exact-only-btn" onclick="toggleSimilarExactOnlyThreshold()"
-              class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 transition active:scale-95">100%のみ</button>
+              class="whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-amber-700/60 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 transition active:scale-95">100%のみ</button>
             <span id="similar-threshold-value"
-              class="text-base font-black text-amber-100 tabular-nums min-w-[3rem] text-right">62%</span>
+              class="text-sm sm:text-base font-black text-amber-100 tabular-nums min-w-[2.6rem] text-right">62%</span>
           </div>
         </div>
         <input type="range" id="similar-threshold-slider" min="1" max="100" value="62"
           class="w-full h-2 rounded-full appearance-none cursor-pointer bg-amber-950/80 accent-amber-400">
-        <p class="text-[10px] text-slate-500 font-bold leading-relaxed">1〜100% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
+        <p class="hidden sm:block text-[10px] text-slate-500 font-bold leading-relaxed">1〜100% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
         <div id="similar-exact-merge-bar"
-          class="hidden pt-2 border-t border-amber-900/40 flex flex-wrap items-center justify-between gap-2">
+          class="hidden pt-1.5 border-t border-amber-900/40 flex flex-wrap items-center justify-between gap-1.5">
           <span id="similar-exact-merge-summary" class="text-[11px] font-extrabold text-emerald-300"></span>
           <button type="button" id="similar-exact-merge-all-btn" onclick="openSimilarExactMergeModal()"
-            class="whitespace-nowrap text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 shadow-sm transition active:scale-95">✨ 100%一致をまとめる</button>
+            class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 shadow-sm transition active:scale-95">✨ 100%一致をまとめる</button>
         </div>
       </div>
       <div id="ai-sort-panel"
-        class="hidden mb-2 rounded-xl border border-sky-800/50 bg-sky-950/15 px-2.5 py-2 space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span class="text-xs font-black text-sky-200 tracking-wide whitespace-nowrap">✨ AIフォルダ振り分け診断</span>
+        class="hidden mb-2 rounded-xl border border-sky-800/50 bg-sky-950/15 px-2.5 py-1.5 space-y-1">
+        <div class="flex items-center justify-between gap-1.5 flex-nowrap">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-xs font-black text-sky-200 tracking-wide whitespace-nowrap">✨ AI振り分け</span>
             <span id="ai-sort-engine-badge"
-              class="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200">Decision 2</span>
+              title="Decision 2"
+              class="whitespace-nowrap px-1.5 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200 shrink-0">D2</span>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1 shrink-0">
             <button type="button" id="ai-sort-stop-btn" onclick="stopAiSortScan()"
-              class="hidden whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 transition active:scale-95">⏹ 停止</button>
+              class="hidden whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-amber-700/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 transition active:scale-95">⏹ 停止</button>
             <button type="button" id="ai-sort-rescan-btn" onclick="runAiSortScan({ forceRefresh: true })"
-              class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-sky-700/60 bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 transition active:scale-95">🔄 再スキャン</button>
+              class="whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-sky-700/60 bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 transition active:scale-95">🔄 再スキャン</button>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1" role="group" aria-label="AI振り分けスキャン対象">
-          <span class="text-[10px] font-bold text-slate-400 mr-0.5 whitespace-nowrap">対象:</span>
-          <button type="button" data-ai-sort-scope="all" onclick="setAiSortScope('all')"
-            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-sky-500 bg-sky-900/60 text-sky-100 transition active:scale-95">すべて</button>
-          <button type="button" data-ai-sort-scope="inbox" onclick="setAiSortScope('inbox')"
-            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOXのみ</button>
-          <button type="button" data-ai-sort-scope="folders" onclick="setAiSortScope('folders')"
-            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダのみ</button>
+        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+          <div class="flex items-center gap-1 shrink-0" role="group" aria-label="AI振り分けスキャン対象">
+            <button type="button" data-ai-sort-scope="all" onclick="setAiSortScope('all')"
+              class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-sky-500 bg-sky-900/60 text-sky-100 transition active:scale-95">すべて</button>
+            <button type="button" data-ai-sort-scope="inbox" onclick="setAiSortScope('inbox')"
+              class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOX</button>
+            <button type="button" data-ai-sort-scope="folders" onclick="setAiSortScope('folders')"
+              class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダ</button>
+          </div>
+          <div id="ai-sort-summary-note" class="text-[10px] font-bold text-slate-400 leading-tight truncate min-w-0">
+            フォルダ名と直近メモから一括診断
+          </div>
         </div>
-        <div id="ai-sort-summary-note" class="text-[10px] font-bold text-slate-400 leading-snug min-w-0">
-          全メモをフォルダ名と直近メモから一括診断して、移動候補を提案します。
-        </div>
-        <div id="ai-sort-kept-bar" class="hidden flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400 pt-1 border-t border-sky-900/40">
-          <span>そのまま: <span id="ai-sort-kept-count">0</span>件（今回のリストから除外中）</span>
+        <div id="ai-sort-kept-bar" class="hidden flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400 pt-1 border-t border-sky-900/40">
+          <span>そのまま: <span id="ai-sort-kept-count">0</span>件</span>
           <button type="button" onclick="restoreAiSortKeptItems()"
-            class="whitespace-nowrap text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-extrabold">↩️ そのままを候補へ戻す</button>
+            class="whitespace-nowrap text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-extrabold">↩️ 候補へ戻す</button>
         </div>
       </div>
-      <div id="search-results" class="space-y-3 sm:space-y-4 max-h-[60vh] overflow-y-auto pr-0.5 sm:pr-1 pb-24"></div>
+      <div id="search-results" class="space-y-2.5 sm:space-y-3 max-h-[60vh] overflow-y-auto pr-0.5 sm:pr-1 pb-24"></div>
     </div>
 
     <div id="favorites-mode"

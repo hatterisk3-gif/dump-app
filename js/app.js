@@ -64221,7 +64221,7 @@
               const tier = (confidence >= 0.70 && margin >= 0.20) ? 'high' : 'review';
               const optionsList = (Array.isArray(r.candidates) ? r.candidates : [])
                 .filter((c) => c && specByKey.has(c.key))
-                .slice(0, 3);
+                .slice(0, 4);
               aiSortState.candidates.push({
                 key: entry.key,
                 item: entry.item,
@@ -64317,10 +64317,13 @@
 
       const nonCurrentOptions = (Array.isArray(entry.options) ? entry.options : [])
         .filter((o) => o && o.key !== entry.currentLane && specByKey.has(o.key));
-      const showOptionChips = !isHigh || (nonCurrentOptions.length >= 2 && (Number(nonCurrentOptions[1].probability) || 0) >= 0.15);
-      if (showOptionChips && nonCurrentOptions.length >= 2) {
+      if (nonCurrentOptions.length >= 2) {
         const chipsRow = document.createElement('div');
-        chipsRow.className = 'flex flex-wrap gap-1.5';
+        chipsRow.className = 'flex flex-wrap items-center gap-1.5';
+        const chipsLabel = document.createElement('span');
+        chipsLabel.className = 'text-[10px] font-bold text-slate-400 mr-0.5 whitespace-nowrap';
+        chipsLabel.textContent = '候補:';
+        chipsRow.appendChild(chipsLabel);
         nonCurrentOptions.slice(0, 3).forEach((opt) => {
           const spec = specByKey.get(opt.key);
           if (!spec) return;

@@ -1924,9 +1924,7 @@ async function classifyDumpBatchWithGemini(items, lanes, env) {
           ? ranked.find((r) => r.key === item.currentLane)
           : null;
         const currentProbability = currentEntry ? currentEntry.probability : 0;
-        const candidates = [top1];
-        if (top2) candidates.push(top2);
-        if (top3 && top3.probability >= 0.10) candidates.push(top3);
+        const candidates = ranked.slice(0, 4);
 
         results.push({
           id: item.id,

@@ -3546,47 +3546,97 @@
 
     function applyOptimisticUndoDelete(op) {
       const p = op.payload || {};
-      const contents = deleteContentsFromUndoPayload(p);
+      const restoreItems = Array.isArray(p.restoreItems)
+        ? p.restoreItems.filter((it) => it && it.content)
+        : [];
+      const contents = restoreItems.length
+        ? restoreItems.map((it) => it.content)
+        : deleteContentsFromUndoPayload(p);
       if (!contents.length) return;
       contents.forEach((content) => shieldDumpContentFromTrash(content));
       if (typeof forgetRecentDumpTrash === 'function') {
-        forgetRecentDumpTrash({ ids: [p.id, p.dumpId], contents });
+        const ids = restoreItems.length
+          ? restoreItems.map((it) => it.id).filter((id) => id != null)
+          : [p.id, p.dumpId];
+        forgetRecentDumpTrash({ ids, contents: restoreItems.length ? [] : contents });
       }
-      contents.forEach((content) => {
-        if (typeof clearInputHistoryTombstoneForContent === 'function') {
-          clearInputHistoryTombstoneForContent(content);
-        }
-        if (typeof unsuppressReplacedHistoryContent === 'function') {
-          unsuppressReplacedHistoryContent(content);
-        }
-      });
-      if (typeof persistHistoryTombstones === 'function') persistHistoryTombstones();
+      if (!p.skipHistorySyncOnUndo) {
+        contents.forEach((content) => {
+          if (typeof clearInputHistoryTombstoneForContent === 'function') {
+            clearInputHistoryTombstoneForContent(content);
+          }
+          if (typeof unsuppressReplacedHistoryContent === 'function') {
+            unsuppressReplacedHistoryContent(content);
+          }
+        });
+        if (typeof persistHistoryTombstones === 'function') persistHistoryTombstones();
+      }
 
       const folder = p.oldFolder || 'INBOX';
       const file = p.oldFile || '未整理';
-      const toInbox = undoRestoreDestIsInbox(folder, file);
-      const histFolder = toInbox ? 'INBOX' : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(folder) : folder);
-      const histFile = toInbox ? '未整理' : file;
+      const skipHistory = !!p.skipHistorySyncOnUndo;
 
-      if (typeof appendLocalInputHistory === 'function') {
-        appendLocalInputHistory(contents, histFolder, histFile);
-      }
-      if (typeof enqueueInputHistoryCloudSync === 'function') {
-        enqueueInputHistoryCloudSync(contents, histFolder, histFile);
-      }
-      if (typeof rememberDumpedItems === 'function') {
-        rememberDumpedItems(contents.map((content) => ({
-          id: makeTempId(),
-          content,
-          timestamp: new Date().toISOString(),
-          folder: toInbox ? '📥 INBOX' : histFolder,
-          file: histFile,
-          isInbox: toInbox,
-          _pending: true
-        })));
-      }
-      if (toInbox && typeof bumpBadgeOptimistic === 'function') {
-        bumpBadgeOptimistic(contents.length);
+      if (restoreItems.length) {
+        const remembered = [];
+        let inboxCount = 0;
+        restoreItems.forEach((it) => {
+          const itemFolder = it.oldFolder || folder;
+          const itemFile = it.oldFile || file;
+          const toInbox = undoRestoreDestIsInbox(itemFolder, itemFile);
+          const histFolder = toInbox ? 'INBOX' : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(itemFolder) : itemFolder);
+          const histFile = toInbox ? '未整理' : itemFile;
+          if (!skipHistory) {
+            if (typeof appendLocalInputHistory === 'function') {
+              appendLocalInputHistory([it.content], histFolder, histFile);
+            }
+            if (typeof enqueueInputHistoryCloudSync === 'function') {
+              enqueueInputHistoryCloudSync([it.content], histFolder, histFile);
+            }
+          }
+          if (toInbox) inboxCount += 1;
+          remembered.push({
+            id: it.id && !isTempId(it.id) ? String(it.id) : makeTempId(),
+            content: it.content,
+            timestamp: new Date().toISOString(),
+            folder: toInbox ? '📥 INBOX' : histFolder,
+            file: histFile,
+            isInbox: toInbox,
+            _pending: true
+          });
+        });
+        if (typeof rememberDumpedItems === 'function') {
+          rememberDumpedItems(remembered);
+        }
+        if (inboxCount > 0 && typeof bumpBadgeOptimistic === 'function') {
+          bumpBadgeOptimistic(inboxCount);
+        }
+      } else {
+        const toInbox = undoRestoreDestIsInbox(folder, file);
+        const histFolder = toInbox ? 'INBOX' : (typeof normalizeHistoryFolder === 'function' ? normalizeHistoryFolder(folder) : folder);
+        const histFile = toInbox ? '未整理' : file;
+
+        if (!skipHistory) {
+          if (typeof appendLocalInputHistory === 'function') {
+            appendLocalInputHistory(contents, histFolder, histFile);
+          }
+          if (typeof enqueueInputHistoryCloudSync === 'function') {
+            enqueueInputHistoryCloudSync(contents, histFolder, histFile);
+          }
+        }
+        if (typeof rememberDumpedItems === 'function') {
+          rememberDumpedItems(contents.map((content) => ({
+            id: makeTempId(),
+            content,
+            timestamp: new Date().toISOString(),
+            folder: toInbox ? '📥 INBOX' : histFolder,
+            file: histFile,
+            isInbox: toInbox,
+            _pending: true
+          })));
+        }
+        if (toInbox && typeof bumpBadgeOptimistic === 'function') {
+          bumpBadgeOptimistic(contents.length);
+        }
       }
       if (typeof paintInputTabHistory === 'function') {
         paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], { force: true });
@@ -3729,23 +3779,45 @@
 
     async function syncUndoDeleteToServer(op) {
       const p = op.payload || {};
-      const contents = deleteContentsFromUndoPayload(p);
+      const restoreItems = Array.isArray(p.restoreItems)
+        ? p.restoreItems.filter((it) => it && it.content)
+        : [];
+      const contents = restoreItems.length
+        ? restoreItems.map((it) => it.content)
+        : deleteContentsFromUndoPayload(p);
       if (!contents.length) throw new Error('empty_content');
       contents.forEach((content) => shieldDumpContentFromTrash(content));
       const oldFolder = p.oldFolder || 'INBOX';
       const oldFile = p.oldFile || '未整理';
       const preferredId = p.id || p.dumpId || null;
 
-      await revokeInputHistoryTombstonesForContents(contents);
-
-      for (let i = 0; i < contents.length; i++) {
-        // 複数件ログでは先頭だけ id がある場合がある
-        const id = i === 0 ? preferredId : null;
-        await restoreOneDeletedContentToServer(contents[i], oldFolder, oldFile, id);
+      if (!p.skipHistorySyncOnUndo) {
+        await revokeInputHistoryTombstonesForContents(contents);
       }
 
-      if (typeof invalidateStoredItemsCache === 'function') {
-        invalidateStoredItemsCache({ contents });
+      if (restoreItems.length) {
+        for (let i = 0; i < restoreItems.length; i++) {
+          const it = restoreItems[i];
+          await restoreOneDeletedContentToServer(
+            it.content,
+            it.oldFolder || oldFolder,
+            it.oldFile || oldFile,
+            it.id || null
+          );
+        }
+        if (typeof invalidateStoredItemsCache === 'function') {
+          const ids = restoreItems.map((it) => it.id).filter((id) => id != null);
+          invalidateStoredItemsCache({ ids });
+        }
+      } else {
+        for (let i = 0; i < contents.length; i++) {
+          // 複数件ログでは先頭だけ id がある場合がある
+          const id = i === 0 ? preferredId : null;
+          await restoreOneDeletedContentToServer(contents[i], oldFolder, oldFile, id);
+        }
+        if (typeof invalidateStoredItemsCache === 'function') {
+          invalidateStoredItemsCache({ contents });
+        }
       }
       if (typeof updateBadge === 'function') updateBadge();
     }

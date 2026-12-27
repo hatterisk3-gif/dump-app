@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v712';
+    window.__DUMP_BUILD__ = 'v713';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -19252,12 +19252,22 @@
         class="hidden mb-4 rounded-xl border border-amber-900/45 bg-amber-950/15 px-3 py-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-[11px] font-extrabold text-amber-300">類似検索の一致率しきい値</span>
-          <span id="similar-threshold-value"
-            class="text-base font-black text-amber-100 tabular-nums min-w-[3rem] text-right">62%</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="similar-exact-only-btn" onclick="toggleSimilarExactOnlyThreshold()"
+              class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 transition active:scale-95">100%のみ</button>
+            <span id="similar-threshold-value"
+              class="text-base font-black text-amber-100 tabular-nums min-w-[3rem] text-right">62%</span>
+          </div>
         </div>
-        <input type="range" id="similar-threshold-slider" min="1" max="99" value="62"
+        <input type="range" id="similar-threshold-slider" min="1" max="100" value="62"
           class="w-full h-2 rounded-full appearance-none cursor-pointer bg-amber-950/80 accent-amber-400">
-        <p class="text-[10px] text-slate-500 font-bold leading-relaxed">1〜99% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
+        <p class="text-[10px] text-slate-500 font-bold leading-relaxed">1〜100% で一致率しきい値を指定します。スライダーを動かすと再判定します。</p>
+        <div id="similar-exact-merge-bar"
+          class="hidden pt-2 border-t border-amber-900/40 flex flex-wrap items-center justify-between gap-2">
+          <span id="similar-exact-merge-summary" class="text-[11px] font-extrabold text-emerald-300"></span>
+          <button type="button" id="similar-exact-merge-all-btn" onclick="openSimilarExactMergeModal()"
+            class="whitespace-nowrap text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 shadow-sm transition active:scale-95">✨ 100%一致をまとめる</button>
+        </div>
       </div>
       <div id="ai-sort-panel"
         class="hidden mb-2 rounded-xl border border-sky-800/50 bg-sky-950/15 px-2.5 py-2 space-y-1.5">
@@ -26651,6 +26661,43 @@
       <div class="px-5 py-3 border-t border-amber-900/40 shrink-0">
         <button type="button" onclick="closeInputDupModal()"
           class="w-full h-12 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-200 font-extrabold hover:border-slate-500 transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Similar search exact 100% merge confirmation modal -->
+  <div id="similar-exact-merge-modal" role="dialog" aria-modal="true" aria-labelledby="similar-exact-merge-title" aria-hidden="true" inert
+    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[95] flex items-center justify-center p-3 sm:p-4 opacity-0 pointer-events-none scale-[0.98] transition-all duration-200"
+    onclick="if(event.target===this)closeSimilarExactMergeModal()">
+    <div id="similar-exact-merge-dialog" tabindex="-1"
+      class="bg-[#0b1021] border border-emerald-600/40 w-full max-w-xl max-h-[88vh] flex flex-col rounded-3xl shadow-[0_0_40px_rgba(16,185,129,0.18)] overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b border-emerald-900/40 shrink-0">
+        <div class="min-w-0">
+          <h3 id="similar-exact-merge-title" class="text-emerald-100 font-black text-base sm:text-lg tracking-wide">✨ 一致率100%をまとめる</h3>
+          <p id="similar-exact-merge-subtitle" class="text-[11px] text-emerald-200/75 font-bold mt-0.5 leading-relaxed">残す1件を選び、他の重複データをゴミ箱へ移動します</p>
+        </div>
+        <button type="button" onclick="closeSimilarExactMergeModal()" aria-label="まとめ画面を閉じる"
+          class="w-9 h-9 shrink-0 rounded-full border border-emerald-800/60 bg-black/30 text-emerald-300 hover:text-white hover:border-emerald-500 transition text-lg font-black">×</button>
+      </div>
+      <div id="similar-exact-merge-toolbar"
+        class="hidden px-4 sm:px-5 py-2 border-b border-emerald-900/30 bg-emerald-950/15 flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button" onclick="selectAllSimilarExactClusters(true)"
+          class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 hover:bg-slate-800 text-slate-200 transition active:scale-95">すべて選択</button>
+        <button type="button" onclick="selectAllSimilarExactClusters(false)"
+          class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-700 bg-black/40 hover:bg-slate-800 text-slate-200 transition active:scale-95">すべて解除</button>
+        <button type="button" onclick="selectSafeSimilarExactClustersOnly()"
+          class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-700/60 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 transition active:scale-95">同じ場所・INBOXのみ</button>
+      </div>
+      <div id="similar-exact-merge-list" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-3 overscroll-contain"></div>
+      <div class="px-4 sm:px-5 py-3 border-t border-emerald-900/40 bg-[#080d1a] space-y-2 shrink-0">
+        <div id="similar-exact-merge-footer-summary" class="text-xs font-extrabold text-emerald-200"></div>
+        <div id="similar-exact-merge-error" class="hidden text-xs font-bold text-rose-300 bg-rose-950/50 border border-rose-800/50 rounded-xl px-3 py-2"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="closeSimilarExactMergeModal()"
+            class="h-11 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-200 font-extrabold text-sm hover:border-slate-500 transition active:scale-95">キャンセル</button>
+          <button type="button" id="similar-exact-merge-confirm-btn" onclick="confirmSimilarExactMerge()"
+            class="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/40 text-white font-black text-sm shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">✨ まとめる</button>
+        </div>
       </div>
     </div>
   </div>

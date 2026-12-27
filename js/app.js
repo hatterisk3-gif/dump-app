@@ -526,11 +526,17 @@
     let similarScanCache = null;
     let similarScanToken = 0;
     let similarRescanTimer = null;
+    let similarLastGroups = [];
+    let similarLastMeta = null;
+    let similarPrevThresholdBeforeExact = 62;
+    let similarExactMergeState = { clusters: [], isRunning: false, scopeLabel: '' };
+    const similarCardUiState = new Map();
+    let similarCardKeySeq = 0;
 
     function clampSimilarMatchThresholdPct(pct) {
       const n = parseInt(pct, 10);
       if (!Number.isFinite(n)) return 62;
-      return Math.min(99, Math.max(1, n));
+      return Math.min(100, Math.max(1, n));
     }
 
     function getSimilarMatchThresholdPct() {
@@ -549,7 +555,27 @@
       const label = document.getElementById('similar-threshold-value');
       if (slider) slider.value = String(pct);
       if (label) label.textContent = `${pct}%`;
+      const exactBtn = document.getElementById('similar-exact-only-btn');
+      if (exactBtn) {
+        const isExactOnly = pct === 100;
+        exactBtn.textContent = isExactOnly ? `元に戻す (${similarPrevThresholdBeforeExact}%)` : '100%のみ';
+        exactBtn.className = isExactOnly
+          ? 'whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-500/70 bg-emerald-900/60 hover:bg-emerald-800/70 text-emerald-100 transition active:scale-95'
+          : 'whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 transition active:scale-95';
+      }
       return pct;
+    }
+
+    function toggleSimilarExactOnlyThreshold() {
+      const current = getSimilarMatchThresholdPct();
+      if (current < 100) {
+        similarPrevThresholdBeforeExact = current;
+        setSimilarMatchThresholdPct(100);
+      } else {
+        setSimilarMatchThresholdPct(similarPrevThresholdBeforeExact || 62);
+      }
+      syncSimilarThresholdUi();
+      showSimilarItems({ rescan: true });
     }
 
     function updateSimilarSearchPanelVisibility() {
@@ -618,13 +644,1340 @@
       return groups;
     }
 
+    function getSimilarItemUniqueKey(item) {
+      if (!item || item.id == null || item.id === '') return '';
+      if (typeof isTempId === 'function' && isTempId(item.id)) return '';
+      const idStr = String(item.id);
+      if (idStr.startsWith('local-') || idStr.startsWith('mig-')) return '';
+      const kind = (typeof isSearchInboxItem === 'function' ? isSearchInboxItem(item) : !!item.isInbox) ? 'inbox' : 'data';
+      return `${kind}:${idStr}`;
+    }
+
+    function getSimilarItemLocationKey(item) {
+      const isInbox = typeof isSearchInboxItem === 'function' ? isSearchInboxItem(item) : !!(item && item.isInbox);
+      if (isInbox) return 'INBOX';
+      return `${String((item && item.folder) || '').trim()}::${String((item && item.file) || '').trim()}`;
+    }
+
+    function getFavoriteIdSetForExactMerge() {
+      const ids = new Set();
+      if (typeof getFavorites !== 'function') return ids;
+      try {
+        (getFavorites() || []).forEach((f) => {
+          if (!f) return;
+          if (f.id != null && f.id !== '') ids.add(String(f.id));
+          if (Array.isArray(f.ids)) {
+            f.ids.forEach((id) => {
+              if (id != null && id !== '') ids.add(String(id));
+            });
+          }
+        });
+      } catch (_) { }
+      return ids;
+    }
+
+    function pickCanonicalSimilarExactItem(items, favoriteIdSet) {
+      const favIds = favoriteIdSet instanceof Set ? favoriteIdSet : getFavoriteIdSetForExactMerge();
+      const tsOf = (it) => (typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(it) : 0);
+      const isInboxOf = (it) => (typeof isSearchInboxItem === 'function' ? isSearchInboxItem(it) : !!(it && it.isInbox));
+      return (Array.isArray(items) ? items.slice() : []).sort((a, b) => {
+        const aInbox = isInboxOf(a) ? 1 : 0;
+        const bInbox = isInboxOf(b) ? 1 : 0;
+        if (aInbox !== bInbox) return aInbox - bInbox;
+        const aFav = a && a.id != null && favIds.has(String(a.id)) ? 0 : 1;
+        const bFav = b && b.id != null && favIds.has(String(b.id)) ? 0 : 1;
+        if (aFav !== bFav) return aFav - bFav;
+        const dt = tsOf(b) - tsOf(a);
+        if (dt !== 0) return dt;
+        return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
+      });
+    }
+
+    function extractExact100ClustersFromGroups(groups) {
+      const seenKeys = new Set();
+      const byExact = new Map();
+      const favIds = getFavoriteIdSetForExactMerge();
+      (Array.isArray(groups) ? groups : []).forEach((group) => {
+        if (!Array.isArray(group)) return;
+        group.forEach((item) => {
+          const uk = getSimilarItemUniqueKey(item);
+          if (!uk || seenKeys.has(uk)) return;
+          const exactKey = String(item.content || '').trim();
+          if (!exactKey) return;
+          seenKeys.add(uk);
+          let arr = byExact.get(exactKey);
+          if (!arr) {
+            arr = [];
+            byExact.set(exactKey, arr);
+          }
+          arr.push(item);
+        });
+      });
+
+      const tsOf = (it) => (typeof getSearchTimestampMs === 'function' ? getSearchTimestampMs(it) : 0);
+      const isInboxOf = (it) => (typeof isSearchInboxItem === 'function' ? isSearchInboxItem(it) : !!(it && it.isInbox));
+      const clusters = [];
+      byExact.forEach((rawItems, exactKey) => {
+        if (rawItems.length < 2) return;
+        const sorted = pickCanonicalSimilarExactItem(rawItems, favIds);
+        const nonInboxLocs = new Set();
+        let inboxCount = 0;
+        sorted.forEach((it) => {
+          if (isInboxOf(it)) inboxCount += 1;
+          else nonInboxLocs.add(getSimilarItemLocationKey(it));
+        });
+        clusters.push({
+          clusterKey: exactKey,
+          content: sorted[0].content || exactKey,
+          items: sorted,
+          keepKey: getSimilarItemUniqueKey(sorted[0]),
+          selected: true,
+          hasDifferentFolders: nonInboxLocs.size >= 2,
+          allInbox: inboxCount === sorted.length
+        });
+      });
+
+      clusters.sort((a, b) => {
+        if (b.items.length !== a.items.length) return b.items.length - a.items.length;
+        return tsOf(b.items[0]) - tsOf(a.items[0]);
+      });
+      return clusters;
+    }
+
+    function updateSimilarExactMergeBar(groups) {
+      const bar = document.getElementById('similar-exact-merge-bar');
+      const summary = document.getElementById('similar-exact-merge-summary');
+      const btn = document.getElementById('similar-exact-merge-all-btn');
+      if (!bar) return;
+      const clusters = extractExact100ClustersFromGroups(groups);
+      if (!clusters.length) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const dupCount = clusters.reduce((sum, c) => sum + Math.max(0, c.items.length - 1), 0);
+      if (summary) summary.textContent = `一致率100%の重複: ${clusters.length}組（重複 ${dupCount}件）`;
+      if (btn) btn.textContent = `✨ 100%一致をまとめる (-${dupCount}件)`;
+      bar.classList.remove('hidden');
+    }
+
+    function getSimilarExactMergeTotals() {
+      let selectedClusters = 0;
+      let keepCount = 0;
+      let removeCount = 0;
+      (similarExactMergeState.clusters || []).forEach((c) => {
+        if (!c || !c.selected || !Array.isArray(c.items) || c.items.length < 2) return;
+        selectedClusters += 1;
+        keepCount += 1;
+        removeCount += c.items.length - 1;
+      });
+      return { selectedClusters, keepCount, removeCount };
+    }
+
+    function updateSimilarExactMergeFooter() {
+      const footer = document.getElementById('similar-exact-merge-footer-summary');
+      const btn = document.getElementById('similar-exact-merge-confirm-btn');
+      const { selectedClusters, keepCount, removeCount } = getSimilarExactMergeTotals();
+      if (footer) {
+        footer.textContent = selectedClusters > 0
+          ? `対象: ${selectedClusters}組 · 残す ${keepCount}件 · ゴミ箱へ ${removeCount}件`
+          : 'まとめる対象が選択されていません';
+      }
+      if (btn) {
+        if (similarExactMergeState.isRunning) {
+          btn.disabled = true;
+          btn.textContent = '⏳ まとめ中...';
+        } else {
+          btn.disabled = removeCount === 0;
+          btn.textContent = removeCount > 0 ? `✨ まとめる (-${removeCount}件)` : '✨ まとめる';
+        }
+      }
+    }
+
+    function openSimilarExactMergeModal(opts) {
+      const modal = document.getElementById('similar-exact-merge-modal');
+      if (!modal) return;
+      void flushAllOpenSimilarEdits();
+      const sourceClusters = opts && Array.isArray(opts.clusters)
+        ? opts.clusters
+        : extractExact100ClustersFromGroups(similarLastGroups);
+      if (!sourceClusters.length) return;
+      similarExactMergeState = {
+        clusters: sourceClusters.map((c) => ({
+          ...c,
+          items: c.items.slice(),
+          selected: true
+        })),
+        isRunning: false,
+        scopeLabel: (opts && opts.scopeLabel) ? String(opts.scopeLabel) : ''
+      };
+      const errEl = document.getElementById('similar-exact-merge-error');
+      if (errEl) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      }
+      const titleEl = document.getElementById('similar-exact-merge-title');
+      if (titleEl) {
+        titleEl.textContent = similarExactMergeState.scopeLabel
+          ? `✨ 一致率100%をまとめる（${similarExactMergeState.scopeLabel}）`
+          : '✨ 一致率100%をまとめる';
+      }
+      renderSimilarExactMergeModal();
+      modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.setAttribute('aria-hidden', 'false');
+      modal.removeAttribute('inert');
+      const dialog = document.getElementById('similar-exact-merge-dialog');
+      setTimeout(() => { if (dialog) dialog.focus(); }, 30);
+      if (!modal.dataset.escBound) {
+        modal.dataset.escBound = '1';
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') {
+            closeSimilarExactMergeModal();
+          }
+        });
+      }
+    }
+
+    function closeSimilarExactMergeModal() {
+      if (similarExactMergeState.isRunning) return;
+      const modal = document.getElementById('similar-exact-merge-modal');
+      if (!modal) return;
+      modal.classList.add('opacity-0', 'pointer-events-none', 'scale-[0.98]');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('inert', '');
+      similarExactMergeState = { clusters: [], isRunning: false, scopeLabel: '' };
+    }
+
+    function selectAllSimilarExactClusters(checked) {
+      if (similarExactMergeState.isRunning) return;
+      const next = !!checked;
+      similarExactMergeState.clusters.forEach((c) => {
+        if (c) c.selected = next;
+      });
+      renderSimilarExactMergeModal();
+    }
+
+    function selectSafeSimilarExactClustersOnly() {
+      if (similarExactMergeState.isRunning) return;
+      similarExactMergeState.clusters.forEach((c) => {
+        if (c) c.selected = !c.hasDifferentFolders;
+      });
+      renderSimilarExactMergeModal();
+    }
+
+    function renderSimilarExactMergeModal() {
+      const list = document.getElementById('similar-exact-merge-list');
+      const toolbar = document.getElementById('similar-exact-merge-toolbar');
+      if (!list) return;
+      const clusters = similarExactMergeState.clusters || [];
+      if (toolbar) toolbar.classList.toggle('hidden', clusters.length < 2);
+      const favIds = getFavoriteIdSetForExactMerge();
+      list.innerHTML = '';
+
+      if (!clusters.length) {
+        list.innerHTML = '<div class="text-center py-8 text-slate-500 text-sm font-bold">一致率100%の重複はありません</div>';
+        updateSimilarExactMergeFooter();
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      clusters.forEach((cluster) => {
+        const card = document.createElement('div');
+        card.className = cluster.selected
+          ? 'rounded-2xl border border-emerald-700/60 bg-black/40 p-3 space-y-2.5 transition'
+          : 'rounded-2xl border border-slate-800 bg-black/25 p-3 space-y-2.5 opacity-65 transition';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-center justify-between gap-2';
+
+        const left = document.createElement('label');
+        left.className = 'flex items-center gap-2 cursor-pointer min-w-0';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!cluster.selected;
+        cb.disabled = similarExactMergeState.isRunning;
+        cb.className = 'w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0';
+        cb.onchange = () => {
+          cluster.selected = cb.checked;
+          renderSimilarExactMergeModal();
+        };
+        const countBadge = document.createElement('span');
+        countBadge.className = 'whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-200 border border-emerald-700/60';
+        countBadge.textContent = `${cluster.items.length}件 → 1件`;
+        left.appendChild(cb);
+        left.appendChild(countBadge);
+
+        const scopeBadge = document.createElement('span');
+        if (cluster.hasDifferentFolders) {
+          scopeBadge.className = 'whitespace-nowrap text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60';
+          scopeBadge.textContent = '⚠️ 別フォルダあり';
+        } else {
+          scopeBadge.className = 'whitespace-nowrap text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300/90 border border-emerald-800/50';
+          scopeBadge.textContent = '同一場所/INBOX';
+        }
+
+        top.appendChild(left);
+        top.appendChild(scopeBadge);
+        card.appendChild(top);
+
+        const preview = document.createElement('div');
+        preview.className = 'text-xs text-cyan-50/90 dump-memo-font whitespace-pre-wrap leading-relaxed bg-[#030712]/80 border border-cyan-900/30 rounded-xl px-2.5 py-2 max-h-24 overflow-y-auto line-clamp-3';
+        if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(preview, cluster.content || '');
+        else preview.textContent = cluster.content || '';
+        card.appendChild(preview);
+
+        const rows = document.createElement('div');
+        rows.className = 'space-y-1.5';
+        cluster.items.forEach((item) => {
+          const uk = getSimilarItemUniqueKey(item);
+          const isKeep = uk === cluster.keepKey;
+          const rowBtn = document.createElement('button');
+          rowBtn.type = 'button';
+          rowBtn.disabled = similarExactMergeState.isRunning;
+          rowBtn.className = isKeep
+            ? 'w-full text-left flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-emerald-500/70 bg-emerald-950/45 text-emerald-100 transition active:scale-[0.99]'
+            : 'w-full text-left flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-rose-900/45 bg-rose-950/15 hover:bg-rose-950/30 text-slate-300 transition active:scale-[0.99]';
+          rowBtn.onclick = () => {
+            if (similarExactMergeState.isRunning) return;
+            cluster.keepKey = uk;
+            cluster.selected = true;
+            renderSimilarExactMergeModal();
+          };
+
+          const rowLeft = document.createElement('div');
+          rowLeft.className = 'flex flex-wrap items-center gap-1.5 min-w-0';
+
+          const stateBadge = document.createElement('span');
+          stateBadge.className = isKeep
+            ? 'whitespace-nowrap text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-700/60 text-emerald-50'
+            : 'whitespace-nowrap text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800/50';
+          stateBadge.textContent = isKeep ? '✅ 残す' : '🗑️ ゴミ箱へ';
+          rowLeft.appendChild(stateBadge);
+
+          const isFav = item && item.id != null && favIds.has(String(item.id));
+          if (isFav) {
+            const favBadge = document.createElement('span');
+            favBadge.className = 'text-amber-300 text-xs font-black';
+            favBadge.textContent = '★';
+            rowLeft.appendChild(favBadge);
+          }
+
+          const folderBadge = document.createElement('span');
+          folderBadge.className = 'text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/50';
+          folderBadge.textContent = item.folder || '';
+          rowLeft.appendChild(folderBadge);
+
+          const fileBadge = document.createElement('span');
+          fileBadge.className = 'text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800/50';
+          fileBadge.textContent = item.file || '';
+          rowLeft.appendChild(fileBadge);
+
+          const ts = document.createElement('span');
+          ts.className = 'text-[10px] font-mono text-cyan-400/75 whitespace-nowrap ml-auto';
+          ts.textContent = item.timestamp || '';
+
+          rowBtn.appendChild(rowLeft);
+          rowBtn.appendChild(ts);
+          rows.appendChild(rowBtn);
+        });
+        card.appendChild(rows);
+        frag.appendChild(card);
+      });
+      list.appendChild(frag);
+      updateSimilarExactMergeFooter();
+    }
+
+    function pruneAndRescoreSimilarGroups(groups, removedKeySet) {
+      if (!Array.isArray(groups) || !removedKeySet || !removedKeySet.size) return Array.isArray(groups) ? groups : [];
+      const nextGroups = [];
+      groups.forEach((group) => {
+        if (!Array.isArray(group)) return;
+        const remaining = group.filter((item) => {
+          const uk = getSimilarItemUniqueKey(item);
+          return !uk || !removedKeySet.has(uk);
+        });
+        if (remaining.length < 2) return;
+        const firstUk = getSimilarItemUniqueKey(group[0]);
+        if (removedKeySet.has(firstUk)) {
+          const head = { ...remaining[0] };
+          delete head.matchScore;
+          const headRec = typeof makeSimilarityRecordFromText === 'function' ? makeSimilarityRecordFromText(head.content, head) : null;
+          const rescored = [head];
+          for (let i = 1; i < remaining.length; i++) {
+            const it = { ...remaining[i] };
+            if (headRec && typeof makeSimilarityRecordFromText === 'function' && typeof scoreIndexedSimilarity === 'function') {
+              it.matchScore = scoreIndexedSimilarity(headRec, makeSimilarityRecordFromText(it.content, it));
+            }
+            rescored.push(it);
+          }
+          nextGroups.push(rescored);
+        } else {
+          nextGroups.push(remaining);
+        }
+      });
+      return nextGroups;
+    }
+
+    async function confirmSimilarExactMerge() {
+      if (similarExactMergeState.isRunning) return;
+      const errEl = document.getElementById('similar-exact-merge-error');
+      if (errEl) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      }
+      const selectedClusters = (similarExactMergeState.clusters || []).filter(
+        (c) => c && c.selected && Array.isArray(c.items) && c.items.length >= 2
+      );
+      const removeItems = [];
+      const seenRemoveKeys = new Set();
+      let mergedClusterCount = 0;
+      selectedClusters.forEach((cluster) => {
+        const keepKey = cluster.keepKey || getSimilarItemUniqueKey(cluster.items[0]);
+        let removedInCluster = 0;
+        cluster.items.forEach((item) => {
+          const uk = getSimilarItemUniqueKey(item);
+          if (!uk || uk === keepKey || seenRemoveKeys.has(uk)) return;
+          seenRemoveKeys.add(uk);
+          removeItems.push(item);
+          removedInCluster += 1;
+        });
+        if (removedInCluster > 0) mergedClusterCount += 1;
+      });
+      if (!removeItems.length) return;
+
+      similarExactMergeState.isRunning = true;
+      updateSimilarExactMergeFooter();
+
+      const inboxMoves = [];
+      const dataMoves = [];
+      removeItems.forEach((item) => {
+        const move = { id: String(item.id), folder: '🗑️ ゴミ箱', file: '削除履歴' };
+        if (isSearchInboxItem(item)) inboxMoves.push(move);
+        else dataMoves.push(move);
+      });
+
+      try {
+        await syncBulkTrashMoves(inboxMoves, dataMoves, { silent: true });
+      } catch (err) {
+        similarExactMergeState.isRunning = false;
+        updateSimilarExactMergeFooter();
+        if (errEl) {
+          const reason = err && err.message ? String(err.message) : '通信エラー';
+          errEl.textContent = `まとめの同期に失敗しました（${reason}）。データは変更されていません。`;
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const removedIds = removeItems.map((i) => String(i.id));
+      const removedKeySet = seenRemoveKeys;
+
+      // 同じ本文の「残す1件」がキャッシュから巻き添えで消えないよう ids のみを渡す
+      if (typeof rememberRecentDumpTrash === 'function') rememberRecentDumpTrash({ ids: removedIds });
+      invalidateStoredItemsCache({ ids: removedIds });
+
+      logOperation('DELETE', `類似検索で一致率100%の重複 ${mergedClusterCount}組（${removeItems.length}件）を整理`, {
+        oldFolder: isSearchInboxItem(removeItems[0]) ? 'INBOX' : removeItems[0].folder,
+        oldFile: isSearchInboxItem(removeItems[0]) ? '未整理' : removeItems[0].file,
+        newFolder: '🗑️ ゴミ箱',
+        newFile: '削除履歴',
+        contents: removeItems.map((i) => i.content).filter(Boolean),
+        restoreItems: removeItems.map((i) => ({
+          id: String(i.id),
+          content: i.content,
+          oldFolder: isSearchInboxItem(i) ? 'INBOX' : (i.folder || ''),
+          oldFile: isSearchInboxItem(i) ? '未整理' : (i.file || ''),
+          isInbox: isSearchInboxItem(i)
+        })),
+        skipHistorySyncOnUndo: true
+      });
+
+      if (inboxMoves.length > 0 && typeof bumpBadgeOptimistic === 'function') {
+        bumpBadgeOptimistic(-inboxMoves.length);
+      }
+      if (typeof updateBadge === 'function') updateBadge();
+
+      if (similarScanCache && Array.isArray(similarScanCache.allItems)) {
+        similarScanCache.allItems = similarScanCache.allItems.filter((it) => {
+          const uk = getSimilarItemUniqueKey(it);
+          return !uk || !removedKeySet.has(uk);
+        });
+        if (typeof markSimilarityIndexDirty === 'function') markSimilarityIndexDirty();
+        similarScanCache.bundle = getOrBuildSimilarityBundle(similarScanCache.allItems);
+      }
+
+      const nextGroups = pruneAndRescoreSimilarGroups(similarLastGroups, removedKeySet);
+      similarExactMergeState.isRunning = false;
+      closeSimilarExactMergeModal();
+      renderSimilarGroupsView(nextGroups, {
+        ...(similarLastMeta || {}),
+        autoPurgedCount: 0,
+        mergedNote: `✓ 一致率100%の重複 ${mergedClusterCount}組（${removeItems.length}件）を1件にまとめました`
+      });
+    }
+
+    function getSimilarCardStateKey(item) {
+      const uk = getSimilarItemUniqueKey(item);
+      if (uk) return uk;
+      if (!item || typeof item !== 'object') return '';
+      if (!item._simCardKey) item._simCardKey = 'tmpcard:' + (++similarCardKeySeq);
+      return item._simCardKey;
+    }
+
+    function getSimilarCardState(item) {
+      const key = getSimilarCardStateKey(item);
+      let state = key ? similarCardUiState.get(key) : null;
+      if (!state) {
+        state = {
+          key,
+          isEditing: false,
+          editDraft: '',
+          editImageUrls: [],
+          editStatusText: '',
+          editStatusTone: 'muted',
+          _editSaveTimer: null,
+          _editSaveSeq: 0,
+          _editSavePromise: null,
+          _isComposing: false,
+          autoClassifyBusy: false,
+          autoClassifyMessage: '',
+          autoClassifyTone: 'muted',
+          autoClassifyCandidates: [],
+          autoClassifyModelTag: '',
+          movedState: null,
+          cardEl: null,
+          itemRef: item,
+          groupRef: null,
+          exactKeySetRef: null
+        };
+        if (key) similarCardUiState.set(key, state);
+      } else {
+        state.itemRef = item;
+      }
+      return state;
+    }
+
+    function setSimilarSaveStatusDom(key, text, tone) {
+      let targetEl = null;
+      document.querySelectorAll('[data-similar-save-status]').forEach((el) => {
+        if (el.dataset && el.dataset.similarSaveStatus === key) targetEl = el;
+      });
+      if (!targetEl) return;
+      targetEl.textContent = text || '';
+      const colorCls = tone === 'ok'
+        ? 'text-emerald-300'
+        : (tone === 'busy' ? 'text-sky-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-400'));
+      targetEl.className = `text-[10px] font-bold ${colorCls}`;
+    }
+
+    function patchSimilarItemContentEverywhere(item, nextContent) {
+      if (!item) return;
+      item.content = nextContent;
+      const targetId = item.id != null ? String(item.id) : '';
+      if (targetId && typeof patchStoredDumpById === 'function') {
+        patchStoredDumpById(item.id, { content: nextContent });
+      }
+      if (!targetId) return;
+      const uk = getSimilarItemUniqueKey(item);
+      if (similarScanCache && Array.isArray(similarScanCache.allItems)) {
+        similarScanCache.allItems.forEach((it) => {
+          if (!it) return;
+          if (uk ? getSimilarItemUniqueKey(it) === uk : String(it.id) === targetId) {
+            it.content = nextContent;
+          }
+        });
+      }
+      if (Array.isArray(similarLastGroups)) {
+        similarLastGroups.forEach((group) => {
+          if (!Array.isArray(group)) return;
+          group.forEach((it) => {
+            if (!it) return;
+            if (uk ? getSimilarItemUniqueKey(it) === uk : String(it.id) === targetId) {
+              it.content = nextContent;
+            }
+          });
+        });
+      }
+    }
+
+    function patchSimilarItemLaneEverywhere(item, dest) {
+      if (!item || !dest) return;
+      const targetId = item.id != null ? String(item.id) : '';
+      if (!targetId) return;
+      const nextFolder = dest.isInbox ? 'INBOX' : dest.folder;
+      const nextFile = dest.file;
+      const nextIsInbox = !!dest.isInbox;
+      if (similarScanCache && Array.isArray(similarScanCache.allItems)) {
+        similarScanCache.allItems.forEach((it) => {
+          if (!it || String(it.id) !== targetId) return;
+          it.folder = nextFolder;
+          it.file = nextFile;
+          it.isInbox = nextIsInbox;
+        });
+      }
+    }
+
+    function refreshSimilarItemCardByState(state) {
+      if (!state || !state.cardEl || !state.itemRef) return;
+      const group = Array.isArray(state.groupRef) ? state.groupRef : null;
+      const exactKeySet = group
+        ? new Set(extractExact100ClustersFromGroups([group]).map((c) => c.clusterKey))
+        : (state.exactKeySetRef instanceof Set ? state.exactKeySetRef : new Set());
+      state.exactKeySetRef = exactKeySet;
+      renderSimilarItemCard(state.cardEl, state.itemRef, group, exactKeySet);
+    }
+
+    function commitSimilarItemEditSave(item, state) {
+      if (!item || !state || item.id == null) return Promise.resolve(true);
+      if (state._editSaveTimer) {
+        clearTimeout(state._editSaveTimer);
+        state._editSaveTimer = null;
+      }
+      const draftText = String(state.editDraft != null ? state.editDraft : '');
+      const urls = Array.isArray(state.editImageUrls) ? state.editImageUrls : [];
+      const nextContent = urls.length
+        ? (typeof appendDumpImageTokens === 'function' ? appendDumpImageTokens(draftText, urls) : draftText.trim())
+        : draftText.trim();
+
+      if (!nextContent.trim()) {
+        state.editStatusText = '空のメモは保存されません';
+        state.editStatusTone = 'error';
+        setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+        return Promise.resolve(false);
+      }
+
+      const oldContent = String(item.content || '');
+      if (nextContent === oldContent) {
+        state.editStatusText = '✓ 自動保存済み';
+        state.editStatusTone = 'ok';
+        setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+        return Promise.resolve(true);
+      }
+
+      const seq = (state._editSaveSeq = (state._editSaveSeq || 0) + 1);
+      const removedUk = getSimilarItemUniqueKey(item);
+      const oldExactKey = oldContent.trim();
+      const hasOtherSameContent = !!(oldExactKey && Array.isArray(similarScanCache && similarScanCache.allItems)
+        && similarScanCache.allItems.some((it) => {
+          const uk = getSimilarItemUniqueKey(it);
+          return uk && uk !== removedUk && String(it.content || '').trim() === oldExactKey;
+        }));
+
+      patchSimilarItemContentEverywhere(item, nextContent);
+
+      try {
+        if (typeof getLocalInputHistory === 'function' && typeof cacheLocalInputHistory === 'function') {
+          const hist = getLocalInputHistory();
+          let changed = false;
+          const oldKey = typeof dumpContentKey === 'function' ? dumpContentKey(oldContent) : oldContent;
+          const updated = hist.map((h) => {
+            if (!h) return h;
+            const matchId = h.dumpId != null && String(h.dumpId) === String(item.id);
+            const matchText = !hasOtherSameContent && oldKey && (typeof dumpContentKey === 'function' ? dumpContentKey(h.content) : h.content) === oldKey;
+            if (matchId || matchText) {
+              changed = true;
+              return { ...h, content: nextContent, updatedAt: new Date().toISOString() };
+            }
+            return h;
+          });
+          if (changed) cacheLocalInputHistory(updated);
+        }
+      } catch (_) { }
+
+      state.editStatusText = '保存中…';
+      state.editStatusTone = 'busy';
+      setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+
+      const prevChain = state._editSavePromise || Promise.resolve(true);
+      const task = prevChain.catch(() => false).then(async () => {
+        try {
+          const res = await updateDumpByKnownId(item.id, nextContent, isSearchInboxItem(item));
+          if (!res || !res.success) throw new Error((res && res.error) || 'save_failed');
+          if (seq === state._editSaveSeq) {
+            state.editStatusText = '✓ 自動保存済み';
+            state.editStatusTone = 'ok';
+            setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+          }
+          logOperation('EDIT', '類似検索からメモを編集', {
+            folder: item.folder,
+            file: item.file,
+            oldContent,
+            content: nextContent,
+            dumpId: item.id
+          });
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+          updateSimilarExactMergeBar(similarLastGroups);
+          return true;
+        } catch (err) {
+          console.warn('Similar inline edit save failed:', err);
+          if (seq === state._editSaveSeq) {
+            state.editStatusText = '⚠️ 保存に失敗しました（再編集で再試行）';
+            state.editStatusTone = 'error';
+            setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+          }
+          return false;
+        }
+      });
+      state._editSavePromise = task;
+      return task;
+    }
+
+    function scheduleSimilarItemEditAutoSave(item, state) {
+      if (!state) return;
+      if (state._editSaveTimer) clearTimeout(state._editSaveTimer);
+      state.editStatusText = '編集中…（自動保存）';
+      state.editStatusTone = 'muted';
+      setSimilarSaveStatusDom(state.key, state.editStatusText, state.editStatusTone);
+      state._editSaveTimer = setTimeout(() => {
+        state._editSaveTimer = null;
+        void commitSimilarItemEditSave(item, state);
+      }, 650);
+    }
+
+    function flushSimilarItemEditIfOpen(item, state) {
+      if (!state) return Promise.resolve(true);
+      if (state._editSaveTimer) {
+        clearTimeout(state._editSaveTimer);
+        state._editSaveTimer = null;
+      }
+      if (state.isEditing) {
+        return commitSimilarItemEditSave(item || state.itemRef, state);
+      }
+      return state._editSavePromise || Promise.resolve(true);
+    }
+
+    function flushAllOpenSimilarEdits() {
+      const tasks = [];
+      similarCardUiState.forEach((state) => {
+        if (state && (state.isEditing || state._editSaveTimer)) {
+          tasks.push(flushSimilarItemEditIfOpen(state.itemRef, state));
+        }
+      });
+      return tasks.length ? Promise.all(tasks) : Promise.resolve([]);
+    }
+
+    function toggleSimilarCardEdit(item) {
+      if (!item) return;
+      const state = getSimilarCardState(item);
+      if (state.movedState) return;
+      if (state.isEditing) {
+        void flushSimilarItemEditIfOpen(item, state);
+        state.isEditing = false;
+        refreshSimilarItemCardByState(state);
+        updateSimilarExactMergeBar(similarLastGroups);
+        return;
+      }
+      similarCardUiState.forEach((other) => {
+        if (other && other !== state && other.isEditing) {
+          void flushSimilarItemEditIfOpen(other.itemRef, other);
+          other.isEditing = false;
+          refreshSimilarItemCardByState(other);
+        }
+      });
+      state.isEditing = true;
+      state.editImageUrls = typeof listDumpImageUrls === 'function' ? listDumpImageUrls(item.content || '') : [];
+      state.editDraft = typeof stripDumpImageTokens === 'function'
+        ? stripDumpImageTokens(item.content || '')
+        : String(item.content || '');
+      state.editStatusText = '変更すると自動保存されます';
+      state.editStatusTone = 'muted';
+      refreshSimilarItemCardByState(state);
+      setTimeout(() => {
+        let ta = null;
+        document.querySelectorAll('[data-similar-editor]').forEach((el) => {
+          if (el.dataset && el.dataset.similarEditor === state.key) ta = el;
+        });
+        if (ta) {
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(220, Math.max(84, ta.scrollHeight)) + 'px';
+          ta.focus();
+          try {
+            const len = ta.value.length;
+            ta.setSelectionRange(len, len);
+          } catch (_) { }
+        }
+      }, 0);
+    }
+
+    async function runSimilarItemAutoClassify(item) {
+      if (!item) return;
+      const state = getSimilarCardState(item);
+      if (state.autoClassifyBusy) return;
+      if (item.id == null || (typeof isTempId === 'function' && isTempId(item.id))) {
+        state.autoClassifyMessage = '同期完了まで自動振り分けできません';
+        state.autoClassifyTone = 'amber';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      if (state.isEditing) {
+        await flushSimilarItemEditIfOpen(item, state);
+      }
+      const cleanContent = typeof stripDumpImageTokens === 'function'
+        ? stripDumpImageTokens(item.content || '').trim()
+        : String(item.content || '').trim();
+      if (!cleanContent) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = 'テキストがないため自動振り分けできません';
+        state.autoClassifyTone = 'amber';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = 'オフラインのためAI自動振り分けは使えません';
+        state.autoClassifyTone = 'amber';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = 'AI判定に失敗しました。もう一度お試しください';
+        state.autoClassifyTone = 'error';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      let jwt = '';
+      try {
+        if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+          jwt = await window.dumpAuth.getAccessToken();
+        }
+      } catch (_) {
+        jwt = '';
+      }
+      if (!jwt) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = '認証情報を取得できませんでした';
+        state.autoClassifyTone = 'error';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      const lanes = (typeof buildAiSortLaneCatalog === 'function' && similarScanCache && Array.isArray(similarScanCache.allItems))
+        ? buildAiSortLaneCatalog(similarScanCache.allItems, specs)
+        : (typeof collectRecentMemosByLane === 'function' ? collectRecentMemosByLane(specs) : []);
+      if (lanes.length < 2) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = '振り分け対象フォルダが2つ以上必要です';
+        state.autoClassifyTone = 'amber';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+      const lang = (window.dumpI18n && typeof window.dumpI18n.getLang === 'function')
+        ? window.dumpI18n.getLang()
+        : 'ja';
+
+      state.autoClassifyBusy = true;
+      state.autoClassifyMessage = '';
+      state.autoClassifyCandidates = [];
+      refreshSimilarItemCardByState(state);
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => {
+        try { controller.abort(); } catch (_) { }
+      }, 15000) : null;
+
+      try {
+        const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+        const res = await fetch(`${workerBase}/dump/classify-lane`, {
+          method: 'POST',
+          signal: controller ? controller.signal : undefined,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${jwt}`
+          },
+          body: JSON.stringify({
+            content: cleanContent,
+            images: [],
+            lanes,
+            lang
+          })
+        });
+        let data = null;
+        try { data = await res.json(); } catch (_) { data = null; }
+        if (!res.ok || !data || !data.ok) {
+          state.autoClassifyMessage = 'AI判定に失敗しました。もう一度お試しください';
+          state.autoClassifyTone = 'error';
+          return;
+        }
+        const specByKey = new Map(specs.map((s) => [s.key, s]));
+        const candidates = (Array.isArray(data.candidates) ? data.candidates : [])
+          .filter((c) => c && specByKey.has(c.key))
+          .slice(0, 3);
+        const currentLane = typeof searchItemLane === 'function' ? searchItemLane(item) : '';
+        const chosenKey = String(data.choice || '');
+        const modelTag = data.fallbackUsed ? 'Decision 1 (フォールバック)' : 'Decision 2';
+        state.autoClassifyModelTag = modelTag;
+
+        if (data.mode === 'auto' && specByKey.has(chosenKey)) {
+          if (chosenKey === currentLane) {
+            const pct = Math.round(Math.max(0, Math.min(1, Number(data.confidence) || 0)) * 100);
+            const label = typeof dumpLaneLabel === 'function' ? dumpLaneLabel(chosenKey) : chosenKey;
+            state.autoClassifyMessage = `✓ 現在の場所（「${label}」 ${pct}%）が最適です`;
+            state.autoClassifyTone = 'ok';
+            state.autoClassifyCandidates = candidates.filter((c) => c.key !== currentLane);
+            return;
+          }
+          state.autoClassifyCandidates = [];
+          state.autoClassifyMessage = '';
+          state.autoClassifyBusy = false;
+          moveSimilarItemToLane(item, chosenKey);
+          return;
+        }
+
+        state.autoClassifyCandidates = candidates;
+        state.autoClassifyMessage = candidates.length ? '' : '移動先候補が見つかりませんでした';
+        state.autoClassifyTone = 'muted';
+      } catch (err) {
+        console.warn('runSimilarItemAutoClassify failed:', err);
+        state.autoClassifyMessage = (typeof navigator !== 'undefined' && navigator.onLine === false)
+          ? 'オフラインのためAI自動振り分けは使えません'
+          : 'AI判定に失敗しました。もう一度お試しください';
+        state.autoClassifyTone = 'error';
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (state.autoClassifyBusy) {
+          state.autoClassifyBusy = false;
+          refreshSimilarItemCardByState(state);
+        }
+      }
+    }
+
+    function moveSimilarItemToLane(item, targetLaneKey) {
+      if (!item) return;
+      const state = getSimilarCardState(item);
+      if (state.movedState) return;
+      const pendingEditSave = state.isEditing ? flushSimilarItemEditIfOpen(item, state) : (state._editSavePromise || null);
+      if (state.isEditing) state.isEditing = false;
+
+      const snap = { ...item };
+      const dest = dumpLaneDest(targetLaneKey);
+      const currentLane = typeof searchItemLane === 'function' ? searchItemLane(snap) : '';
+      if (currentLane === dest.lane) {
+        state.autoClassifyCandidates = [];
+        state.autoClassifyMessage = `すでに「${dest.label}」にあります`;
+        state.autoClassifyTone = 'ok';
+        refreshSimilarItemCardByState(state);
+        return;
+      }
+
+      const origIsInbox = isSearchInboxItem(snap);
+      const origLabel = origIsInbox
+        ? (typeof dumpLaneLabel === 'function' ? dumpLaneLabel('inbox') : 'INBOX')
+        : (String(snap.folder || '').replace(/^📥\s*/, '').trim() || 'INBOX');
+      const origDest = {
+        lane: currentLane || '',
+        folder: snap.folder || 'INBOX',
+        file: snap.file || '未整理',
+        isInbox: origIsInbox,
+        label: origLabel
+      };
+      const ms = {
+        snap,
+        origDest,
+        dest,
+        movedId: '',
+        logId: '',
+        moveSucceeded: false,
+        undoing: false,
+        movePromise: null
+      };
+      state.autoClassifyCandidates = [];
+      state.autoClassifyMessage = '';
+      state.movedState = ms;
+      applySearchItemLaneLocal(item, dest);
+      patchSimilarItemLaneEverywhere(item, dest);
+      refreshSimilarItemCardByState(state);
+      updateSimilarExactMergeBar(similarLastGroups);
+
+      ms.movePromise = (async () => {
+        if (pendingEditSave) {
+          try { await pendingEditSave; } catch (_) { }
+        }
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          const match = {
+            id: item.id,
+            folder: snap.folder,
+            file: snap.file,
+            isInbox: origIsInbox,
+            content: item.content
+          };
+          const ok = await moveDumpMatchToDest(match, dest.folder, dest.file, dest.isInbox);
+          if (!ok) throw new Error('move_failed');
+          if (match.id && String(match.id) !== String(item.id)) {
+            item.id = match.id;
+          }
+          ms.movedId = String(match.id || item.id || '');
+          ms.moveSucceeded = true;
+          ms.logId = logOperation('MOVE', `類似検索で「${origDest.label}」→「${dest.label}」へ移動`, {
+            oldFolder: snap.folder,
+            oldFile: snap.file,
+            newFolder: dest.folder,
+            newFile: dest.file,
+            contents: [item.content]
+          });
+          if (typeof updateBadge === 'function') updateBadge();
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+        }
+      })().catch((err) => {
+        console.warn('moveSimilarItemToLane failed:', err);
+        if (ms.undoing) return;
+        state.movedState = null;
+        applySearchItemLaneLocal(item, origDest);
+        patchSimilarItemLaneEverywhere(item, origDest);
+        state.autoClassifyMessage = `「${dest.label}」への移動に失敗しました`;
+        state.autoClassifyTone = 'error';
+        refreshSimilarItemCardByState(state);
+        updateSimilarExactMergeBar(similarLastGroups);
+      });
+    }
+
+    async function undoSimilarMovedItem(item) {
+      if (!item) return;
+      const state = getSimilarCardState(item);
+      const ms = state.movedState;
+      if (!ms || ms.undoing) return;
+      ms.undoing = true;
+      refreshSimilarItemCardByState(state);
+
+      try {
+        if (ms.movePromise) await ms.movePromise;
+      } catch (_) { }
+
+      if (!ms.moveSucceeded) {
+        if (state.movedState === ms) {
+          state.movedState = null;
+          refreshSimilarItemCardByState(state);
+        }
+        return;
+      }
+
+      state.movedState = null;
+      applySearchItemLaneLocal(item, ms.origDest);
+      patchSimilarItemLaneEverywhere(item, ms.origDest);
+      if (ms.logId) rollbackLoggedOperation(ms.logId);
+      state.autoClassifyMessage = `↩️ 「${ms.origDest.label}」へ戻しました`;
+      state.autoClassifyTone = 'ok';
+      refreshSimilarItemCardByState(state);
+      updateSimilarExactMergeBar(similarLastGroups);
+
+      runInBackground(async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          let reverseId = ms.movedId || item.id;
+          if (ms.dest.isInbox && !ms.movedId) {
+            const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
+            const inboxRows = (data && Array.isArray(data.inbox)) ? data.inbox : [];
+            const hit = inboxRows.find((row) => row && row.id != null && dumpContentEquals(row.content, item.content));
+            if (hit) reverseId = String(hit.id);
+          }
+          const reverseMatch = {
+            id: reverseId,
+            folder: ms.dest.isInbox ? 'INBOX' : ms.dest.folder,
+            file: ms.dest.isInbox ? '未整理' : ms.dest.file,
+            isInbox: ms.dest.isInbox,
+            content: item.content
+          };
+          const ok = await moveDumpMatchToDest(reverseMatch, ms.origDest.folder, ms.origDest.file, ms.origDest.isInbox);
+          if (!ok) throw new Error('undo_move_failed');
+          if (typeof updateBadge === 'function') updateBadge();
+        } catch (err) {
+          console.warn('undoSimilarMovedItem failed:', err);
+          alert(`「${ms.origDest.label}」へ戻す同期に失敗しました。画面を更新して確認してください。`);
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+        }
+      });
+    }
+
+    function renderSimilarItemCard(itemCard, item, group, exactKeySet) {
+      const state = getSimilarCardState(item);
+      state.cardEl = itemCard;
+      state.itemRef = item;
+      state.groupRef = group;
+      state.exactKeySetRef = exactKeySet;
+
+      itemCard.innerHTML = '';
+      itemCard.className = 'p-2.5 sm:p-3.5 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-2 transition hover:border-cyan-700/50';
+
+      const header = document.createElement('div');
+      header.className = 'flex flex-wrap justify-between items-center gap-x-2 gap-y-1';
+
+      const badges = document.createElement('div');
+      badges.className = 'flex flex-wrap items-center gap-1.5 min-w-0 max-w-full';
+
+      const folderBadge = document.createElement('span');
+      folderBadge.className = 'search-result-badge px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded text-[11px] border border-cyan-800/50';
+      folderBadge.textContent = isSearchInboxItem(item) ? '📥 INBOX' : (item.folder || '');
+
+      const fileBadge = document.createElement('span');
+      fileBadge.className = 'search-result-badge px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded text-[11px] border border-indigo-800/50';
+      fileBadge.textContent = item.file || '';
+
+      badges.appendChild(folderBadge);
+      badges.appendChild(fileBadge);
+
+      const exactKey = String(item.content || '').trim();
+      if (item.matchScore) {
+        const pct = Math.round(item.matchScore * 100);
+        const scoreBadge = document.createElement('span');
+        if (pct === 100) {
+          scoreBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-emerald-950/80 text-emerald-300 font-extrabold rounded text-[11px] border border-emerald-700/60';
+        } else {
+          scoreBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-300 font-extrabold rounded text-[11px] border border-amber-700/50';
+        }
+        scoreBadge.textContent = `一致率: ${pct}%`;
+        badges.appendChild(scoreBadge);
+      } else if (exactKey && exactKeySet && exactKeySet.has(exactKey)) {
+        const exactBadge = document.createElement('span');
+        exactBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-emerald-950/80 text-emerald-300 font-extrabold rounded text-[11px] border border-emerald-700/60';
+        exactBadge.textContent = '100%一致';
+        badges.appendChild(exactBadge);
+      }
+
+      const time = document.createElement('span');
+      time.className = 'text-[11px] text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
+      time.textContent = item.timestamp || '';
+
+      header.appendChild(badges);
+      header.appendChild(time);
+      itemCard.appendChild(header);
+
+      if (state.isEditing) {
+        const editorWrap = document.createElement('div');
+        editorWrap.className = 'space-y-1';
+
+        const ta = document.createElement('textarea');
+        ta.dataset.similarEditor = state.key;
+        ta.value = state.editDraft != null ? String(state.editDraft) : '';
+        ta.rows = 3;
+        ta.placeholder = 'メモを編集…（自動保存）';
+        ta.className = 'w-full dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/70 p-2.5 rounded-xl border-2 border-cyan-500/60 focus:outline-none focus:border-cyan-300 resize-y min-h-[84px] max-h-[220px]';
+        const fitHeight = () => {
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(220, Math.max(84, ta.scrollHeight)) + 'px';
+        };
+        ta.addEventListener('compositionstart', () => { state._isComposing = true; });
+        ta.addEventListener('compositionend', () => {
+          state._isComposing = false;
+          state.editDraft = ta.value;
+          fitHeight();
+          scheduleSimilarItemEditAutoSave(item, state);
+        });
+        ta.addEventListener('input', () => {
+          state.editDraft = ta.value;
+          fitHeight();
+          if (!state._isComposing) scheduleSimilarItemEditAutoSave(item, state);
+        });
+        ta.addEventListener('blur', () => {
+          state.editDraft = ta.value;
+          if (state._editSaveTimer) {
+            clearTimeout(state._editSaveTimer);
+            state._editSaveTimer = null;
+          }
+          void commitSimilarItemEditSave(item, state);
+        });
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            ta.blur();
+            toggleSimilarCardEdit(item);
+          }
+        });
+        editorWrap.appendChild(ta);
+
+        const statusRow = document.createElement('div');
+        statusRow.className = 'flex items-center justify-between gap-2 px-1';
+        const statusEl = document.createElement('span');
+        statusEl.dataset.similarSaveStatus = state.key;
+        const tone = state.editStatusTone || 'muted';
+        const colorCls = tone === 'ok'
+          ? 'text-emerald-300'
+          : (tone === 'busy' ? 'text-sky-300' : (tone === 'error' ? 'text-rose-300' : 'text-slate-400'));
+        statusEl.className = `text-[10px] font-bold ${colorCls}`;
+        statusEl.textContent = state.editStatusText || '変更すると自動保存されます';
+        statusRow.appendChild(statusEl);
+
+        if (Array.isArray(state.editImageUrls) && state.editImageUrls.length) {
+          const imgHint = document.createElement('span');
+          imgHint.className = 'text-[10px] font-bold text-cyan-400/85 whitespace-nowrap';
+          imgHint.textContent = `📷 画像${state.editImageUrls.length}枚保持`;
+          statusRow.appendChild(imgHint);
+        }
+        editorWrap.appendChild(statusRow);
+        itemCard.appendChild(editorWrap);
+      } else {
+        const content = document.createElement('div');
+        content.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 px-2.5 py-2 sm:p-3 rounded-lg border border-cyan-900/30';
+        if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
+        else content.textContent = item.content || '';
+        itemCard.appendChild(content);
+      }
+
+      if (state.movedState) {
+        const ms = state.movedState;
+        const movedBar = document.createElement('div');
+        movedBar.className = 'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/50 bg-emerald-950/25 px-2.5 py-2';
+        const movedMsg = document.createElement('span');
+        movedMsg.className = 'text-[11px] font-extrabold text-emerald-200 leading-snug min-w-0';
+        movedMsg.textContent = `✓ 「${ms.origDest.label}」→「${ms.dest.label}」へ移動しました`;
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.disabled = !!ms.undoing;
+        undoBtn.className = 'whitespace-nowrap shrink-0 px-2.5 py-1 rounded-lg border border-slate-500/70 bg-slate-800/90 hover:bg-slate-700 text-slate-100 text-[11px] font-black transition active:scale-95 disabled:opacity-60';
+        undoBtn.textContent = ms.undoing ? '戻しています…' : '↩️ 元に戻す';
+        undoBtn.onclick = () => undoSimilarMovedItem(item);
+        movedBar.appendChild(movedMsg);
+        movedBar.appendChild(undoBtn);
+        itemCard.appendChild(movedBar);
+      }
+
+      if (Array.isArray(state.autoClassifyCandidates) && state.autoClassifyCandidates.length > 0 && !state.movedState) {
+        const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+        const specByKey = new Map(specs.map((s) => [s.key, s]));
+        const currentLane = typeof searchItemLane === 'function' ? searchItemLane(item) : '';
+        const picker = document.createElement('div');
+        picker.className = 'rounded-xl border border-sky-500/40 bg-slate-950/85 p-2 space-y-1.5';
+
+        const pHead = document.createElement('div');
+        pHead.className = 'flex items-center justify-between gap-2';
+        const pTitle = document.createElement('span');
+        pTitle.className = 'text-[10px] font-extrabold text-sky-200 leading-snug';
+        pTitle.textContent = `✨ 保存先候補 · ${state.autoClassifyModelTag || 'Decision 2'}`;
+        const pClose = document.createElement('button');
+        pClose.type = 'button';
+        pClose.className = 'shrink-0 w-5 h-5 rounded-full border border-slate-700/70 bg-slate-900/70 text-slate-300 text-xs font-black leading-none flex items-center justify-center active:scale-95';
+        pClose.setAttribute('aria-label', '候補を閉じる');
+        pClose.textContent = '×';
+        pClose.onclick = () => {
+          state.autoClassifyCandidates = [];
+          refreshSimilarItemCardByState(state);
+        };
+        pHead.appendChild(pTitle);
+        pHead.appendChild(pClose);
+        picker.appendChild(pHead);
+
+        const chips = document.createElement('div');
+        chips.className = 'flex flex-wrap gap-1.5';
+        state.autoClassifyCandidates.forEach((opt) => {
+          const spec = specByKey.get(opt.key);
+          if (!spec) return;
+          const isCur = spec.key === currentLane;
+          const optPct = Math.round(Math.max(0, Math.min(1, Number(opt.probability) || 0)) * 100);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'dump-auto-classify-option';
+          chip.setAttribute('data-lane', spec.key);
+          if (!spec.builtin && spec.tone) chip.setAttribute('data-lane-tone', spec.tone);
+          chip.style.minHeight = '1.85rem';
+          chip.style.padding = '0.2rem 0.55rem';
+          chip.style.fontSize = '0.72rem';
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = (isCur ? '✓ 現在: ' : '') + (typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.folder);
+          const pctSpan = document.createElement('span');
+          pctSpan.className = 'dump-auto-classify-option-pct';
+          pctSpan.textContent = `${optPct}%`;
+          chip.appendChild(nameSpan);
+          chip.appendChild(pctSpan);
+          chip.onclick = () => moveSimilarItemToLane(item, spec.key);
+          chips.appendChild(chip);
+        });
+        picker.appendChild(chips);
+        itemCard.appendChild(picker);
+      }
+
+      if (state.autoClassifyMessage && !state.movedState) {
+        const msgEl = document.createElement('div');
+        const msgTone = state.autoClassifyTone === 'ok'
+          ? 'text-emerald-300 border-emerald-800/50 bg-emerald-950/30'
+          : (state.autoClassifyTone === 'amber'
+            ? 'text-amber-300 border-amber-800/50 bg-amber-950/30'
+            : (state.autoClassifyTone === 'error'
+              ? 'text-rose-300 border-rose-800/50 bg-rose-950/30'
+              : 'text-slate-300 border-slate-700/50 bg-slate-900/40'));
+        msgEl.className = `text-[11px] font-bold rounded-lg border px-2.5 py-1.5 ${msgTone}`;
+        msgEl.textContent = state.autoClassifyMessage;
+        itemCard.appendChild(msgEl);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-1.5 sm:gap-2 mt-1 items-center';
+
+      const autoBtn = document.createElement('button');
+      autoBtn.type = 'button';
+      autoBtn.disabled = !!state.autoClassifyBusy || !!state.movedState;
+      autoBtn.className = 'whitespace-nowrap h-9 px-2.5 rounded-lg border border-sky-500/60 bg-sky-950/70 hover:bg-sky-900/80 text-sky-100 font-extrabold text-xs transition active:scale-95 truncate disabled:opacity-60';
+      autoBtn.textContent = state.autoClassifyBusy ? '✨ 判定中…' : '✨ 自動振り分け';
+      autoBtn.onclick = () => runSimilarItemAutoClassify(item);
+
+      const copyBtn = createCopyButton(() => item.content || '', 'whitespace-nowrap px-2.5 bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-[11px] sm:text-xs shrink-0');
+      copyBtn.textContent = '📋 コピー';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = state.isEditing
+        ? 'inline-flex items-center justify-center w-9 sm:w-10 h-9 rounded-lg border border-cyan-400 bg-cyan-900/80 text-cyan-50 ring-2 ring-cyan-400/50 transition active:scale-95 shrink-0'
+        : 'inline-flex items-center justify-center w-9 sm:w-10 h-9 rounded-lg border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 transition active:scale-95 shrink-0';
+      editBtn.title = state.isEditing ? '編集を閉じる' : '直接編集（自動保存）';
+      editBtn.setAttribute('aria-label', state.isEditing ? '編集を閉じる' : '直接編集');
+      editBtn.setAttribute('aria-pressed', state.isEditing ? 'true' : 'false');
+      editBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+      editBtn.onclick = () => toggleSimilarCardEdit(item);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'inline-flex items-center justify-center w-9 sm:w-10 h-9 rounded-lg border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 transition active:scale-95 shrink-0';
+      deleteBtn.title = 'ゴミ箱へ移動';
+      deleteBtn.setAttribute('aria-label', 'ゴミ箱へ移動');
+      deleteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+      deleteBtn.onclick = () => deleteSimilarItem(item, itemCard);
+
+      actions.appendChild(autoBtn);
+      actions.appendChild(copyBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(deleteBtn);
+      itemCard.appendChild(actions);
+    }
+
     function renderSimilarGroupsView(groups, meta) {
       const resultsContainer = document.getElementById('search-results');
       if (!resultsContainer) return;
+      const safeGroups = Array.isArray(groups) ? groups : [];
+      similarLastGroups = safeGroups;
+      similarLastMeta = meta || {};
+      updateSimilarExactMergeBar(safeGroups);
       const thresholdPct = meta && meta.thresholdPct != null ? meta.thresholdPct : getSimilarMatchThresholdPct();
       const timingLabel = meta && meta.timingLabel ? meta.timingLabel : '';
       const autoPurgedCount = meta && meta.autoPurgedCount ? meta.autoPurgedCount : 0;
+      const mergedNote = meta && meta.mergedNote ? String(meta.mergedNote) : '';
       resultsContainer.innerHTML = '';
+
+      if (mergedNote) {
+        const noteDiv = document.createElement('div');
+        noteDiv.className = 'text-xs font-bold text-emerald-300 mb-3 bg-emerald-950/35 border border-emerald-700/50 rounded-xl px-3 py-2';
+        noteDiv.textContent = mergedNote;
+        resultsContainer.appendChild(noteDiv);
+      }
 
       if (autoPurgedCount > 0) {
         const purgedNote = document.createElement('div');
@@ -633,7 +1986,7 @@
         resultsContainer.appendChild(purgedNote);
       }
 
-      if (!groups.length) {
+      if (!safeGroups.length) {
         const emptyDiv = document.createElement('div');
         emptyDiv.className = 'text-center text-emerald-400 py-8 font-bold text-base bg-emerald-950/20 border border-emerald-800/40 rounded-2xl space-y-2';
         emptyDiv.innerHTML = autoPurgedCount > 0
@@ -645,16 +1998,34 @@
 
       const heading = document.createElement('div');
       heading.className = 'text-sm font-black text-amber-300 mb-4 pb-2 border-b border-amber-800/50 flex justify-between items-center gap-2 flex-wrap';
-      heading.innerHTML = `<span>🔍 類似・重複の可能性があるデータ (${groups.length}グループ · ${timingLabel})</span><span class="text-xs text-amber-400/80 font-normal">一致率 ${thresholdPct}% 以上</span>`;
+      heading.innerHTML = `<span>🔍 類似・重複の可能性があるデータ (${safeGroups.length}グループ · ${timingLabel})</span><span class="text-xs text-amber-400/80 font-normal">一致率 ${thresholdPct}% 以上</span>`;
       resultsContainer.appendChild(heading);
 
       const createGroupCard = (group, gIdx) => {
         const groupCard = document.createElement('div');
         groupCard.className = 'bg-black/40 border-2 border-amber-900/50 rounded-2xl p-2.5 sm:p-4 mb-4 shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
 
+        const groupExactClusters = extractExact100ClustersFromGroups([group]);
+        const exactKeySet = new Set(groupExactClusters.map((c) => c.clusterKey));
+
         const groupHeader = document.createElement('div');
-        groupHeader.className = 'flex justify-between items-center mb-3 pb-2 border-b border-amber-900/40';
-        groupHeader.innerHTML = `<span class="text-xs font-black text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700/50 whitespace-nowrap">グループ ${gIdx + 1} (${group.length}件)</span>`;
+        groupHeader.className = 'flex flex-wrap justify-between items-center gap-2 mb-3 pb-2 border-b border-amber-900/40';
+        const groupTitle = document.createElement('span');
+        groupTitle.className = 'text-xs font-black text-amber-400 bg-amber-950/80 px-3 py-1 rounded-full border border-amber-700/50 whitespace-nowrap';
+        groupTitle.textContent = `グループ ${gIdx + 1} (${group.length}件)`;
+        groupHeader.appendChild(groupTitle);
+        if (groupExactClusters.length > 0) {
+          const dupCount = groupExactClusters.reduce((sum, c) => sum + Math.max(0, c.items.length - 1), 0);
+          const mergeBtn = document.createElement('button');
+          mergeBtn.type = 'button';
+          mergeBtn.className = 'whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 transition active:scale-95';
+          mergeBtn.textContent = `✨ 100%をまとめる (-${dupCount}件)`;
+          mergeBtn.onclick = () => openSimilarExactMergeModal({
+            clusters: groupExactClusters,
+            scopeLabel: `グループ ${gIdx + 1}`
+          });
+          groupHeader.appendChild(mergeBtn);
+        }
         groupCard.appendChild(groupHeader);
 
         const itemsContainer = document.createElement('div');
@@ -662,76 +2033,7 @@
 
         group.forEach((item) => {
           const itemCard = document.createElement('div');
-          itemCard.className = 'p-2.5 sm:p-3.5 border border-cyan-900/40 rounded-xl bg-[#030712]/80 shadow-inner flex flex-col gap-2 transition hover:border-cyan-700/50';
-
-          const header = document.createElement('div');
-          header.className = 'flex flex-wrap justify-between items-center gap-x-2 gap-y-1';
-
-          const badges = document.createElement('div');
-          badges.className = 'flex flex-wrap items-center gap-1.5 min-w-0 max-w-full';
-
-          const folderBadge = document.createElement('span');
-          folderBadge.className = 'search-result-badge px-2 py-0.5 bg-cyan-950 text-cyan-300 font-extrabold rounded text-[11px] border border-cyan-800/50';
-          folderBadge.textContent = item.folder || '';
-
-          const fileBadge = document.createElement('span');
-          fileBadge.className = 'search-result-badge px-2 py-0.5 bg-indigo-950 text-indigo-300 font-extrabold rounded text-[11px] border border-indigo-800/50';
-          fileBadge.textContent = item.file || '';
-
-          badges.appendChild(folderBadge);
-          badges.appendChild(fileBadge);
-
-          if (item.matchScore) {
-            const scoreBadge = document.createElement('span');
-            scoreBadge.className = 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-300 font-extrabold rounded text-[11px] border border-amber-700/50';
-            scoreBadge.textContent = `一致率: ${Math.round(item.matchScore * 100)}%`;
-            badges.appendChild(scoreBadge);
-          }
-
-          const time = document.createElement('span');
-          time.className = 'text-[11px] text-cyan-500/70 font-mono flex-shrink-0 whitespace-nowrap ml-auto';
-          time.textContent = item.timestamp || '';
-
-          header.appendChild(badges);
-          header.appendChild(time);
-
-          const content = document.createElement('div');
-          content.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 px-2.5 py-2 sm:p-3 rounded-lg border border-cyan-900/30';
-          if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, item.content || '');
-          else content.textContent = item.content || '';
-
-          const actions = document.createElement('div');
-          actions.className = 'search-card-actions grid grid-cols-3 gap-1.5 sm:gap-2 mt-1';
-
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
-          editBtn.textContent = '✏️ 編集';
-          editBtn.onclick = () => editSimilarItem(item);
-
-          const copyBtn = createCopyButton(() => item.content || '', 'whitespace-nowrap bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs');
-          copyBtn.textContent = '📋 コピー';
-
-          const deleteBtn = document.createElement('button');
-          deleteBtn.type = 'button';
-          deleteBtn.className = 'whitespace-nowrap bg-rose-950/40 border border-rose-800/50 text-rose-300 hover:bg-rose-900/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
-          deleteBtn.textContent = '🗑️ 削除';
-          deleteBtn.onclick = () => deleteSimilarItem(item, itemCard);
-
-          const jumpBtn = document.createElement('button');
-          jumpBtn.type = 'button';
-          jumpBtn.className = 'whitespace-nowrap col-span-3 bg-amber-900/40 text-amber-100 border border-amber-700/50 hover:bg-amber-800/50 font-extrabold h-9 rounded-lg transition active:scale-95 text-xs';
-          jumpBtn.textContent = '📍 保存場所を開く';
-          jumpBtn.onclick = () => openItemLocation(item);
-
-          actions.appendChild(editBtn);
-          actions.appendChild(copyBtn);
-          actions.appendChild(deleteBtn);
-          actions.appendChild(jumpBtn);
-
-          itemCard.appendChild(header);
-          itemCard.appendChild(content);
-          itemCard.appendChild(actions);
+          renderSimilarItemCard(itemCard, item, group, exactKeySet);
           itemsContainer.appendChild(itemCard);
         });
 
@@ -62977,18 +64279,18 @@
 
       // 長さ差が大きい場合は、十分高い Jaccard（ほぼ包含・重複）のときだけ通す
       if (minLen / maxLen < 0.45) {
-        return jaccard >= 0.55 ? jaccard : 0;
+        return jaccard >= 0.55 ? Math.min(0.99, jaccard) : 0;
       }
 
-      if (jaccard >= 0.68) return jaccard;
+      if (jaccard >= 0.68) return Math.min(0.99, jaccard);
       // Jaccardが低い場合は重いLevenshteinを省略
-      if (jaccard < 0.42) return jaccard;
+      if (jaccard < 0.42) return Math.min(0.99, jaccard);
       // 長い文字列はLevenshteinを省略して高速化
-      if (query.len > 160 || candidate.len > 160) return jaccard;
+      if (query.len > 160 || candidate.len > 160) return Math.min(0.99, jaccard);
 
       const dist = calculateLevenshteinDistance(query.pNorm, candidate.pNorm);
       const levSim = 1 - (dist / maxLen);
-      return Math.max(jaccard, levSim);
+      return Math.min(0.99, Math.max(jaccard, levSim));
     }
 
     function isSameHistoryLocation(entry, item) {
@@ -63672,17 +64974,19 @@
       bg1.forEach(g => { if (bg2.has(g)) inter++; });
       const union = bg1.size + bg2.size - inter;
       const jaccard = union > 0 ? inter / union : 0;
-      if (jaccard >= 0.68) return jaccard;
-      if (jaccard < 0.42) return jaccard;
-      if (pNorm1.length > 160 || pNorm2.length > 160) return jaccard;
+      if (jaccard >= 0.68) return Math.min(0.99, jaccard);
+      if (jaccard < 0.42) return Math.min(0.99, jaccard);
+      if (pNorm1.length > 160 || pNorm2.length > 160) return Math.min(0.99, jaccard);
 
       const dist = calculateLevenshteinDistance(pNorm1, pNorm2);
       const levSim = maxLen > 0 ? 1 - (dist / maxLen) : 0;
-      return Math.max(jaccard, levSim);
+      return Math.min(0.99, Math.max(jaccard, levSim));
     }
 
     async function showSimilarItems(opts) {
       const rescan = !!(opts && opts.rescan);
+      void flushAllOpenSimilarEdits();
+      similarCardUiState.clear();
       currentSearchTabMode = 'similar';
       updateSimilarSearchPanelVisibility();
       if (isSearchSelectMode) toggleSearchSelectMode(false);
@@ -63752,8 +65056,7 @@
     }
 
     function editSimilarItem(item) {
-      prepareSearchItemContext(item);
-      openReviewDetail(0);
+      toggleSimilarCardEdit(item);
     }
 
     async function deleteSimilarItem(item, cardElement) {
@@ -63768,12 +65071,27 @@
       const deletedContent = item.content;
       const folder = item.folder;
       const file = item.file;
+      const removedUk = getSimilarItemUniqueKey(item);
+      const exactKey = String(deletedContent || '').trim();
+      const hasOtherSameContent = !!(exactKey && Array.isArray(similarScanCache && similarScanCache.allItems)
+        && similarScanCache.allItems.some((it) => {
+          const uk = getSimilarItemUniqueKey(it);
+          return uk && uk !== removedUk && String(it.content || '').trim() === exactKey;
+        }));
 
       if (cardElement) {
         cardElement.style.transition = 'all 0.3s ease';
         cardElement.style.opacity = '0';
         cardElement.style.transform = 'scale(0.95)';
         setTimeout(() => { cardElement.remove(); }, 300);
+      }
+      if (removedUk) {
+        const removedKeySet = new Set([removedUk]);
+        if (similarScanCache && Array.isArray(similarScanCache.allItems)) {
+          similarScanCache.allItems = similarScanCache.allItems.filter((it) => getSimilarItemUniqueKey(it) !== removedUk);
+        }
+        similarLastGroups = pruneAndRescoreSimilarGroups(similarLastGroups, removedKeySet);
+        updateSimilarExactMergeBar(similarLastGroups);
       }
       if (isInbox) bumpBadgeOptimistic(-1);
 
@@ -63802,7 +65120,7 @@
           }
         }
         if (isDumpContentShieldedFromTrash(deletedContent)) return;
-        invalidateStoredItemsCache({ ids: [targetId], contents: [deletedContent] });
+        invalidateStoredItemsCache(hasOtherSameContent ? { ids: [targetId] } : { ids: [targetId], contents: [deletedContent] });
         updateBadge();
       }, {
         onError: () => {

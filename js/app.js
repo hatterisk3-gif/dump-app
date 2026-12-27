@@ -566,6 +566,15 @@
         cleanupBtn.classList.toggle('ring-emerald-400/70', currentSearchTabMode === 'cleanup');
         cleanupBtn.classList.toggle('bg-emerald-900/60', currentSearchTabMode === 'cleanup');
       }
+      const aiSortPanel = document.getElementById('ai-sort-panel');
+      if (aiSortPanel) aiSortPanel.classList.toggle('hidden', currentSearchTabMode !== 'ai_sort');
+      if (searchMode) searchMode.classList.toggle('is-ai-sort-mode', currentSearchTabMode === 'ai_sort');
+      const aiSortBtn = document.getElementById('search-ai-sort-toggle-btn');
+      if (aiSortBtn) {
+        aiSortBtn.classList.toggle('ring-2', currentSearchTabMode === 'ai_sort');
+        aiSortBtn.classList.toggle('ring-sky-400/70', currentSearchTabMode === 'ai_sort');
+        aiSortBtn.classList.toggle('bg-sky-900/60', currentSearchTabMode === 'ai_sort');
+      }
     }
 
     function bindSimilarThresholdControls() {
@@ -64819,6 +64828,767 @@
           if (note) note.remove();
           const reason = err && err.message ? String(err.message) : '通信エラー';
           alert(`削除リストのゴミ箱移動に失敗しました（${reason}）。リストを復元しました。`);
+        }
+      });
+    }
+
+    // ========== 検索タブ: AIフォルダ振り分け診断 ==========
+    const AI_SORT_SCOPE_STORAGE_KEY = 'dump_ai_sort_scope_v1';
+    const aiSortState = {
+      scanToken: 0,
+      isScanning: false,
+      stopped: false,
+      hasScanned: false,
+      scope: (() => {
+        try {
+          const saved = localStorage.getItem(AI_SORT_SCOPE_STORAGE_KEY);
+          return ['all', 'inbox', 'folders'].includes(saved) ? saved : 'all';
+        } catch (_) {
+          return 'all';
+        }
+      })(),
+      totalEligible: 0,
+      scannedCount: 0,
+      okCount: 0,
+      skippedCount: 0,
+      failedBatches: 0,
+      movedCount: 0,
+      candidates: [],
+      keptKeys: new Set(),
+      model: null,
+      fallbackUsed: false,
+      lastError: ''
+    };
+
+    function aiSortItemKey(item) {
+      if (!item) return '';
+      if (typeof cleanupItemKey === 'function') return cleanupItemKey(item);
+      const kind = isSearchInboxItem(item) ? 'inbox' : 'data';
+      return `${kind}:${String(item.id || '')}`;
+    }
+
+    function getVisibleAiSortCandidates() {
+      return aiSortState.candidates.filter((c) => c && !aiSortState.keptKeys.has(c.key));
+    }
+
+    function sortAiSortCandidates() {
+      aiSortState.candidates.sort((a, b) => {
+        const at = a.tier === 'high' ? 0 : 1;
+        const bt = b.tier === 'high' ? 0 : 1;
+        if (at !== bt) return at - bt;
+        return (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+      });
+    }
+
+    function updateAiSortPanelUI() {
+      const badge = document.getElementById('ai-sort-engine-badge');
+      if (badge) {
+        if (aiSortState.isScanning) {
+          badge.textContent = '✨ スキャン中…';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-400/60 bg-sky-500/20 text-sky-100';
+        } else if (aiSortState.fallbackUsed) {
+          badge.textContent = 'Decision 1 (フォールバック)';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-amber-500/50 bg-amber-500/15 text-amber-200';
+        } else {
+          badge.textContent = 'Decision 2';
+          badge.className = 'whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200';
+        }
+      }
+
+      const stopBtn = document.getElementById('ai-sort-stop-btn');
+      if (stopBtn) stopBtn.classList.toggle('hidden', !aiSortState.isScanning);
+
+      const rescanBtn = document.getElementById('ai-sort-rescan-btn');
+      if (rescanBtn) {
+        rescanBtn.disabled = aiSortState.isScanning;
+        rescanBtn.classList.toggle('opacity-50', aiSortState.isScanning);
+      }
+
+      document.querySelectorAll('.ai-sort-scope-btn').forEach((btn) => {
+        const s = btn.getAttribute('data-ai-sort-scope');
+        const active = s === aiSortState.scope;
+        btn.className = active
+          ? 'ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-sky-500 bg-sky-900/60 text-sky-100 transition active:scale-95'
+          : 'ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95';
+      });
+
+      const summary = document.getElementById('ai-sort-summary-note');
+      if (summary) {
+        if (aiSortState.lastError) {
+          summary.textContent = aiSortState.lastError;
+        } else if (aiSortState.isScanning) {
+          summary.textContent = `✨ AI判定中: ${aiSortState.scannedCount} / ${aiSortState.totalEligible}件 · 移動候補 ${aiSortState.candidates.length}件`;
+        } else if (aiSortState.hasScanned || aiSortState.stopped) {
+          const parts = [
+            `${aiSortState.stopped ? '途中停止: ' : '全'}${aiSortState.scannedCount}件スキャン`,
+            `移動候補 ${getVisibleAiSortCandidates().length}件`,
+            `適正 ${aiSortState.okCount}件`
+          ];
+          if (aiSortState.movedCount > 0) parts.push(`移動済み ${aiSortState.movedCount}件`);
+          if (aiSortState.skippedCount > 0) parts.push(`テキストなし除外 ${aiSortState.skippedCount}件`);
+          if (aiSortState.failedBatches > 0) parts.push(`失敗バッチ ${aiSortState.failedBatches}件`);
+          summary.textContent = parts.join(' · ');
+        } else {
+          summary.textContent = '全メモをフォルダ名と直近メモから一括診断して、移動候補を提案します。';
+        }
+      }
+
+      const keptBar = document.getElementById('ai-sort-kept-bar');
+      const keptCount = document.getElementById('ai-sort-kept-count');
+      if (keptBar && keptCount) {
+        const n = aiSortState.keptKeys.size;
+        keptCount.textContent = String(n);
+        keptBar.classList.toggle('hidden', n === 0);
+      }
+    }
+
+    function openAiSortMode() {
+      currentSearchTabMode = 'ai_sort';
+      updateSimilarSearchPanelVisibility();
+      if (isSearchSelectMode) toggleSearchSelectMode(false);
+      updateAiSortPanelUI();
+      if (!aiSortState.hasScanned && !aiSortState.isScanning) {
+        runAiSortScan({ forceRefresh: false });
+      } else {
+        renderAiSortView();
+      }
+    }
+
+    function setAiSortScope(scope) {
+      if (!['all', 'inbox', 'folders'].includes(scope)) return;
+      if (aiSortState.scope === scope && !aiSortState.lastError) return;
+      aiSortState.scope = scope;
+      try { localStorage.setItem(AI_SORT_SCOPE_STORAGE_KEY, scope); } catch (_) { }
+      runAiSortScan({ forceRefresh: false });
+    }
+
+    function stopAiSortScan() {
+      if (!aiSortState.isScanning) return;
+      aiSortState.scanToken += 1;
+      aiSortState.isScanning = false;
+      aiSortState.stopped = true;
+      updateAiSortPanelUI();
+      renderAiSortView();
+    }
+
+    function keepAiSortCandidate(key) {
+      if (!key) return;
+      aiSortState.keptKeys.add(key);
+      updateAiSortPanelUI();
+      renderAiSortView();
+    }
+
+    function restoreAiSortKeptItems() {
+      aiSortState.keptKeys.clear();
+      updateAiSortPanelUI();
+      renderAiSortView();
+    }
+
+    function openAiSortCandidateLocation(key) {
+      const entry = aiSortState.candidates.find((c) => c && c.key === key);
+      if (!entry || !entry.item) return;
+      openSearchResultLocationItem(entry.item, { openDetail: true, instant: true });
+    }
+
+    function buildAiSortLaneCatalog(allItems, specs) {
+      const byLane = new Map();
+      const seenByLane = new Map();
+      (specs || []).forEach((spec) => {
+        byLane.set(spec.key, []);
+        seenByLane.set(spec.key, new Set());
+      });
+      const pushMemo = (laneKey, rawContent) => {
+        const bucket = byLane.get(laneKey);
+        const seen = seenByLane.get(laneKey);
+        if (!bucket || !seen || bucket.length >= 6) return;
+        const clean = cleanupStripTextForRules(rawContent).replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        const canon = clean.toLowerCase();
+        if (seen.has(canon)) return;
+        seen.add(canon);
+        bucket.push(clean.slice(0, 80));
+      };
+
+      const sorted = (Array.isArray(allItems) ? allItems : [])
+        .filter((it) => it && it.content && !isNonUserDumpItem(it))
+        .slice()
+        .sort((a, b) => getSearchTimestampMs(b) - getSearchTimestampMs(a));
+      sorted.forEach((it) => {
+        const laneKey = typeof searchItemLane === 'function' ? searchItemLane(it) : '';
+        if (laneKey) pushMemo(laneKey, it.content);
+      });
+
+      try {
+        const hist = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
+        (Array.isArray(hist) ? hist : []).forEach((entry) => {
+          if (!entry || !entry.content) return;
+          const laneKey = typeof historyEntryLane === 'function' ? historyEntryLane(entry) : '';
+          if (laneKey) pushMemo(laneKey, entry.content);
+        });
+      } catch (_) { }
+
+      return (specs || []).map((spec) => ({
+        key: spec.key,
+        name: (typeof dumpLaneLabel === 'function' ? dumpLaneLabel(spec.key) : spec.folder) || spec.key,
+        recentMemos: (byLane.get(spec.key) || []).slice(0, 6)
+      }));
+    }
+
+    async function runAiSortScan(options = {}) {
+      currentSearchTabMode = 'ai_sort';
+      updateSimilarSearchPanelVisibility();
+      if (isSearchSelectMode) toggleSearchSelectMode(false);
+
+      const forceRefresh = !!(options && options.forceRefresh);
+      const token = ++aiSortState.scanToken;
+      const alive = () => token === aiSortState.scanToken && currentSearchTabMode === 'ai_sort';
+
+      aiSortState.isScanning = true;
+      aiSortState.stopped = false;
+      aiSortState.hasScanned = false;
+      aiSortState.totalEligible = 0;
+      aiSortState.scannedCount = 0;
+      aiSortState.okCount = 0;
+      aiSortState.skippedCount = 0;
+      aiSortState.failedBatches = 0;
+      aiSortState.movedCount = 0;
+      aiSortState.candidates = [];
+      aiSortState.keptKeys = new Set();
+      aiSortState.model = null;
+      aiSortState.fallbackUsed = false;
+      aiSortState.lastError = '';
+      updateAiSortPanelUI();
+
+      const resultsContainer = document.getElementById('search-results');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        aiSortState.isScanning = false;
+        aiSortState.lastError = 'オフラインのためAI振り分けは利用できません。オンライン時に再スキャンしてください。';
+        updateAiSortPanelUI();
+        renderAiSortView();
+        return;
+      }
+
+      if (resultsContainer) {
+        resultsContainer.innerHTML = '<div class="text-center text-sky-300 py-8 font-bold text-sm flex items-center justify-center gap-2"><span class="animate-spin text-lg">⏳</span><span>全メモを読み込んでいます...</span></div>';
+      }
+
+      try {
+        let jwt = '';
+        try {
+          if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+            jwt = await window.dumpAuth.getAccessToken();
+          }
+        } catch (_) {
+          jwt = '';
+        }
+        if (!alive()) return;
+        if (!jwt) {
+          aiSortState.isScanning = false;
+          aiSortState.lastError = '認証情報を取得できませんでした。再ログイン後にお試しください。';
+          updateAiSortPanelUI();
+          renderAiSortView();
+          return;
+        }
+        if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+          aiSortState.isScanning = false;
+          aiSortState.lastError = 'AI判定サーバーが設定されていません。';
+          updateAiSortPanelUI();
+          renderAiSortView();
+          return;
+        }
+
+        const allItems = await collectAllStoredItems(forceRefresh);
+        if (!alive()) return;
+        if (!allItems || allItems.error) {
+          aiSortState.isScanning = false;
+          aiSortState.lastError = 'データの取得に失敗しました。同期後にもう一度お試しください。';
+          updateAiSortPanelUI();
+          renderAiSortView();
+          return;
+        }
+
+        const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+        if (specs.length < 2) {
+          aiSortState.isScanning = false;
+          aiSortState.lastError = '振り分け対象フォルダが2つ以上必要です。';
+          updateAiSortPanelUI();
+          renderAiSortView();
+          return;
+        }
+        const specByKey = new Map(specs.map((s) => [s.key, s]));
+        const lanesCatalog = buildAiSortLaneCatalog(allItems, specs);
+
+        const eligible = [];
+        let skipped = 0;
+        allItems.forEach((item) => {
+          if (!item || isNonUserDumpItem(item)) return;
+          if (item.id == null || (typeof isTempId === 'function' && isTempId(item.id))) return;
+          const isInbox = isSearchInboxItem(item);
+          if (aiSortState.scope === 'inbox' && !isInbox) return;
+          if (aiSortState.scope === 'folders' && isInbox) return;
+          const clean = cleanupStripTextForRules(item.content).replace(/\s+/g, ' ').trim();
+          if (!clean) {
+            skipped += 1;
+            return;
+          }
+          eligible.push({ item, clean, key: aiSortItemKey(item) });
+        });
+
+        aiSortState.skippedCount = skipped;
+        aiSortState.totalEligible = eligible.length;
+        updateAiSortPanelUI();
+
+        if (!eligible.length) {
+          aiSortState.isScanning = false;
+          aiSortState.hasScanned = true;
+          updateAiSortPanelUI();
+          renderAiSortView();
+          return;
+        }
+
+        const batches = chunkArray(eligible, 30);
+        const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+        const lang = (window.dumpI18n && typeof window.dumpI18n.getLang === 'function')
+          ? window.dumpI18n.getLang()
+          : 'ja';
+
+        for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+          if (!alive()) return;
+          const batch = batches[bIdx];
+          const entryById = new Map();
+          const payloadItems = [];
+          batch.forEach((entry) => {
+            const idStr = entry.key;
+            const curLane = typeof searchItemLane === 'function' ? searchItemLane(entry.item) : '';
+            const curLabel = curLane
+              ? (dumpLaneLabel(curLane) || String(entry.item.folder || 'INBOX'))
+              : (String(entry.item.folder || '').replace(/^📥\s*/, '').trim() || 'INBOX');
+            entryById.set(idStr, { ...entry, currentLane: curLane, currentLabel: curLabel });
+            payloadItems.push({
+              id: idStr,
+              content: entry.clean.slice(0, 220),
+              currentLane: curLane,
+              currentFolder: curLabel
+            });
+          });
+
+          try {
+            const res = await fetch(`${workerBase}/dump/classify-batch`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${jwt}`
+              },
+              body: JSON.stringify({
+                items: payloadItems,
+                lanes: lanesCatalog,
+                lang
+              })
+            });
+            if (!alive()) return;
+            if (!res.ok) {
+              aiSortState.failedBatches += 1;
+              aiSortState.scannedCount += batch.length;
+              updateAiSortPanelUI();
+              continue;
+            }
+            const data = await res.json();
+            if (!alive()) return;
+            if (!data || !data.ok || !Array.isArray(data.results)) {
+              aiSortState.failedBatches += 1;
+              aiSortState.scannedCount += batch.length;
+              updateAiSortPanelUI();
+              continue;
+            }
+            if (data.model) aiSortState.model = data.model;
+            if (data.fallbackUsed) aiSortState.fallbackUsed = true;
+
+            data.results.forEach((r) => {
+              const entry = entryById.get(String(r && r.id));
+              if (!entry) return;
+              const choice = String(r.choice || '');
+              if (!specByKey.has(choice)) {
+                aiSortState.okCount += 1;
+                return;
+              }
+              const confidence = Number(r.confidence) || 0;
+              const margin = Number(r.margin) || 0;
+              const currentProb = Number(r.currentProbability) || 0;
+              if (choice === entry.currentLane || (entry.currentLane && currentProb >= 0.35 && margin < 0.15)) {
+                aiSortState.okCount += 1;
+                return;
+              }
+              if (confidence < 0.45) {
+                aiSortState.okCount += 1;
+                return;
+              }
+              const tier = (confidence >= 0.70 && margin >= 0.20) ? 'high' : 'review';
+              const optionsList = (Array.isArray(r.candidates) ? r.candidates : [])
+                .filter((c) => c && specByKey.has(c.key))
+                .slice(0, 3);
+              aiSortState.candidates.push({
+                key: entry.key,
+                item: entry.item,
+                currentLane: entry.currentLane,
+                currentLabel: entry.currentLabel,
+                suggestedLane: choice,
+                suggestedLabel: dumpLaneLabel(choice) || choice,
+                confidence,
+                margin,
+                tier,
+                options: optionsList
+              });
+            });
+
+            aiSortState.scannedCount += batch.length;
+            sortAiSortCandidates();
+            updateAiSortPanelUI();
+            renderAiSortView();
+          } catch (err) {
+            if (!alive()) return;
+            console.warn('AI sort batch failed:', err);
+            aiSortState.failedBatches += 1;
+            aiSortState.scannedCount += batch.length;
+            updateAiSortPanelUI();
+          }
+        }
+
+        if (!alive()) return;
+        aiSortState.isScanning = false;
+        aiSortState.hasScanned = true;
+        updateAiSortPanelUI();
+        renderAiSortView();
+      } catch (err) {
+        if (!alive()) return;
+        console.warn('runAiSortScan failed:', err);
+        aiSortState.isScanning = false;
+        aiSortState.lastError = 'スキャン中にエラーが発生しました。時間をおいてお試しください。';
+        updateAiSortPanelUI();
+        renderAiSortView();
+      }
+    }
+
+    function buildAiSortCardElement(entry) {
+      const item = entry.item;
+      const isHigh = entry.tier === 'high';
+      const pct = Math.round(Math.max(0, Math.min(1, Number(entry.confidence) || 0)) * 100);
+      const specs = typeof listDumpLaneSpecs === 'function' ? listDumpLaneSpecs() : [];
+      const specByKey = new Map(specs.map((s) => [s.key, s]));
+
+      const card = document.createElement('div');
+      card.className = isHigh
+        ? 'p-3 border-2 border-sky-500/50 bg-sky-950/15 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.45)] space-y-2'
+        : 'p-3 border-2 border-amber-800/50 bg-black/40 rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)] space-y-2';
+
+      const header = document.createElement('div');
+      header.className = 'flex flex-wrap items-center gap-1.5';
+
+      const curBadge = document.createElement('span');
+      curBadge.className = 'search-result-badge px-2 py-0.5 bg-slate-800/90 text-slate-300 font-extrabold rounded-md text-[11px] border border-slate-600/50';
+      curBadge.textContent = `現在: ${entry.currentLabel}`;
+      header.appendChild(curBadge);
+
+      const arrow = document.createElement('span');
+      arrow.className = 'text-xs font-black text-sky-300';
+      arrow.textContent = '➜';
+      header.appendChild(arrow);
+
+      const destBadge = document.createElement('span');
+      destBadge.className = 'search-result-badge px-2 py-0.5 bg-sky-950 text-sky-200 font-extrabold rounded-md text-[11px] border border-sky-500/50';
+      destBadge.textContent = `${entry.suggestedLabel} ${pct}%`;
+      header.appendChild(destBadge);
+
+      const tierBadge = document.createElement('span');
+      tierBadge.className = isHigh
+        ? 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-emerald-950/80 text-emerald-200 font-extrabold rounded-md text-[10px] border border-emerald-500/45'
+        : 'search-result-badge whitespace-nowrap px-2 py-0.5 bg-amber-950/80 text-amber-200 font-extrabold rounded-md text-[10px] border border-amber-600/50';
+      tierBadge.textContent = isHigh ? '✨ 高確信度' : '🤔 要確認';
+      header.appendChild(tierBadge);
+
+      if (item.timestamp) {
+        const ts = document.createElement('span');
+        ts.className = 'text-[10px] text-cyan-500/80 font-mono ml-auto whitespace-nowrap';
+        ts.textContent = item.timestamp;
+        header.appendChild(ts);
+      }
+      card.appendChild(header);
+
+      const contentEl = document.createElement('div');
+      contentEl.className = 'whitespace-pre-wrap search-result-content dump-memo-font text-sm text-cyan-50 leading-relaxed bg-black/50 p-2.5 rounded-xl border border-cyan-900/30 max-h-24 overflow-y-auto';
+      if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(contentEl, item.content || '');
+      else contentEl.textContent = item.content || '';
+      card.appendChild(contentEl);
+
+      const nonCurrentOptions = (Array.isArray(entry.options) ? entry.options : [])
+        .filter((o) => o && o.key !== entry.currentLane && specByKey.has(o.key));
+      const showOptionChips = !isHigh || (nonCurrentOptions.length >= 2 && (Number(nonCurrentOptions[1].probability) || 0) >= 0.15);
+      if (showOptionChips && nonCurrentOptions.length >= 2) {
+        const chipsRow = document.createElement('div');
+        chipsRow.className = 'flex flex-wrap gap-1.5';
+        nonCurrentOptions.slice(0, 3).forEach((opt) => {
+          const spec = specByKey.get(opt.key);
+          if (!spec) return;
+          const optPct = Math.round(Math.max(0, Math.min(1, Number(opt.probability) || 0)) * 100);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'dump-auto-classify-option';
+          chip.setAttribute('data-lane', spec.key);
+          if (!spec.builtin && spec.tone) chip.setAttribute('data-lane-tone', spec.tone);
+          chip.style.minHeight = '1.9rem';
+          chip.style.padding = '0.22rem 0.6rem';
+          chip.style.fontSize = '0.72rem';
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = dumpLaneLabel(spec.key) || opt.name;
+          const pctSpan = document.createElement('span');
+          pctSpan.className = 'dump-auto-classify-option-pct';
+          pctSpan.textContent = `${optPct}%`;
+          chip.appendChild(nameSpan);
+          chip.appendChild(pctSpan);
+          chip.addEventListener('click', () => moveAiSortCandidate(entry.key, spec.key));
+          chipsRow.appendChild(chip);
+        });
+        card.appendChild(chipsRow);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.6fr)] gap-1.5 sm:gap-2 pt-0.5';
+
+      const moveBtn = document.createElement('button');
+      moveBtn.type = 'button';
+      moveBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-sky-500/60 bg-sky-950/70 hover:bg-sky-900/80 text-sky-100 text-[11px] sm:text-xs font-black transition active:scale-95 truncate';
+      moveBtn.textContent = `✨ 「${entry.suggestedLabel}」へ移動`;
+      moveBtn.onclick = () => moveAiSortCandidate(entry.key, entry.suggestedLane);
+
+      const keepBtn = document.createElement('button');
+      keepBtn.type = 'button';
+      keepBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 text-[11px] sm:text-xs font-black transition active:scale-95';
+      keepBtn.textContent = '✅ そのまま';
+      keepBtn.onclick = () => keepAiSortCandidate(entry.key);
+
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'whitespace-nowrap py-2 px-1.5 sm:px-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-[11px] sm:text-xs font-extrabold transition active:scale-95';
+      openBtn.textContent = '開く';
+      openBtn.onclick = () => openAiSortCandidateLocation(entry.key);
+
+      actions.appendChild(moveBtn);
+      actions.appendChild(keepBtn);
+      actions.appendChild(openBtn);
+      card.appendChild(actions);
+      return card;
+    }
+
+    function renderAiSortView() {
+      const resultsContainer = document.getElementById('search-results');
+      if (!resultsContainer) return;
+      updateAiSortPanelUI();
+      resultsContainer.innerHTML = '';
+
+      if (aiSortState.lastError) {
+        const errEl = document.createElement('div');
+        errEl.className = 'text-center text-rose-400 py-6 font-bold text-sm';
+        errEl.textContent = aiSortState.lastError;
+        resultsContainer.appendChild(errEl);
+        return;
+      }
+
+      const visible = getVisibleAiSortCandidates();
+      const highCount = visible.filter((c) => c.tier === 'high').length;
+
+      if (visible.length > 0) {
+        const bar = document.createElement('div');
+        bar.className = 'sticky top-0 z-10 mb-3 p-2.5 rounded-2xl border border-sky-500/45 bg-[#07111e]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-lg';
+        const label = document.createElement('span');
+        label.className = 'text-xs font-black text-sky-200 whitespace-nowrap';
+        label.textContent = `移動候補: ${visible.length}件（高確信度 ${highCount}件）`;
+        bar.appendChild(label);
+
+        if (highCount > 0 && !aiSortState.isScanning) {
+          const bulkBtn = document.createElement('button');
+          bulkBtn.type = 'button';
+          bulkBtn.className = 'whitespace-nowrap text-xs font-black px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-[0_0_14px_rgba(56,189,248,0.3)] transition active:scale-95';
+          bulkBtn.textContent = `✨ 高確信度 ${highCount}件をまとめて振り分け`;
+          bulkBtn.onclick = () => commitAiSortBulkMove();
+          bar.appendChild(bulkBtn);
+        }
+        resultsContainer.appendChild(bar);
+
+        const frag = document.createDocumentFragment();
+        visible.forEach((entry) => frag.appendChild(buildAiSortCardElement(entry)));
+        resultsContainer.appendChild(frag);
+        return;
+      }
+
+      if (aiSortState.isScanning) {
+        resultsContainer.innerHTML = `<div class="text-center text-sky-300 py-8 font-bold text-sm flex items-center justify-center gap-2"><span class="animate-spin text-lg">⏳</span><span>AIが判定中... (${aiSortState.scannedCount} / ${aiSortState.totalEligible}件)</span></div>`;
+        return;
+      }
+
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'text-center py-8 px-4 rounded-2xl border border-sky-800/40 bg-sky-950/15 space-y-2';
+      if (aiSortState.movedCount > 0) {
+        emptyBox.innerHTML = `
+          <div class="text-sm font-extrabold text-sky-200">✨ 移動候補の仕分けが完了しました</div>
+          <div class="text-xs font-bold text-slate-300">移動済み: ${aiSortState.movedCount}件</div>`;
+      } else {
+        emptyBox.innerHTML = `
+          <div class="text-sm font-extrabold text-sky-200">✨ すべてのメモが適切なフォルダに入っています</div>
+          <div class="text-xs font-bold text-slate-400">対象範囲を切り替えるか、メモを増やした後に再スキャンできます。</div>`;
+      }
+      resultsContainer.appendChild(emptyBox);
+    }
+
+    function moveAiSortCandidate(key, targetLaneKey) {
+      const idx = aiSortState.candidates.findIndex((c) => c && c.key === key);
+      if (idx < 0) return;
+      const entry = aiSortState.candidates[idx];
+      const item = entry.item;
+      const snap = { ...item };
+      const dest = dumpLaneDest(targetLaneKey);
+      if (searchItemLane(snap) === dest.lane) {
+        aiSortState.candidates.splice(idx, 1);
+        updateAiSortPanelUI();
+        renderAiSortView();
+        return;
+      }
+
+      aiSortState.candidates.splice(idx, 1);
+      aiSortState.keptKeys.delete(key);
+      aiSortState.movedCount += 1;
+      applySearchItemLaneLocal(item, dest);
+      updateAiSortPanelUI();
+      renderAiSortView();
+
+      runInBackground(async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        try {
+          const match = {
+            id: item.id,
+            folder: snap.folder,
+            file: snap.file,
+            isInbox: isSearchInboxItem(snap),
+            content: item.content
+          };
+          const ok = await moveDumpMatchToDest(match, dest.folder, dest.file, dest.isInbox);
+          if (!ok) throw new Error('move_failed');
+          logOperation('MOVE', `AI振り分けで「${entry.currentLabel}」→「${dest.label}」へ移動`, {
+            oldFolder: snap.folder,
+            oldFile: snap.file,
+            newFolder: dest.folder,
+            newFile: dest.file,
+            contents: [item.content]
+          });
+          if (typeof updateBadge === 'function') updateBadge();
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+        }
+      }, {
+        onError: () => {
+          applySearchItemLaneLocal(item, {
+            lane: searchItemLane(snap) || '',
+            folder: snap.folder || 'INBOX',
+            file: snap.file || '未整理',
+            isInbox: isSearchInboxItem(snap),
+            label: ''
+          });
+          aiSortState.candidates.push(entry);
+          aiSortState.movedCount = Math.max(0, aiSortState.movedCount - 1);
+          sortAiSortCandidates();
+          updateAiSortPanelUI();
+          renderAiSortView();
+          alert(`「${dest.label}」への移動に失敗しました。元の場所に戻しました。`);
+        }
+      });
+    }
+
+    async function commitAiSortBulkMove() {
+      const targets = getVisibleAiSortCandidates().filter((c) => c.tier === 'high');
+      if (!targets.length) return;
+      if (!confirm(`高確信度の移動候補 ${targets.length} 件をそれぞれの提案フォルダへまとめて振り分けますか？`)) return;
+
+      const targetKeys = new Set(targets.map((t) => t.key));
+      const snapshots = targets.map((entry) => ({
+        entry,
+        item: entry.item,
+        snap: { ...entry.item },
+        dest: dumpLaneDest(entry.suggestedLane)
+      }));
+
+      aiSortState.candidates = aiSortState.candidates.filter((c) => !targetKeys.has(c.key));
+      aiSortState.movedCount += snapshots.length;
+      snapshots.forEach(({ item, dest }) => applySearchItemLaneLocal(item, dest));
+      updateAiSortPanelUI();
+      renderAiSortView();
+
+      const resultsContainer = document.getElementById('search-results');
+      const syncNote = document.createElement('div');
+      syncNote.id = 'ai-sort-bulk-sync-note';
+      syncNote.className = 'text-center text-sky-300 text-xs font-bold py-2';
+      syncNote.textContent = `✨ ${snapshots.length}件をまとめて振り分け中...`;
+      if (resultsContainer) resultsContainer.prepend(syncNote);
+
+      runInBackground(async () => {
+        if (typeof pauseInputHistoryCloudSync === 'function') pauseInputHistoryCloudSync();
+        const failed = [];
+        try {
+          for (const rec of snapshots) {
+            const match = {
+              id: rec.item.id,
+              folder: rec.snap.folder,
+              file: rec.snap.file,
+              isInbox: isSearchInboxItem(rec.snap),
+              content: rec.item.content
+            };
+            const ok = await moveDumpMatchToDest(match, rec.dest.folder, rec.dest.file, rec.dest.isInbox);
+            if (!ok) failed.push(rec);
+          }
+          if (snapshots.length > failed.length) {
+            logOperation('MOVE', `AI振り分けで高確信度 ${snapshots.length - failed.length}件をまとめて移動`, {
+              contents: snapshots.filter((r) => !failed.includes(r)).map((r) => r.item.content)
+            });
+          }
+          if (typeof updateBadge === 'function') updateBadge();
+          if (failed.length) {
+            failed.forEach((rec) => {
+              applySearchItemLaneLocal(rec.item, {
+                lane: searchItemLane(rec.snap) || '',
+                folder: rec.snap.folder || 'INBOX',
+                file: rec.snap.file || '未整理',
+                isInbox: isSearchInboxItem(rec.snap),
+                label: ''
+              });
+              aiSortState.candidates.push(rec.entry);
+            });
+            aiSortState.movedCount = Math.max(0, aiSortState.movedCount - failed.length);
+            sortAiSortCandidates();
+            throw new Error('partial_move_fail');
+          }
+        } finally {
+          if (typeof resumeInputHistoryCloudSync === 'function') resumeInputHistoryCloudSync();
+          if (typeof paintInputTabHistory === 'function') {
+            paintInputTabHistory(typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [], {
+              force: true,
+              skipDupSchedule: true
+            });
+          }
+          if (typeof refreshCheckBlocksListIfVisible === 'function') refreshCheckBlocksListIfVisible();
+          const note = document.getElementById('ai-sort-bulk-sync-note');
+          if (note) note.remove();
+          if (currentSearchTabMode === 'ai_sort') {
+            updateAiSortPanelUI();
+            renderAiSortView();
+          }
+        }
+      }, {
+        onError: () => {
+          alert('一部の自動振り分けに失敗しました。失敗分は候補に戻しています。');
         }
       });
     }

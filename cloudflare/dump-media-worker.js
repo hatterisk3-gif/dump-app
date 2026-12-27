@@ -1814,6 +1814,229 @@ async function handleDumpClassifyLane(request, env) {
   }, 200);
 }
 
+async function classifyDumpBatchWithGemini(items, lanes, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
+
+  const idToLane = new Map();
+  const keyToOptId = new Map();
+  const criteria = {};
+  const folderLines = [];
+
+  lanes.forEach((lane, idx) => {
+    const optId = `opt_${idx}`;
+    idToLane.set(optId, lane);
+    keyToOptId.set(lane.key, optId);
+    criteria[optId] = `フォルダ名:「${lane.name}」`;
+
+    const roleHint = DECISION_BUILTIN_ROLE_HINTS[lane.key] || "";
+    const examples = (Array.isArray(lane.recentMemos) ? lane.recentMemos : [])
+      .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 6);
+    folderLines.push(
+      `- 「${lane.name}」${roleHint ? `（${roleHint}）` : ""}${examples.length ? ` / 例: ${examples.map((e) => `「${e}」`).join("・")}` : ""}`
+    );
+  });
+
+  const itemLines = items.map((item, i) => (
+    `[M${i}] 現在のフォルダ: ${item.currentFolder}\n${item.content}`
+  ));
+
+  const inputText = [
+    "=== フォルダ一覧 ===",
+    folderLines.join("\n"),
+    "",
+    "=== 判定対象メモ一覧 ===",
+    itemLines.join("\n\n")
+  ].join("\n");
+
+  const questions = {};
+  items.forEach((item, i) => {
+    questions[`m_${i}`] = {
+      type: "choice",
+      instructions: `上の「判定対象メモ一覧」の [M${i}]（現在: ${item.currentFolder}）の内容だけを見て、最も適したフォルダを「フォルダ一覧」から1つ選んでください。現在が適切ならそのまま現在のフォルダを選び、どの特定フォルダにも明確に当てはまらない雑記や一時メモはINBOXを選んでください。`,
+      criteria
+    };
+  });
+
+  const models = getDecisionModelChain(env);
+  const attempts = [];
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input: [{ type: "text", text: inputText }],
+          questions
+        })
+      });
+      if (!res.ok) {
+        attempts.push(`${model}:http_${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (data?.prompt_feedback?.block_reason) {
+        attempts.push(`${model}:blocked_${data.prompt_feedback.block_reason}`);
+        continue;
+      }
+      const answers = data?.answers;
+      if (!answers || typeof answers !== "object") {
+        attempts.push(`${model}:bad_format`);
+        continue;
+      }
+
+      const results = [];
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const answer = answers[`m_${i}`];
+        if (!answer || answer.type !== "choice" || !answer.probabilities || typeof answer.probabilities !== "object") {
+          continue;
+        }
+        const ranked = [];
+        for (const [optId, rawProb] of Object.entries(answer.probabilities)) {
+          const lane = idToLane.get(optId);
+          if (!lane) continue;
+          const p = Number(rawProb);
+          ranked.push({
+            key: lane.key,
+            name: lane.name,
+            probability: Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0
+          });
+        }
+        if (!ranked.length) continue;
+        ranked.sort((a, b) => b.probability - a.probability);
+        const top1 = ranked[0];
+        const top2 = ranked[1] || null;
+        const top3 = ranked[2] || null;
+        const confidence = top1.probability;
+        const margin = confidence - (top2 ? top2.probability : 0);
+        const currentEntry = item.currentLane
+          ? ranked.find((r) => r.key === item.currentLane)
+          : null;
+        const currentProbability = currentEntry ? currentEntry.probability : 0;
+        const candidates = [top1];
+        if (top2) candidates.push(top2);
+        if (top3 && top3.probability >= 0.10) candidates.push(top3);
+
+        results.push({
+          id: item.id,
+          choice: top1.key,
+          confidence,
+          margin,
+          currentProbability,
+          candidates
+        });
+      }
+
+      if (!results.length) {
+        attempts.push(`${model}:empty_answers`);
+        continue;
+      }
+      return {
+        ok: true,
+        model,
+        fallbackUsed: idx > 0,
+        attempts,
+        results
+      };
+    } catch (err) {
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "decision_failed",
+    attempts
+  };
+}
+
+async function handleDumpClassifyBatch(request, env) {
+  const startedAt = Date.now();
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawLanes = Array.isArray(body?.lanes) ? body.lanes : null;
+  if (!rawLanes || rawLanes.length < 2 || rawLanes.length > 30) {
+    return jsonResponse({ ok: false, error: "invalid_lanes" }, 400);
+  }
+  const seenKeys = new Set();
+  const lanes = [];
+  for (const raw of rawLanes) {
+    if (!raw || typeof raw !== "object") continue;
+    const key = String(raw.key || "").trim();
+    const name = String(raw.name || "").trim().slice(0, 60);
+    if (!key || !name || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    const recentMemos = Array.isArray(raw.recentMemos)
+      ? raw.recentMemos
+        .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 6)
+      : [];
+    lanes.push({ key, name, recentMemos });
+  }
+  if (lanes.length < 2) {
+    return jsonResponse({ ok: false, error: "invalid_lanes" }, 400);
+  }
+
+  const rawItems = Array.isArray(body?.items) ? body.items : null;
+  if (!rawItems || !rawItems.length || rawItems.length > 30) {
+    return jsonResponse({ ok: false, error: "invalid_items" }, 400);
+  }
+  const items = [];
+  const seenIds = new Set();
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== "object") continue;
+    const id = String(raw.id || "").trim();
+    const content = String(raw.content || "").replace(/\s+/g, " ").trim().slice(0, 220);
+    if (!id || !content || seenIds.has(id)) continue;
+    seenIds.add(id);
+    items.push({
+      id,
+      content,
+      currentLane: String(raw.currentLane || "").trim(),
+      currentFolder: String(raw.currentFolder || "INBOX").trim().slice(0, 60) || "INBOX"
+    });
+  }
+  if (!items.length) {
+    return jsonResponse({ ok: false, error: "invalid_items" }, 400);
+  }
+
+  const res = await classifyDumpBatchWithGemini(items, lanes, env);
+  if (!res.ok) {
+    return jsonResponse({
+      ok: false,
+      error: res.reason || "decision_failed",
+      attempts: res.attempts || []
+    }, 502);
+  }
+  return jsonResponse({
+    ok: true,
+    ...res,
+    elapsedMs: Date.now() - startedAt
+  }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1905,6 +2128,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/dump/classify-lane") {
       return handleDumpClassifyLane(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/dump/classify-batch") {
+      return handleDumpClassifyBatch(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v706';
+    window.__DUMP_BUILD__ = 'v707';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -5156,7 +5156,8 @@
       max-height: 160px;
     }
 
-    #search-mode.tab-content.active.is-cleanup-mode {
+    #search-mode.tab-content.active.is-cleanup-mode,
+    #search-mode.tab-content.active.is-ai-sort-mode {
       display: flex;
       flex-direction: column;
       height: calc(100dvh - var(--app-topbar-h) - 0.75rem - 9rem - env(safe-area-inset-bottom, 0px));
@@ -5166,29 +5167,35 @@
       padding: 0.55rem 0.75rem 0.45rem;
     }
 
-    #search-mode.is-cleanup-mode #search-mode-heading {
+    #search-mode.is-cleanup-mode #search-mode-heading,
+    #search-mode.is-ai-sort-mode #search-mode-heading {
       display: none;
     }
 
-    #search-mode.is-cleanup-mode #search-keyword-row {
+    #search-mode.is-cleanup-mode #search-keyword-row,
+    #search-mode.is-ai-sort-mode #search-keyword-row {
       display: none;
     }
 
-    #search-mode.is-cleanup-mode #search-mode-actions {
+    #search-mode.is-cleanup-mode #search-mode-actions,
+    #search-mode.is-ai-sort-mode #search-mode-actions {
       margin-bottom: 0.4rem;
       flex-shrink: 0;
     }
 
-    #search-mode.is-cleanup-mode #search-mode-actions button {
+    #search-mode.is-cleanup-mode #search-mode-actions button,
+    #search-mode.is-ai-sort-mode #search-mode-actions button {
       padding: 0.3rem 0.65rem;
     }
 
-    #search-mode.is-cleanup-mode #cleanup-candidates-panel {
+    #search-mode.is-cleanup-mode #cleanup-candidates-panel,
+    #search-mode.is-ai-sort-mode #ai-sort-panel {
       flex-shrink: 0;
       margin-bottom: 0.4rem;
     }
 
-    #search-mode.is-cleanup-mode #search-results {
+    #search-mode.is-cleanup-mode #search-results,
+    #search-mode.is-ai-sort-mode #search-results {
       flex: 1 1 auto;
       min-height: 0;
       max-height: none !important;
@@ -5197,11 +5204,13 @@
       overscroll-behavior: contain;
     }
 
-    #search-mode.is-cleanup-mode #search-results.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    #search-mode.is-cleanup-mode #search-results.space-y-4 > :not([hidden]) ~ :not([hidden]),
+    #search-mode.is-ai-sort-mode #search-results.space-y-4 > :not([hidden]) ~ :not([hidden]) {
       margin-top: 0.5rem;
     }
 
-    #search-mode.is-cleanup-mode #search-results .has-image .dump-content-image {
+    #search-mode.is-cleanup-mode #search-results .has-image .dump-content-image,
+    #search-mode.is-ai-sort-mode #search-results .has-image .dump-content-image {
       max-height: 96px;
     }
 
@@ -19245,6 +19254,8 @@
           class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-amber-300 font-bold hover:text-amber-200 bg-amber-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-amber-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔍 類似検索</button>
         <button type="button" onclick="openCleanupCandidatesMode()" id="search-cleanup-toggle-btn"
           class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-emerald-300 font-bold hover:text-emerald-200 bg-emerald-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-emerald-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🧹 削除候補</button>
+        <button type="button" onclick="openAiSortMode()" id="search-ai-sort-toggle-btn"
+          class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-sky-300 font-bold hover:text-sky-200 bg-sky-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-sky-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">✨ AI振り分け</button>
         <button onclick="showOperationHistory()"
           class="whitespace-nowrap shrink-0 text-[11px] sm:text-xs text-indigo-300 font-bold hover:text-indigo-200 bg-indigo-950/40 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-indigo-800/50 shadow-sm transition active:scale-95 flex items-center gap-1">🔄 操作履歴</button>
       </div>
@@ -19320,6 +19331,39 @@
         <div id="cleanup-kept-bar" class="hidden flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400 pt-1 border-t border-emerald-900/40">
           <span>そのまま: <span id="cleanup-kept-count">0</span>件（今回のリストから除外中）</span>
           <button type="button" onclick="restoreCleanupKeptItems()"
+            class="whitespace-nowrap text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-extrabold">↩️ そのままを候補へ戻す</button>
+        </div>
+      </div>
+      <div id="ai-sort-panel"
+        class="hidden mb-2 rounded-xl border border-sky-800/50 bg-sky-950/15 px-2.5 py-2 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="text-xs font-black text-sky-200 tracking-wide whitespace-nowrap">✨ AIフォルダ振り分け診断</span>
+            <span id="ai-sort-engine-badge"
+              class="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-sky-500/40 bg-sky-500/15 text-sky-200">Decision 2</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="ai-sort-stop-btn" onclick="stopAiSortScan()"
+              class="hidden whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 transition active:scale-95">⏹ 停止</button>
+            <button type="button" id="ai-sort-rescan-btn" onclick="runAiSortScan({ forceRefresh: true })"
+              class="whitespace-nowrap text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-sky-700/60 bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 transition active:scale-95">🔄 再スキャン</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1" role="group" aria-label="AI振り分けスキャン対象">
+          <span class="text-[10px] font-bold text-slate-400 mr-0.5 whitespace-nowrap">対象:</span>
+          <button type="button" data-ai-sort-scope="all" onclick="setAiSortScope('all')"
+            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-sky-500 bg-sky-900/60 text-sky-100 transition active:scale-95">すべて</button>
+          <button type="button" data-ai-sort-scope="inbox" onclick="setAiSortScope('inbox')"
+            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">INBOXのみ</button>
+          <button type="button" data-ai-sort-scope="folders" onclick="setAiSortScope('folders')"
+            class="ai-sort-scope-btn whitespace-nowrap text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-slate-700 bg-black/40 text-slate-300 transition active:scale-95">フォルダのみ</button>
+        </div>
+        <div id="ai-sort-summary-note" class="text-[10px] font-bold text-slate-400 leading-snug min-w-0">
+          全メモをフォルダ名と直近メモから一括診断して、移動候補を提案します。
+        </div>
+        <div id="ai-sort-kept-bar" class="hidden flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400 pt-1 border-t border-sky-900/40">
+          <span>そのまま: <span id="ai-sort-kept-count">0</span>件（今回のリストから除外中）</span>
+          <button type="button" onclick="restoreAiSortKeptItems()"
             class="whitespace-nowrap text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-extrabold">↩️ そのままを候補へ戻す</button>
         </div>
       </div>

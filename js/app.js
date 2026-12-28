@@ -40211,25 +40211,30 @@
     function setLapDeadlineTime(raw) {
       loadLapTimerState();
       const text = String(raw == null ? '' : raw).trim();
-      if (!text) {
-        lapState.deadlineTime = '';
-      } else {
+      let nextDeadline = '';
+      if (text) {
         const normalized = normalizeLapDeadlineTime(text);
         if (!normalized) return;
-        lapState.deadlineTime = normalized;
+        nextDeadline = normalized;
       }
+      lapMultiState.slots.forEach((slot) => {
+        if (slot) slot.deadlineTime = nextDeadline;
+      });
       saveLapTimerState();
       renderLapForecast();
     }
 
     function setLapBreakMinutes(raw, syncInput) {
       loadLapTimerState();
-      lapState.breakMinutes = normalizeLapBreakMinutes(raw);
+      const nextBreak = normalizeLapBreakMinutes(raw);
+      lapMultiState.slots.forEach((slot) => {
+        if (slot) slot.breakMinutes = nextBreak;
+      });
       saveLapTimerState();
       if (syncInput) {
         const breakInput = document.getElementById('lap-break-input');
         if (breakInput) {
-          breakInput.value = lapState.breakMinutes > 0 ? String(lapState.breakMinutes) : '';
+          breakInput.value = nextBreak > 0 ? String(nextBreak) : '';
         }
       }
       renderLapForecast();
@@ -40325,6 +40330,18 @@
             slots: [normalizeLapSlotState(parsed), createEmptyLapSlotState()]
           };
         }
+        const activeObj = lapMultiState.slots[lapMultiState.activeSlot];
+        const sharedDeadline = (activeObj && activeObj.deadlineTime)
+          || ((lapMultiState.slots.find((s) => s && s.deadlineTime) || {}).deadlineTime)
+          || '';
+        const sharedBreak = (activeObj && activeObj.breakMinutes > 0)
+          ? activeObj.breakMinutes
+          : (((lapMultiState.slots.find((s) => s && s.breakMinutes > 0) || {}).breakMinutes) || 0);
+        lapMultiState.slots.forEach((slot) => {
+          if (!slot) return;
+          slot.deadlineTime = sharedDeadline;
+          slot.breakMinutes = sharedBreak;
+        });
         lapState = lapMultiState.slots[lapMultiState.activeSlot];
       } catch (_) { }
       return lapState;

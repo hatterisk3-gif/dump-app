@@ -23600,17 +23600,61 @@
       if (!subEl) return;
       try {
         if (typeof loadLapTimerState === 'function') loadLapTimerState();
-        const laps = (lapState && Array.isArray(lapState.laps)) ? lapState.laps : [];
-        const avg = getLapAverageSec(laps);
-        if (lapState && lapState.running) {
-          subEl.textContent = laps.length > 0 && avg !== null
-            ? `計測中 · 平均 ${formatLapSeconds(avg)} (${laps.length}回)`
-            : '計測中 · タップでラップ記録';
+        const slots = (typeof lapMultiState === 'object' && lapMultiState && Array.isArray(lapMultiState.slots))
+          ? lapMultiState.slots
+          : (lapState ? [lapState] : []);
+        const runningIdxs = [];
+        slots.forEach((s, idx) => {
+          if (s && s.running) runningIdxs.push(idx);
+        });
+        if (runningIdxs.length >= 2) {
+          const parts = runningIdxs.map((idx) => {
+            const count = Array.isArray(slots[idx].laps) ? slots[idx].laps.length : 0;
+            return `T${idx + 1} ${count}回`;
+          });
+          subEl.textContent = `${runningIdxs.length}台計測中 · ${parts.join(' / ')}`;
           return;
         }
-        if (laps.length > 0 && avg !== null) {
-          subEl.textContent = `平均 ${formatLapSeconds(avg)} (${laps.length}回)`;
+        if (runningIdxs.length === 1) {
+          const idx = runningIdxs[0];
+          const slot = slots[idx];
+          const laps = Array.isArray(slot.laps) ? slot.laps : [];
+          const avg = getLapAverageSec(laps);
+          const hasOtherData = slots.some((s, i) => i !== idx && s && (s.paused || (Array.isArray(s.laps) && s.laps.length > 0)));
+          const prefix = (idx === 0 && !hasOtherData) ? '計測中' : `T${idx + 1} 計測中`;
+          subEl.textContent = laps.length > 0 && avg !== null
+            ? `${prefix} · 平均 ${formatLapSeconds(avg)} (${laps.length}回)`
+            : `${prefix} · タップでラップ記録`;
           return;
+        }
+        const activeSlots = [];
+        slots.forEach((s, idx) => {
+          if (!s) return;
+          const len = Array.isArray(s.laps) ? s.laps.length : 0;
+          if (len > 0 || s.paused) activeSlots.push({ idx, slot: s, len });
+        });
+        if (activeSlots.length >= 2) {
+          subEl.textContent = activeSlots.map(({ idx, slot, len }) => {
+            const avg = getLapAverageSec(slot.laps);
+            return avg !== null
+              ? `T${idx + 1} 平均 ${formatLapSeconds(avg)} (${len}回)`
+              : `T${idx + 1} ${slot.paused ? '一時停止' : `${len}回`}`;
+          }).join(' / ');
+          return;
+        }
+        if (activeSlots.length === 1) {
+          const { idx, slot, len } = activeSlots[0];
+          const avg = getLapAverageSec(slot.laps);
+          if (len > 0 && avg !== null) {
+            subEl.textContent = idx === 0
+              ? `平均 ${formatLapSeconds(avg)} (${len}回)`
+              : `T${idx + 1} 平均 ${formatLapSeconds(avg)} (${len}回)`;
+            return;
+          }
+          if (slot.paused) {
+            subEl.textContent = idx === 0 ? '一時停止中' : `T${idx + 1} 一時停止中`;
+            return;
+          }
         }
       } catch (_) { }
       subEl.textContent = 'タップで記録・平均時間';
@@ -39851,26 +39895,44 @@
     });
 
     const LAP_TIMER_STORAGE_KEY = 'dump_lap_timer_v1';
+    const LAP_TIMER_SLOT_COUNT = 2;
     const LAP_TICK_MS = 100;
 
-    let lapState = {
-      running: false,
-      paused: false,
-      lapStartAt: null,
-      pausedElapsedMs: 0,
-      laps: [],
-      deadlineTime: '',
-      breakMinutes: 0,
-      remainingCount: null,
-      remainingAtLapCount: 0
+    function createEmptyLapSlotState(overrides) {
+      return Object.assign({
+        running: false,
+        paused: false,
+        lapStartAt: null,
+        pausedElapsedMs: 0,
+        laps: [],
+        deadlineTime: '',
+        breakMinutes: 0,
+        remainingCount: null,
+        remainingAtLapCount: 0
+      }, overrides || {});
+    }
+
+    function normalizeLapSlotIndex(idx) {
+      return Number(idx) === 1 ? 1 : 0;
+    }
+
+    let lapMultiState = {
+      version: 2,
+      activeSlot: 0,
+      slots: [createEmptyLapSlotState(), createEmptyLapSlotState()]
     };
+    let lapState = lapMultiState.slots[0];
     let lapStateLoaded = false;
     let lapTickTimer = null;
     let lapWakeLock = null;
     let lapFlashTimer = null;
     let lapSecFlashTimer = null;
-    let lapLastPaintedSec = -1;
+    let lapSlotLastPaintedSecs = [-1, -1];
     let lapWallClockTimer = null;
+
+    function hasAnyLapTimerRunning() {
+      return Array.isArray(lapMultiState.slots) && lapMultiState.slots.some((s) => !!(s && s.running));
+    }
 
     function formatLapSeconds(totalSec) {
       const s = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -39882,11 +39944,12 @@
       return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
     }
 
-    function getLapCurrentElapsedMs() {
-      if (lapState.running && Number.isFinite(lapState.lapStartAt)) {
-        return Math.max(0, Date.now() - lapState.lapStartAt);
+    function getLapCurrentElapsedMs(slot) {
+      const target = slot || lapState;
+      if (target && target.running && Number.isFinite(target.lapStartAt)) {
+        return Math.max(0, Date.now() - target.lapStartAt);
       }
-      return Math.max(0, Number(lapState.pausedElapsedMs) || 0);
+      return Math.max(0, Number(target && target.pausedElapsedMs) || 0);
     }
 
     function getLapTotalSec(laps) {
@@ -40115,58 +40178,90 @@
       renderLapForecast();
     }
 
+    function normalizeLapSlotState(raw) {
+      if (!raw || typeof raw !== 'object') return createEmptyLapSlotState();
+      const laps = Array.isArray(raw.laps)
+        ? raw.laps
+            .filter((item) => item && Number.isFinite(Number(item.sec)))
+            .map((item, idx) => {
+              const sec = Math.max(0, Math.floor(Number(item.sec)));
+              const elapsedMs = Number.isFinite(Number(item.elapsedMs))
+                ? Math.max(0, Number(item.elapsedMs))
+                : sec * 1000;
+              return {
+                num: idx + 1,
+                sec,
+                elapsedMs,
+                recordedAt: Number.isFinite(Number(item.recordedAt)) ? Number(item.recordedAt) : Date.now()
+              };
+            })
+        : [];
+      const running = !!raw.running && Number.isFinite(Number(raw.lapStartAt));
+      const paused = !running && !!raw.paused;
+      const remainingCount = (raw.remainingCount === null || raw.remainingCount === undefined || raw.remainingCount === '')
+        ? null
+        : (Number.isFinite(Number(raw.remainingCount))
+          ? Math.max(0, Math.min(9999, Math.floor(Number(raw.remainingCount))))
+          : null);
+      const remainingAtLapCount = Number.isFinite(Number(raw.remainingAtLapCount))
+        ? Math.max(0, Math.floor(Number(raw.remainingAtLapCount)))
+        : (remainingCount === null ? 0 : laps.length);
+      return createEmptyLapSlotState({
+        running,
+        paused,
+        lapStartAt: running ? Number(raw.lapStartAt) : null,
+        pausedElapsedMs: paused ? Math.max(0, Number(raw.pausedElapsedMs) || 0) : 0,
+        laps,
+        deadlineTime: normalizeLapDeadlineTime(raw.deadlineTime),
+        breakMinutes: normalizeLapBreakMinutes(raw.breakMinutes),
+        remainingCount,
+        remainingAtLapCount
+      });
+    }
+
     function loadLapTimerState(force) {
       if (lapStateLoaded && !force) return lapState;
       lapStateLoaded = true;
       try {
         const raw = localStorage.getItem(LAP_TIMER_STORAGE_KEY);
-        if (!raw) return lapState;
+        if (!raw) {
+          lapState = lapMultiState.slots[lapMultiState.activeSlot];
+          return lapState;
+        }
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return lapState;
-        const laps = Array.isArray(parsed.laps)
-          ? parsed.laps
-              .filter((item) => item && Number.isFinite(Number(item.sec)))
-              .map((item, idx) => {
-                const sec = Math.max(0, Math.floor(Number(item.sec)));
-                const elapsedMs = Number.isFinite(Number(item.elapsedMs))
-                  ? Math.max(0, Number(item.elapsedMs))
-                  : sec * 1000;
-                return {
-                  num: idx + 1,
-                  sec,
-                  elapsedMs,
-                  recordedAt: Number.isFinite(Number(item.recordedAt)) ? Number(item.recordedAt) : Date.now()
-                };
-              })
-          : [];
-        const running = !!parsed.running && Number.isFinite(Number(parsed.lapStartAt));
-        const paused = !running && !!parsed.paused;
-        const remainingCount = (parsed.remainingCount === null || parsed.remainingCount === undefined || parsed.remainingCount === '')
-          ? null
-          : (Number.isFinite(Number(parsed.remainingCount))
-            ? Math.max(0, Math.min(9999, Math.floor(Number(parsed.remainingCount))))
-            : null);
-        const remainingAtLapCount = Number.isFinite(Number(parsed.remainingAtLapCount))
-          ? Math.max(0, Math.floor(Number(parsed.remainingAtLapCount)))
-          : (remainingCount === null ? 0 : laps.length);
-        lapState = {
-          running,
-          paused,
-          lapStartAt: running ? Number(parsed.lapStartAt) : null,
-          pausedElapsedMs: paused ? Math.max(0, Number(parsed.pausedElapsedMs) || 0) : 0,
-          laps,
-          deadlineTime: normalizeLapDeadlineTime(parsed.deadlineTime),
-          breakMinutes: normalizeLapBreakMinutes(parsed.breakMinutes),
-          remainingCount,
-          remainingAtLapCount
-        };
+        if (!parsed || typeof parsed !== 'object') {
+          lapState = lapMultiState.slots[lapMultiState.activeSlot];
+          return lapState;
+        }
+        if (Array.isArray(parsed.slots)) {
+          const slots = [];
+          for (let i = 0; i < LAP_TIMER_SLOT_COUNT; i++) {
+            slots.push(normalizeLapSlotState(parsed.slots[i]));
+          }
+          const activeSlot = normalizeLapSlotIndex(parsed.activeSlot);
+          lapMultiState = {
+            version: 2,
+            activeSlot,
+            slots
+          };
+        } else {
+          // Migrate legacy single-timer v1 data into timer slot 1.
+          lapMultiState = {
+            version: 2,
+            activeSlot: 0,
+            slots: [normalizeLapSlotState(parsed), createEmptyLapSlotState()]
+          };
+        }
+        lapState = lapMultiState.slots[lapMultiState.activeSlot];
       } catch (_) { }
       return lapState;
     }
 
     function saveLapTimerState() {
       try {
-        localStorage.setItem(LAP_TIMER_STORAGE_KEY, JSON.stringify(lapState));
+        lapMultiState.version = 2;
+        lapMultiState.slots[lapMultiState.activeSlot] = lapState;
+        localStorage.setItem(LAP_TIMER_STORAGE_KEY, JSON.stringify(lapMultiState));
       } catch (_) { }
     }
 
@@ -40302,12 +40397,22 @@
 
     function renderLapClockOnly(force) {
       const timeEl = document.getElementById('lap-current-time');
-      if (!timeEl) return false;
-      const sec = Math.floor(getLapCurrentElapsedMs() / 1000);
-      if (!force && sec === lapLastPaintedSec) return false;
-      lapLastPaintedSec = sec;
-      timeEl.textContent = formatLapSeconds(sec);
-      return true;
+      let activeChanged = false;
+      for (let i = 0; i < LAP_TIMER_SLOT_COUNT; i++) {
+        const slot = lapMultiState.slots[i];
+        const sec = Math.floor(getLapCurrentElapsedMs(slot) / 1000);
+        if (force || sec !== lapSlotLastPaintedSecs[i]) {
+          lapSlotLastPaintedSecs[i] = sec;
+          const formatted = formatLapSeconds(sec);
+          const slotTimeEl = document.getElementById(`lap-slot-time-${i}`);
+          if (slotTimeEl) slotTimeEl.textContent = formatted;
+          if (i === lapMultiState.activeSlot) {
+            if (timeEl) timeEl.textContent = formatted;
+            if (!force) activeChanged = true;
+          }
+        }
+      }
+      return activeChanged;
     }
 
     function startLapTickLoop() {
@@ -40315,13 +40420,15 @@
       renderLapClockOnly(true);
       updateLapLiveFx(false);
       lapTickTimer = setInterval(() => {
-        if (!lapState.running) {
+        if (!hasAnyLapTimerRunning()) {
           stopLapTickLoop();
           return;
         }
         const changed = renderLapClockOnly(false);
-        updateLapLiveFx(changed);
-        if (changed) renderLapForecast();
+        if (changed) {
+          updateLapLiveFx(true);
+          renderLapForecast();
+        }
       }, LAP_TICK_MS);
     }
 
@@ -40438,11 +40545,12 @@
       }).join('');
 
       const widthStyle = scrollable ? `${svgW}px` : '100%';
+      const gradColor = lapMultiState.activeSlot === 1 ? '#0ea5e9' : '#10b981';
       bodyEl.innerHTML = `<div class="lap-chart-scroll">`
         + `<svg class="lap-chart-svg" viewBox="0 0 ${svgW} ${svgH}" style="width:${widthStyle}" role="img" aria-label="ラップ計測グラフ">`
         + `<defs><linearGradient id="lap-chart-area-grad" x1="0" y1="0" x2="0" y2="1">`
-        + `<stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>`
-        + `<stop offset="100%" stop-color="#10b981" stop-opacity="0.02"/>`
+        + `<stop offset="0%" stop-color="${gradColor}" stop-opacity="0.28"/>`
+        + `<stop offset="100%" stop-color="${gradColor}" stop-opacity="0.02"/>`
         + `</linearGradient></defs>`
         + gridSvg + areaAndLineSvg + avgSvg + xAxisSvg + dotsSvg
         + `</svg></div>`;
@@ -40481,6 +40589,70 @@
       listEl.innerHTML = rowsHtml;
     }
 
+    function renderLapSlotSwitcher() {
+      const root = document.getElementById('lap-mode');
+      if (root) root.setAttribute('data-active-slot', String(lapMultiState.activeSlot));
+      for (let i = 0; i < LAP_TIMER_SLOT_COUNT; i++) {
+        const slot = lapMultiState.slots[i];
+        const btn = document.getElementById(`lap-slot-btn-${i}`);
+        const metaEl = document.getElementById(`lap-slot-meta-${i}`);
+        const timeEl = document.getElementById(`lap-slot-time-${i}`);
+        const isActive = i === lapMultiState.activeSlot;
+        const isRunning = !!(slot && slot.running);
+        const isPaused = !!(slot && slot.paused);
+        const count = slot && Array.isArray(slot.laps) ? slot.laps.length : 0;
+        if (btn) {
+          btn.classList.toggle('is-active', isActive);
+          btn.classList.toggle('is-running', isRunning);
+          btn.classList.toggle('is-paused', isPaused);
+          btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        }
+        if (metaEl) {
+          if (isRunning) {
+            metaEl.textContent = count > 0 ? `計測中 · ${count}回` : '計測中';
+          } else if (isPaused) {
+            metaEl.textContent = count > 0 ? `停止 · ${count}回` : '一時停止';
+          } else if (count > 0) {
+            metaEl.textContent = `${count}回`;
+          } else {
+            metaEl.textContent = '待機中';
+          }
+        }
+        if (timeEl) {
+          timeEl.textContent = formatLapSeconds(Math.floor(getLapCurrentElapsedMs(slot) / 1000));
+        }
+      }
+    }
+
+    function selectLapTimerSlot(slotIdx) {
+      loadLapTimerState();
+      const nextIdx = normalizeLapSlotIndex(slotIdx);
+      if (nextIdx === lapMultiState.activeSlot) return;
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.id === 'lap-deadline-input' || activeEl.id === 'lap-break-input' || activeEl.id === 'lap-remaining-input')) {
+        try { activeEl.blur(); } catch (_) { }
+      }
+      lapMultiState.activeSlot = nextIdx;
+      lapState = lapMultiState.slots[nextIdx];
+      clearLapLiveFx();
+      const zone = document.getElementById('lap-tap-zone');
+      if (zone) zone.classList.remove('is-lap-pulse');
+      if (lapFlashTimer) {
+        clearTimeout(lapFlashTimer);
+        lapFlashTimer = null;
+      }
+      lapSlotLastPaintedSecs = [-1, -1];
+      saveLapTimerState();
+      renderLapTimerUi();
+      if (hasAnyLapTimerRunning()) {
+        startLapTickLoop();
+        requestLapWakeLock();
+      } else {
+        stopLapTickLoop();
+        releaseLapWakeLock();
+      }
+    }
+
     function renderLapTimerUi() {
       const zone = document.getElementById('lap-tap-zone');
       const badge = document.getElementById('lap-status-badge');
@@ -40493,18 +40665,20 @@
       const toggleBtn = document.getElementById('lap-toggle-btn');
       const resetBtn = document.getElementById('lap-reset-btn');
 
+      const slotNum = lapMultiState.activeSlot + 1;
       const laps = lapState.laps;
       const avg = getLapAverageSec(laps);
       const total = getLapTotalSec(laps);
 
+      renderLapSlotSwitcher();
       if (zone) {
         zone.classList.toggle('is-running', lapState.running);
         zone.classList.toggle('is-paused', lapState.paused);
       }
       if (badge) {
         badge.textContent = lapState.running
-          ? `計測中 · ラップ ${laps.length + 1}`
-          : (lapState.paused ? '一時停止中' : '待機中');
+          ? `タイマー ${slotNum} · 計測中 · ラップ ${laps.length + 1}`
+          : (lapState.paused ? `タイマー ${slotNum} · 一時停止中` : `タイマー ${slotNum} · 待機中`);
       }
       renderLapClockOnly(true);
       updateLapLiveFx(false);
@@ -40519,6 +40693,7 @@
         toggleBtn.classList.toggle('is-running', lapState.running);
       }
       if (resetBtn) {
+        resetBtn.textContent = `タイマー ${slotNum} をリセット`;
         resetBtn.disabled = !lapState.running && !lapState.paused && laps.length === 0;
       }
       renderLapChart();
@@ -40542,7 +40717,7 @@
         });
         lapState.lapStartAt = now;
         lapState.pausedElapsedMs = 0;
-        lapLastPaintedSec = -1;
+        lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
         saveLapTimerState();
         triggerLapTapPulse();
         try {
@@ -40556,6 +40731,7 @@
         lapState.paused = false;
         lapState.lapStartAt = Date.now();
         lapState.pausedElapsedMs = 0;
+        lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
         saveLapTimerState();
         startLapTickLoop();
         requestLapWakeLock();
@@ -40570,14 +40746,17 @@
         lapState.running = false;
         lapState.paused = true;
         lapState.lapStartAt = null;
-        stopLapTickLoop();
-        releaseLapWakeLock();
         clearLapLiveFx();
+        if (!hasAnyLapTimerRunning()) {
+          stopLapTickLoop();
+          releaseLapWakeLock();
+        }
       } else if (lapState.paused) {
         lapState.running = true;
         lapState.paused = false;
         lapState.lapStartAt = Date.now() - Math.max(0, Number(lapState.pausedElapsedMs) || 0);
         lapState.pausedElapsedMs = 0;
+        lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
         startLapTickLoop();
         requestLapWakeLock();
       } else {
@@ -40585,6 +40764,7 @@
         lapState.paused = false;
         lapState.lapStartAt = Date.now();
         lapState.pausedElapsedMs = 0;
+        lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
         startLapTickLoop();
         requestLapWakeLock();
       }
@@ -40615,7 +40795,7 @@
       lapState.paused = false;
       lapState.lapStartAt = Date.now() - restoredMs;
       lapState.pausedElapsedMs = 0;
-      lapLastPaintedSec = -1;
+      lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
       saveLapTimerState();
       startLapTickLoop();
       requestLapWakeLock();
@@ -40627,21 +40807,20 @@
       const deadlineTime = lapState.deadlineTime || '';
       const breakMinutes = normalizeLapBreakMinutes(lapState.breakMinutes);
       const liveRemaining = getLapRemainingCount();
-      stopLapTickLoop();
-      releaseLapWakeLock();
-      lapState = {
-        running: false,
-        paused: false,
-        lapStartAt: null,
-        pausedElapsedMs: 0,
-        laps: [],
+      const nextSlot = createEmptyLapSlotState({
         deadlineTime,
         breakMinutes,
         remainingCount: liveRemaining,
         remainingAtLapCount: 0
-      };
-      lapLastPaintedSec = -1;
+      });
+      lapMultiState.slots[lapMultiState.activeSlot] = nextSlot;
+      lapState = nextSlot;
+      lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
       clearLapLiveFx();
+      if (!hasAnyLapTimerRunning()) {
+        stopLapTickLoop();
+        releaseLapWakeLock();
+      }
       saveLapTimerState();
       renderLapTimerUi();
     }
@@ -40680,7 +40859,7 @@
       loadLapTimerState();
       renderLapTimerUi();
       startLapWallClock();
-      if (lapState.running) {
+      if (hasAnyLapTimerRunning()) {
         startLapTickLoop();
         requestLapWakeLock();
       }

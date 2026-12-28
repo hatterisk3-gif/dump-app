@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v715';
+    window.__DUMP_BUILD__ = 'v716';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13438,6 +13438,203 @@
       color: var(--t-text);
     }
 
+    .lap-slot-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .lap-slot-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.18rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.95rem;
+      border: 1.5px solid var(--t-border);
+      background: var(--t-surface);
+      text-align: left;
+      min-width: 0;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .lap-slot-btn:active {
+      transform: scale(0.985);
+    }
+
+    .lap-slot-btn-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .lap-slot-dot {
+      width: 0.46rem;
+      height: 0.46rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      background: var(--t-border-strong);
+    }
+
+    .lap-slot-name {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .lap-slot-meta {
+      margin-left: auto;
+      font-size: 0.64rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lap-slot-time {
+      font-size: 1.05rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      color: var(--t-text);
+    }
+
+    .lap-slot-btn[data-lap-slot="0"].is-active {
+      border-color: rgba(16, 185, 129, 0.58);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.16), var(--t-surface));
+    }
+
+    html[data-theme-tone="light"] .lap-slot-btn[data-lap-slot="0"].is-active {
+      border-color: rgba(5, 150, 105, 0.52);
+      background: linear-gradient(180deg, rgba(5, 150, 105, 0.12), var(--t-surface));
+    }
+
+    .lap-slot-btn[data-lap-slot="1"].is-active {
+      border-color: rgba(14, 165, 233, 0.58);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.16), var(--t-surface));
+    }
+
+    html[data-theme-tone="light"] .lap-slot-btn[data-lap-slot="1"].is-active {
+      border-color: rgba(2, 132, 199, 0.52);
+      background: linear-gradient(180deg, rgba(2, 132, 199, 0.12), var(--t-surface));
+    }
+
+    .lap-slot-btn[data-lap-slot="0"].is-running .lap-slot-dot {
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.72);
+    }
+
+    html[data-theme-tone="light"] .lap-slot-btn[data-lap-slot="0"].is-running .lap-slot-dot {
+      background: #059669;
+      box-shadow: 0 0 6px rgba(5, 150, 105, 0.55);
+    }
+
+    .lap-slot-btn[data-lap-slot="1"].is-running .lap-slot-dot {
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.72);
+    }
+
+    html[data-theme-tone="light"] .lap-slot-btn[data-lap-slot="1"].is-running .lap-slot-dot {
+      background: #0284c7;
+      box-shadow: 0 0 6px rgba(2, 132, 199, 0.55);
+    }
+
+    .lap-slot-btn.is-paused .lap-slot-dot {
+      background: #fbbf24;
+    }
+
+    html[data-theme-tone="light"] .lap-slot-btn.is-paused .lap-slot-dot {
+      background: #d97706;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-tap-zone:not(.is-avg-near):not(.is-avg-over) {
+      --lap-sec-glow: rgba(56, 189, 248, 0.9);
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-tap-zone:not(.is-avg-near):not(.is-avg-over) {
+      --lap-sec-glow: rgba(2, 132, 199, 0.7);
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-tap-zone.is-running:not(.is-avg-near):not(.is-avg-over) {
+      border-color: rgba(14, 165, 233, 0.55);
+      background: radial-gradient(circle at 50% 25%, rgba(14, 165, 233, 0.2), var(--t-surface) 72%);
+      box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.16), var(--t-shadow);
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-tap-zone.is-running:not(.is-avg-near):not(.is-avg-over) {
+      border-color: rgba(2, 132, 199, 0.5);
+      background: radial-gradient(circle at 50% 25%, rgba(14, 165, 233, 0.14), var(--t-surface) 75%);
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-tap-zone.is-running:not(.is-avg-near):not(.is-avg-over) .lap-status-badge {
+      background: rgba(14, 165, 233, 0.18);
+      border-color: rgba(14, 165, 233, 0.42);
+      color: #7dd3fc;
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-tap-zone.is-running:not(.is-avg-near):not(.is-avg-over) .lap-status-badge {
+      background: rgba(2, 132, 199, 0.12);
+      border-color: rgba(2, 132, 199, 0.35);
+      color: #0369a1;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-tap-zone:not(.is-avg-near):not(.is-avg-over) .lap-avg-rail-fill {
+      background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-stat-card.is-avg:not(.is-near):not(.is-over) {
+      border-color: rgba(14, 165, 233, 0.42);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.12), var(--t-surface));
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-stat-card.is-avg:not(.is-near):not(.is-over) {
+      border-color: rgba(2, 132, 199, 0.36);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.1), var(--t-surface));
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-stat-card.is-avg:not(.is-near):not(.is-over) .lap-stat-value {
+      color: #7dd3fc;
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-stat-card.is-avg:not(.is-near):not(.is-over) .lap-stat-value {
+      color: #0369a1;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-chart-line {
+      stroke: #38bdf8;
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-chart-line {
+      stroke: #0284c7;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-chart-dot:not(.is-slow) {
+      fill: #38bdf8;
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-chart-dot:not(.is-slow) {
+      fill: #0284c7;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-chart-dot-ring:not(.is-slow) {
+      stroke: rgba(56, 189, 248, 0.55);
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-history-row.is-latest {
+      border-color: rgba(14, 165, 233, 0.38);
+    }
+
+    #lap-mode[data-active-slot="1"] #lap-toggle-btn:not(.is-running) {
+      background: linear-gradient(90deg, #0284c7, #4f46e5);
+      border-color: rgba(56, 189, 248, 0.34);
+    }
+
     .lap-tap-zone {
       position: relative;
       isolation: isolate;
@@ -14349,7 +14546,7 @@
 
     .lap-controls {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 0.65rem;
       flex-shrink: 0;
     }
@@ -21308,12 +21505,30 @@
       </div>
     </div>
 
-    <div id="lap-mode" class="tab-content">
+    <div id="lap-mode" class="tab-content" data-active-slot="0">
       <div class="lap-shell">
         <div class="lap-top">
           <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
           <time id="lap-wall-clock" class="lap-wall-clock" datetime="" aria-live="off">--:--:--</time>
           <span class="text-sm font-black">ラップ計測</span>
+        </div>
+        <div class="lap-slot-switcher" role="tablist" aria-label="ラップタイマー切替">
+          <button type="button" id="lap-slot-btn-0" class="lap-slot-btn is-active" data-lap-slot="0" role="tab" aria-selected="true" onclick="selectLapTimerSlot(0)">
+            <span class="lap-slot-btn-head">
+              <span class="lap-slot-dot" aria-hidden="true"></span>
+              <span class="lap-slot-name">タイマー 1</span>
+              <span id="lap-slot-meta-0" class="lap-slot-meta">待機中</span>
+            </span>
+            <span id="lap-slot-time-0" class="lap-slot-time">00:00</span>
+          </button>
+          <button type="button" id="lap-slot-btn-1" class="lap-slot-btn" data-lap-slot="1" role="tab" aria-selected="false" onclick="selectLapTimerSlot(1)">
+            <span class="lap-slot-btn-head">
+              <span class="lap-slot-dot" aria-hidden="true"></span>
+              <span class="lap-slot-name">タイマー 2</span>
+              <span id="lap-slot-meta-1" class="lap-slot-meta">待機中</span>
+            </span>
+            <span id="lap-slot-time-1" class="lap-slot-time">00:00</span>
+          </button>
         </div>
         <button type="button" id="lap-tap-zone" class="lap-tap-zone" onclick="handleLapTapZone()" aria-live="off">
           <span id="lap-flash-layer" class="lap-flash-layer" aria-hidden="true"></span>
@@ -21378,6 +21593,9 @@
           </div>
           <p id="lap-forecast-hint" class="lap-forecast-hint hidden">平均が出てから計算します</p>
         </div>
+        <div class="lap-controls lap-controls--primary">
+          <button type="button" id="lap-toggle-btn" onclick="toggleLapTimerRunning()">開始</button>
+        </div>
         <div id="lap-chart-card" class="lap-chart-card">
           <div class="lap-chart-head">
             <span class="lap-chart-title">ラップ計測グラフ</span>
@@ -21399,9 +21617,8 @@
             <p class="lap-history-empty">タップするとラップを記録し、次の計測が自動で始まります</p>
           </div>
         </div>
-        <div class="lap-controls">
-          <button type="button" id="lap-toggle-btn" onclick="toggleLapTimerRunning()">開始</button>
-          <button type="button" id="lap-reset-btn" onclick="resetLapTimer()" disabled>リセット</button>
+        <div class="lap-controls lap-controls--reset">
+          <button type="button" id="lap-reset-btn" onclick="resetLapTimer()" disabled>タイマー 1 をリセット</button>
         </div>
       </div>
     </div>

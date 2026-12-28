@@ -39928,6 +39928,7 @@
     let lapFlashTimer = null;
     let lapSecFlashTimer = null;
     let lapSlotLastPaintedSecs = [-1, -1];
+    let lapSyncPreviewLastSec = -1;
     let lapWallClockTimer = null;
 
     function hasAnyLapTimerRunning() {
@@ -39950,6 +39951,78 @@
         return Math.max(0, Date.now() - target.lapStartAt);
       }
       return Math.max(0, Number(target && target.pausedElapsedMs) || 0);
+    }
+
+    function getLapTotalElapsedMs(slot) {
+      const target = slot || lapState;
+      const laps = target && Array.isArray(target.laps) ? target.laps : [];
+      const recordedMs = laps.reduce((sum, lap) => sum + getLapRecordedElapsedMs(lap), 0);
+      return recordedMs + getLapCurrentElapsedMs(target);
+    }
+
+    function canSyncLapTimer2ToTimer1() {
+      const slot0 = lapMultiState && Array.isArray(lapMultiState.slots) ? lapMultiState.slots[0] : null;
+      if (!slot0) return false;
+      return !!(slot0.running || slot0.paused || (Array.isArray(slot0.laps) && slot0.laps.length > 0));
+    }
+
+    function renderLapSyncTimer1Preview(force) {
+      const bar = document.getElementById('lap-sync-t1-bar');
+      const btn = document.getElementById('lap-sync-t1-btn');
+      const timeEl = document.getElementById('lap-sync-t1-time');
+      const show = lapMultiState.activeSlot === 1;
+      if (bar) bar.classList.toggle('hidden', !show);
+      if (!show) return;
+      const canSync = canSyncLapTimer2ToTimer1();
+      if (btn) btn.disabled = !canSync;
+      if (!timeEl) return;
+      if (!canSync) {
+        lapSyncPreviewLastSec = -1;
+        timeEl.textContent = 'タイマー1未開始';
+        return;
+      }
+      const totalSec = Math.floor(getLapTotalElapsedMs(lapMultiState.slots[0]) / 1000);
+      if (force || totalSec !== lapSyncPreviewLastSec) {
+        lapSyncPreviewLastSec = totalSec;
+        timeEl.textContent = `経過 ${formatLapSeconds(totalSec)}`;
+      }
+    }
+
+    function syncLapTimer2StartToTimer1() {
+      loadLapTimerState();
+      const slot0 = lapMultiState.slots[0];
+      const slot1 = lapMultiState.slots[1];
+      if (!slot0 || !slot1 || !canSyncLapTimer2ToTimer1()) return;
+      const totalElapsedMs = getLapTotalElapsedMs(slot0);
+      const now = Date.now();
+      if (slot0.running) {
+        slot1.running = true;
+        slot1.paused = false;
+        slot1.lapStartAt = now - totalElapsedMs;
+        slot1.pausedElapsedMs = 0;
+      } else {
+        slot1.running = false;
+        slot1.paused = true;
+        slot1.lapStartAt = null;
+        slot1.pausedElapsedMs = totalElapsedMs;
+      }
+      lapSlotLastPaintedSecs[1] = -1;
+      lapSyncPreviewLastSec = -1;
+      saveLapTimerState();
+      if (hasAnyLapTimerRunning()) {
+        startLapTickLoop();
+        requestLapWakeLock();
+      } else {
+        stopLapTickLoop();
+        releaseLapWakeLock();
+      }
+      if (lapMultiState.activeSlot === 1 && slot1.running) {
+        triggerLapTapPulse();
+        try {
+          if (navigator.vibrate) navigator.vibrate(15);
+        } catch (_) { }
+      }
+      renderLapTimerUi();
     }
 
     function getLapTotalSec(laps) {
@@ -40412,6 +40485,7 @@
           }
         }
       }
+      renderLapSyncTimer1Preview(!!force);
       return activeChanged;
     }
 
@@ -40642,6 +40716,7 @@
         lapFlashTimer = null;
       }
       lapSlotLastPaintedSecs = [-1, -1];
+      lapSyncPreviewLastSec = -1;
       saveLapTimerState();
       renderLapTimerUi();
       if (hasAnyLapTimerRunning()) {

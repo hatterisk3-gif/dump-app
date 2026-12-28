@@ -2035,6 +2035,668 @@ async function handleDumpClassifyBatch(request, env) {
   }, 200);
 }
 
+const NUTRITION_NUTRIENT_SPECS = [
+  {
+    key: "protein",
+    label: "たんぱく質",
+    mode: "adequacy",
+    instructions: "直近24〜48時間の肉・魚・卵・大豆製品・乳製品・プロテイン（サプリ含む）の摂取履歴と経過時間から、今の体内のたんぱく質充足状態を評価してください。",
+    criteria: [
+      "明確に不足（直近24〜48時間でたんぱく質源がほぼ無い、または大幅に少ない）",
+      "やや不足（1〜2品程度で1日の必要量を下回っている傾向）",
+      "おおむね適正（標準的な量が摂れている）",
+      "十分・良好（複数回に分けて良質なたんぱく質が摂れている）",
+      "非常に豊富（高たんぱく食やプロテイン等で十分に満たされている）"
+    ]
+  },
+  {
+    key: "carbs",
+    label: "糖質・エネルギー",
+    mode: "balance",
+    instructions: "現在時刻・直近の食事からの経過時間・直近6〜36時間の主食（米・麺・パン）・果物・甘い飲み物・デザートの量から、今の体内の糖質・エネルギーバランスを評価してください（中央の2が適正）。",
+    criteria: [
+      "明確に不足（エネルギー切れ傾向・主食や糖質がほとんど無い、または長時間の空腹）",
+      "やや不足（軽め・少なめで活動量に対してやや足りない傾向）",
+      "適正バランス（過不足なく安定してエネルギー補給できている）",
+      "やや過多（主食の重ね食い・甘味や甘い飲料等で糖質がやや多め）",
+      "過剰（大量の精製糖質・デザート・甘い飲料が集中し明らかに摂りすぎ）"
+    ]
+  },
+  {
+    key: "fat",
+    label: "脂質",
+    mode: "balance",
+    instructions: "直近24〜72時間の揚げ物・脂身の多い肉・乳製品・洋菓子/デザート・ドレッシング・オメガ3等サプリの履歴から、今の体内の脂質バランスを評価してください（中央の2が適正）。",
+    criteria: [
+      "明確に不足（脂質源が極端に少なく低脂質に偏りすぎている）",
+      "やや不足（全体的に脂質が控えめでやや少なめの傾向）",
+      "適正バランス（過不足なく良質な脂質を含め安定している）",
+      "やや過多（揚げ物・脂っこい食事・洋菓子等でやや多め）",
+      "過剰（高脂質食・外食・スナック・デザートが連続し明らかに摂りすぎ）"
+    ]
+  },
+  {
+    key: "fiber",
+    label: "食物繊維",
+    mode: "adequacy",
+    instructions: "直近24〜72時間の野菜・海藻・きのこ・豆類・果物・全粒穀物・発酵食品・関連サプリの摂取履歴から、今の体内の食物繊維充足状態を評価してください。",
+    criteria: [
+      "明確に不足（野菜・海藻・きのこ・豆・全粒穀物がほぼ見当たらない）",
+      "やや不足（少量の付け合わせ程度で全体的に不足気味）",
+      "おおむね適正（毎食に近い頻度で野菜や穀物等から摂れている）",
+      "十分・良好（野菜・海藻・きのこ・豆等がしっかり揃っている）",
+      "非常に豊富（多品目で十分な食物繊維を継続摂取できている）"
+    ]
+  },
+  {
+    key: "vitamins",
+    label: "ビタミン",
+    mode: "adequacy",
+    instructions: "水溶性ビタミン（直近1〜2日）と脂溶性ビタミン（直近3〜7日）の食事（野菜・果物・魚・卵・肉・乳製品等）とサプリメント（マルチビタミン・ビタミンC/D/B群等）を合わせて、今の体内のビタミン充足状態を総合評価してください。",
+    criteria: [
+      "明確に不足（野菜・果物・ビタミン系サプリがいずれも乏しい）",
+      "やや不足（一部は摂れているが偏りがあり全体としてやや不足）",
+      "おおむね適正（食事とサプリを合わせて標準的に補えている）",
+      "十分・良好（幅広い食材またはサプリでバランスよく充足）",
+      "非常に豊富（食事とサプリの両面で高い水準を維持）"
+    ]
+  },
+  {
+    key: "minerals",
+    label: "ミネラル",
+    mode: "adequacy",
+    instructions: "直近2〜7日の食事（海藻・小魚・乳製品・大豆・緑黄色野菜・ナッツ・肉類等）とサプリメント（鉄・亜鉛・カルシウム・マグネシウム・マルチミネラル等）から、今の体内のミネラル充足状態を総合評価してください。",
+    criteria: [
+      "明確に不足（ミネラル源の食材もサプリも乏しい）",
+      "やや不足（単調な食事で鉄・マグネシウム・カルシウム等が不足気味）",
+      "おおむね適正（標準的な範囲で補えている）",
+      "十分・良好（多様な食材またはサプリで良好に充足）",
+      "非常に豊富（十分に満たされバランスも良好）"
+    ]
+  },
+  {
+    key: "hydration",
+    label: "水分",
+    mode: "adequacy",
+    instructions: "現在時刻と直近12〜24時間の飲料（水・お茶・スポーツ飲料等）・汁物・食事由来の水分、無補給時間の長さ、さらにカフェイン・アルコールの利尿作用を考慮して、今の体内の水分充足状態を評価してください。",
+    criteria: [
+      "明確に不足（水分記録が極端に少ない、または長時間無補給・アルコール多量）",
+      "やや不足（水・お茶の補給が少なめ、またはカフェイン比率が高い）",
+      "おおむね適正（食事や飲料を通じてある程度は補えている）",
+      "十分・良好（こまめに適切な水分補給ができている）",
+      "非常に豊富（非常に理想的な水分補給ペースを維持できている）"
+    ]
+  }
+];
+
+const NUTRITION_OVERALL_SPEC = {
+  key: "overall_balance",
+  instructions: "記録された食事・飲料・デザート・サプリ履歴と現在時刻の経過時間を総合して、今の体の総合的な栄養バランスを5段階で評価してください。",
+  criteria: [
+    "大きく偏っている（欠食・極端な栄養不足・強い偏食が重なっている）",
+    "やや偏っている（一部の栄養素が不足または過多になり調整が必要）",
+    "まずまず（基本的なエネルギーは摂れているが改善余地あり）",
+    "良好（三大栄養素と微量栄養素・水分がおおむね整っている）",
+    "非常に良好（理想的で安定した栄養バランス）"
+  ]
+};
+
+const NUTRITION_BODY_CONDITION_CRITERIA = {
+  well_balanced: "三大栄養素・ビタミン・ミネラル・水分がおおむねバランスよく整っている状態",
+  energy_low: "直近の食事間隔が長い、または主食・たんぱく質が少なくエネルギー不足気味の可能性が高い状態",
+  carb_sugar_heavy: "主食の重ね食い・甘い飲料・デザート等により糖質・血糖負荷が高めの傾向にある状態",
+  fat_salt_heavy: "揚げ物・外食・加工食品・脂っこい食事等により脂質・塩分が重めになっている状態",
+  micronutrient_low: "主食中心で野菜・果物・海藻・サプリが少なく、食物繊維やビタミン・ミネラル不足が疑われる状態",
+  dehydrated_tendency: "水分記録が少ない、無補給時間が長い、またはカフェイン・アルコールにより水分不足傾向にある状態"
+};
+
+const NUTRITION_PRIORITY_NEXT_CRITERIA = {
+  add_protein: "次の食事や間食で、卵・鶏肉・魚・大豆製品・ヨーグルト・プロテイン等のたんぱく質を優先補給する",
+  add_veggies_fiber: "次の食事で野菜・海藻・きのこ・豆類・果物等を取り入れ、食物繊維と微量栄養素を補う",
+  hydrate_water: "まずは水・白湯・麦茶などのノンカフェイン飲料でこまめに水分補給する",
+  add_balanced_energy: "エネルギー切れを防ぐため、主食と主菜・副菜を揃えたバランスの良い食事をとる",
+  lighten_fat_salt: "次の食事は揚げ物や濃い味付け・脂身の多い食品を控え、蒸し物や和食など軽めにする",
+  cut_sugar: "甘い飲料・デザート・精製糖質を少し控え、たんぱく質や食物繊維中心に整える",
+  keep_current: "今の良いバランスを維持し、普段どおり規則的な食事と水分補給を続ける"
+};
+
+const NUTRITION_FLAG_SPECS = [
+  {
+    key: "salt_excess",
+    instructions: "直近24〜48時間の食事内容（ラーメン・外食・コンビニ弁当・加工肉・濃い味付け・汁物等）から、塩分過多の傾向がありますか？",
+    criteria: {
+      true_description: "塩分が高くなりやすい外食・麺類・加工食品・濃い味付けが複数回または中心になっている",
+      false_description: "塩分の強い食事は少ない、または標準的な範囲に収まっている"
+    }
+  },
+  {
+    key: "sugar_spike",
+    instructions: "直近24時間の食事・飲料・デザートから、急激な血糖値上昇（糖質スパイク）を起こしやすい偏りがありますか？",
+    criteria: {
+      true_description: "空腹時の甘味・清涼飲料水・菓子パン・麺や丼など単体糖質が集中している",
+      false_description: "単体糖質の集中はなく、たんぱく質や食物繊維と一緒に摂れているか適量"
+    }
+  },
+  {
+    key: "caffeine_alcohol",
+    instructions: "直近24時間の飲料記録に、利尿や睡眠の質に影響し得るカフェイン（コーヒー・エナジードリンク・濃い茶等）またはアルコールの偏りがありますか？",
+    criteria: {
+      true_description: "コーヒー/エナジードリンク等の複数杯・遅い時間の摂取、またはアルコール摂取がある",
+      false_description: "カフェインやアルコールは記録されていないか、ごく少量で問題ない範囲"
+    }
+  },
+  {
+    key: "protein_gap",
+    instructions: "現在時刻と直近の摂取履歴から、たんぱく質の摂取間隔が空きすぎている（目安6〜8時間以上）または直近のたんぱく質不足リスクがありますか？",
+    criteria: {
+      true_description: "長時間たんぱく質源の記録がなく、血中アミノ酸や筋肉合成の観点から補給が望ましい",
+      false_description: "比較的最近に十分なたんぱく質を摂取している"
+    }
+  },
+  {
+    key: "veggie_gap",
+    instructions: "直近24〜48時間で野菜・海藻・きのこ・果物などの植物性食品が明らかに不足している傾向がありますか？",
+    criteria: {
+      true_description: "野菜・海藻・きのこ・果物がほとんど記録されていないか極端に少ない",
+      false_description: "野菜・海藻・きのこ・果物が適度に記録されている"
+    }
+  }
+];
+
+function uint8ArrayToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode.apply(null, chunk);
+  }
+  return btoa(binary);
+}
+
+function parseJstEventMs(dateStr, timeStr) {
+  const dm = String(dateStr || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dm) return NaN;
+  const tm = String(timeStr || "").trim().match(/^(\d{1,2}):(\d{2})/);
+  const hh = tm ? Math.max(0, Math.min(23, parseInt(tm[1], 10))) : 12;
+  const mm = tm ? Math.max(0, Math.min(59, parseInt(tm[2], 10))) : 0;
+  const iso = `${dm[1]}-${dm[2]}-${dm[3]}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+09:00`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+function formatElapsedJa(diffMs) {
+  if (!Number.isFinite(diffMs) || diffMs < 0) return "たった今";
+  const mins = Math.round(diffMs / 60000);
+  if (mins < 5) return "たった今";
+  if (mins < 60) return `${mins}分前`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hours < 24) {
+    return remMins >= 5 ? `${hours}時間${remMins}分前` : `${hours}時間前`;
+  }
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours >= 2 ? `${days}日${remHours}時間前` : `${days}日前`;
+}
+
+async function loadRecentMealPhotosFromR2(meals, userId, nowMs, env) {
+  const photos = [];
+  if (!env?.MEDIA_BUCKET || !userId || !Array.isArray(meals) || !meals.length) return photos;
+  const prefix = `u/${userId}/`;
+  const cutoffMs = nowMs - 24 * 60 * 60 * 1000;
+
+  for (let i = 0; i < meals.length && photos.length < 2; i++) {
+    const meal = meals[i];
+    if (!meal || typeof meal.photo !== "string" || !meal.photo) continue;
+    const evMs = parseJstEventMs(meal.date, meal.time);
+    if (!Number.isFinite(evMs) || evMs < cutoffMs || evMs > nowMs + 10 * 60 * 1000) continue;
+
+    let key = "";
+    try {
+      const u = new URL(meal.photo);
+      if (!u.pathname.startsWith("/img/")) continue;
+      key = decodeURIComponent(u.pathname.slice(5));
+    } catch (_) {
+      continue;
+    }
+    if (!key || key.includes("..") || !key.startsWith(prefix)) continue;
+
+    try {
+      const obj = await env.MEDIA_BUCKET.get(key);
+      if (!obj || typeof obj.size === "number" && obj.size > 1500000) continue;
+      const buf = new Uint8Array(await obj.arrayBuffer());
+      if (!buf.byteLength || buf.byteLength > 1500000) continue;
+      let mimeType = String(obj.httpMetadata?.contentType || "").trim().toLowerCase();
+      if (mimeType === "image/jpg") mimeType = "image/jpeg";
+      if (!DECISION_ALLOWED_IMAGE_MIMES.has(mimeType)) {
+        mimeType = sniffImageMime(buf);
+      }
+      if (!DECISION_ALLOWED_IMAGE_MIMES.has(mimeType)) continue;
+      const itemsLabel = [...(meal.foodItems || []), ...(meal.drinkItems || []), ...(meal.dessertItems || [])]
+        .slice(0, 4)
+        .join("・");
+      photos.push({
+        mealIdx: i,
+        label: `${meal.date} ${meal.time || "--:--"}（${formatElapsedJa(nowMs - evMs)}）${itemsLabel ? ` ${itemsLabel}` : ""}`,
+        mimeType,
+        data: uint8ArrayToBase64(buf)
+      });
+    } catch (_) {
+      // Skip R2 read failures silently so text evaluation still succeeds.
+    }
+  }
+  return photos;
+}
+
+function buildNutritionInputBlocks(meals, intakes, nowMs, jstNow, windowDays, includeSupplements, photos) {
+  const b24 = [];
+  const b72 = [];
+  const b168 = [];
+
+  let latestFoodMs = -Infinity;
+  let latestFoodLabel = "記録なし";
+  let latestDrinkMs = -Infinity;
+  let latestDrinkLabel = "記録なし";
+
+  for (const meal of meals) {
+    const evMs = parseJstEventMs(meal.date, meal.time);
+    if (!Number.isFinite(evMs)) continue;
+    const diffMs = Math.max(0, nowMs - evMs);
+    const diffH = diffMs / 3600000;
+    const parts = [];
+    if (meal.foodItems.length) parts.push(`食事: ${meal.foodItems.join("、")}`);
+    if (meal.drinkItems.length) parts.push(`飲料: ${meal.drinkItems.join("、")}`);
+    if (meal.dessertItems.length) parts.push(`デザート: ${meal.dessertItems.join("、")}`);
+    if (meal.note) parts.push(`メモ: ${meal.note}`);
+    if (!parts.length) continue;
+
+    if (meal.foodItems.length && evMs > latestFoodMs) {
+      latestFoodMs = evMs;
+      latestFoodLabel = `${formatElapsedJa(diffMs)}（${meal.date} ${meal.time || "--:--"} / ${meal.foodItems.join("、").slice(0, 60)}）`;
+    }
+    if ((meal.drinkItems.length || meal.foodItems.some((f) => /汁|スープ|味噌|みそ|鍋|お茶漬け/.test(f))) && evMs > latestDrinkMs) {
+      latestDrinkMs = evMs;
+      latestDrinkLabel = `${formatElapsedJa(diffMs)}（${meal.date} ${meal.time || "--:--"} / ${(meal.drinkItems.length ? meal.drinkItems : meal.foodItems).join("、").slice(0, 60)}）`;
+    }
+
+    const timeLabel = meal.timeStart
+      ? `${meal.timeStart}〜${meal.time || "--:--"}`
+      : (meal.time || "--:--");
+    const entry = {
+      ms: evMs,
+      line: `- [${formatElapsedJa(diffMs)} / ${meal.date} ${timeLabel}] ${parts.join(" / ")}`
+    };
+    if (diffH <= 24) b24.push(entry);
+    else if (diffH <= 72) b72.push(entry);
+    else if (diffH <= 168) b168.push(entry);
+  }
+
+  if (includeSupplements) {
+    for (const it of intakes) {
+      const evMs = parseJstEventMs(it.date, it.time);
+      if (!Number.isFinite(evMs)) continue;
+      const diffMs = Math.max(0, nowMs - evMs);
+      const diffH = diffMs / 3600000;
+      const detail = [
+        `サプリ: ${it.name}`,
+        it.qty ? `×${it.qty}` : "",
+        it.category ? `(${it.category})` : "",
+        it.dose ? `目安:${it.dose}` : "",
+        it.note ? `メモ:${it.note}` : ""
+      ].filter(Boolean).join(" ");
+      const entry = {
+        ms: evMs,
+        line: `- [${formatElapsedJa(diffMs)} / ${it.date} ${it.time || "--:--"}] ${detail}`
+      };
+      if (diffH <= 24) b24.push(entry);
+      else if (diffH <= 72) b72.push(entry);
+      else if (diffH <= 168) b168.push(entry);
+    }
+  }
+
+  const sortDesc = (arr) => arr.sort((a, b) => b.ms - a.ms).map((x) => x.line);
+  const lines = [
+    `現在時刻(JST): ${jstNow.date} ${jstNow.time}`,
+    `主な分析ウィンドウ: 直近${windowDays}日（サプリ反映: ${includeSupplements ? "あり" : "なし"}）`,
+    `直近の食事からの経過: ${latestFoodLabel}`,
+    `直近の飲料・汁物からの経過: ${latestDrinkLabel}`,
+    "注意: 一般的な栄養学に基づき、各栄養素の代謝・蓄積特性（糖質・水分は短時間、たんぱく質・水溶性ビタミンは1〜2日、脂質・食物繊維・ミネラル・脂溶性ビタミンは数日〜1週間）を加味して「今の体の状態」を推測してください。記録がないものは未摂取または不明として無理に満点にせず現実的に評価してください。",
+    "",
+    `【直近24時間】（${b24.length}件）`,
+    ...(b24.length ? sortDesc(b24) : ["- 記録なし"]),
+    "",
+    `【24〜72時間前（2〜3日前）】（${b72.length}件）`,
+    ...(b72.length ? sortDesc(b72) : ["- 記録なし"]),
+    "",
+    `【4〜7日前（参考・蓄積用）】（${b168.length}件）`,
+    ...(b168.length ? sortDesc(b168) : ["- 記録なし"])
+  ];
+
+  const inputBlocks = [
+    { type: "text", text: lines.join("\n").slice(0, 16000) }
+  ];
+
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    inputBlocks.push({ type: "text", text: `\n【参考写真${i + 1}: ${p.label}】` });
+    inputBlocks.push({
+      type: "image",
+      data: p.data,
+      mime_type: p.mimeType,
+      resolution: "low"
+    });
+  }
+
+  return inputBlocks;
+}
+
+function buildNutritionQuestions() {
+  const questions = {};
+  for (const spec of NUTRITION_NUTRIENT_SPECS) {
+    questions[spec.key] = {
+      type: "score",
+      instructions: spec.instructions,
+      criteria: spec.criteria
+    };
+  }
+  questions[NUTRITION_OVERALL_SPEC.key] = {
+    type: "score",
+    instructions: NUTRITION_OVERALL_SPEC.instructions,
+    criteria: NUTRITION_OVERALL_SPEC.criteria
+  };
+  questions.body_condition = {
+    type: "choice",
+    instructions: "記録された食事・飲料・デザート・サプリ履歴と経過時間から、今の体の栄養状態に最も近いタイプを1つ選んでください。",
+    criteria: NUTRITION_BODY_CONDITION_CRITERIA
+  };
+  questions.priority_next = {
+    type: "choice",
+    instructions: "今の栄養状態を踏まえ、次の食事や補給で最も優先すべき行動を1つ選んでください。",
+    criteria: NUTRITION_PRIORITY_NEXT_CRITERIA
+  };
+  for (const flag of NUTRITION_FLAG_SPECS) {
+    questions[`f_${flag.key}`] = {
+      type: "noul",
+      instructions: flag.instructions,
+      criteria: flag.criteria
+    };
+  }
+  return questions;
+}
+
+function computeNutritionRadarScore(score, mode) {
+  if (mode === "balance") {
+    return Math.round(Math.max(15, Math.min(100, 100 - Math.abs(score - 2) * 40)));
+  }
+  if (score <= 2) {
+    return Math.round(Math.max(0, (score / 2) * 75));
+  }
+  return Math.round(Math.min(100, 75 + Math.min(2, score - 2) * 12.5));
+}
+
+function normalizeScoreProbabilities(rawProbs) {
+  const probs = {};
+  let topProb = 0;
+  if (rawProbs && typeof rawProbs === "object") {
+    for (const [k, v] of Object.entries(rawProbs)) {
+      const p = Number(v);
+      const clamped = Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0;
+      probs[k] = clamped;
+      if (clamped > topProb) topProb = clamped;
+    }
+  }
+  return { probs, topProb };
+}
+
+async function evaluateNutritionWithGeminiDecision(inputBlocks, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
+
+  const questions = buildNutritionQuestions();
+  const models = getDecisionModelChain(env);
+  const attempts = [];
+
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input: inputBlocks,
+          questions
+        })
+      });
+      if (!res.ok) {
+        attempts.push(`${model}:http_${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (data?.prompt_feedback?.block_reason) {
+        attempts.push(`${model}:blocked_${data.prompt_feedback.block_reason}`);
+        continue;
+      }
+      const answers = data?.answers;
+      if (!answers || typeof answers !== "object") {
+        attempts.push(`${model}:bad_format`);
+        continue;
+      }
+
+      const nutrients = {};
+      let validNutrientCount = 0;
+      for (const spec of NUTRITION_NUTRIENT_SPECS) {
+        const ans = answers[spec.key];
+        if (!ans || ans.type !== "score") continue;
+        const rawScore = Number(ans.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const score = Math.max(0, Math.min(4, rawScore));
+        const { probs, topProb } = normalizeScoreProbabilities(ans.probabilities);
+        const rawConf = Number(ans.confidence);
+        const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        nutrients[spec.key] = {
+          score: Math.round(score * 100) / 100,
+          radarScore: computeNutritionRadarScore(score, spec.mode),
+          confidence: Math.round(confidence * 1000) / 1000,
+          topProbability: Math.round(topProb * 1000) / 1000,
+          probabilities: probs,
+          mode: spec.mode
+        };
+        validNutrientCount++;
+      }
+
+      if (validNutrientCount < 5) {
+        attempts.push(`${model}:incomplete_nutrients_${validNutrientCount}`);
+        continue;
+      }
+
+      const overallAns = answers.overall_balance;
+      let overall = { score: 2, score100: 50, confidence: 0.5, topProbability: 0.5, probabilities: {} };
+      if (overallAns && overallAns.type === "score" && Number.isFinite(Number(overallAns.score))) {
+        const oScore = Math.max(0, Math.min(4, Number(overallAns.score)));
+        const { probs, topProb } = normalizeScoreProbabilities(overallAns.probabilities);
+        const rawConf = Number(overallAns.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        overall = {
+          score: Math.round(oScore * 100) / 100,
+          score100: Math.round((oScore / 4) * 100),
+          confidence: Math.round(conf * 1000) / 1000,
+          topProbability: Math.round(topProb * 1000) / 1000,
+          probabilities: probs
+        };
+      }
+
+      const parseChoice = (ans, allowedKeys) => {
+        if (!ans || ans.type !== "choice") return null;
+        const ranked = [];
+        if (ans.probabilities && typeof ans.probabilities === "object") {
+          for (const [k, v] of Object.entries(ans.probabilities)) {
+            if (!allowedKeys[k]) continue;
+            const p = Number(v);
+            ranked.push({
+              key: k,
+              probability: Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0
+            });
+          }
+        }
+        ranked.sort((a, b) => b.probability - a.probability);
+        const choice = (ranked[0] && ranked[0].key) || (allowedKeys[ans.choice] ? ans.choice : "");
+        if (!choice) return null;
+        const rawConf = Number(ans.confidence);
+        const confidence = Number.isFinite(rawConf)
+          ? Math.max(0, Math.min(1, rawConf))
+          : (ranked[0] ? ranked[0].probability : 0);
+        return {
+          choice,
+          confidence: Math.round(confidence * 1000) / 1000,
+          candidates: ranked.slice(0, 3)
+        };
+      };
+
+      const bodyCondition = parseChoice(answers.body_condition, NUTRITION_BODY_CONDITION_CRITERIA);
+      const priorityNext = parseChoice(answers.priority_next, NUTRITION_PRIORITY_NEXT_CRITERIA);
+
+      const flags = {};
+      for (const spec of NUTRITION_FLAG_SPECS) {
+        const ans = answers[`f_${spec.key}`];
+        if (!ans || ans.type !== "noul") continue;
+        const rawNoul = Number(ans.noul);
+        if (!Number.isFinite(rawNoul)) continue;
+        const prob = Math.max(0, Math.min(1, rawNoul));
+        const rawConf = Number(ans.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        flags[spec.key] = {
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      return {
+        ok: true,
+        model,
+        fallbackUsed: idx > 0,
+        attempts,
+        overall,
+        nutrients,
+        bodyCondition,
+        priorityNext,
+        flags
+      };
+    } catch (err) {
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "decision_failed",
+    attempts
+  };
+}
+
+async function handleNutritionEvaluate(request, env) {
+  const startedAt = Date.now();
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawWindow = parseInt(body?.windowDays, 10);
+  const windowDays = (rawWindow === 1 || rawWindow === 7) ? rawWindow : 3;
+  const includeSupplements = body?.includeSupplements !== false;
+  const jstNow = getJstNowParts(body?.nowIso);
+  const nowMs = jstNow.ms;
+
+  const sanitizeList = (arr, maxItems = 12, maxLen = 60) => (
+    Array.isArray(arr)
+      ? arr.map((v) => String(v || "").replace(/\s+/g, " ").trim().slice(0, maxLen)).filter(Boolean).slice(0, maxItems)
+      : []
+  );
+
+  const rawMeals = Array.isArray(body?.meals) ? body.meals : [];
+  const meals = rawMeals
+    .map((m) => {
+      if (!m || typeof m !== "object") return null;
+      const date = String(m.date || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+      const time = String(m.time || "").trim().slice(0, 5);
+      const timeStart = String(m.timeStart || "").trim().slice(0, 5);
+      const foodItems = sanitizeList(m.foodItems, 12, 60);
+      const drinkItems = sanitizeList(m.drinkItems, 10, 60);
+      const dessertItems = sanitizeList(m.dessertItems, 10, 60);
+      const note = String(m.note || "").replace(/\s+/g, " ").trim().slice(0, 120);
+      const photo = typeof m.photo === "string" ? m.photo.trim().slice(0, 500) : "";
+      if (!foodItems.length && !drinkItems.length && !dessertItems.length && !note) return null;
+      return { date, time, timeStart, foodItems, drinkItems, dessertItems, note, photo };
+    })
+    .filter(Boolean)
+    .slice(0, 80);
+
+  const rawIntakes = includeSupplements && Array.isArray(body?.intakes) ? body.intakes : [];
+  const intakes = rawIntakes
+    .map((it) => {
+      if (!it || typeof it !== "object") return null;
+      const date = String(it.date || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+      const name = String(it.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      if (!name) return null;
+      const time = String(it.time || "").trim().slice(0, 5);
+      const category = String(it.category || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      const dose = String(it.dose || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      const note = String(it.note || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      const qtyNum = Number(it.qty);
+      const qty = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.min(99, Math.round(qtyNum * 100) / 100) : 1;
+      return { date, time, name, category, dose, qty, note };
+    })
+    .filter(Boolean)
+    .slice(0, 120);
+
+  if (!meals.length && !intakes.length) {
+    return jsonResponse({ ok: false, error: "empty_history" }, 400);
+  }
+
+  meals.sort((a, b) => (parseJstEventMs(b.date, b.time) || 0) - (parseJstEventMs(a.date, a.time) || 0));
+  intakes.sort((a, b) => (parseJstEventMs(b.date, b.time) || 0) - (parseJstEventMs(a.date, a.time) || 0));
+
+  const photos = await loadRecentMealPhotosFromR2(meals, user.id, nowMs, env);
+  const inputBlocks = buildNutritionInputBlocks(meals, intakes, nowMs, jstNow, windowDays, includeSupplements, photos);
+
+  const res = await evaluateNutritionWithGeminiDecision(inputBlocks, env);
+  if (!res.ok) {
+    return jsonResponse({
+      ok: false,
+      error: res.reason || "decision_failed",
+      attempts: res.attempts || []
+    }, 502);
+  }
+
+  return jsonResponse({
+    ok: true,
+    evaluatedAt: new Date(nowMs).toISOString(),
+    windowDays,
+    includeSupplements,
+    mealCount: meals.length,
+    intakeCount: intakes.length,
+    photoCount: photos.length,
+    elapsedMs: Date.now() - startedAt,
+    ...res
+  }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2130,6 +2792,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/dump/classify-batch") {
       return handleDumpClassifyBatch(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/nutrition/evaluate") {
+      return handleNutritionEvaluate(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

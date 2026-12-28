@@ -1204,6 +1204,7 @@ function initSupplementTab() {
 function renderSuppleAll() {
   try { renderSuppleSummary(); } catch (e) { console.error('renderSuppleSummary failed', e); }
   try { renderSuppleChart(); } catch (e) { console.error('renderSuppleChart failed', e); }
+  try { renderSuppleNutritionSection(); } catch (e) { console.error('renderSuppleNutritionSection failed', e); }
   try { renderSuppleHistory(); } catch (e) { console.error('renderSuppleHistory failed', e); }
   try { renderSuppleDropdownList(); } catch (e) { console.error('renderSuppleDropdownList failed', e); }
   try {
@@ -6227,3 +6228,733 @@ function deleteCurrentEditingMeal() {
     }
   });
 })();
+
+// ==========================================
+// Gemini Decision 栄養バランス推測
+// ==========================================
+const SUPPLE_NUTRITION_CACHE_KEY = 'dump_supple_nutrition_eval_v1';
+const SUPPLE_NUTRITION_STALE_MS = 3 * 60 * 60 * 1000;
+
+const SUPPLE_NUTRITION_AXES = [
+  { key: 'protein', label: 'たんぱく質', shortLabel: 'たんぱく', emoji: '🥩', mode: 'adequacy' },
+  { key: 'carbs', label: '糖質・エネルギー', shortLabel: '糖質', emoji: '🍚', mode: 'balance' },
+  { key: 'fat', label: '脂質', shortLabel: '脂質', emoji: '🥑', mode: 'balance' },
+  { key: 'fiber', label: '食物繊維', shortLabel: '繊維', emoji: '🥦', mode: 'adequacy' },
+  { key: 'vitamins', label: 'ビタミン', shortLabel: 'ビタミン', emoji: '🍋', mode: 'adequacy' },
+  { key: 'minerals', label: 'ミネラル', shortLabel: 'ミネラル', emoji: '🧂', mode: 'adequacy' },
+  { key: 'hydration', label: '水分', shortLabel: '水分', emoji: '💧', mode: 'adequacy' }
+];
+
+const SUPPLE_NUTRITION_CONDITIONS = {
+  well_balanced: {
+    emoji: '🟢',
+    label: 'バランス良好',
+    desc: '三大栄養素・ビタミン・ミネラル・水分がおおむね整った状態です。'
+  },
+  energy_low: {
+    emoji: '🔋',
+    label: 'エネルギー不足気味',
+    desc: '食事間隔が長い、または主食・たんぱく質が控えめでエネルギー切れに寄りやすい傾向です。'
+  },
+  carb_sugar_heavy: {
+    emoji: '📈',
+    label: '糖質・甘味がやや重め',
+    desc: '主食の重なりや甘い飲料・デザート等で糖質・血糖負荷が高めの傾向です。'
+  },
+  fat_salt_heavy: {
+    emoji: '🧈',
+    label: '脂質・塩分がやや重め',
+    desc: '揚げ物・外食・濃い味付け等の影響で脂質・塩分が多めの傾向です。'
+  },
+  micronutrient_low: {
+    emoji: '🥗',
+    label: '微量栄養素が不足気味',
+    desc: '食物繊維・ビタミン・ミネラルの補給が少なく、主食中心に寄っている可能性があります。'
+  },
+  dehydrated_tendency: {
+    emoji: '💧',
+    label: '水分不足傾向',
+    desc: '水・お茶などの記録が少なめ、またはカフェイン・アルコールの影響が疑われます。'
+  }
+};
+
+const SUPPLE_NUTRITION_PRIORITIES = {
+  add_protein: {
+    emoji: '🥚',
+    label: 'たんぱく質を優先補給',
+    tip: '卵・鶏肉・魚・大豆製品・ヨーグルト・プロテインなどで補うのがおすすめです。'
+  },
+  add_veggies_fiber: {
+    emoji: '🥦',
+    label: '野菜・食物繊維をプラス',
+    tip: '野菜・海藻・きのこ・豆類・果物を1〜2品足して整えましょう。'
+  },
+  hydrate_water: {
+    emoji: '💧',
+    label: 'こまめに水分補給',
+    tip: '水・白湯・麦茶などのノンカフェイン飲料を少しずつ取りましょう。'
+  },
+  add_balanced_energy: {
+    emoji: '🍱',
+    label: 'バランスの良いエネルギー補給',
+    tip: '主食＋主菜＋副菜が揃った食事でエネルギー切れを防ぎましょう。'
+  },
+  lighten_fat_salt: {
+    emoji: '🍵',
+    label: '次は脂質・塩分を軽めに',
+    tip: '蒸し物・汁物控えめの和食など、あっさりしたメニューを選ぶと整いやすいです。'
+  },
+  cut_sugar: {
+    emoji: '🚫',
+    label: '甘い飲料・糖質を少し控えめに',
+    tip: '精製糖質やデザートを減らし、たんぱく質・食物繊維中心にシフトしましょう。'
+  },
+  keep_current: {
+    emoji: '✨',
+    label: '今の良いペースを維持',
+    tip: 'このまま規則的な食事と水分補給を続けましょう。'
+  }
+};
+
+const SUPPLE_NUTRITION_FLAGS = {
+  salt_excess: { emoji: '🧂', label: '塩分過多傾向' },
+  sugar_spike: { emoji: '📈', label: '糖質スパイク注意' },
+  caffeine_alcohol: { emoji: '☕', label: 'カフェイン/アルコール偏り' },
+  protein_gap: { emoji: '🥩', label: 'たんぱく質間隔空き' },
+  veggie_gap: { emoji: '🥬', label: '野菜不足傾向' }
+};
+
+function loadSuppleNutritionCache() {
+  try {
+    const raw = localStorage.getItem(SUPPLE_NUTRITION_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveSuppleNutritionCache() {
+  try {
+    localStorage.setItem(SUPPLE_NUTRITION_CACHE_KEY, JSON.stringify(suppleNutritionCache || {}));
+  } catch (_) { }
+}
+
+var suppleNutritionWindowDays = 3;
+var suppleNutritionIncludeSupples = true;
+var suppleNutritionBusy = false;
+var suppleNutritionRadarInstance = null;
+var suppleNutritionError = '';
+var suppleNutritionCache = loadSuppleNutritionCache();
+
+function getSuppleNutritionCacheKey(windowDays = suppleNutritionWindowDays, includeSupples = suppleNutritionIncludeSupples) {
+  return String(windowDays) + '_' + (includeSupples ? '1' : '0');
+}
+
+function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays, includeSupples = suppleNutritionIncludeSupples) {
+  const nowMs = Date.now();
+  const maxAllowedMs = nowMs + 5 * 60 * 1000;
+  const fetchCutoffMs = nowMs - Math.max(7, windowDays) * 24 * 3600 * 1000;
+  const windowCutoffMs = nowMs - windowDays * 24 * 3600 * 1000;
+
+  const masterById = new Map();
+  (Array.isArray(suppleMasters) ? suppleMasters : []).forEach((m) => {
+    if (m && m.id) masterById.set(String(m.id), m);
+  });
+
+  const meals = [];
+  let windowMealCount = 0;
+  (Array.isArray(suppleMeals) ? suppleMeals : []).forEach((meal) => {
+    if (!meal || !meal.date) return;
+    const t = intakeTimeOf(meal) || '12:00';
+    const ms = parseSuppleEventTimestampMs(meal.date, t);
+    if (!Number.isFinite(ms) || ms < fetchCutoffMs || ms > maxAllowedMs) return;
+    if (ms >= windowCutoffMs) windowMealCount++;
+    const foodItems = mealFoodItemsOf(meal);
+    const drinkItems = mealDrinkItemsOf(meal);
+    const dessertItems = mealDessertItemsOf(meal);
+    const note = String(meal.note || '').trim();
+    if (!foodItems.length && !drinkItems.length && !dessertItems.length && !note) return;
+    meals.push({
+      ms,
+      date: String(meal.date),
+      time: intakeTimeOf(meal) || '',
+      timeStart: mealTimeStartOf(meal) || '',
+      foodItems,
+      drinkItems,
+      dessertItems,
+      note,
+      photo: (typeof meal.photo === 'string' && meal.photo.startsWith('http')) ? meal.photo : ''
+    });
+  });
+  meals.sort((a, b) => b.ms - a.ms);
+  const trimmedMeals = meals.slice(0, 80).map((m) => ({
+    date: m.date,
+    time: m.time,
+    timeStart: m.timeStart,
+    foodItems: m.foodItems,
+    drinkItems: m.drinkItems,
+    dessertItems: m.dessertItems,
+    note: m.note,
+    photo: m.photo
+  }));
+
+  const intakes = [];
+  let windowIntakeCount = 0;
+  if (includeSupples) {
+    (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((it) => {
+      if (!it || !it.date) return;
+      const t = intakeTimeOf(it) || '12:00';
+      const ms = parseSuppleEventTimestampMs(it.date, t);
+      if (!Number.isFinite(ms) || ms < fetchCutoffMs || ms > maxAllowedMs) return;
+      if (ms >= windowCutoffMs) windowIntakeCount++;
+      const master = masterById.get(String(it.suppleId || ''));
+      const name = (master && master.name) ? String(master.name) : String(it.name || '').trim();
+      if (!name) return;
+      intakes.push({
+        ms,
+        date: String(it.date),
+        time: intakeTimeOf(it) || '',
+        name,
+        category: master ? String(master.category || '') : '',
+        dose: master ? String(master.dose || '') : '',
+        qty: (typeof intakeQtyOf === 'function' ? intakeQtyOf(it) : Number(it.qty)) || 1,
+        note: String(it.note || '').trim()
+      });
+    });
+    intakes.sort((a, b) => b.ms - a.ms);
+  }
+  const trimmedIntakes = intakes.slice(0, 120).map((it) => ({
+    date: it.date,
+    time: it.time,
+    name: it.name,
+    category: it.category,
+    dose: it.dose,
+    qty: it.qty,
+    note: it.note
+  }));
+
+  const mealDigest = trimmedMeals.slice(0, 12)
+    .map((m) => m.date + m.time + m.foodItems.join(',') + m.drinkItems.join(',') + m.dessertItems.join(','))
+    .join('|');
+  const intakeDigest = trimmedIntakes.slice(0, 12)
+    .map((it) => it.date + it.time + it.name + 'x' + it.qty)
+    .join('|');
+  const fingerprint = [
+    'w' + windowDays,
+    's' + (includeSupples ? '1' : '0'),
+    'm' + trimmedMeals.length + ':' + mealDigest.length,
+    'i' + trimmedIntakes.length + ':' + intakeDigest.length,
+    (trimmedMeals[0] ? (trimmedMeals[0].date + '_' + trimmedMeals[0].time) : ''),
+    (trimmedIntakes[0] ? (trimmedIntakes[0].date + '_' + trimmedIntakes[0].time) : ''),
+    mealDigest.slice(0, 160),
+    intakeDigest.slice(0, 120)
+  ].join('#');
+
+  return {
+    windowDays,
+    includeSupplements: includeSupples,
+    meals: trimmedMeals,
+    intakes: trimmedIntakes,
+    windowMealCount,
+    windowIntakeCount,
+    totalCount: trimmedMeals.length + trimmedIntakes.length,
+    fingerprint
+  };
+}
+
+function setSuppleNutritionWindow(days) {
+  const n = parseInt(days, 10);
+  suppleNutritionWindowDays = (n === 1 || n === 7) ? n : 3;
+  suppleNutritionError = '';
+  renderSuppleNutritionSection();
+}
+
+function toggleSuppleNutritionIncludeSupples() {
+  suppleNutritionIncludeSupples = !suppleNutritionIncludeSupples;
+  suppleNutritionError = '';
+  renderSuppleNutritionSection();
+}
+
+function syncSuppleNutritionControls() {
+  [1, 3, 7].forEach((d) => {
+    const btn = document.getElementById('supple-nutri-window-' + d);
+    if (!btn) return;
+    const on = suppleNutritionWindowDays === d;
+    btn.className = 'supple-nutri-pill px-2.5 py-1 rounded-lg transition-all ' + (on ? 'is-active' : 'border-transparent');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const supBtn = document.getElementById('supple-nutri-supple-toggle');
+  if (supBtn) {
+    supBtn.className = 'supple-nutri-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold active:scale-95 transition '
+      + (suppleNutritionIncludeSupples ? 'is-active' : '');
+    supBtn.setAttribute('aria-pressed', suppleNutritionIncludeSupples ? 'true' : 'false');
+  }
+  const runBtn = document.getElementById('supple-nutri-run-btn');
+  const runIcon = document.getElementById('supple-nutri-run-icon');
+  const runLabel = document.getElementById('supple-nutri-run-label');
+  const hasCache = !!suppleNutritionCache[getSuppleNutritionCacheKey()];
+  if (runBtn) runBtn.disabled = suppleNutritionBusy;
+  if (runIcon) runIcon.textContent = suppleNutritionBusy ? '⏳' : (hasCache ? '🔄' : '✨');
+  if (runLabel) runLabel.textContent = suppleNutritionBusy ? '推測中…' : (hasCache ? '再推測' : '推測する');
+}
+
+function formatSuppleNutrientStatus(score, mode, isLight) {
+  if (mode === 'balance') {
+    if (score < 0.85) return { text: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+    if (score < 1.5) return { text: 'やや少なめ', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+    if (score <= 2.5) return { text: '適正', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
+    if (score <= 3.15) return { text: 'やや多め', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+    return { text: '過多', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+  }
+  if (score < 1.0) return { text: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+  if (score < 1.75) return { text: 'やや不足', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+  if (score < 2.6) return { text: 'おおむね適正', color: isLight ? '#0284c7' : '#38bdf8', bar: '#0ea5e9' };
+  if (score < 3.4) return { text: '十分', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
+  return { text: '豊富', color: isLight ? '#059669' : '#2dd4bf', bar: '#14b8a6' };
+}
+
+function formatSuppleOverallLabel(score100) {
+  if (score100 >= 80) return '非常に良好';
+  if (score100 >= 65) return '良好';
+  if (score100 >= 48) return 'まずまず';
+  if (score100 >= 30) return 'やや偏りあり';
+  return '大きく偏りあり';
+}
+
+function renderSuppleNutritionChart(result) {
+  const canvas = document.getElementById('suppleNutritionRadarChart');
+  if (!canvas) return;
+  const cacheEntry = result ? { result } : suppleNutritionCache[getSuppleNutritionCacheKey()];
+  const evalData = cacheEntry && cacheEntry.result;
+  if (!evalData || !evalData.nutrients) return;
+
+  if (typeof Chart === 'undefined') {
+    if (typeof window.__ensureExternalScript === 'function') {
+      window.__ensureExternalScript('https://cdn.jsdelivr.net/npm/chart.js', () => typeof Chart !== 'undefined')
+        .then((ok) => { if (ok) renderSuppleNutritionChart(); });
+    }
+    return;
+  }
+
+  if (suppleNutritionRadarInstance) {
+    suppleNutritionRadarInstance.destroy();
+    suppleNutritionRadarInstance = null;
+  }
+  if (typeof Chart.getChart === 'function') {
+    const existing = Chart.getChart(canvas);
+    if (existing) existing.destroy();
+  }
+
+  const isLight = document.documentElement.dataset.themeTone === 'light';
+  const labels = SUPPLE_NUTRITION_AXES.map((a) => a.emoji + ' ' + a.shortLabel);
+  const values = SUPPLE_NUTRITION_AXES.map((a) => {
+    const item = evalData.nutrients[a.key];
+    return item && Number.isFinite(Number(item.radarScore)) ? Math.max(0, Math.min(100, Number(item.radarScore))) : 0;
+  });
+  const idealLine = SUPPLE_NUTRITION_AXES.map((a) => (a.mode === 'balance' ? 100 : 75));
+
+  const mainStroke = isLight ? '#0284c7' : '#22d3ee';
+  const mainFill = isLight ? 'rgba(2, 132, 199, 0.22)' : 'rgba(34, 211, 238, 0.20)';
+  const refStroke = isLight ? 'rgba(16, 185, 129, 0.55)' : 'rgba(52, 211, 153, 0.45)';
+  const gridColor = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(148, 163, 184, 0.18)';
+  const labelColor = isLight ? '#1e293b' : '#cbd5e1';
+
+  const ctx = canvas.getContext('2d');
+  suppleNutritionRadarInstance = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '推測バランス',
+          data: values,
+          borderColor: mainStroke,
+          backgroundColor: mainFill,
+          borderWidth: 2.2,
+          pointRadius: 3.5,
+          pointHoverRadius: 5,
+          pointBackgroundColor: mainStroke,
+          pointBorderColor: isLight ? '#ffffff' : '#0b1021',
+          pointBorderWidth: 1.5
+        },
+        {
+          label: '適正目安',
+          data: idealLine,
+          borderColor: refStroke,
+          backgroundColor: 'transparent',
+          borderWidth: 1.2,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          pointHoverRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 280 },
+      scales: {
+        r: {
+          min: 0,
+          max: 100,
+          angleLines: { color: gridColor },
+          grid: { color: gridColor },
+          ticks: {
+            stepSize: 25,
+            display: false
+          },
+          pointLabels: {
+            color: labelColor,
+            font: { size: 11, weight: '700' }
+          }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'bottom',
+          labels: {
+            color: labelColor,
+            boxWidth: 10,
+            boxHeight: 10,
+            font: { size: 10, weight: '700' },
+            padding: 10
+          }
+        },
+        tooltip: {
+          backgroundColor: isLight ? '#0f172a' : '#020617',
+          titleColor: '#f8fafc',
+          bodyColor: '#e2e8f0',
+          callbacks: {
+            label(context) {
+              if (context.datasetIndex === 1) return context.dataset.label + ': ' + context.parsed.r;
+              const axis = SUPPLE_NUTRITION_AXES[context.dataIndex];
+              const item = axis && evalData.nutrients[axis.key];
+              if (!item) return context.dataset.label + ': ' + context.parsed.r;
+              const st = formatSuppleNutrientStatus(item.score, axis.mode, false);
+              return context.dataset.label + ': ' + Math.round(context.parsed.r) + ' (' + st.text + ')';
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderSuppleNutritionSection() {
+  const section = document.getElementById('supple-nutri-section');
+  if (!section) return;
+
+  syncSuppleNutritionControls();
+
+  const payload = collectSuppleNutritionPayload();
+  const cacheKey = getSuppleNutritionCacheKey();
+  const cached = suppleNutritionCache[cacheKey];
+  const resultData = cached && cached.result ? cached.result : null;
+  const isLight = document.documentElement.dataset.themeTone === 'light';
+
+  const bannerEl = document.getElementById('supple-nutri-banner');
+  const emptyEl = document.getElementById('supple-nutri-empty');
+  const emptySummaryEl = document.getElementById('supple-nutri-empty-summary');
+  const emptyBtn = document.getElementById('supple-nutri-empty-btn');
+  const loadingEl = document.getElementById('supple-nutri-loading');
+  const resultEl = document.getElementById('supple-nutri-result');
+  const badgeEl = document.getElementById('supple-nutri-model-badge');
+
+  if (badgeEl) {
+    if (resultData && resultData.model) {
+      badgeEl.classList.remove('hidden');
+      badgeEl.textContent = resultData.fallbackUsed ? 'Decision 1' : 'Decision 2';
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+  }
+
+  // Banner (error or stale cache)
+  if (bannerEl) {
+    const stale = !!(cached && (
+      cached.fingerprint !== payload.fingerprint
+      || (Date.now() - (Number(cached.savedAt) || 0) > SUPPLE_NUTRITION_STALE_MS)
+    ));
+    if (suppleNutritionError) {
+      bannerEl.className = isLight
+        ? 'rounded-2xl px-3 py-2 text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200'
+        : 'rounded-2xl px-3 py-2 text-[11px] font-bold bg-rose-950/60 text-rose-200 border border-rose-500/40';
+      bannerEl.textContent = suppleNutritionError;
+      bannerEl.classList.remove('hidden');
+    } else if (stale && !suppleNutritionBusy) {
+      bannerEl.className = isLight
+        ? 'rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200'
+        : 'rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold bg-amber-950/50 text-amber-200 border border-amber-500/40';
+      bannerEl.innerHTML = '<span>履歴が更新されたか時間が経過しています</span>'
+        + '<button type="button" onclick="evaluateSuppleNutrition(true)" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black transition">再推測</button>';
+      bannerEl.classList.remove('hidden');
+    } else {
+      bannerEl.classList.add('hidden');
+      bannerEl.innerHTML = '';
+    }
+  }
+
+  if (suppleNutritionBusy && !resultData) {
+    if (emptyEl) emptyEl.classList.add('hidden');
+    if (resultEl) resultEl.classList.add('hidden');
+    if (loadingEl) loadingEl.classList.remove('hidden');
+    return;
+  }
+
+  if (loadingEl) loadingEl.classList.toggle('hidden', !(suppleNutritionBusy && !resultData));
+
+  if (!resultData) {
+    if (resultEl) resultEl.classList.add('hidden');
+    if (emptyEl) emptyEl.classList.remove('hidden');
+    if (emptySummaryEl) {
+      if (payload.totalCount === 0) {
+        emptySummaryEl.textContent = '直近7日間の食事・サプリ記録がありません。記録を追加すると、Gemini Decision で今の体の栄養状態を推測できます。';
+      } else {
+        const parts = ['食事 ' + payload.windowMealCount + '件'];
+        if (suppleNutritionIncludeSupples) parts.push('サプリ ' + payload.windowIntakeCount + '件');
+        emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）＋蓄積参考データから、今の体の栄養状態を推測します。';
+      }
+    }
+    if (emptyBtn) emptyBtn.disabled = suppleNutritionBusy || payload.totalCount === 0;
+    return;
+  }
+
+  if (emptyEl) emptyEl.classList.add('hidden');
+  if (resultEl) resultEl.classList.remove('hidden');
+
+  // Overall score
+  const overall = resultData.overall || {};
+  const score100 = Number.isFinite(Number(overall.score100)) ? Math.max(0, Math.min(100, Math.round(Number(overall.score100)))) : 50;
+  const overallScoreEl = document.getElementById('supple-nutri-overall-score');
+  const overallLabelEl = document.getElementById('supple-nutri-overall-label');
+  if (overallScoreEl) {
+    const scoreColor = score100 >= 70
+      ? (isLight ? '#059669' : '#34d399')
+      : (score100 >= 48 ? (isLight ? '#0284c7' : '#38bdf8') : (isLight ? '#d97706' : '#fbbf24'));
+    overallScoreEl.style.color = scoreColor;
+    overallScoreEl.innerHTML = String(score100) + '<span class="text-[11px] font-bold opacity-70 ml-0.5">/100</span>';
+  }
+  if (overallLabelEl) {
+    overallLabelEl.textContent = formatSuppleOverallLabel(score100);
+    overallLabelEl.style.color = isLight ? '#334155' : '#cbd5e1';
+  }
+
+  // Body condition
+  const condKey = resultData.bodyCondition && resultData.bodyCondition.choice;
+  const condMeta = SUPPLE_NUTRITION_CONDITIONS[condKey] || { emoji: '🧬', label: '分析済み', desc: '' };
+  const condTitleEl = document.getElementById('supple-nutri-cond-title');
+  const condDescEl = document.getElementById('supple-nutri-cond-desc');
+  const condConfEl = document.getElementById('supple-nutri-cond-conf');
+  if (condTitleEl) {
+    condTitleEl.textContent = condMeta.emoji + ' ' + condMeta.label;
+    condTitleEl.style.color = isLight ? '#0f172a' : '#e0f2fe';
+  }
+  if (condDescEl) {
+    condDescEl.textContent = condMeta.desc;
+    condDescEl.style.color = isLight ? '#475569' : '#cbd5e1';
+  }
+  if (condConfEl) {
+    const conf = Number(resultData.bodyCondition && resultData.bodyCondition.confidence);
+    condConfEl.textContent = Number.isFinite(conf) && conf > 0 ? ('確信度 ' + Math.round(conf * 100) + '%') : '';
+  }
+
+  // Priority next action
+  const priKey = resultData.priorityNext && resultData.priorityNext.choice;
+  const priMeta = SUPPLE_NUTRITION_PRIORITIES[priKey] || { emoji: '💡', label: 'バランスを意識して補給', tip: '' };
+  const nextEmojiEl = document.getElementById('supple-nutri-next-emoji');
+  const nextTextEl = document.getElementById('supple-nutri-next-text');
+  const nextTipEl = document.getElementById('supple-nutri-next-tip');
+  if (nextEmojiEl) nextEmojiEl.textContent = priMeta.emoji;
+  if (nextTextEl) {
+    nextTextEl.textContent = priMeta.label;
+    nextTextEl.style.color = isLight ? '#92400e' : '#fde68a';
+  }
+  if (nextTipEl) {
+    nextTipEl.textContent = priMeta.tip;
+    nextTipEl.style.color = isLight ? '#475569' : '#cbd5e1';
+  }
+
+  // 7 Nutrient bars
+  const barsEl = document.getElementById('supple-nutri-bars');
+  if (barsEl) {
+    const nutrients = resultData.nutrients || {};
+    const html = SUPPLE_NUTRITION_AXES.map((axis) => {
+      const item = nutrients[axis.key];
+      const score = item && Number.isFinite(Number(item.score)) ? Math.max(0, Math.min(4, Number(item.score))) : 2;
+      const pct = Math.max(0, Math.min(100, (score / 4) * 100));
+      const st = formatSuppleNutrientStatus(score, axis.mode, isLight);
+      const nameColor = isLight ? '#0f172a' : '#e2e8f0';
+      const confPct = (item && Number.isFinite(Number(item.confidence))) ? Math.round(Number(item.confidence) * 100) : null;
+      const confTitle = confPct != null ? (' title="確信度 ' + confPct + '%"') : '';
+
+      let trackHtml = '';
+      if (axis.mode === 'balance') {
+        const dotLeft = Math.max(4, Math.min(96, pct));
+        const segLeft = Math.min(50, dotLeft);
+        const segWidth = Math.abs(dotLeft - 50);
+        trackHtml = '<div class="supple-nutri-bar-track">'
+          + '<div class="supple-nutri-center-tick"></div>'
+          + '<div style="position:absolute;top:0;bottom:0;left:' + segLeft.toFixed(1) + '%;width:' + segWidth.toFixed(1) + '%;background:' + st.bar + ';opacity:0.65;border-radius:9999px;"></div>'
+          + '<div style="position:absolute;top:50%;left:' + dotLeft.toFixed(1) + '%;width:12px;height:12px;transform:translate(-50%,-50%);background:' + st.bar + ';border:2px solid ' + (isLight ? '#ffffff' : '#0b1021') + ';border-radius:9999px;box-shadow:0 0 0 1px rgba(15,23,42,0.18);"></div>'
+          + '</div>';
+      } else {
+        trackHtml = '<div class="supple-nutri-bar-track">'
+          + '<div style="height:100%;width:' + Math.max(4, pct).toFixed(1) + '%;background:' + st.bar + ';border-radius:9999px;"></div>'
+          + '</div>';
+      }
+
+      return '<div class="supple-nutri-subcard rounded-2xl px-3 py-2 space-y-1.5"' + confTitle + '>'
+        + '<div class="flex items-center justify-between gap-2 text-[11px]">'
+        + '<span class="font-extrabold truncate" style="color:' + nameColor + '">' + axis.emoji + ' ' + escapeHtml(axis.label) + '</span>'
+        + '<span class="font-black shrink-0" style="color:' + st.color + '">' + escapeHtml(st.text) + '</span>'
+        + '</div>'
+        + trackHtml
+        + '</div>';
+    }).join('');
+    barsEl.innerHTML = html;
+  }
+
+  // Bias / Risk flag chips
+  const flagsEl = document.getElementById('supple-nutri-flags');
+  if (flagsEl) {
+    const flags = resultData.flags || {};
+    const active = Object.keys(SUPPLE_NUTRITION_FLAGS)
+      .map((key) => {
+        const meta = SUPPLE_NUTRITION_FLAGS[key];
+        const prob = Number(flags[key] && flags[key].probability);
+        return { key, meta, prob: Number.isFinite(prob) ? prob : 0 };
+      })
+      .filter((x) => x.prob >= 0.5)
+      .sort((a, b) => b.prob - a.prob);
+
+    if (active.length) {
+      flagsEl.innerHTML = active.map((x) => {
+        const pct = Math.round(x.prob * 100);
+        const cls = x.prob >= 0.72
+          ? (isLight ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-rose-950/60 text-rose-200 border-rose-500/40')
+          : (isLight ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-amber-950/55 text-amber-200 border-amber-500/40');
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-extrabold ' + cls + '">'
+          + x.meta.emoji + ' ' + escapeHtml(x.meta.label) + ' <span class="opacity-75">' + pct + '%</span></span>';
+      }).join('');
+    } else {
+      const okCls = isLight
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : 'bg-emerald-950/55 text-emerald-200 border-emerald-500/40';
+      flagsEl.innerHTML = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-extrabold ' + okCls + '">✨ 目立つ偏りシグナルなし</span>';
+    }
+  }
+
+  // Meta footer
+  const metaEl = document.getElementById('supple-nutri-meta');
+  if (metaEl) {
+    let timeStr = '';
+    try {
+      const dt = new Date(resultData.evaluatedAt || cached.savedAt || Date.now());
+      if (!Number.isNaN(dt.getTime())) {
+        timeStr = dt.toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
+      }
+    } catch (_) { }
+    const countBits = ['食事' + (resultData.mealCount || 0) + '件'];
+    if (resultData.includeSupplements) countBits.push('サプリ' + (resultData.intakeCount || 0) + '件');
+    if (Number(resultData.photoCount) > 0) countBits.push('写真' + resultData.photoCount + '枚');
+    metaEl.innerHTML = '<span>' + escapeHtml((timeStr ? timeStr + ' 推測 / ' : '') + countBits.join('・')) + '</span>'
+      + '<span class="opacity-80">※履歴からのAI推測目安です</span>';
+  }
+
+  renderSuppleNutritionChart(resultData);
+}
+
+async function evaluateSuppleNutrition(forceRefresh = true) {
+  if (suppleNutritionBusy) return;
+  const payload = collectSuppleNutritionPayload();
+  const cacheKey = getSuppleNutritionCacheKey();
+  const existing = suppleNutritionCache[cacheKey];
+
+  if (!forceRefresh && existing && existing.fingerprint === payload.fingerprint) {
+    renderSuppleNutritionSection();
+    return;
+  }
+
+  if (payload.totalCount === 0) {
+    suppleNutritionError = '直近7日間の食事・サプリ記録がありません。先に記録を追加してください。';
+    renderSuppleNutritionSection();
+    return;
+  }
+
+  if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+    suppleNutritionError = 'AIサーバーのURL設定が見つかりませんでした。';
+    renderSuppleNutritionSection();
+    return;
+  }
+
+  let jwt = '';
+  try {
+    if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+      jwt = await window.dumpAuth.getAccessToken();
+    }
+  } catch (_) {
+    jwt = '';
+  }
+  if (!jwt) {
+    suppleNutritionError = '認証情報を取得できませんでした。再ログインしてからお試しください。';
+    renderSuppleNutritionSection();
+    return;
+  }
+
+  suppleNutritionBusy = true;
+  suppleNutritionError = '';
+  renderSuppleNutritionSection();
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => {
+    try { controller.abort(); } catch (_) { }
+  }, 20000) : null;
+
+  try {
+    const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+    const res = await fetch(workerBase + '/nutrition/evaluate', {
+      method: 'POST',
+      signal: controller ? controller.signal : undefined,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + jwt
+      },
+      body: JSON.stringify({
+        windowDays: payload.windowDays,
+        includeSupplements: payload.includeSupplements,
+        nowIso: new Date().toISOString(),
+        meals: payload.meals,
+        intakes: payload.intakes
+      })
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      if (data && data.error === 'empty_history') {
+        suppleNutritionError = '分析できる食事・サプリ履歴が見つかりませんでした。';
+      } else if (res.status === 401) {
+        suppleNutritionError = '認証の有効期限が切れました。再ログイン後にお試しください。';
+      } else {
+        suppleNutritionError = '栄養状態の推測に失敗しました。時間をおいて再試行してください。';
+      }
+      return;
+    }
+    suppleNutritionCache[cacheKey] = {
+      fingerprint: payload.fingerprint,
+      result: data,
+      savedAt: Date.now()
+    };
+    saveSuppleNutritionCache();
+  } catch (err) {
+    suppleNutritionError = (err && err.name === 'AbortError')
+      ? '通信がタイムアウトしました。もう一度お試しください。'
+      : '通信エラーが発生しました。接続状態を確認してください。';
+  } finally {
+    if (timer) clearTimeout(timer);
+    suppleNutritionBusy = false;
+    renderSuppleNutritionSection();
+  }
+}

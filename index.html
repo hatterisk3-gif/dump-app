@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v719';
+    window.__DUMP_BUILD__ = 'v721';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12486,6 +12486,79 @@
       border-color: transparent;
     }
 
+    /* ===== 栄養バランス推測カード（全テーマ対応） ===== */
+    .supple-nutri-subcard {
+      background: rgba(2, 6, 23, 0.42);
+      border: 1px solid rgba(14, 116, 144, 0.28);
+    }
+
+    .supple-nutri-bar-track {
+      position: relative;
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.16);
+      overflow: visible;
+    }
+
+    .supple-nutri-center-tick {
+      position: absolute;
+      left: 50%;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      transform: translateX(-50%);
+      border-radius: 9999px;
+      background: rgba(226, 232, 240, 0.45);
+      pointer-events: none;
+    }
+
+    .supple-nutri-pill {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(51, 65, 85, 0.72);
+      color: #cbd5e1;
+    }
+
+    .supple-nutri-pill.is-active {
+      background: rgba(8, 145, 178, 0.28);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #cffafe;
+    }
+
+    html[data-theme-tone="light"] #supple-nutri-heading {
+      color: #0f172a !important;
+    }
+
+    html[data-theme-tone="light"] #supple-nutri-card {
+      background: var(--t-card-bg, #ffffff) !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06) !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-subcard {
+      background: rgba(15, 23, 42, 0.04) !important;
+      border-color: rgba(15, 23, 42, 0.12) !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-bar-track {
+      background: rgba(15, 23, 42, 0.12) !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-center-tick {
+      background: rgba(15, 23, 42, 0.35) !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-pill {
+      background: rgba(15, 23, 42, 0.05) !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
+      color: #475569 !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-pill.is-active {
+      background: var(--t-accent-soft, rgba(2, 132, 199, 0.14)) !important;
+      border-color: var(--t-accent-border, rgba(2, 132, 199, 0.45)) !important;
+      color: var(--t-accent-strong, #0369a1) !important;
+    }
+
     .supple-laser {
       position: absolute;
       top: 0;
@@ -13556,26 +13629,32 @@
       flex-shrink: 0;
     }
 
+    .lap-sync-bar.hidden,
+    .lap-sync-btn.hidden,
+    .lap-sync-undo.hidden {
+      display: none;
+    }
+
     .lap-sync-btn {
       width: 100%;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      min-height: 2.3rem;
-      padding: 0.4rem 0.75rem;
-      border-radius: 0.85rem;
-      border: 1px solid rgba(14, 165, 233, 0.45);
-      background: rgba(14, 165, 233, 0.12);
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 1.85rem;
+      padding: 0.24rem 0.65rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(14, 165, 233, 0.42);
+      background: rgba(14, 165, 233, 0.11);
       color: #bae6fd;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      transition: transform 120ms ease, opacity 120ms ease;
+      transition: transform 120ms ease, opacity 120ms ease, background 120ms ease;
     }
 
     html[data-theme-tone="light"] .lap-sync-btn {
-      border-color: rgba(2, 132, 199, 0.4);
-      background: rgba(14, 165, 233, 0.1);
+      border-color: rgba(2, 132, 199, 0.36);
+      background: rgba(14, 165, 233, 0.09);
       color: #0369a1;
     }
 
@@ -13593,18 +13672,16 @@
 
     .lap-sync-btn-label {
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .lap-sync-btn-time {
       flex-shrink: 0;
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
-      padding: 0.12rem 0.48rem;
+      padding: 0.08rem 0.45rem;
       border-radius: 9999px;
-      background: rgba(14, 165, 233, 0.18);
+      background: rgba(14, 165, 233, 0.2);
       color: #e0f2fe;
     }
 
@@ -13616,6 +13693,74 @@
     .lap-sync-btn:disabled .lap-sync-btn-time {
       background: var(--t-surface-2);
       color: var(--t-text-muted);
+    }
+
+    .lap-sync-undo {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 1.85rem;
+      padding: 0.22rem 0.4rem 0.22rem 0.7rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      background: rgba(14, 165, 233, 0.1);
+    }
+
+    html[data-theme-tone="light"] .lap-sync-undo {
+      border-color: rgba(2, 132, 199, 0.32);
+      background: rgba(14, 165, 233, 0.08);
+    }
+
+    .lap-sync-undo-text {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #bae6fd;
+      margin-right: auto;
+      white-space: nowrap;
+    }
+
+    html[data-theme-tone="light"] .lap-sync-undo-text {
+      color: #0369a1;
+    }
+
+    .lap-sync-undo-btn {
+      flex-shrink: 0;
+      padding: 0.12rem 0.58rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      background: rgba(14, 165, 233, 0.24);
+      color: #f0f9ff;
+      font-size: 0.68rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    html[data-theme-tone="light"] .lap-sync-undo-btn {
+      border-color: rgba(2, 132, 199, 0.45);
+      background: rgba(2, 132, 199, 0.14);
+      color: #0c4a6e;
+    }
+
+    .lap-sync-undo-btn:active {
+      transform: scale(0.96);
+    }
+
+    .lap-sync-undo-close {
+      flex-shrink: 0;
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--t-text-muted);
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+
+    .lap-sync-undo-close:active {
+      background: var(--t-surface-2);
     }
 
     #lap-mode[data-active-slot="1"] .lap-tap-zone:not(.is-avg-near):not(.is-avg-over) {
@@ -14333,6 +14478,7 @@
     }
 
     .lap-chart-card {
+      position: relative;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -14342,33 +14488,29 @@
       overflow: hidden;
     }
 
-    .lap-chart-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      padding: 0.5rem 0.8rem 0.35rem;
-    }
-
-    .lap-chart-title {
-      font-size: 0.74rem;
-      font-weight: 900;
-      color: var(--t-text);
-      white-space: nowrap;
-    }
-
     .lap-chart-summary {
-      font-size: 0.66rem;
+      position: absolute;
+      top: 0.25rem;
+      right: 0.6rem;
+      z-index: 1;
+      pointer-events: none;
+      font-size: 0.62rem;
+      line-height: 1;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       color: var(--t-text-muted);
       white-space: nowrap;
+      max-width: calc(100% - 1.2rem);
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
+    .lap-chart-summary:empty {
+      display: none;
+    }
+
     .lap-chart-body {
-      padding: 0 0.55rem 0.5rem;
+      padding: 0.15rem 0.5rem 0.3rem;
     }
 
     .lap-chart-scroll {
@@ -14380,7 +14522,7 @@
 
     .lap-chart-svg {
       display: block;
-      height: 118px;
+      height: 112px;
     }
 
     .lap-chart-grid {
@@ -14465,7 +14607,7 @@
 
     .lap-chart-empty {
       margin: 0;
-      padding: 0.75rem 0.5rem 0.9rem;
+      padding: 0.55rem 0.5rem 0.6rem;
       text-align: center;
       font-size: 0.74rem;
       font-weight: 700;
@@ -21241,6 +21383,105 @@
             </section>
           </div>
 
+          <!-- 栄養バランス推測（Gemini Decision） -->
+          <div id="supple-nutri-section" class="space-y-2">
+            <div class="flex items-center justify-between gap-2 px-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-sm">🧬</span>
+                <h3 id="supple-nutri-heading" class="font-extrabold text-cyan-50 text-xs sm:text-sm truncate">今の栄養バランス推測</h3>
+                <span id="supple-nutri-model-badge"
+                  class="hidden shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-cyan-950/70 text-cyan-300 border border-cyan-700/40">Decision 2</span>
+              </div>
+              <button type="button" id="supple-nutri-run-btn" onclick="evaluateSuppleNutrition(true)"
+                class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-600/85 hover:bg-cyan-500 disabled:opacity-50 text-white text-[11px] font-extrabold shadow-xs active:scale-95 transition">
+                <span id="supple-nutri-run-icon">✨</span><span id="supple-nutri-run-label">推測する</span>
+              </button>
+            </div>
+            <section id="supple-nutri-card"
+              class="bg-[#0b1021]/90 rounded-3xl p-4 sm:p-5 border border-cyan-900/50 shadow-[0_0_25px_rgba(6,182,212,0.06)] space-y-3.5">
+              <!-- 操作バー -->
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold shrink-0" role="group" aria-label="推測対象期間">
+                  <button type="button" id="supple-nutri-window-1" onclick="setSuppleNutritionWindow(1)"
+                    class="supple-nutri-pill px-2.5 py-1 rounded-lg border-transparent transition-all">24h</button>
+                  <button type="button" id="supple-nutri-window-3" onclick="setSuppleNutritionWindow(3)"
+                    class="supple-nutri-pill is-active px-2.5 py-1 rounded-lg transition-all">3日</button>
+                  <button type="button" id="supple-nutri-window-7" onclick="setSuppleNutritionWindow(7)"
+                    class="supple-nutri-pill px-2.5 py-1 rounded-lg border-transparent transition-all">7日</button>
+                </div>
+                <button type="button" id="supple-nutri-supple-toggle" onclick="toggleSuppleNutritionIncludeSupples()"
+                  aria-pressed="true"
+                  class="supple-nutri-pill is-active inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold active:scale-95 transition">
+                  <span>💊</span><span>サプリ含む</span>
+                </button>
+              </div>
+
+              <!-- ステータス / 更新 / エラーバナー -->
+              <div id="supple-nutri-banner" class="hidden"></div>
+
+              <!-- 初期状態 -->
+              <div id="supple-nutri-empty" class="supple-nutri-subcard rounded-2xl p-4 text-center space-y-2.5">
+                <p id="supple-nutri-empty-summary" class="text-[11px] font-bold text-slate-300 leading-relaxed">
+                  直近の食事・飲料・サプリ履歴から、今の体の栄養状態を Gemini Decision で推測します。
+                </p>
+                <button type="button" id="supple-nutri-empty-btn" onclick="evaluateSuppleNutrition(true)"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 disabled:opacity-45 text-white text-xs font-black shadow-md shadow-cyan-500/20 active:scale-95 transition">
+                  <span>✨</span><span>今の体の栄養状態を推測する</span>
+                </button>
+              </div>
+
+              <!-- 読み込み中 -->
+              <div id="supple-nutri-loading" class="hidden supple-nutri-subcard rounded-2xl p-5 flex items-center justify-center gap-2.5 text-cyan-300">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                <span class="text-xs font-extrabold">Gemini Decision で履歴から栄養状態を推測中…</span>
+              </div>
+
+              <!-- 結果エリア -->
+              <div id="supple-nutri-result" class="hidden space-y-3.5">
+                <!-- 総合スコア & 体調タイプ -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div class="sm:col-span-4 supple-nutri-subcard rounded-2xl p-3 flex flex-col items-center justify-center text-center">
+                    <p class="text-[10px] font-bold text-slate-400">総合バランス</p>
+                    <p id="supple-nutri-overall-score" class="text-2xl font-black text-cyan-300 leading-tight mt-0.5">—<span class="text-[11px] font-bold text-slate-400 ml-0.5">/100</span></p>
+                    <p id="supple-nutri-overall-label" class="text-[10px] font-extrabold text-slate-300 mt-0.5">—</p>
+                  </div>
+                  <div class="sm:col-span-8 supple-nutri-subcard rounded-2xl p-3 flex flex-col justify-center gap-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-bold text-slate-400">推測される今の状態</span>
+                      <span id="supple-nutri-cond-conf" class="text-[10px] font-bold text-slate-400"></span>
+                    </div>
+                    <p id="supple-nutri-cond-title" class="text-sm font-black text-cyan-100 leading-snug">—</p>
+                    <p id="supple-nutri-cond-desc" class="text-[11px] font-medium text-slate-300 leading-snug"></p>
+                  </div>
+                </div>
+
+                <!-- 次の優先アクション -->
+                <div id="supple-nutri-next-action" class="supple-nutri-subcard rounded-2xl px-3 py-2.5 flex items-start gap-2">
+                  <span id="supple-nutri-next-emoji" class="text-base shrink-0 leading-none mt-0.5">💡</span>
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-bold text-slate-400">次におすすめの補給</p>
+                    <p id="supple-nutri-next-text" class="text-xs font-extrabold text-amber-200 leading-snug mt-0.5">—</p>
+                    <p id="supple-nutri-next-tip" class="text-[10px] font-medium text-slate-300 leading-snug mt-0.5"></p>
+                  </div>
+                </div>
+
+                <!-- 7軸レーダーチャート -->
+                <div class="relative w-full h-56 sm:h-64">
+                  <canvas id="suppleNutritionRadarChart"></canvas>
+                </div>
+
+                <!-- 7栄養素のステータスバー -->
+                <div id="supple-nutri-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+                <!-- 偏り・リスクシグナル -->
+                <div id="supple-nutri-flags" class="flex flex-wrap gap-1.5"></div>
+
+                <!-- メタ情報 -->
+                <div id="supple-nutri-meta" class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-cyan-900/30 text-[10px] font-semibold text-slate-400"></div>
+              </div>
+            </section>
+          </div>
+
           <!-- 記録履歴 -->
           <section class="space-y-3">
             <div class="flex items-center gap-1.5 px-1">
@@ -21598,9 +21839,14 @@
         </div>
         <div id="lap-sync-t1-bar" class="lap-sync-bar hidden">
           <button type="button" id="lap-sync-t1-btn" class="lap-sync-btn" onclick="syncLapTimer2StartToTimer1()" disabled>
-            <span class="lap-sync-btn-label">タイマー1の開始時刻に合わせる</span>
-            <span id="lap-sync-t1-time" class="lap-sync-btn-time">タイマー1未開始</span>
+            <span class="lap-sync-btn-label">タイマー1開始に合わせる</span>
+            <span id="lap-sync-t1-time" class="lap-sync-btn-time">未開始</span>
           </button>
+          <div id="lap-sync-t1-undo" class="lap-sync-undo hidden">
+            <span class="lap-sync-undo-text">タイマー1に合わせました</span>
+            <button type="button" id="lap-sync-t1-undo-btn" class="lap-sync-undo-btn" onclick="undoSyncLapTimer2FromTimer1()">取り消し</button>
+            <button type="button" id="lap-sync-t1-undo-close" class="lap-sync-undo-close" onclick="dismissLapSyncUndo()" aria-label="閉じる">×</button>
+          </div>
         </div>
         <button type="button" id="lap-tap-zone" class="lap-tap-zone" onclick="handleLapTapZone()" aria-live="off">
           <span id="lap-flash-layer" class="lap-flash-layer" aria-hidden="true"></span>
@@ -21612,10 +21858,7 @@
           </span>
         </button>
         <div id="lap-chart-card" class="lap-chart-card">
-          <div class="lap-chart-head">
-            <span class="lap-chart-title">ラップ計測グラフ</span>
-            <span id="lap-chart-summary" class="lap-chart-summary"></span>
-          </div>
+          <span id="lap-chart-summary" class="lap-chart-summary"></span>
           <div id="lap-chart-body" class="lap-chart-body">
             <p class="lap-chart-empty">ラップを記録すると推移グラフを表示します</p>
           </div>

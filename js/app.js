@@ -32767,6 +32767,9 @@
       if ((supActive || hasChart) && typeof renderSuppleChart === 'function' && document.getElementById('suppleIntakeChart')) {
         try { renderSuppleChart(); } catch (_) { }
       }
+      if ((supActive || hasChart) && typeof renderSuppleNutritionChart === 'function' && document.getElementById('suppleNutritionRadarChart')) {
+        try { renderSuppleNutritionChart(); } catch (_) { }
+      }
       const sleepModeEl = document.getElementById('sleep-mode');
       const sleepActive = !!(sleepModeEl && sleepModeEl.classList.contains('active'));
       const sleepCanvas = document.getElementById('sleepMainChart');
@@ -39929,6 +39932,7 @@
     let lapSecFlashTimer = null;
     let lapSlotLastPaintedSecs = [-1, -1];
     let lapSyncPreviewLastSec = -1;
+    let lapSyncUndoState = null;
     let lapWallClockTimer = null;
 
     function hasAnyLapTimerRunning() {
@@ -39966,25 +39970,55 @@
       return !!(slot0.running || slot0.paused || (Array.isArray(slot0.laps) && slot0.laps.length > 0));
     }
 
+    function isLapTimer2AlignedToTimer1() {
+      const slot0 = lapMultiState && Array.isArray(lapMultiState.slots) ? lapMultiState.slots[0] : null;
+      const slot1 = lapMultiState && Array.isArray(lapMultiState.slots) ? lapMultiState.slots[1] : null;
+      if (!canSyncLapTimer2ToTimer1() || !slot1) return false;
+      if (!slot1.running && !slot1.paused) return false;
+      if (!!slot0.running !== !!slot1.running) return false;
+      const t1TotalMs = getLapTotalElapsedMs(slot0);
+      const t2CurrentMs = getLapCurrentElapsedMs(slot1);
+      const t2TotalMs = getLapTotalElapsedMs(slot1);
+      return Math.abs(t1TotalMs - t2CurrentMs) < 1000 || Math.abs(t1TotalMs - t2TotalMs) < 1000;
+    }
+
     function renderLapSyncTimer1Preview(force) {
       const bar = document.getElementById('lap-sync-t1-bar');
       const btn = document.getElementById('lap-sync-t1-btn');
       const timeEl = document.getElementById('lap-sync-t1-time');
-      const show = lapMultiState.activeSlot === 1;
-      if (bar) bar.classList.toggle('hidden', !show);
-      if (!show) return;
+      const undoEl = document.getElementById('lap-sync-t1-undo');
+      const showSlot2 = lapMultiState.activeSlot === 1;
+      if (!showSlot2) {
+        if (bar) bar.classList.add('hidden');
+        return;
+      }
+      if (lapSyncUndoState) {
+        if (bar) bar.classList.remove('hidden');
+        if (btn) btn.classList.add('hidden');
+        if (undoEl) undoEl.classList.remove('hidden');
+        return;
+      }
+      if (isLapTimer2AlignedToTimer1()) {
+        if (bar) bar.classList.add('hidden');
+        if (btn) btn.classList.remove('hidden');
+        if (undoEl) undoEl.classList.add('hidden');
+        return;
+      }
+      if (bar) bar.classList.remove('hidden');
+      if (btn) btn.classList.remove('hidden');
+      if (undoEl) undoEl.classList.add('hidden');
       const canSync = canSyncLapTimer2ToTimer1();
       if (btn) btn.disabled = !canSync;
       if (!timeEl) return;
       if (!canSync) {
         lapSyncPreviewLastSec = -1;
-        timeEl.textContent = 'タイマー1未開始';
+        timeEl.textContent = '未開始';
         return;
       }
       const totalSec = Math.floor(getLapTotalElapsedMs(lapMultiState.slots[0]) / 1000);
       if (force || totalSec !== lapSyncPreviewLastSec) {
         lapSyncPreviewLastSec = totalSec;
-        timeEl.textContent = `経過 ${formatLapSeconds(totalSec)}`;
+        timeEl.textContent = formatLapSeconds(totalSec);
       }
     }
 
@@ -39993,6 +40027,16 @@
       const slot0 = lapMultiState.slots[0];
       const slot1 = lapMultiState.slots[1];
       if (!slot0 || !slot1 || !canSyncLapTimer2ToTimer1()) return;
+      const previewLabel = formatLapSeconds(Math.floor(getLapTotalElapsedMs(slot0) / 1000));
+      if (typeof confirm === 'function' && !confirm(`タイマー2の開始時刻をタイマー1（${previewLabel}）に合わせますか？\n※合わせた後も「取り消し」で元に戻せます。`)) {
+        return;
+      }
+      lapSyncUndoState = {
+        running: !!slot1.running,
+        paused: !!slot1.paused,
+        lapStartAt: slot1.lapStartAt,
+        pausedElapsedMs: Math.max(0, Number(slot1.pausedElapsedMs) || 0)
+      };
       const totalElapsedMs = getLapTotalElapsedMs(slot0);
       const now = Date.now();
       if (slot0.running) {
@@ -40023,6 +40067,39 @@
         } catch (_) { }
       }
       renderLapTimerUi();
+    }
+
+    function undoSyncLapTimer2FromTimer1() {
+      if (!lapSyncUndoState) return;
+      loadLapTimerState();
+      const slot1 = lapMultiState.slots[1];
+      if (!slot1) {
+        lapSyncUndoState = null;
+        return;
+      }
+      const prev = lapSyncUndoState;
+      lapSyncUndoState = null;
+      slot1.running = !!prev.running;
+      slot1.paused = !slot1.running && !!prev.paused;
+      slot1.lapStartAt = slot1.running ? Number(prev.lapStartAt) : null;
+      slot1.pausedElapsedMs = slot1.paused ? Math.max(0, Number(prev.pausedElapsedMs) || 0) : 0;
+      lapSlotLastPaintedSecs[1] = -1;
+      lapSyncPreviewLastSec = -1;
+      saveLapTimerState();
+      if (hasAnyLapTimerRunning()) {
+        startLapTickLoop();
+        requestLapWakeLock();
+      } else {
+        stopLapTickLoop();
+        releaseLapWakeLock();
+      }
+      renderLapTimerUi();
+    }
+
+    function dismissLapSyncUndo() {
+      lapSyncUndoState = null;
+      lapSyncPreviewLastSec = -1;
+      renderLapSyncTimer1Preview(true);
     }
 
     function getLapTotalSec(laps) {
@@ -40555,11 +40632,11 @@
           ? `1件 · ${formatLapSeconds(minSec)}`
           : `最速 ${formatLapSeconds(minSec)} · 最遅 ${formatLapSeconds(maxSec)}`;
       }
-      const svgH = 118;
+      const svgH = 112;
       const padL = 36;
       const padR = 14;
-      const padT = 16;
-      const padB = 20;
+      const padT = 18;
+      const padB = 18;
       const plotH = svgH - padT - padB;
       const scrollable = laps.length > 12;
       const svgW = scrollable ? Math.max(320, padL + padR + (laps.length - 1) * 26) : 320;
@@ -40804,6 +40881,7 @@
 
     function handleLapTapZone() {
       loadLapTimerState();
+      if (lapMultiState.activeSlot === 1) lapSyncUndoState = null;
       if (lapState.running) {
         const now = Date.now();
         const startAt = Number.isFinite(lapState.lapStartAt) ? lapState.lapStartAt : now;
@@ -40841,6 +40919,7 @@
 
     function toggleLapTimerRunning() {
       loadLapTimerState();
+      lapSyncUndoState = null;
       const now = Date.now();
       if (lapState.running) {
         lapMultiState.slots.forEach((slot) => {
@@ -40901,6 +40980,7 @@
     function restoreLastLapRecord() {
       loadLapTimerState();
       if (!lapState.laps.length) return;
+      if (lapMultiState.activeSlot === 1) lapSyncUndoState = null;
       const last = lapState.laps.pop();
       const restoredMs = getLapRecordedElapsedMs(last) + getLapCurrentElapsedMs();
       lapState.running = true;
@@ -40916,6 +40996,7 @@
 
     function resetLapTimer() {
       loadLapTimerState();
+      if (lapMultiState.activeSlot === 1) lapSyncUndoState = null;
       const deadlineTime = lapState.deadlineTime || '';
       const breakMinutes = normalizeLapBreakMinutes(lapState.breakMinutes);
       const liveRemaining = getLapRemainingCount();

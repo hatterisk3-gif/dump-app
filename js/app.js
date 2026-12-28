@@ -40781,7 +40781,15 @@
       if (undoBtn) undoBtn.classList.toggle('hidden', laps.length === 0);
       if (restoreBtn) restoreBtn.classList.toggle('hidden', laps.length === 0);
       if (toggleBtn) {
-        toggleBtn.textContent = lapState.running ? '一時停止' : (lapState.paused ? '再開' : '開始');
+        const runningCount = lapMultiState.slots.filter((s) => !!(s && s.running)).length;
+        const pausedCount = lapMultiState.slots.filter((s) => !!(s && s.paused)).length;
+        if (lapState.running) {
+          toggleBtn.textContent = runningCount >= 2 ? '一時停止（両方）' : '一時停止';
+        } else if (lapState.paused) {
+          toggleBtn.textContent = pausedCount >= 2 ? '再開（両方）' : '再開';
+        } else {
+          toggleBtn.textContent = '開始';
+        }
         toggleBtn.classList.toggle('is-running', lapState.running);
       }
       if (resetBtn) {
@@ -40833,28 +40841,40 @@
 
     function toggleLapTimerRunning() {
       loadLapTimerState();
+      const now = Date.now();
       if (lapState.running) {
-        lapState.pausedElapsedMs = getLapCurrentElapsedMs();
-        lapState.running = false;
-        lapState.paused = true;
-        lapState.lapStartAt = null;
+        lapMultiState.slots.forEach((slot) => {
+          if (!slot || !slot.running) return;
+          slot.pausedElapsedMs = Number.isFinite(slot.lapStartAt)
+            ? Math.max(0, now - slot.lapStartAt)
+            : Math.max(0, Number(slot.pausedElapsedMs) || 0);
+          slot.running = false;
+          slot.paused = true;
+          slot.lapStartAt = null;
+        });
+        lapSlotLastPaintedSecs = [-1, -1];
+        lapSyncPreviewLastSec = -1;
         clearLapLiveFx();
         if (!hasAnyLapTimerRunning()) {
           stopLapTickLoop();
           releaseLapWakeLock();
         }
       } else if (lapState.paused) {
-        lapState.running = true;
-        lapState.paused = false;
-        lapState.lapStartAt = Date.now() - Math.max(0, Number(lapState.pausedElapsedMs) || 0);
-        lapState.pausedElapsedMs = 0;
-        lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
+        lapMultiState.slots.forEach((slot) => {
+          if (!slot || !slot.paused) return;
+          slot.running = true;
+          slot.paused = false;
+          slot.lapStartAt = now - Math.max(0, Number(slot.pausedElapsedMs) || 0);
+          slot.pausedElapsedMs = 0;
+        });
+        lapSlotLastPaintedSecs = [-1, -1];
+        lapSyncPreviewLastSec = -1;
         startLapTickLoop();
         requestLapWakeLock();
       } else {
         lapState.running = true;
         lapState.paused = false;
-        lapState.lapStartAt = Date.now();
+        lapState.lapStartAt = now;
         lapState.pausedElapsedMs = 0;
         lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
         startLapTickLoop();

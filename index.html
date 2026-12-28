@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v718';
+    window.__DUMP_BUILD__ = 'v719';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -21611,19 +21611,13 @@
             <span id="lap-avg-rail-fill" class="lap-avg-rail-fill"></span>
           </span>
         </button>
-        <div class="lap-stats">
-          <div id="lap-avg-card" class="lap-stat-card is-avg">
-            <span class="lap-stat-label">平均時間</span>
-            <span id="lap-avg-time" class="lap-stat-value">--:--</span>
+        <div id="lap-chart-card" class="lap-chart-card">
+          <div class="lap-chart-head">
+            <span class="lap-chart-title">ラップ計測グラフ</span>
+            <span id="lap-chart-summary" class="lap-chart-summary"></span>
           </div>
-          <div class="lap-stat-card">
-            <span class="lap-stat-label">1時間あたり</span>
-            <span id="lap-hourly-count" class="lap-stat-value">--</span>
-          </div>
-          <div class="lap-stat-card">
-            <span class="lap-stat-label">ラップ数</span>
-            <span id="lap-count-val" class="lap-stat-value">0回</span>
-            <span id="lap-total-val" class="lap-stat-sub">計 00:00</span>
+          <div id="lap-chart-body" class="lap-chart-body">
+            <p class="lap-chart-empty">ラップを記録すると推移グラフを表示します</p>
           </div>
         </div>
         <div class="lap-forecast-card">
@@ -21668,13 +21662,19 @@
         <div class="lap-controls lap-controls--primary">
           <button type="button" id="lap-toggle-btn" onclick="toggleLapTimerRunning()">開始</button>
         </div>
-        <div id="lap-chart-card" class="lap-chart-card">
-          <div class="lap-chart-head">
-            <span class="lap-chart-title">ラップ計測グラフ</span>
-            <span id="lap-chart-summary" class="lap-chart-summary"></span>
+        <div class="lap-stats">
+          <div id="lap-avg-card" class="lap-stat-card is-avg">
+            <span class="lap-stat-label">平均時間</span>
+            <span id="lap-avg-time" class="lap-stat-value">--:--</span>
           </div>
-          <div id="lap-chart-body" class="lap-chart-body">
-            <p class="lap-chart-empty">ラップを記録すると推移グラフを表示します</p>
+          <div class="lap-stat-card">
+            <span class="lap-stat-label">1時間あたり</span>
+            <span id="lap-hourly-count" class="lap-stat-value">--</span>
+          </div>
+          <div class="lap-stat-card">
+            <span class="lap-stat-label">ラップ数</span>
+            <span id="lap-count-val" class="lap-stat-value">0回</span>
+            <span id="lap-total-val" class="lap-stat-sub">計 00:00</span>
           </div>
         </div>
         <div class="lap-history-card">

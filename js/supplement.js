@@ -6502,17 +6502,17 @@ function syncSuppleNutritionControls() {
 
 function formatSuppleNutrientStatus(score, mode, isLight) {
   if (mode === 'balance') {
-    if (score < 0.85) return { text: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
-    if (score < 1.5) return { text: 'やや少なめ', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
-    if (score <= 2.5) return { text: '適正', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
-    if (score <= 3.15) return { text: 'やや多め', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
-    return { text: '過多', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+    if (score < 0.85) return { text: '不足', shortText: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+    if (score < 1.5) return { text: 'やや少なめ', shortText: 'やや少なめ', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+    if (score <= 2.5) return { text: '適正', shortText: '適正', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
+    if (score <= 3.15) return { text: 'やや多め', shortText: 'やや多め', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+    return { text: '過多', shortText: '過多', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
   }
-  if (score < 1.0) return { text: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
-  if (score < 1.75) return { text: 'やや不足', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
-  if (score < 2.6) return { text: 'おおむね適正', color: isLight ? '#0284c7' : '#38bdf8', bar: '#0ea5e9' };
-  if (score < 3.4) return { text: '十分', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
-  return { text: '豊富', color: isLight ? '#059669' : '#2dd4bf', bar: '#14b8a6' };
+  if (score < 1.0) return { text: '不足', shortText: '不足', color: isLight ? '#dc2626' : '#fb7185', bar: '#f43f5e' };
+  if (score < 1.75) return { text: 'やや不足', shortText: 'やや不足', color: isLight ? '#d97706' : '#fbbf24', bar: '#f59e0b' };
+  if (score < 2.6) return { text: '適正', shortText: '適正', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
+  if (score < 3.4) return { text: '十分', shortText: '十分', color: isLight ? '#059669' : '#34d399', bar: '#10b981' };
+  return { text: '豊富', shortText: '豊富', color: isLight ? '#0d9488' : '#2dd4bf', bar: '#14b8a6' };
 }
 
 function formatSuppleOverallLabel(score100) {
@@ -6548,46 +6548,113 @@ function renderSuppleNutritionChart(result) {
   }
 
   const isLight = document.documentElement.dataset.themeTone === 'light';
-  const labels = SUPPLE_NUTRITION_AXES.map((a) => a.emoji + ' ' + a.shortLabel);
-  const values = SUPPLE_NUTRITION_AXES.map((a) => {
+  const rawScores = SUPPLE_NUTRITION_AXES.map((a) => {
     const item = evalData.nutrients[a.key];
-    return item && Number.isFinite(Number(item.radarScore)) ? Math.max(0, Math.min(100, Number(item.radarScore))) : 0;
+    const s = item && Number.isFinite(Number(item.score)) ? Number(item.score) : 2;
+    return Math.max(0, Math.min(4, s));
   });
-  const idealLine = SUPPLE_NUTRITION_AXES.map((a) => (a.mode === 'balance' ? 100 : 75));
+  const statuses = SUPPLE_NUTRITION_AXES.map((a, i) => formatSuppleNutrientStatus(rawScores[i], a.mode, isLight));
+  const labels = SUPPLE_NUTRITION_AXES.map((a, i) => [a.emoji + ' ' + a.shortLabel, statuses[i].shortText]);
+  const idealLine = SUPPLE_NUTRITION_AXES.map(() => 2);
 
-  const mainStroke = isLight ? '#0284c7' : '#22d3ee';
-  const mainFill = isLight ? 'rgba(2, 132, 199, 0.22)' : 'rgba(34, 211, 238, 0.20)';
-  const refStroke = isLight ? 'rgba(16, 185, 129, 0.55)' : 'rgba(52, 211, 153, 0.45)';
+  const mainStroke = isLight ? '#0284c7' : '#38bdf8';
+  const mainFill = isLight ? 'rgba(2, 132, 199, 0.16)' : 'rgba(56, 189, 248, 0.15)';
+  const refStroke = isLight ? '#059669' : '#10b981';
   const gridColor = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(148, 163, 184, 0.18)';
   const labelColor = isLight ? '#1e293b' : '#cbd5e1';
+  const zoneFill = isLight ? 'rgba(5, 150, 105, 0.11)' : 'rgba(16, 185, 129, 0.13)';
+  const zoneInnerText = isLight ? 'rgba(190, 18, 60, 0.72)' : 'rgba(251, 113, 133, 0.72)';
+  const zoneMidText = isLight ? '#047857' : '#34d399';
+  const zoneOuterText = isLight ? 'rgba(180, 83, 9, 0.76)' : 'rgba(251, 191, 36, 0.76)';
+  const zonePillBg = isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(11, 16, 33, 0.82)';
+
+  const zoneGuidePlugin = {
+    id: 'suppleNutritionZoneGuide',
+    beforeDatasetsDraw(chart) {
+      const rScale = chart.scales && chart.scales.r;
+      if (!rScale || typeof rScale.getPointPositionForValue !== 'function') return;
+      const count = SUPPLE_NUTRITION_AXES.length;
+      const c = chart.ctx;
+      c.save();
+      c.beginPath();
+      for (let i = 0; i < count; i++) {
+        const pt = rScale.getPointPositionForValue(i, 2.35);
+        if (i === 0) c.moveTo(pt.x, pt.y);
+        else c.lineTo(pt.x, pt.y);
+      }
+      c.closePath();
+      for (let i = 0; i < count; i++) {
+        const pt = rScale.getPointPositionForValue(i, 1.65);
+        if (i === 0) c.moveTo(pt.x, pt.y);
+        else c.lineTo(pt.x, pt.y);
+      }
+      c.closePath();
+      c.fillStyle = zoneFill;
+      c.fill('evenodd');
+      c.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const rScale = chart.scales && chart.scales.r;
+      if (!rScale || typeof rScale.getPointPositionForValue !== 'function') return;
+      const c = chart.ctx;
+      const guides = [
+        { val: 0.85, text: '不足', color: zoneInnerText, bold: false },
+        { val: 2.0, text: '適正', color: zoneMidText, bold: true },
+        { val: 3.55, text: '多め', color: zoneOuterText, bold: false }
+      ];
+      c.save();
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      guides.forEach((g) => {
+        const pt = rScale.getPointPositionForValue(0, g.val);
+        const x = rScale.xCenter + 6;
+        const y = pt.y;
+        c.font = (g.bold ? '800 ' : '700 ') + '9px sans-serif';
+        const tw = c.measureText(g.text).width;
+        c.fillStyle = zonePillBg;
+        c.beginPath();
+        if (typeof c.roundRect === 'function') {
+          c.roundRect(x - 3, y - 6.5, tw + 6, 13, 4);
+        } else {
+          c.rect(x - 3, y - 6.5, tw + 6, 13);
+        }
+        c.fill();
+        c.fillStyle = g.color;
+        c.fillText(g.text, x, y + 0.5);
+      });
+      c.restore();
+    }
+  };
 
   const ctx = canvas.getContext('2d');
   suppleNutritionRadarInstance = new Chart(ctx, {
     type: 'radar',
+    plugins: [zoneGuidePlugin],
     data: {
       labels,
       datasets: [
         {
-          label: '推測バランス',
-          data: values,
+          label: '推測レベル',
+          data: rawScores,
           borderColor: mainStroke,
           backgroundColor: mainFill,
           borderWidth: 2.2,
-          pointRadius: 3.5,
-          pointHoverRadius: 5,
-          pointBackgroundColor: mainStroke,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: statuses.map((s) => s.bar),
           pointBorderColor: isLight ? '#ffffff' : '#0b1021',
-          pointBorderWidth: 1.5
+          pointBorderWidth: 2
         },
         {
-          label: '適正目安',
+          label: '適正ライン',
           data: idealLine,
           borderColor: refStroke,
           backgroundColor: 'transparent',
-          borderWidth: 1.2,
-          borderDash: [4, 4],
+          borderWidth: 2,
+          borderDash: [5, 4],
           pointRadius: 0,
-          pointHoverRadius: 0
+          pointHoverRadius: 0,
+          pointHitRadius: 0
         }
       ]
     },
@@ -6595,46 +6662,49 @@ function renderSuppleNutritionChart(result) {
       responsive: true,
       maintainAspectRatio: false,
       animation: { duration: 280 },
+      layout: {
+        padding: { top: 6, bottom: 6, left: 10, right: 10 }
+      },
       scales: {
         r: {
           min: 0,
-          max: 100,
+          max: 4,
           angleLines: { color: gridColor },
           grid: { color: gridColor },
           ticks: {
-            stepSize: 25,
+            stepSize: 1,
             display: false
           },
           pointLabels: {
-            color: labelColor,
-            font: { size: 11, weight: '700' }
+            color: (ctx) => (statuses[ctx.index] ? statuses[ctx.index].color : labelColor),
+            font: { size: 10.5, weight: '800', lineHeight: 1.25 },
+            padding: 6
           }
         }
       },
       plugins: {
         legend: {
-          display: true,
-          position: 'bottom',
-          labels: {
-            color: labelColor,
-            boxWidth: 10,
-            boxHeight: 10,
-            font: { size: 10, weight: '700' },
-            padding: 10
-          }
+          display: false
         },
         tooltip: {
           backgroundColor: isLight ? '#0f172a' : '#020617',
           titleColor: '#f8fafc',
           bodyColor: '#e2e8f0',
+          filter(tooltipItem) {
+            return tooltipItem.datasetIndex === 0;
+          },
           callbacks: {
+            title(items) {
+              if (!items || !items.length) return '';
+              const axis = SUPPLE_NUTRITION_AXES[items[0].dataIndex];
+              return axis ? (axis.emoji + ' ' + axis.label) : '';
+            },
             label(context) {
-              if (context.datasetIndex === 1) return context.dataset.label + ': ' + context.parsed.r;
               const axis = SUPPLE_NUTRITION_AXES[context.dataIndex];
-              const item = axis && evalData.nutrients[axis.key];
-              if (!item) return context.dataset.label + ': ' + context.parsed.r;
-              const st = formatSuppleNutrientStatus(item.score, axis.mode, false);
-              return context.dataset.label + ': ' + Math.round(context.parsed.r) + ' (' + st.text + ')';
+              const score = Number.isFinite(Number(context.parsed.r)) ? Number(context.parsed.r) : 2;
+              if (!axis) return score.toFixed(1) + ' / 4.0';
+              const st = formatSuppleNutrientStatus(score, axis.mode, false);
+              return st.text + '（' + score.toFixed(1) + ' / 4.0・適正 2.0）';
             }
           }
         }
@@ -6803,6 +6873,7 @@ function renderSuppleNutritionSection() {
       } else {
         trackHtml = '<div class="supple-nutri-bar-track">'
           + '<div style="height:100%;width:' + Math.max(4, pct).toFixed(1) + '%;background:' + st.bar + ';border-radius:9999px;"></div>'
+          + '<div class="supple-nutri-center-tick"></div>'
           + '</div>';
       }
 

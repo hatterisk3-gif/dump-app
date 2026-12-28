@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v721';
+    window.__DUMP_BUILD__ = 'v724';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12508,7 +12508,7 @@
       width: 2px;
       transform: translateX(-50%);
       border-radius: 9999px;
-      background: rgba(226, 232, 240, 0.45);
+      background: rgba(52, 211, 153, 0.72);
       pointer-events: none;
     }
 
@@ -12544,7 +12544,7 @@
     }
 
     html[data-theme-tone="light"] .supple-nutri-center-tick {
-      background: rgba(15, 23, 42, 0.35) !important;
+      background: rgba(5, 150, 105, 0.65) !important;
     }
 
     html[data-theme-tone="light"] .supple-nutri-pill {
@@ -14757,6 +14757,70 @@
       grid-template-columns: 1fr;
       gap: 0.65rem;
       flex-shrink: 0;
+    }
+
+    .lap-controls--primary {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.5rem;
+      align-items: stretch;
+    }
+
+    .lap-link-toggle {
+      height: 2.85rem;
+      padding: 0 0.78rem;
+      border-radius: 0.95rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.38rem;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+
+    .lap-link-toggle:active {
+      transform: scale(0.97);
+    }
+
+    .lap-link-toggle input {
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      accent-color: #10b981;
+      cursor: pointer;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-link-toggle input {
+      accent-color: #0ea5e9;
+    }
+
+    .lap-link-toggle.is-checked {
+      color: var(--t-text);
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    html[data-theme-tone="light"] .lap-link-toggle.is-checked {
+      border-color: rgba(5, 150, 105, 0.4);
+      background: rgba(16, 185, 129, 0.1);
+      color: #047857;
+    }
+
+    #lap-mode[data-active-slot="1"] .lap-link-toggle.is-checked {
+      border-color: rgba(14, 165, 233, 0.45);
+      background: rgba(14, 165, 233, 0.12);
+    }
+
+    html[data-theme-tone="light"] #lap-mode[data-active-slot="1"] .lap-link-toggle.is-checked {
+      border-color: rgba(2, 132, 199, 0.4);
+      background: rgba(14, 165, 233, 0.1);
+      color: #0369a1;
     }
 
     .lap-controls button {
@@ -17958,10 +18022,144 @@
       -webkit-user-select: none !important;
       cursor: grabbing !important;
     }
+
+    /* ===== Neat Icons (rounded-duotone SVG sprite) ===== */
+    .ni {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      flex-shrink: 0;
+      vertical-align: -0.125em;
+      pointer-events: none;
+    }
+
+    .ni-nav {
+      width: 22px;
+      height: 22px;
+      transition: transform 0.16s ease;
+    }
+
+    .ni-subnav {
+      width: 19px;
+      height: 19px;
+      transition: transform 0.16s ease;
+    }
+
+    .ni-home {
+      width: 22px;
+      height: 22px;
+      --ni-fill-opacity: 0.28;
+    }
+
+    .ni-topbar {
+      width: 21px;
+      height: 21px;
+      --ni-fill-opacity: 0.24;
+    }
+
+    .ni-btn {
+      width: 17px;
+      height: 17px;
+      --ni-fill-opacity: 0.22;
+    }
+
+    .ni-inline {
+      width: 15px;
+      height: 15px;
+      --ni-fill-opacity: 0.24;
+    }
+
+    .ni-fab {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* Outline (inactive) -> Duotone (active) transitions for navigation */
+    #app-bottom-nav button .ni,
+    #memo-sub-nav .memo-sub-btn .ni,
+    #health-sub-nav .health-sub-btn .ni {
+      --ni-fill-opacity: 0;
+    }
+
+    #app-bottom-nav button.is-active .ni,
+    #app-bottom-nav button.text-cyan-300 .ni,
+    #memo-sub-nav .memo-sub-btn.active .ni,
+    #health-sub-nav .health-sub-btn.active .ni {
+      --ni-fill-opacity: 0.34;
+      transform: translateY(-0.5px) scale(1.05);
+    }
+
+    html[data-theme-tone="light"] #app-bottom-nav button.is-active .ni,
+    html[data-theme-tone="light"] #app-bottom-nav button.text-cyan-300 .ni,
+    html[data-theme-tone="light"] #memo-sub-nav .memo-sub-btn.active .ni,
+    html[data-theme-tone="light"] #health-sub-nav .health-sub-btn.active .ni {
+      --ni-fill-opacity: 0.26;
+    }
+
+    /* Favorite star outline -> solid-duotone fill */
+    .ni-star {
+      --ni-fill-opacity: 0;
+    }
+
+    [aria-pressed="true"] .ni-star,
+    .is-favorited .ni-star {
+      --ni-fill-opacity: 0.92;
+    }
+
+    /* Keep FAB plus centered around rotation axis */
+    #supple-fab-main-icon,
+    #sleep-fab-add {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
   </style>
 </head>
 
 <body class="bg-[#030509] min-h-screen text-white pb-36 selection:bg-cyan-500/30 overflow-x-hidden">
+  <!-- NEAT-ICONS-SPRITE:START -->
+<svg id="dump-neat-icons-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <symbol id="ni-info-circle" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 12A9.25 9.25 0 1 0 21.25 12A9.25 9.25 0 1 0 2.75 12Z" fill="currentColor"/></g><circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M12 11V16.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="12" cy="7.75" r="1" fill="currentColor"/></symbol>
+  <symbol id="ni-notification" viewBox="0 0 24 24"><g transform="translate(0 -0.25)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M17.25 10.25L17.25 15.08C17.25 15.55 17.39 15.89 17.73 16.23L19.04 17.54C19.19 17.69 19.25 17.84 19.25 18.05L19.25 18.05C19.25 18.19 19.19 18.25 19.05 18.25L4.95 18.25C4.81 18.25 4.75 18.19 4.75 18.05L4.75 18.05C4.75 17.84 4.81 17.69 4.96 17.54L6.27 16.23C6.61 15.89 6.75 15.55 6.75 15.08L6.75 10.25A5.25 5.25 0 0 1 17.25 10.25Z" fill="currentColor"/></g><path d="M17.25 10.25L17.25 15.08C17.25 15.55 17.39 15.89 17.73 16.23L19.04 17.54C19.19 17.69 19.25 17.84 19.25 18.05L19.25 18.05C19.25 18.19 19.19 18.25 19.05 18.25L4.95 18.25C4.81 18.25 4.75 18.19 4.75 18.05L4.75 18.05C4.75 17.84 4.81 17.69 4.96 17.54L6.27 16.23C6.61 15.89 6.75 15.55 6.75 15.08L6.75 10.25A5.25 5.25 0 0 1 17.25 10.25Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M12 5V3.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M10 21.25H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-refresh" viewBox="0 0 24 24"><g transform="translate(0.03 0.35)"><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M19.05 14.56A7.5 7.5 0 1 1 17.3 6.7L18.96 8.36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g><path d="M19.43 3.82L19.43 6.87C19.43 8.23 18.84 8.82 17.48 8.82L14.43 8.82" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-user" viewBox="0 0 24 24"><g transform="translate(0 -0.38)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M4.75 18.72C4.75 16.49 7.65 15 12 15C16.35 15 19.25 16.49 19.25 18.72V19.8C19.25 20.46 18.71 21 18.05 21H5.95C5.29 21 4.75 20.46 4.75 19.8Z" fill="currentColor"/></g><path d="M4.75 18.72C4.75 16.49 7.65 15 12 15C16.35 15 19.25 16.49 19.25 18.72V19.8C19.25 20.46 18.71 21 18.05 21H5.95C5.29 21 4.75 20.46 4.75 19.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="12" cy="7.75" r="4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-edit" viewBox="0 0 24 24"><g transform="translate(-0.7 0.7)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M7.61 17.64C6.48 17.9 6.1 17.52 6.36 16.39L7.01 13.6C7.04 13.47 7.09 13.38 7.18 13.28L14.86 5.6C15.83 4.63 16.66 4.63 17.62 5.6L18.4 6.38C19.36 7.34 19.36 8.17 18.4 9.14L10.72 16.82C10.63 16.91 10.53 16.96 10.4 16.99L7.61 17.64Z" fill="currentColor"/></g><path d="M7.61 17.64C6.48 17.9 6.1 17.52 6.36 16.39L7.01 13.6C7.04 13.47 7.09 13.38 7.18 13.28L14.86 5.6C15.83 4.63 16.66 4.63 17.62 5.6L18.4 6.38C19.36 7.34 19.36 8.17 18.4 9.14L10.72 16.82C10.63 16.91 10.53 16.96 10.4 16.99L7.61 17.64Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M13.41 7.05L16.95 10.59" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-sparkles" viewBox="0 0 24 24"><g transform="translate(0.32 0.17)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M9.64 6.64C9.89 6.02 10.11 6.02 10.36 6.64L11.98 10.6C12.06 10.81 12.19 10.94 12.4 11.02L16.36 12.64C16.98 12.89 16.98 13.11 16.36 13.36L12.4 14.98C12.19 15.06 12.06 15.19 11.98 15.4L10.36 19.36C10.11 19.98 9.89 19.98 9.64 19.36L8.02 15.4C7.94 15.19 7.81 15.06 7.6 14.98L3.64 13.36C3.02 13.11 3.02 12.89 3.64 12.64L7.6 11.02C7.81 10.94 7.94 10.81 8.02 10.6L9.64 6.64Z" fill="currentColor"/></g><path d="M9.64 6.64C9.89 6.02 10.11 6.02 10.36 6.64L11.98 10.6C12.06 10.81 12.19 10.94 12.4 11.02L16.36 12.64C16.98 12.89 16.98 13.11 16.36 13.36L12.4 14.98C12.19 15.06 12.06 15.19 11.98 15.4L10.36 19.36C10.11 19.98 9.89 19.98 9.64 19.36L8.02 15.4C7.94 15.19 7.81 15.06 7.6 14.98L3.64 13.36C3.02 13.11 3.02 12.89 3.64 12.64L7.6 11.02C7.81 10.94 7.94 10.81 8.02 10.6L9.64 6.64Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M18.23 3.4C18.42 2.94 18.58 2.94 18.77 3.4L19.18 4.4C19.26 4.61 19.39 4.74 19.6 4.82L20.6 5.23C21.05 5.42 21.05 5.58 20.6 5.77L19.6 6.18C19.39 6.26 19.26 6.39 19.18 6.6L18.77 7.6C18.58 8.05 18.42 8.05 18.23 7.6L17.82 6.6C17.74 6.39 17.61 6.26 17.4 6.18L16.4 5.77C15.95 5.58 15.95 5.42 16.4 5.23L17.4 4.82C17.61 4.74 17.74 4.61 17.82 4.4L18.23 3.4Z" fill="currentColor"/></g></symbol>
+  <symbol id="ni-home" viewBox="0 0 24 24"><g transform="translate(0 -0.6)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M8.55 21C5.37 21 4 19.64 4 16.45L4 11.37C4 10.55 4.26 9.97 4.87 9.42L9.41 5.39C11.22 3.78 12.78 3.78 14.59 5.39L19.13 9.42C19.74 9.97 20 10.55 20 11.37L20 16.45C20 19.64 18.64 21 15.45 21L8.55 21Z" fill="currentColor"/></g><path d="M8.55 21C5.37 21 4 19.64 4 16.45L4 11.37C4 10.55 4.26 9.97 4.87 9.42L9.41 5.39C11.22 3.78 12.78 3.78 14.59 5.39L19.13 9.42C19.74 9.97 20 10.55 20 11.37L20 16.45C20 19.64 18.64 21 15.45 21L8.55 21Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M10.25 21V17.75A1.75 1.75 0 0 1 13.75 17.75V21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-heart-pulse" viewBox="0 0 24 24"><g transform="translate(0 -0.28)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M12 7.3C11.1 5.8 9.6 4.8 7.9 4.8C5.4 4.8 3.5 6.8 3.5 9.3C3.5 14.2 9.4 18.4 11.1 19.5C11.65 19.85 12.35 19.85 12.9 19.5C14.6 18.4 20.5 14.2 20.5 9.3C20.5 6.8 18.6 4.8 16.1 4.8C14.4 4.8 12.9 5.8 12 7.3Z" fill="currentColor"/></g><path d="M12 7.3C11.1 5.8 9.6 4.8 7.9 4.8C5.4 4.8 3.5 6.8 3.5 9.3C3.5 14.2 9.4 18.4 11.1 19.5C11.65 19.85 12.35 19.85 12.9 19.5C14.6 18.4 20.5 14.2 20.5 9.3C20.5 6.8 18.6 4.8 16.1 4.8C14.4 4.8 12.9 5.8 12 7.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M7.75 12L9.14 12C9.39 12 9.56 11.91 9.69 11.69L10.14 10.98C10.57 10.29 10.9 10.31 11.27 11.04L12.42 13.34C12.83 14.15 13.17 14.15 13.58 13.34L14.07 12.36C14.2 12.11 14.37 12 14.65 12L16.25 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-settings" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M9.65 5.55C10.03 5.33 10.22 5.05 10.28 4.62L10.38 3.97C10.5 3.19 10.89 2.86 11.67 2.86L12.33 2.86C13.11 2.86 13.5 3.19 13.62 3.97L13.72 4.62C13.78 5.05 13.97 5.33 14.35 5.55L16.41 6.74C16.79 6.96 17.12 6.98 17.53 6.82L18.15 6.58C18.88 6.3 19.36 6.47 19.75 7.14L20.08 7.72C20.47 8.39 20.38 8.89 19.77 9.38L19.25 9.8C18.91 10.07 18.76 10.38 18.76 10.81L18.76 13.19C18.76 13.63 18.91 13.93 19.25 14.2L19.77 14.62C20.38 15.11 20.47 15.61 20.08 16.28L19.75 16.86C19.36 17.53 18.88 17.7 18.15 17.42L17.53 17.18C17.12 17.02 16.79 17.04 16.41 17.26L14.35 18.45C13.97 18.67 13.78 18.95 13.72 19.38L13.62 20.03C13.5 20.8 13.11 21.14 12.33 21.14L11.67 21.14C10.89 21.14 10.5 20.8 10.38 20.03L10.28 19.38C10.22 18.95 10.03 18.67 9.65 18.45L7.59 17.26C7.21 17.04 6.88 17.02 6.47 17.18L5.85 17.42C5.12 17.7 4.64 17.53 4.25 16.86L3.92 16.28C3.53 15.61 3.63 15.11 4.24 14.62L4.75 14.2C5.09 13.93 5.24 13.63 5.24 13.19L5.24 10.81C5.24 10.38 5.09 10.07 4.75 9.8L4.24 9.38C3.63 8.89 3.53 8.39 3.92 7.72L4.25 7.14C4.64 6.47 5.12 6.3 5.85 6.58L6.47 6.82C6.88 6.98 7.21 6.96 7.59 6.74L9.65 5.55Z" fill="currentColor"/></g><path d="M9.65 5.55C10.03 5.33 10.22 5.05 10.28 4.62L10.38 3.97C10.5 3.19 10.89 2.86 11.67 2.86L12.33 2.86C13.11 2.86 13.5 3.19 13.62 3.97L13.72 4.62C13.78 5.05 13.97 5.33 14.35 5.55L16.41 6.74C16.79 6.96 17.12 6.98 17.53 6.82L18.15 6.58C18.88 6.3 19.36 6.47 19.75 7.14L20.08 7.72C20.47 8.39 20.38 8.89 19.77 9.38L19.25 9.8C18.91 10.07 18.76 10.38 18.76 10.81L18.76 13.19C18.76 13.63 18.91 13.93 19.25 14.2L19.77 14.62C20.38 15.11 20.47 15.61 20.08 16.28L19.75 16.86C19.36 17.53 18.88 17.7 18.15 17.42L17.53 17.18C17.12 17.02 16.79 17.04 16.41 17.26L14.35 18.45C13.97 18.67 13.78 18.95 13.72 19.38L13.62 20.03C13.5 20.8 13.11 21.14 12.33 21.14L11.67 21.14C10.89 21.14 10.5 20.8 10.38 20.03L10.28 19.38C10.22 18.95 10.03 18.67 9.65 18.45L7.59 17.26C7.21 17.04 6.88 17.02 6.47 17.18L5.85 17.42C5.12 17.7 4.64 17.53 4.25 16.86L3.92 16.28C3.53 15.61 3.63 15.11 4.24 14.62L4.75 14.2C5.09 13.93 5.24 13.63 5.24 13.19L5.24 10.81C5.24 10.38 5.09 10.07 4.75 9.8L4.24 9.38C3.63 8.89 3.53 8.39 3.92 7.72L4.25 7.14C4.64 6.47 5.12 6.3 5.85 6.58L6.47 6.82C6.88 6.98 7.21 6.96 7.59 6.74L9.65 5.55Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-inbox" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3 8.05C3 4.87 4.37 3.5 7.55 3.5L16.45 3.5C19.64 3.5 21 4.87 21 8.05L21 15.95C21 19.14 19.64 20.5 16.45 20.5L7.55 20.5C4.37 20.5 3 19.14 3 15.95L3 8.05Z" fill="currentColor"/></g><path d="M3 8.05C3 4.87 4.37 3.5 7.55 3.5L16.45 3.5C19.64 3.5 21 4.87 21 8.05L21 15.95C21 19.14 19.64 20.5 16.45 20.5L7.55 20.5C4.37 20.5 3 19.14 3 15.95L3 8.05Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3 13.5L6.76 13.5C7.28 13.5 7.61 13.69 7.88 14.13L8.62 15.37C8.89 15.81 9.22 16 9.74 16L14.26 16C14.78 16 15.11 15.81 15.38 15.37L16.12 14.13C16.39 13.69 16.72 13.5 17.24 13.5L21 13.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-layers" viewBox="0 0 24 24"><g transform="translate(0 0.25)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M11.27 3.13C11.78 2.87 12.22 2.87 12.73 3.13L18.39 6.12C20.22 7.09 20.22 7.91 18.39 8.88L12.73 11.87C12.22 12.13 11.78 12.13 11.27 11.87L5.61 8.88C3.78 7.91 3.78 7.09 5.61 6.12L11.27 3.13Z" fill="currentColor"/></g><path d="M11.27 3.13C11.78 2.87 12.22 2.87 12.73 3.13L18.39 6.12C20.22 7.09 20.22 7.91 18.39 8.88L12.73 11.87C12.22 12.13 11.78 12.13 11.27 11.87L5.61 8.88C3.78 7.91 3.78 7.09 5.61 6.12L11.27 3.13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3 12L11.27 16.37C11.78 16.64 12.22 16.64 12.73 16.37L21 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3 16L11.27 20.37C11.78 20.64 12.22 20.64 12.73 20.37L21 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-search" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.5 10.5A7 7 0 1 0 17.5 10.5A7 7 0 1 0 3.5 10.5Z" fill="currentColor"/></g><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M15.6 15.6L20.5 20.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M7.5 10.5A3 3 0 0 1 10.5 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-star" viewBox="0 0 24 24"><g transform="translate(0 0.15)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M10.92 5.51C11.68 3.75 12.32 3.75 13.08 5.51L14.37 8.54C14.52 8.89 14.75 9.05 15.13 9.09L18.41 9.39C20.31 9.56 20.51 10.17 19.07 11.43L16.59 13.6C16.31 13.85 16.22 14.12 16.3 14.49L17.04 17.7C17.46 19.57 16.94 19.95 15.3 18.97L12.47 17.28C12.14 17.08 11.86 17.08 11.53 17.28L8.7 18.97C7.06 19.95 6.54 19.57 6.96 17.7L7.7 14.49C7.78 14.12 7.69 13.85 7.41 13.6L4.93 11.43C3.49 10.17 3.69 9.56 5.59 9.39L8.87 9.09C9.25 9.05 9.48 8.89 9.63 8.54L10.92 5.51Z" fill="currentColor"/></g><path d="M10.92 5.51C11.68 3.75 12.32 3.75 13.08 5.51L14.37 8.54C14.52 8.89 14.75 9.05 15.13 9.09L18.41 9.39C20.31 9.56 20.51 10.17 19.07 11.43L16.59 13.6C16.31 13.85 16.22 14.12 16.3 14.49L17.04 17.7C17.46 19.57 16.94 19.95 15.3 18.97L12.47 17.28C12.14 17.08 11.86 17.08 11.53 17.28L8.7 18.97C7.06 19.95 6.54 19.57 6.96 17.7L7.7 14.49C7.78 14.12 7.69 13.85 7.41 13.6L4.93 11.43C3.49 10.17 3.69 9.56 5.59 9.39L8.87 9.09C9.25 9.05 9.48 8.89 9.63 8.54L10.92 5.51Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-list" viewBox="0 0 24 24"><path d="M9 6H20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9 12H20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9 18H20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.25 6A1.25 1.25 0 1 0 5.75 6A1.25 1.25 0 1 0 3.25 6ZM3.25 12A1.25 1.25 0 1 0 5.75 12A1.25 1.25 0 1 0 3.25 12ZM3.25 18A1.25 1.25 0 1 0 5.75 18A1.25 1.25 0 1 0 3.25 18Z" fill="currentColor"/></g></symbol>
+  <symbol id="ni-git-branch" viewBox="0 0 24 24"><circle cx="6.5" cy="5.5" r="2.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="6.5" cy="18.5" r="2.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M15.25 6.5A2.25 2.25 0 1 0 19.75 6.5A2.25 2.25 0 1 0 15.25 6.5ZM17.5 8.75A9.75 9.75 0 0 1 8.75 18.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g><path d="M6.5 7.75V16.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-pill" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M10.44 19L19 10.44A3.85 3.85 0 0 0 13.56 5L5 13.56A3.85 3.85 0 0 0 10.44 19Z" fill="currentColor"/></g><path d="M10.44 19L19 10.44A3.85 3.85 0 0 0 13.56 5L5 13.56A3.85 3.85 0 0 0 10.44 19Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9.28 9.28L14.72 14.72" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-moon" viewBox="0 0 24 24"><g transform="translate(0.03 -0.03)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M20.25 14.5A8.5 8.5 0 1 1 9.5 3.75A9 9 0 0 0 20.25 14.5Z" fill="currentColor"/></g><path d="M20.25 14.5A8.5 8.5 0 1 1 9.5 3.75A9 9 0 0 0 20.25 14.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-dumbbell" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 9.63C2.75 8.49 3.24 8 4.38 8L4.63 8C5.76 8 6.25 8.49 6.25 9.63L6.25 14.38C6.25 15.51 5.76 16 4.63 16L4.38 16C3.24 16 2.75 15.51 2.75 14.38L2.75 9.63ZM6.25 7.13C6.25 5.99 6.74 5.5 7.88 5.5L8.13 5.5C9.26 5.5 9.75 5.99 9.75 7.13L9.75 16.88C9.75 18.01 9.26 18.5 8.13 18.5L7.88 18.5C6.74 18.5 6.25 18.01 6.25 16.88L6.25 7.13ZM14.25 7.13C14.25 5.99 14.74 5.5 15.88 5.5L16.13 5.5C17.26 5.5 17.75 5.99 17.75 7.13L17.75 16.88C17.75 18.01 17.26 18.5 16.13 18.5L15.88 18.5C14.74 18.5 14.25 18.01 14.25 16.88L14.25 7.13ZM17.75 9.63C17.75 8.49 18.24 8 19.38 8L19.63 8C20.76 8 21.25 8.49 21.25 9.63L21.25 14.38C21.25 15.51 20.76 16 19.63 16L19.38 16C18.24 16 17.75 15.51 17.75 14.38L17.75 9.63Z" fill="currentColor"/></g><path d="M2.75 9.63C2.75 8.49 3.24 8 4.38 8L4.63 8C5.76 8 6.25 8.49 6.25 9.63L6.25 14.38C6.25 15.51 5.76 16 4.63 16L4.38 16C3.24 16 2.75 15.51 2.75 14.38L2.75 9.63Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M6.25 7.13C6.25 5.99 6.74 5.5 7.88 5.5L8.13 5.5C9.26 5.5 9.75 5.99 9.75 7.13L9.75 16.88C9.75 18.01 9.26 18.5 8.13 18.5L7.88 18.5C6.74 18.5 6.25 18.01 6.25 16.88L6.25 7.13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M14.25 7.13C14.25 5.99 14.74 5.5 15.88 5.5L16.13 5.5C17.26 5.5 17.75 5.99 17.75 7.13L17.75 16.88C17.75 18.01 17.26 18.5 16.13 18.5L15.88 18.5C14.74 18.5 14.25 18.01 14.25 16.88L14.25 7.13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M17.75 9.63C17.75 8.49 18.24 8 19.38 8L19.63 8C20.76 8 21.25 8.49 21.25 9.63L21.25 14.38C21.25 15.51 20.76 16 19.63 16L19.38 16C18.24 16 17.75 15.51 17.75 14.38L17.75 9.63Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9.75 12H14.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-utensils" viewBox="0 0 24 24"><g transform="translate(-0.75 0.25)"><path d="M5 3.5V7.5A2.5 2.5 0 0 0 10 7.5V3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M7.5 10V20.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M17.75 3A2.75 4 0 0 1 17.75 11A2.75 4 0 0 1 17.75 3ZM17.75 11V20.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></g></symbol>
+  <symbol id="ni-microphone" viewBox="0 0 24 24"><g transform="translate(0 -0.13)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M9 6A3 3 0 0 1 15 6V11A3 3 0 0 1 9 11Z" fill="currentColor"/></g><path d="M9 6A3 3 0 0 1 15 6V11A3 3 0 0 1 9 11Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M4.75 11A7.25 7.25 0 0 0 19.25 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M12 18.25V21.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9 21.25H15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-layout-grid" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.75 8.3C3.75 5.12 5.12 3.75 8.3 3.75L15.7 3.75C18.89 3.75 20.25 5.12 20.25 8.3L20.25 15.7C20.25 18.89 18.89 20.25 15.7 20.25L8.3 20.25C5.12 20.25 3.75 18.89 3.75 15.7L3.75 8.3Z" fill="currentColor"/></g><path d="M3.75 8.3C3.75 5.12 5.12 3.75 8.3 3.75L15.7 3.75C18.89 3.75 20.25 5.12 20.25 8.3L20.25 15.7C20.25 18.89 18.89 20.25 15.7 20.25L8.3 20.25C5.12 20.25 3.75 18.89 3.75 15.7L3.75 8.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3.75 12H20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M12 3.75V20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-shield" viewBox="0 0 24 24"><g transform="translate(0 -0.07)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M4.75 11.5L4.75 7.29C4.75 6.04 5.25 5.31 6.43 4.86L11.08 3.1C11.72 2.85 12.28 2.85 12.92 3.1L17.57 4.86C18.75 5.31 19.25 6.04 19.25 7.29L19.25 11.5C19.25 16.25 15.75 19.75 12 21.25C8.25 19.75 4.75 16.25 4.75 11.5Z" fill="currentColor"/></g><path d="M4.75 11.5L4.75 7.29C4.75 6.04 5.25 5.31 6.43 4.86L11.08 3.1C11.72 2.85 12.28 2.85 12.92 3.1L17.57 4.86C18.75 5.31 19.25 6.04 19.25 7.29L19.25 11.5C19.25 16.25 15.75 19.75 12 21.25C8.25 19.75 4.75 16.25 4.75 11.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-music" viewBox="0 0 24 24"><g transform="translate(0.25 -0.3)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M4.25 17.75A2.5 2.5 0 1 0 9.25 17.75A2.5 2.5 0 1 0 4.25 17.75ZM14.25 15.5A2.5 2.5 0 1 0 19.25 15.5A2.5 2.5 0 1 0 14.25 15.5Z" fill="currentColor"/></g><circle cx="6.75" cy="17.75" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="16.75" cy="15.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9.25 17.75L9.25 7.5C9.25 6.62 9.62 6.17 10.47 5.98L17.35 4.43C18.68 4.13 19.25 4.58 19.25 5.95L19.25 15.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-compass" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 12A9.25 9.25 0 1 0 21.25 12A9.25 9.25 0 1 0 2.75 12Z" fill="currentColor"/></g><circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M13.86 9.28C15.01 8.73 15.27 8.99 14.72 10.14L13.35 13.04C13.28 13.19 13.19 13.28 13.04 13.35L10.14 14.72C8.99 15.27 8.73 15.01 9.28 13.86L10.65 10.96C10.72 10.81 10.81 10.72 10.96 10.65L13.86 9.28Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-clock" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 12A9.25 9.25 0 1 0 21.25 12A9.25 9.25 0 1 0 2.75 12Z" fill="currentColor"/></g><circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M12 7L12 11.56C12 11.87 12.11 12.07 12.37 12.23L15.25 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-undo" viewBox="0 0 24 24"><g transform="translate(-0.32 -0.25)"><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M4.66 9H14.5A5.5 5.5 0 0 1 14.5 20H10.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g><path d="M8.5 13.5L5.38 10.38C4.41 9.41 4.41 8.59 5.38 7.62L8.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-redo" viewBox="0 0 24 24"><g transform="translate(0.32 -0.25)"><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M19.34 9H9.5A5.5 5.5 0 0 0 9.5 20H13.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g><path d="M15.5 13.5L18.62 10.38C19.59 9.41 19.59 8.59 18.62 7.62L15.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-trash" viewBox="0 0 24 24"><g transform="translate(0 -0.13)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M5.5 7L18.5 7L17.69 17.97C17.56 19.74 16.74 20.5 14.96 20.5L9.04 20.5C7.26 20.5 6.44 19.74 6.31 17.97L5.5 7Z" fill="currentColor"/></g><path d="M5.5 7L18.5 7L17.69 17.97C17.56 19.74 16.74 20.5 14.96 20.5L9.04 20.5C7.26 20.5 6.44 19.74 6.31 17.97L5.5 7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3.5 7H20.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9 7L9 5.05C9 4.14 9.39 3.75 10.3 3.75L13.7 3.75C14.61 3.75 15 4.14 15 5.05L15 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M10 11V16.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M14 11V16.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-copy" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M8.25 11.89C8.25 9.34 9.34 8.25 11.89 8.25L16.61 8.25C19.16 8.25 20.25 9.34 20.25 11.89L20.25 16.61C20.25 19.16 19.16 20.25 16.61 20.25L11.89 20.25C9.34 20.25 8.25 19.16 8.25 16.61L8.25 11.89Z" fill="currentColor"/></g><path d="M8.25 11.89C8.25 9.34 9.34 8.25 11.89 8.25L16.61 8.25C19.16 8.25 20.25 9.34 20.25 11.89L20.25 16.61C20.25 19.16 19.16 20.25 16.61 20.25L11.89 20.25C9.34 20.25 8.25 19.16 8.25 16.61L8.25 11.89Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M15.75 8.25L15.75 7.39C15.75 4.84 14.66 3.75 12.11 3.75L7.39 3.75C4.84 3.75 3.75 4.84 3.75 7.39L3.75 12.11C3.75 14.66 4.84 15.75 7.39 15.75L8.25 15.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-camera" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3 9.79C3 7.49 3.99 6.5 6.29 6.5L6.92 6.5C7.54 6.5 7.94 6.27 8.25 5.74L8.85 4.76C9.16 4.23 9.56 4 10.18 4L13.82 4C14.44 4 14.84 4.23 15.15 4.76L15.75 5.74C16.06 6.27 16.46 6.5 17.08 6.5L17.71 6.5C20.01 6.5 21 7.49 21 9.79L21 16.59C21 18.98 19.98 20 17.59 20L6.41 20C4.02 20 3 18.98 3 16.59L3 9.79Z" fill="currentColor"/></g><path d="M3 9.79C3 7.49 3.99 6.5 6.29 6.5L6.92 6.5C7.54 6.5 7.94 6.27 8.25 5.74L8.85 4.76C9.16 4.23 9.56 4 10.18 4L13.82 4C14.44 4 14.84 4.23 15.15 4.76L15.75 5.74C16.06 6.27 16.46 6.5 17.08 6.5L17.71 6.5C20.01 6.5 21 7.49 21 9.79L21 16.59C21 18.98 19.98 20 17.59 20L6.41 20C4.02 20 3 18.98 3 16.59L3 9.79Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="17.6" cy="9.6" r="0.9" fill="currentColor"/></symbol>
+  <symbol id="ni-code" viewBox="0 0 24 24"><path d="M7.5 7.25L3.85 10.9C3.08 11.67 3.08 12.33 3.85 13.1L7.5 16.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M16.5 7.25L20.15 10.9C20.92 11.67 20.92 12.33 20.15 13.1L16.5 16.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><g style="opacity:var(--ni-sub-opacity,0.55)"><path d="M14 4.5L10 19.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-table" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.75 8.3C3.75 5.12 5.12 3.75 8.3 3.75L15.7 3.75C18.89 3.75 20.25 5.12 20.25 8.3L20.25 15.7C20.25 18.89 18.89 20.25 15.7 20.25L8.3 20.25C5.12 20.25 3.75 18.89 3.75 15.7L3.75 8.3Z" fill="currentColor"/></g><path d="M3.75 8.3C3.75 5.12 5.12 3.75 8.3 3.75L15.7 3.75C18.89 3.75 20.25 5.12 20.25 8.3L20.25 15.7C20.25 18.89 18.89 20.25 15.7 20.25L8.3 20.25C5.12 20.25 3.75 18.89 3.75 15.7L3.75 8.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3.75 9.25H20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3.75 14.75H20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M9.25 9.25V20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M14.75 9.25V20.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-plus" viewBox="0 0 24 24"><path d="M12 5V19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M5 12H19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-close" viewBox="0 0 24 24"><path d="M6 6L18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-chevron-left" viewBox="0 0 24 24"><g transform="translate(-0.32 0)"><path d="M15 18L10.38 13.38C9.41 12.41 9.41 11.59 10.38 10.62L15 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-chevron-right" viewBox="0 0 24 24"><g transform="translate(0.32 0)"><path d="M9 6L13.62 10.62C14.59 11.59 14.59 12.41 13.62 13.38L9 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+  <symbol id="ni-calendar" viewBox="0 0 24 24"><g transform="translate(0 -0.25)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.5 10.05C3.5 6.87 4.87 5.5 8.05 5.5L15.95 5.5C19.14 5.5 20.5 6.87 20.5 10.05L20.5 16.45C20.5 19.64 19.14 21 15.95 21L8.05 21C4.87 21 3.5 19.64 3.5 16.45L3.5 10.05Z" fill="currentColor"/></g><path d="M3.5 10.05C3.5 6.87 4.87 5.5 8.05 5.5L15.95 5.5C19.14 5.5 20.5 6.87 20.5 10.05L20.5 16.45C20.5 19.64 19.14 21 15.95 21L8.05 21C4.87 21 3.5 19.64 3.5 16.45L3.5 10.05Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M8 3.5V7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M16 3.5V7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M3.5 10.5H20.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><circle cx="8" cy="14" r="1" fill="currentColor"/><circle cx="12" cy="14" r="1" fill="currentColor"/><circle cx="16" cy="14" r="1" fill="currentColor"/><circle cx="8" cy="17.5" r="1" fill="currentColor"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/></g></symbol>
+  <symbol id="ni-chart-bar" viewBox="0 0 24 24"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M3.75 13.56C3.75 12.47 4.22 12 5.31 12L5.69 12C6.78 12 7.25 12.47 7.25 13.56L7.25 18.69C7.25 19.78 6.78 20.25 5.69 20.25L5.31 20.25C4.22 20.25 3.75 19.78 3.75 18.69L3.75 13.56ZM10.25 5.31C10.25 4.22 10.72 3.75 11.81 3.75L12.19 3.75C13.28 3.75 13.75 4.22 13.75 5.31L13.75 18.69C13.75 19.78 13.28 20.25 12.19 20.25L11.81 20.25C10.72 20.25 10.25 19.78 10.25 18.69L10.25 5.31ZM16.75 9.56C16.75 8.47 17.22 8 18.31 8L18.69 8C19.78 8 20.25 8.47 20.25 9.56L20.25 18.69C20.25 19.78 19.78 20.25 18.69 20.25L18.31 20.25C17.22 20.25 16.75 19.78 16.75 18.69L16.75 9.56Z" fill="currentColor"/></g><path d="M3.75 13.56C3.75 12.47 4.22 12 5.31 12L5.69 12C6.78 12 7.25 12.47 7.25 13.56L7.25 18.69C7.25 19.78 6.78 20.25 5.69 20.25L5.31 20.25C4.22 20.25 3.75 19.78 3.75 18.69L3.75 13.56Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M10.25 5.31C10.25 4.22 10.72 3.75 11.81 3.75L12.19 3.75C13.28 3.75 13.75 4.22 13.75 5.31L13.75 18.69C13.75 19.78 13.28 20.25 12.19 20.25L11.81 20.25C10.72 20.25 10.25 19.78 10.25 18.69L10.25 5.31Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M16.75 9.56C16.75 8.47 17.22 8 18.31 8L18.69 8C19.78 8 20.25 8.47 20.25 9.56L20.25 18.69C20.25 19.78 19.78 20.25 18.69 20.25L18.31 20.25C17.22 20.25 16.75 19.78 16.75 18.69L16.75 9.56Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/></symbol>
+  <symbol id="ni-wallet" viewBox="0 0 24 24"><g transform="translate(0 0.13)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 6.45C2.75 5.08 3.33 4.5 4.7 4.5L14.8 4.5C16.16 4.5 16.75 5.08 16.75 6.45L16.75 7.75L19.3 7.75C20.66 7.75 21.25 8.34 21.25 9.7L21.25 16.07C21.25 18.29 20.29 19.25 18.07 19.25L5.93 19.25C3.71 19.25 2.75 18.29 2.75 16.07L2.75 6.45Z" fill="currentColor"/></g><path d="M2.75 6.45C2.75 5.08 3.33 4.5 4.7 4.5L14.8 4.5C16.16 4.5 16.75 5.08 16.75 6.45L16.75 7.75L19.3 7.75C20.66 7.75 21.25 8.34 21.25 9.7L21.25 16.07C21.25 18.29 20.29 19.25 18.07 19.25L5.93 19.25C3.71 19.25 2.75 18.29 2.75 16.07L2.75 6.45Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M2.75 7.75H16.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M21.25 11.5L18 11.5C16.77 11.5 16.25 12.03 16.25 13.25L16.25 13.25C16.25 14.47 16.77 15 18 15L21.25 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
+</svg>
+<!-- NEAT-ICONS-SPRITE:END -->
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
   <div id="boot-splash" data-splash-playing="1">
     <div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
@@ -19362,12 +19560,7 @@
     <div class="app-topbar-left">
       <button type="button" id="app-topbar-info-btn" onclick="openAppNotifModal()"
         title="リリースノート" aria-label="リリースノート">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5"></circle>
-          <line x1="12" y1="11" x2="12" y2="16"></line>
-          <circle cx="12" cy="7.8" r="0.6" fill="currentColor" stroke="none"></circle>
-        </svg>
+        <svg class="ni ni-topbar" style="width:22px;height:22px" aria-hidden="true"><use href="#ni-info-circle"></use></svg>
       </button>
     </div>
     <div class="app-topbar-center">
@@ -19379,31 +19572,19 @@
     <div class="app-topbar-right">
       <button type="button" id="app-topbar-notif-btn" onclick="openAppAlertModal()"
         title="通知" aria-label="通知">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
+        <svg class="ni ni-topbar" aria-hidden="true"><use href="#ni-notification"></use></svg>
         <span id="app-topbar-notif-dot" class="hidden" aria-hidden="true"></span>
       </button>
       <button type="button" id="app-topbar-sync-btn" onclick="updateDumpToLatest()"
         title="アプリを最新に更新" aria-label="アプリを最新に更新">
         <span class="sync-icon" aria-hidden="true">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <polyline points="21 3 21 9 15 9"></polyline>
-          </svg>
+          <svg class="ni ni-topbar" aria-hidden="true"><use href="#ni-refresh"></use></svg>
         </span>
       </button>
       <button type="button" id="app-topbar-account-btn" onclick="openAppAccountModal()"
         title="プロフィール" aria-label="プロフィール">
         <span id="app-topbar-account-avatar" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
-          </svg>
+          <svg class="ni" style="width:18px;height:18px;--ni-fill-opacity:0.24" aria-hidden="true"><use href="#ni-user"></use></svg>
         </span>
       </button>
     </div>
@@ -19426,32 +19607,21 @@
               <button type="button" id="capture-cancel-replace-btn" onclick="cancelInputHistoryReplace()"
                 title="登録チェックの読み込みを取り消す" aria-label="登録チェックの読み込みを取り消す"
                 class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-950/70 border border-amber-600/60 text-amber-200 hover:text-amber-50 hover:border-amber-400 active:scale-95 transition">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 14 4 9l5-5"></path>
-                  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path>
-                </svg>
+                <svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg>
               </button>
               <button type="button" id="capture-undo-btn" onclick="undoCaptureInput()" title="入力を元に戻す"
                 aria-label="入力を元に戻す" disabled
-                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40">↶</button>
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
               <button type="button" id="capture-redo-btn" onclick="redoCaptureInput()" title="入力を次に進む"
                 aria-label="入力を次に進む" disabled
-                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40">↷</button>
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
               <button type="button" id="capture-clear-btn" onclick="clearQuickInput()" title="入力欄をクリア"
                 aria-label="入力欄をクリア"
                 class="inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-slate-950/70 border border-slate-600/60 text-[11px] font-extrabold text-slate-200 hover:text-white hover:border-slate-400 active:scale-95 transition">クリア</button>
               <button type="button" id="capture-delete-replace-btn" onclick="deleteEditingInputHistoryReplace()"
                 title="編集中の項目を削除" aria-label="編集中の項目を削除"
                 class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-rose-950/70 border border-rose-600/60 text-rose-200 hover:text-rose-50 hover:border-rose-400 active:scale-95 transition">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
-                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  <line x1="10" y1="11" x2="10" y2="17"></line>
-                  <line x1="14" y1="11" x2="14" y2="17"></line>
-                </svg>
+                <svg class="ni ni-btn" aria-hidden="true"><use href="#ni-trash"></use></svg>
               </button>
             </div>
           </div>
@@ -19469,22 +19639,22 @@
                       class="dump-compose-image-add dump-compose-attach-plus"
                       onclick="toggleDumpComposeAttachMenu(event)"
                       title="写真・JSON・表を追加" aria-label="添付を追加" aria-haspopup="menu"
-                      aria-expanded="false" aria-controls="dump-compose-attach-menu">＋</button>
+                      aria-expanded="false" aria-controls="dump-compose-attach-menu"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-plus"></use></svg></button>
                     <div id="dump-compose-attach-menu" class="dump-compose-attach-menu" role="menu"
                       aria-label="添付メニュー">
-                      <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()">📷 写真</button>
-                      <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()">{ } JSON</button>
-                      <button type="button" role="menuitem" onclick="openDumpTableEditorFromComposeMenu()">📊 表</button>
+                      <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
+                      <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
+                      <button type="button" role="menuitem" onclick="openDumpTableEditorFromComposeMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
                     </div>
                   </div>
                   <button type="button" id="dump-compose-table-edit-btn" class="dump-compose-image-add hidden"
                     onclick="openDumpTableEditorForExisting('compose')"
-                    title="入力欄の表をセル画面で編集">📊 表を編集</button>
+                    title="入力欄の表をセル画面で編集"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
                   <button type="button" id="dump-auto-classify-btn"
                     class="dump-auto-classify-btn is-empty"
                     onclick="runDumpAutoClassify()"
                     title="フォルダ名と直近メモからAIが自動で保存先を判定します"
-                    aria-label="AI自動振り分けで保存">✨ 自動振り分け</button>
+                    aria-label="AI自動振り分けで保存"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span class="dump-auto-classify-label">自動振り分け</span></button>
                   <input type="file" id="dump-compose-image-input" class="hidden" accept="image/*" multiple
                     onchange="onDumpComposeImageInputChange(this)">
                   <input type="file" id="dump-compose-json-input" class="hidden" accept="application/json,.json" multiple
@@ -19837,25 +20007,25 @@
         <div class="flex items-center justify-end gap-2 px-4 pt-4 pb-3 border-b border-cyan-900/50 shrink-0">
           <button type="button" id="check-blocks-undo-btn" onclick="undoBlocksEditor()" title="入力を元に戻す"
             aria-label="入力を元に戻す" disabled
-            class="w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95">↶</button>
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
           <button type="button" id="check-blocks-redo-btn" onclick="redoBlocksEditor()" title="入力を次に進む"
             aria-label="入力を次に進む" disabled
-            class="w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95">↷</button>
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
           <button type="button" id="check-blocks-expand-fav" onclick="toggleCheckBlockExpandFavorite()" title="お気に入り"
             aria-label="お気に入り"
-            class="hidden check-block-icon-btn bg-amber-950/50 text-amber-200 border border-amber-700/60">☆</button>
+            class="hidden check-block-icon-btn bg-amber-950/50 text-amber-200 border border-amber-700/60"><svg class="ni ni-btn ni-star" aria-hidden="true"><use href="#ni-star"></use></svg></button>
           <button type="button" id="check-blocks-expand-copy" onclick="copyCheckBlockExpand()" title="コピー"
             aria-label="コピー"
-            class="hidden check-block-icon-btn input-tab-history-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70">📋</button>
+            class="hidden check-block-icon-btn input-tab-history-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-copy"></use></svg></button>
           <button type="button" id="check-blocks-expand-clear" onclick="clearCheckBlockExpand()" title="クリア"
             aria-label="クリア"
             class="hidden check-block-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70 text-[11px] font-extrabold tracking-wide"
             style="width:auto;min-width:3.4rem;padding:0 0.55rem">クリア</button>
           <button type="button" id="check-blocks-expand-delete" onclick="deleteCheckBlockExpand()" title="削除"
             aria-label="削除"
-            class="hidden check-block-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60">🗑️</button>
+            class="hidden check-block-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-trash"></use></svg></button>
           <button type="button" onclick="closeCheckBlockExpand()" aria-label="一覧へ戻る" title="一覧へ戻る"
-            class="w-10 h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none">×</button>
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-close"></use></svg></button>
         </div>
         <textarea id="check-blocks-editor" rows="12" placeholder="内容を入力..."
           class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 dump-memo-font text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
@@ -19866,17 +20036,17 @@
               class="dump-compose-image-add dump-compose-attach-plus"
               onclick="toggleCheckBlockAttachMenu(event)"
               title="写真・JSON・表を追加" aria-label="添付を追加" aria-haspopup="menu"
-              aria-expanded="false" aria-controls="check-blocks-attach-menu">＋</button>
+              aria-expanded="false" aria-controls="check-blocks-attach-menu"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-plus"></use></svg></button>
             <div id="check-blocks-attach-menu" class="dump-compose-attach-menu" role="menu"
               aria-label="ブロック添付メニュー">
-              <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()">📷 写真</button>
-              <button type="button" role="menuitem" onclick="pickCheckBlockJsonFromMenu()">{ } JSON</button>
-              <button type="button" role="menuitem" onclick="openDumpTableEditorFromCheckBlockMenu()">📊 表</button>
+              <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
+              <button type="button" role="menuitem" onclick="pickCheckBlockJsonFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
+              <button type="button" role="menuitem" onclick="openDumpTableEditorFromCheckBlockMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
             </div>
           </div>
           <button type="button" id="check-blocks-table-edit-btn" class="dump-compose-image-add hidden"
             onclick="openDumpTableEditorForExisting('checkblock')"
-            title="メモ内の表をセル画面で編集">📊 表を編集</button>
+            title="メモ内の表をセル画面で編集"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
 
           <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・＋で写真・JSON・表を追加</span>
           <input type="file" id="check-blocks-image-input" class="hidden" accept="image/*" multiple
@@ -19903,25 +20073,25 @@
       <div class="gantt-subtabs" role="tablist" aria-label="タスク表示切替">
         <button type="button" id="gantt-subtab-priority" role="tab" aria-selected="false"
           onclick="switchGanttSubTab('priority')" class="gantt-subtab-btn">
-          <span>⭐</span><span>優先順位</span>
+          <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-star"></use></svg><span>優先順位</span>
           <span id="gantt-subtab-priority-count" class="gantt-subtab-badge">0</span>
         </button>
         <button type="button" id="gantt-subtab-chart" role="tab" aria-selected="true"
           onclick="switchGanttSubTab('chart')" class="gantt-subtab-btn is-active">
-          <span>▤</span><span>タスク</span>
+          <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-list"></use></svg><span>タスク</span>
         </button>
       </div>
 
       <div id="gantt-panel-chart">
         <div class="flex items-center gap-2 mb-3 px-1">
           <button type="button" onclick="shiftGanttView(-7)"
-            class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">‹</button>
+            class="inline-flex items-center justify-center h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-chevron-left"></use></svg></button>
           <div class="flex-1 min-w-0">
             <div id="gantt-range-label" class="text-xs font-extrabold text-cyan-300 tracking-wide truncate"></div>
             <div id="gantt-sync-status" class="text-[10px] font-bold text-cyan-600/80 min-h-[14px]">予定はこのアカウントの全端末で同期されます</div>
           </div>
           <button type="button" onclick="shiftGanttView(7)"
-            class="h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95">›</button>
+            class="inline-flex items-center justify-center h-10 w-10 shrink-0 rounded-xl bg-black/40 border-2 border-cyan-800/50 text-cyan-200 font-black hover:border-cyan-500 transition active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></button>
         </div>
 
         <div id="gantt-chart-wrap" class="gantt-chart-wrap mb-3">
@@ -19932,7 +20102,7 @@
         <div
           class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-800/40 bg-sky-950/25 mb-3 text-xs">
           <div class="flex items-center gap-2">
-            <span class="text-sm">📅</span>
+            <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-calendar"></use></svg>
             <span class="font-extrabold text-sky-200 text-[11px]">Googleカレンダー同期</span>
             <label class="relative inline-flex items-center cursor-pointer ml-1" title="Googleカレンダー自動連動">
               <input type="checkbox" id="gantt-gcal-sync-toggle" onchange="toggleGanttGCalSync(this.checked)"
@@ -20204,7 +20374,7 @@
         <!-- 1. 今日の干支・道標ダイジェスト -->
         <section id="home-fortune-card" class="home-card" aria-label="今日の干支と道標">
           <div class="home-card-head">
-            <h3 class="home-card-title"><span aria-hidden="true">◇</span><span>今日の干支・道標</span></h3>
+            <h3 class="home-card-title"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-compass"></use></svg><span>今日の干支・道標</span></h3>
             <button type="button" onclick="switchTab('fortune-mode')" class="home-card-link">鑑定を開く ›</button>
           </div>
           <div id="home-fortune-kanshi" class="home-kanshi-strip"></div>
@@ -20215,12 +20385,12 @@
         <section aria-label="AIアシスタント">
           <button type="button" id="home-btn-assistant" onclick="openDumpAssistantModal({ autoMic: true })"
             class="home-assistant-main" aria-label="AIでまとめて記録。タップで音声入力を開始">
-            <span class="home-tool-icon" aria-hidden="true">🎙️</span>
+            <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-microphone"></use></svg></span>
             <span class="home-tool-meta">
               <span class="home-tool-title">AIでまとめて記録</span>
               <span class="home-tool-desc">話して、サプリ・食事・メモ・筋トレ・睡眠を一括登録</span>
             </span>
-            <span class="home-tool-arrow" aria-hidden="true">›</span>
+            <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
           </button>
         </section>
 
@@ -20229,44 +20399,44 @@
           <span class="home-section-label">ツール</span>
           <div class="home-tool-grid">
             <button type="button" id="home-btn-qr" onclick="switchTab('qr-mode')" class="home-tool-btn home-tool-btn--qr">
-              <span class="home-tool-icon" aria-hidden="true">▦</span>
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-layout-grid"></use></svg></span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">QR</span>
                 <span class="home-tool-desc">読み取り・コピー・保存</span>
               </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
             <button type="button" id="home-btn-abstinence" onclick="switchTab('abstinence-mode')" class="home-tool-btn home-tool-btn--abstinence">
-              <span class="home-tool-icon" aria-hidden="true">🛡️</span>
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-shield"></use></svg></span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">禁欲</span>
                 <span id="home-abstinence-sub" class="home-tool-desc">継続日数と習慣化</span>
               </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
             <button type="button" id="home-btn-metronome" onclick="switchTab('metronome-mode')" class="home-tool-btn home-tool-btn--metronome">
-              <span class="home-tool-icon" aria-hidden="true">♩</span>
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-music"></use></svg></span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">メトロノーム</span>
                 <span class="home-tool-desc">4拍子フラッシュとBPM</span>
               </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
             <button type="button" id="home-btn-fortune" onclick="switchTab('fortune-mode')" class="home-tool-btn home-tool-btn--fortune">
-              <span class="home-tool-icon" aria-hidden="true">◇</span>
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-compass"></use></svg></span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">道標</span>
                 <span class="home-tool-desc">今日の干支・命式鑑定</span>
               </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
             <button type="button" id="home-btn-lap" onclick="switchTab('lap-mode')" class="home-tool-btn home-tool-btn--lap">
-              <span class="home-tool-icon" aria-hidden="true">⏱️</span>
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-clock"></use></svg></span>
               <span class="home-tool-meta">
                 <span class="home-tool-title">ラップ計測</span>
                 <span id="home-lap-sub" class="home-tool-desc">タップで記録・平均時間</span>
               </span>
-              <span class="home-tool-arrow" aria-hidden="true">›</span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
           </div>
         </section>
@@ -20879,16 +21049,16 @@
           <div class="housework-seg-wrap flex p-1 rounded-2xl text-xs font-black" role="tablist" aria-label="家事タブ表示切替">
             <button type="button" id="housework-subtab-overview" onclick="setHouseworkSubTab('overview')"
               aria-selected="true"
-              class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all">📊 メイン</button>
+              class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-chart-bar"></use></svg><span>メイン</span></button>
             <button type="button" id="housework-subtab-chores" onclick="setHouseworkSubTab('chores')"
               aria-selected="false"
-              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1">
-              <span>🧹 家事</span>
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5">
+              <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span>家事</span>
               <span id="hw-chores-pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 border border-amber-500/45 text-[10px] font-black leading-none tabular-nums">0</span>
             </button>
             <button type="button" id="housework-subtab-expenses" onclick="setHouseworkSubTab('expenses')"
               aria-selected="false"
-              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all">💸 出費</button>
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-wallet"></use></svg><span>出費</span></button>
           </div>
 
           <!-- 期間フィルタバー & 追加アクション -->
@@ -21466,12 +21636,22 @@
                 </div>
 
                 <!-- 7軸レーダーチャート -->
-                <div class="relative w-full h-56 sm:h-64">
-                  <canvas id="suppleNutritionRadarChart"></canvas>
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-center gap-2 flex-wrap text-[10px] font-bold text-slate-400">
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full bg-rose-400"></span>内側＝不足</span>
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2 rounded-sm bg-emerald-500/45 border border-emerald-400"></span>緑帯＝適正</span>
+                    <span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>外側＝十分（糖質・脂質は多め）</span>
+                  </div>
+                  <div class="relative w-full h-64 sm:h-72">
+                    <canvas id="suppleNutritionRadarChart"></canvas>
+                  </div>
                 </div>
 
                 <!-- 7栄養素のステータスバー -->
-                <div id="supple-nutri-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <div class="space-y-1.5">
+                  <p class="text-[10px] font-bold text-slate-400 text-center">左＝不足 ｜ <span class="text-emerald-400">緑線＝適正</span> ｜ 右＝十分・多め</p>
+                  <div id="supple-nutri-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
 
                 <!-- 偏り・リスクシグナル -->
                 <div id="supple-nutri-flags" class="flex flex-wrap gap-1.5"></div>
@@ -21904,6 +22084,10 @@
         </div>
         <div class="lap-controls lap-controls--primary">
           <button type="button" id="lap-toggle-btn" onclick="toggleLapTimerRunning()">開始</button>
+          <label id="lap-pause-link-label" class="lap-link-toggle is-checked" for="lap-pause-link-toggle">
+            <input type="checkbox" id="lap-pause-link-toggle" checked onchange="setLapPauseLinked(this.checked)">
+            <span>連動</span>
+          </label>
         </div>
         <div class="lap-stats">
           <div id="lap-avg-card" class="lap-stat-card is-avg">
@@ -26459,32 +26643,32 @@
     <div class="w-full grid grid-cols-6 h-14">
       <button type="button" onclick="switchMemoSubTab('input-mode')" id="memo-sub-input-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">📥</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-inbox"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">入力</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('blocks-mode')" id="memo-sub-blocks-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">🧱</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-layers"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">ブロック</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('search-mode')" id="memo-sub-search-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">🔍</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-search"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">検索</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('favorites-mode')" id="memo-sub-favorites-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">⭐</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-star"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">お気に入り</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('gantt-mode')" id="memo-sub-gantt-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">▤</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-list"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">タスク</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('tree-mode')" id="memo-sub-tree-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">🌳</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-git-branch"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">ツリー</span>
       </button>
     </div>
@@ -26496,17 +26680,17 @@
     <div class="w-full grid grid-cols-3 h-14">
       <button type="button" onclick="switchHealthSubTab('supplement-mode')" id="health-sub-supplement-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">💊</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-pill"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">食事/サプリ</span>
       </button>
       <button type="button" onclick="switchHealthSubTab('sleep-mode')" id="health-sub-sleep-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">🌙</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-moon"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">睡眠</span>
       </button>
       <button type="button" onclick="switchHealthSubTab('workout-mode')" id="health-sub-workout-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <span class="text-base">💪</span><span
+        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-dumbbell"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">筋トレ</span>
       </button>
     </div>
@@ -26521,13 +26705,13 @@
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-emerald-600/55 text-emerald-50 shadow-lg shadow-black/40 active:scale-95 transition">
         <span class="text-[11px] font-extrabold whitespace-nowrap">サプリを記録</span>
         <span
-          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center">💊</span>
+          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center"><svg class="ni" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-pill"></use></svg></span>
       </button>
       <button type="button" onclick="closeSuppleFabMenu(); openMealModal()"
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-amber-500/60 text-amber-50 shadow-lg shadow-black/40 active:scale-95 transition">
         <span class="text-[11px] font-extrabold whitespace-nowrap">食事・飲料を記録</span>
         <span
-          class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center">🍽️</span>
+          class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center"><svg class="ni" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-utensils"></use></svg></span>
       </button>
     </div>
     <button type="button" id="supple-fab-main" onclick="handleSuppleFabMainClick()" aria-label="サプリ・食事メニューを開く"
@@ -26535,8 +26719,7 @@
       class="w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_10px_25px_rgba(16,185,129,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
       style="width: 56px; height: 56px;">
       <span id="supple-fab-main-icon"
-        class="text-3xl font-light leading-none select-none transition-transform duration-300 pb-0.5"
-        style="display:inline-block; line-height: 1;">＋</span>
+        class="inline-flex items-center justify-center select-none transition-transform duration-300"><svg class="ni ni-fab" aria-hidden="true"><use href="#ni-plus"></use></svg></span>
     </button>
   </div>
 
@@ -26545,8 +26728,7 @@
     title="仮眠を記録"
     class="fixed z-[55] w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-400 text-white shadow-[0_10px_25px_rgba(99,102,241,0.5)] items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-hidden"
     style="display: none; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); right: 1.25rem; width: 56px; height: 56px;">
-    <span class="text-3xl font-light leading-none select-none pb-0.5"
-      style="display:inline-block; line-height: 1;">＋</span>
+    <svg class="ni ni-fab" aria-hidden="true"><use href="#ni-plus"></use></svg>
   </button>
 
   <nav id="app-bottom-nav"
@@ -26555,27 +26737,27 @@
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
         aria-current="page"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">📝</span><span
+        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-edit"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('housework-mode')" id="tab-housework-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">🧹</span><span
+        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
       </button>
       <button type="button" onclick="switchTab('home-mode')" id="tab-home-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">🏠</span><span
+        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-home"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ホーム</span>
       </button>
       <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">🩺</span><span
+        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-heart-pulse"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <span class="text-lg sm:text-xl">⚙️</span><span
+        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-settings"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
     </div>

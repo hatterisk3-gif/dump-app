@@ -39922,6 +39922,7 @@
     let lapMultiState = {
       version: 2,
       activeSlot: 0,
+      pauseLinked: true,
       slots: [createEmptyLapSlotState(), createEmptyLapSlotState()]
     };
     let lapState = lapMultiState.slots[0];
@@ -40397,6 +40398,7 @@
           lapMultiState = {
             version: 2,
             activeSlot,
+            pauseLinked: parsed.pauseLinked === undefined ? true : !!parsed.pauseLinked,
             slots
           };
         } else {
@@ -40404,6 +40406,7 @@
           lapMultiState = {
             version: 2,
             activeSlot: 0,
+            pauseLinked: true,
             slots: [normalizeLapSlotState(parsed), createEmptyLapSlotState()]
           };
         }
@@ -40822,6 +40825,13 @@
       }
     }
 
+    function setLapPauseLinked(checked) {
+      loadLapTimerState();
+      lapMultiState.pauseLinked = !!checked;
+      saveLapTimerState();
+      renderLapTimerUi();
+    }
+
     function renderLapTimerUi() {
       const zone = document.getElementById('lap-tap-zone');
       const badge = document.getElementById('lap-status-badge');
@@ -40858,17 +40868,14 @@
       if (undoBtn) undoBtn.classList.toggle('hidden', laps.length === 0);
       if (restoreBtn) restoreBtn.classList.toggle('hidden', laps.length === 0);
       if (toggleBtn) {
-        const runningCount = lapMultiState.slots.filter((s) => !!(s && s.running)).length;
-        const pausedCount = lapMultiState.slots.filter((s) => !!(s && s.paused)).length;
-        if (lapState.running) {
-          toggleBtn.textContent = runningCount >= 2 ? '一時停止（両方）' : '一時停止';
-        } else if (lapState.paused) {
-          toggleBtn.textContent = pausedCount >= 2 ? '再開（両方）' : '再開';
-        } else {
-          toggleBtn.textContent = '開始';
-        }
+        toggleBtn.textContent = lapState.running ? '一時停止' : (lapState.paused ? '再開' : '開始');
         toggleBtn.classList.toggle('is-running', lapState.running);
       }
+      const linked = lapMultiState.pauseLinked !== false;
+      const linkToggle = document.getElementById('lap-pause-link-toggle');
+      const linkLabel = document.getElementById('lap-pause-link-label');
+      if (linkToggle) linkToggle.checked = linked;
+      if (linkLabel) linkLabel.classList.toggle('is-checked', linked);
       if (resetBtn) {
         resetBtn.textContent = `タイマー ${slotNum} をリセット`;
         resetBtn.disabled = !lapState.running && !lapState.paused && laps.length === 0;
@@ -40919,19 +40926,30 @@
 
     function toggleLapTimerRunning() {
       loadLapTimerState();
-      lapSyncUndoState = null;
+      const linked = lapMultiState.pauseLinked !== false;
+      if (linked || lapMultiState.activeSlot === 1) lapSyncUndoState = null;
       const now = Date.now();
       if (lapState.running) {
-        lapMultiState.slots.forEach((slot) => {
-          if (!slot || !slot.running) return;
-          slot.pausedElapsedMs = Number.isFinite(slot.lapStartAt)
-            ? Math.max(0, now - slot.lapStartAt)
-            : Math.max(0, Number(slot.pausedElapsedMs) || 0);
-          slot.running = false;
-          slot.paused = true;
-          slot.lapStartAt = null;
-        });
-        lapSlotLastPaintedSecs = [-1, -1];
+        if (linked) {
+          lapMultiState.slots.forEach((slot) => {
+            if (!slot || !slot.running) return;
+            slot.pausedElapsedMs = Number.isFinite(slot.lapStartAt)
+              ? Math.max(0, now - slot.lapStartAt)
+              : Math.max(0, Number(slot.pausedElapsedMs) || 0);
+            slot.running = false;
+            slot.paused = true;
+            slot.lapStartAt = null;
+          });
+          lapSlotLastPaintedSecs = [-1, -1];
+        } else {
+          lapState.pausedElapsedMs = Number.isFinite(lapState.lapStartAt)
+            ? Math.max(0, now - lapState.lapStartAt)
+            : Math.max(0, Number(lapState.pausedElapsedMs) || 0);
+          lapState.running = false;
+          lapState.paused = true;
+          lapState.lapStartAt = null;
+          lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
+        }
         lapSyncPreviewLastSec = -1;
         clearLapLiveFx();
         if (!hasAnyLapTimerRunning()) {
@@ -40939,14 +40957,22 @@
           releaseLapWakeLock();
         }
       } else if (lapState.paused) {
-        lapMultiState.slots.forEach((slot) => {
-          if (!slot || !slot.paused) return;
-          slot.running = true;
-          slot.paused = false;
-          slot.lapStartAt = now - Math.max(0, Number(slot.pausedElapsedMs) || 0);
-          slot.pausedElapsedMs = 0;
-        });
-        lapSlotLastPaintedSecs = [-1, -1];
+        if (linked) {
+          lapMultiState.slots.forEach((slot) => {
+            if (!slot || !slot.paused) return;
+            slot.running = true;
+            slot.paused = false;
+            slot.lapStartAt = now - Math.max(0, Number(slot.pausedElapsedMs) || 0);
+            slot.pausedElapsedMs = 0;
+          });
+          lapSlotLastPaintedSecs = [-1, -1];
+        } else {
+          lapState.running = true;
+          lapState.paused = false;
+          lapState.lapStartAt = now - Math.max(0, Number(lapState.pausedElapsedMs) || 0);
+          lapState.pausedElapsedMs = 0;
+          lapSlotLastPaintedSecs[lapMultiState.activeSlot] = -1;
+        }
         lapSyncPreviewLastSec = -1;
         startLapTickLoop();
         requestLapWakeLock();
@@ -48597,7 +48623,9 @@
       btn.classList.toggle('is-empty', !hasDraft && !dumpAutoClassifyBusy);
       if (!dumpAutoClassifyBusy) {
         btn.disabled = false;
-        btn.textContent = '✨ 自動振り分け';
+        const labelEl = btn.querySelector('.dump-auto-classify-label');
+        if (labelEl) labelEl.textContent = '自動振り分け';
+        else btn.textContent = '✨ 自動振り分け';
       }
     }
 
@@ -48823,7 +48851,9 @@
       dismissDumpAutoClassifyPicker();
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '✨ 判定中…';
+        const labelEl = btn.querySelector('.dump-auto-classify-label');
+        if (labelEl) labelEl.textContent = '判定中…';
+        else btn.textContent = '✨ 判定中…';
         btn.classList.remove('is-empty');
       }
       if (status) {
@@ -64011,14 +64041,17 @@
 
     function styleFavoriteButton(btn, favorited) {
       if (!btn) return;
+      const hasStarIcon = !!btn.querySelector('.ni-star');
       if (favorited) {
-        btn.textContent = btn.dataset.favLabelOn || '★';
+        if (hasStarIcon) btn.classList.add('is-favorited');
+        else btn.textContent = btn.dataset.favLabelOn || '★';
         btn.classList.add('text-amber-300', 'border-amber-500/70', 'bg-amber-950/50');
         btn.classList.remove('text-slate-300', 'border-slate-600/60');
         btn.title = 'お気に入り解除';
         btn.setAttribute('aria-pressed', 'true');
       } else {
-        btn.textContent = btn.dataset.favLabelOff || '☆';
+        if (hasStarIcon) btn.classList.remove('is-favorited');
+        else btn.textContent = btn.dataset.favLabelOff || '☆';
         btn.classList.remove('text-amber-300', 'border-amber-500/70', 'bg-amber-950/50');
         btn.title = 'お気に入り';
         btn.setAttribute('aria-pressed', 'false');

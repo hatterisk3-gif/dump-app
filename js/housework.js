@@ -182,6 +182,42 @@
     return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + HW_WEEKDAY_NAMES[d.getDay()] + ')';
   }
 
+  function diffHouseworkDays(fromDateStr, toDateStr) {
+    const d1 = parseDateLocal(fromDateStr);
+    const d2 = parseDateLocal(toDateStr);
+    if (!d1 || !d2) return null;
+    return Math.round((d2.getTime() - d1.getTime()) / 86400000);
+  }
+
+  function getHouseworkLastDoneMap() {
+    const map = Object.create(null);
+    for (let i = 0; i < hwLogs.length; i++) {
+      const log = hwLogs[i];
+      const taskId = log && log.taskId;
+      const date = log && log.date;
+      if (!taskId || !date) continue;
+      if (!map[taskId] || date > map[taskId]) map[taskId] = date;
+    }
+    return map;
+  }
+
+  function formatHouseworkLastDoneLabel(lastDate) {
+    if (!lastDate) return '未実施';
+    const today = getTodayDateStr(0);
+    const days = diffHouseworkDays(lastDate, today);
+    if (days == null) return lastDate;
+    if (days <= 0) return '今日';
+    if (days === 1) return '昨日';
+    return days + '日前';
+  }
+
+  function formatHouseworkLastDoneHtml(taskId, lastDoneMap) {
+    const lastDate = lastDoneMap && taskId ? lastDoneMap[taskId] : '';
+    const label = formatHouseworkLastDoneLabel(lastDate);
+    return '<p class="text-[10px] housework-muted font-bold leading-tight truncate" title="最終実施: '
+      + escapeHouseworkHtml(label) + '">' + escapeHouseworkHtml(label) + '</p>';
+  }
+
   function isValidChoreCategoryName(name) {
     return !!name && name.length <= HW_CHORE_CATEGORY_MAX_LENGTH && name !== '未分類' && name !== 'すべて';
   }
@@ -1807,6 +1843,7 @@
           + '</div>'
           + '</div>';
       } else {
+        const lastDoneMap = getHouseworkLastDoneMap();
         const renderQuickTask = (t) => {
           const safeId = safeAttr(t.id);
           const pendingCount = data.pendingLogs
@@ -1825,6 +1862,7 @@
               ? '<span class="px-1 py-0.2 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[9px] leading-tight font-black tabular-nums">⏳' + pendingCount + '</span>'
               : '')
             + '</div>'
+            + formatHouseworkLastDoneHtml(t.id, lastDoneMap)
             + '</div>'
             + '<span class="hw-quick-check-badge w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">✓</span>'
             + '</button>'
@@ -2043,6 +2081,7 @@
         ? hwTasks
         : hwTasks.filter((t) => t.category === hwChoreCategoryFilter);
       const sortedTasks = sortHouseworkTasks(filteredTasks);
+      const lastDoneMap = getHouseworkLastDoneMap();
 
       const renderTaskCard = (t) => {
         const meta = getChoreCatMeta(t.category);
@@ -2063,6 +2102,7 @@
             : '')
           + '</div>'
           + '<h4 class="text-xs sm:text-sm font-black leading-tight mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
+          + formatHouseworkLastDoneHtml(t.id, lastDoneMap)
           + (t.memo ? '<p class="text-[10px] housework-muted font-bold leading-tight truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
           + '</div>'
           + '</div>'

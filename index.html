@@ -744,6 +744,7 @@
       justify-self: start;
       display: flex;
       align-items: center;
+      gap: 2px;
     }
 
     #app-top-bar .app-topbar-center {
@@ -760,7 +761,8 @@
       gap: 0.4rem;
     }
 
-    #app-topbar-info-btn {
+    #app-topbar-info-btn,
+    #app-topbar-tutorial-btn {
       width: 40px;
       height: 40px;
       border-radius: 9999px !important;
@@ -773,11 +775,13 @@
       transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
     }
 
-    #app-topbar-info-btn:hover {
+    #app-topbar-info-btn:hover,
+    #app-topbar-tutorial-btn:hover {
       background: var(--t-accent-soft);
     }
 
-    #app-topbar-info-btn:active {
+    #app-topbar-info-btn:active,
+    #app-topbar-tutorial-btn:active {
       transform: scale(0.92);
     }
 
@@ -1080,9 +1084,14 @@
     }
 
     #app-bottom-nav > div {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      display: flex;
+      align-items: stretch;
       height: 5rem;
+    }
+
+    #app-bottom-nav > div > button {
+      flex: 1 1 0%;
+      min-width: 0;
     }
 
     #app-bottom-nav button.text-cyan-300,
@@ -1130,7 +1139,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v729';
+    window.__DUMP_BUILD__ = 'v731';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -1171,6 +1180,39 @@
     // 描画開始前に適用し、軽量モード時はアニメーション自体を起動させない
     if (localStorage.getItem('setting_lightweight_mode') === 'true') {
       document.documentElement.classList.add('lightweight-mode');
+    }
+    if (localStorage.getItem('setting_show_gemini_btn') === 'false') {
+      document.documentElement.classList.add('hide-gemini-btn');
+    }
+    if (localStorage.getItem('setting_show_antigravity_btn') === 'false') {
+      document.documentElement.classList.add('hide-antigravity-btn');
+    }
+    if (localStorage.getItem('setting_show_tab_housework') === 'false') {
+      document.documentElement.classList.add('hide-tab-housework');
+    }
+    if (localStorage.getItem('setting_show_tab_health') === 'false') {
+      document.documentElement.classList.add('hide-tab-health');
+    }
+    if (localStorage.getItem('setting_show_tool_assistant') === 'false') {
+      document.documentElement.classList.add('hide-tool-assistant');
+    }
+    if (localStorage.getItem('setting_show_tool_qr') === 'false') {
+      document.documentElement.classList.add('hide-tool-qr');
+    }
+    if (localStorage.getItem('setting_show_tool_abstinence') === 'false') {
+      document.documentElement.classList.add('hide-tool-abstinence');
+    }
+    if (localStorage.getItem('setting_show_tool_metronome') === 'false') {
+      document.documentElement.classList.add('hide-tool-metronome');
+    }
+    if (localStorage.getItem('setting_show_tool_fortune') === 'false') {
+      document.documentElement.classList.add('hide-tool-fortune');
+    }
+    if (localStorage.getItem('setting_show_tool_lap') === 'false') {
+      document.documentElement.classList.add('hide-tool-lap');
+    }
+    if (localStorage.getItem('setting_show_tool_wuxing_face') === 'false') {
+      document.documentElement.classList.add('hide-tool-wuxing-face');
     }
     (function () {
       var ALLOWED_THEMES = {
@@ -10567,6 +10609,18 @@
       color: #047857;
     }
 
+    .home-tool-btn--wuxing-face .home-tool-icon {
+      background: rgba(139, 92, 246, 0.16);
+      border-color: rgba(167, 139, 250, 0.36);
+      color: #c4b5fd;
+    }
+
+    html[data-theme-tone="light"] .home-tool-btn--wuxing-face .home-tool-icon {
+      background: rgba(124, 58, 237, 0.1);
+      border-color: rgba(124, 58, 237, 0.3);
+      color: #6d28d9;
+    }
+
     .home-tool-meta {
       min-width: 0;
       flex: 1;
@@ -13297,8 +13351,705 @@
 
     body:has(#home-mode.active) #cross-device-sync-btn,
     body:has(#metronome-mode.active) #cross-device-sync-btn,
-    body:has(#lap-mode.active) #cross-device-sync-btn {
+    body:has(#lap-mode.active) #cross-device-sync-btn,
+    body:has(#wuxing-face-mode.active) #cross-device-sync-btn {
       display: none !important;
+    }
+
+    /* 表情・五行分析タブ */
+    #wuxing-face-mode.active {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: var(--app-topbar-h);
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      z-index: 35;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      background: var(--t-shell-bg) !important;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      color: var(--t-text);
+    }
+
+    #wuxing-face-mode .wxf-shell {
+      max-width: 640px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 0.85rem 1rem 2rem;
+      gap: 0.85rem;
+    }
+
+    .wxf-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .wxf-top-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--t-text);
+      letter-spacing: 0.02em;
+    }
+
+    .wxf-model-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 0.25rem 0.55rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(167, 139, 250, 0.42);
+      background: rgba(139, 92, 246, 0.16);
+      color: #ddd6fe;
+      flex-shrink: 0;
+    }
+
+    html[data-theme-tone="light"] .wxf-model-badge {
+      border-color: rgba(124, 58, 237, 0.3);
+      background: rgba(124, 58, 237, 0.1);
+      color: #6d28d9;
+    }
+
+    .wxf-banner {
+      border-radius: 0.95rem;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1.45;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+    }
+
+    .wxf-banner[data-tone="error"] {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(136, 19, 55, 0.28);
+      color: #fecdd3;
+    }
+
+    html[data-theme-tone="light"] .wxf-banner[data-tone="error"] {
+      border-color: rgba(225, 29, 72, 0.32);
+      background: #fff1f2;
+      color: #be123c;
+    }
+
+    .wxf-banner[data-tone="warn"] {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(120, 53, 15, 0.28);
+      color: #fde68a;
+    }
+
+    html[data-theme-tone="light"] .wxf-banner[data-tone="warn"] {
+      border-color: rgba(217, 119, 6, 0.32);
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .wxf-card {
+      border-radius: 1.15rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      box-shadow: var(--t-shadow);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .wxf-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      max-height: 56vh;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+    }
+
+    .wxf-viewport video,
+    .wxf-viewport img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .wxf-viewport video.is-mirrored {
+      transform: scaleX(-1);
+    }
+
+    .wxf-guide-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .wxf-status-pill {
+      position: absolute;
+      top: 0.65rem;
+      left: 0.65rem;
+      right: 3.3rem;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #f8fafc;
+      background: rgba(2, 6, 23, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      backdrop-filter: blur(8px);
+      border-radius: 9999px;
+      padding: 0.32rem 0.7rem;
+      line-height: 1.25;
+      width: fit-content;
+      max-width: calc(100% - 4rem);
+    }
+
+    .wxf-flip-btn {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.6rem;
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(2, 6, 23, 0.62);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease;
+    }
+
+    .wxf-flip-btn:active {
+      transform: scale(0.92);
+    }
+
+    .wxf-flip-btn:disabled {
+      opacity: 0.45;
+    }
+
+    .wxf-analyzing-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.64);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      color: #f8fafc;
+      font-size: 0.85rem;
+      font-weight: 900;
+      z-index: 4;
+    }
+
+    .wxf-analyzing-overlay.hidden {
+      display: none;
+    }
+
+    @keyframes wxf-scan-line {
+      0% { transform: translateY(-42%); opacity: 0.25; }
+      50% { transform: translateY(42%); opacity: 0.95; }
+      100% { transform: translateY(-42%); opacity: 0.25; }
+    }
+
+    .wxf-viewport.is-scanning::after {
+      content: "";
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 50%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #a78bfa, #38bdf8, transparent);
+      box-shadow: 0 0 14px rgba(167, 139, 250, 0.9);
+      animation: wxf-scan-line 1.6s ease-in-out infinite;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .wxf-spinner {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      border: 3px solid rgba(167, 139, 250, 0.3);
+      border-top-color: #c4b5fd;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .wxf-controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.55rem;
+    }
+
+    .wxf-btn-primary {
+      height: 2.9rem;
+      border-radius: 0.9rem;
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0 1rem;
+      box-shadow: 0 6px 20px rgba(124, 58, 237, 0.28);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    .wxf-btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .wxf-btn-primary:disabled {
+      opacity: 0.45;
+      box-shadow: none;
+    }
+
+    .wxf-btn-secondary {
+      height: 2.9rem;
+      border-radius: 0.9rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      font-size: 0.82rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0 0.9rem;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .wxf-btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    .wxf-btn-secondary:disabled {
+      opacity: 0.45;
+    }
+
+    .wxf-privacy-note {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .wxf-hero-card {
+      border-radius: 1.2rem;
+      border: 1px solid var(--t-border-strong);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .wxf-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .wxf-hero-thumb {
+      width: 3.4rem;
+      height: 3.4rem;
+      border-radius: 0.9rem;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+
+    .wxf-hero-emoji {
+      font-size: 2rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .wxf-hero-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .wxf-hero-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .wxf-hero-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .wxf-state-pill {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 0.18rem 0.5rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+
+    .wxf-state-pill[data-state="excess"] {
+      border-color: rgba(251, 191, 36, 0.48);
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+    }
+
+    html[data-theme-tone="light"] .wxf-state-pill {
+      border-color: rgba(5, 150, 105, 0.3);
+      background: rgba(5, 150, 105, 0.1);
+      color: #047857;
+    }
+
+    html[data-theme-tone="light"] .wxf-state-pill[data-state="excess"] {
+      border-color: rgba(217, 119, 6, 0.34);
+      background: rgba(217, 119, 6, 0.12);
+      color: #b45309;
+    }
+
+    .wxf-hero-meta {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .wxf-hero-desc {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--t-text);
+      line-height: 1.5;
+    }
+
+    .wxf-reset-card {
+      border-radius: 1.15rem;
+      border: 1px solid rgba(251, 113, 133, 0.34);
+      background: rgba(244, 63, 94, 0.08);
+      padding: 0.9rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .wxf-reset-card[data-state="balanced"] {
+      border-color: rgba(52, 211, 153, 0.32);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    html[data-theme-tone="light"] .wxf-reset-card {
+      border-color: rgba(225, 29, 72, 0.25);
+      background: rgba(225, 29, 72, 0.06);
+    }
+
+    html[data-theme-tone="light"] .wxf-reset-card[data-state="balanced"] {
+      border-color: rgba(5, 150, 105, 0.25);
+      background: rgba(5, 150, 105, 0.06);
+    }
+
+    .wxf-reset-badge {
+      font-size: 10px;
+      font-weight: 900;
+      color: #fda4af;
+      letter-spacing: 0.04em;
+    }
+
+    .wxf-reset-card[data-state="balanced"] .wxf-reset-badge {
+      color: #6ee7b7;
+    }
+
+    html[data-theme-tone="light"] .wxf-reset-badge {
+      color: #be123c;
+    }
+
+    html[data-theme-tone="light"] .wxf-reset-card[data-state="balanced"] .wxf-reset-badge {
+      color: #047857;
+    }
+
+    .wxf-reset-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.35;
+    }
+
+    .wxf-reset-tip {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.5;
+    }
+
+    .wxf-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .wxf-section-title {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .wxf-radar-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .wxf-radar-svg {
+      width: 100%;
+      max-width: 280px;
+      height: auto;
+      display: block;
+    }
+
+    .wxf-bars-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .wxf-bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .wxf-bar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+    }
+
+    .wxf-bar-label {
+      font-weight: 900;
+      min-width: 0;
+    }
+
+    .wxf-bar-mode {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      margin-left: 0.25rem;
+    }
+
+    .wxf-bar-pct {
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .wxf-bar-track {
+      height: 0.52rem;
+      border-radius: 9999px;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      overflow: hidden;
+    }
+
+    .wxf-bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.35s ease;
+    }
+
+    .wxf-cue-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .wxf-cue-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 0.28rem 0.6rem;
+      border-radius: 9999px;
+      border: 1px solid;
+    }
+
+    .wxf-cue-pct {
+      opacity: 0.78;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wxf-cue-empty {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+    }
+
+    .wxf-result-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+    }
+
+    .wxf-history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .wxf-history-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      width: 100%;
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.85rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .wxf-history-row:active {
+      transform: scale(0.98);
+    }
+
+    .wxf-history-row.is-selected {
+      border-color: var(--t-accent-border);
+      background: var(--t-accent-soft);
+    }
+
+    .wxf-history-elem {
+      font-size: 0.92rem;
+      font-weight: 900;
+      flex-shrink: 0;
+      width: 3.1rem;
+    }
+
+    .wxf-history-mid {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+
+    .wxf-history-mode {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--t-text);
+    }
+
+    .wxf-history-time {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--t-text-muted);
+    }
+
+    .wxf-history-arrow {
+      font-size: 1rem;
+      color: var(--t-text-subtle);
+    }
+
+    .wxf-history-empty {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      text-align: center;
+      padding: 0.35rem 0;
+    }
+
+    .wxf-clear-btn {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      padding: 0.2rem 0.45rem;
+      border-radius: 0.5rem;
+    }
+
+    .wxf-ref-details {
+      border-radius: 1.1rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      overflow: hidden;
+    }
+
+    .wxf-ref-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 0.8rem 0.95rem;
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .wxf-ref-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .wxf-ref-body {
+      padding: 0 0.95rem 0.95rem;
+      border-top: 1px solid var(--t-border);
+    }
+
+    .wxf-ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.65rem;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .wxf-ref-table th,
+    .wxf-ref-table td {
+      text-align: left;
+      vertical-align: top;
+      padding: 0.45rem 0.35rem;
+      border-bottom: 1px solid var(--t-border);
+    }
+
+    .wxf-ref-table th {
+      font-weight: 900;
+      color: var(--t-text-muted);
+      font-size: 10px;
+    }
+
+    .wxf-ref-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .wxf-ref-note {
+      margin-top: 0.6rem;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.5;
     }
 
     #metronome-mode .metronome-shell {
@@ -18152,18 +18903,12 @@
       --gemini-g1: #38bdf8;
       --gemini-g2: #818cf8;
       --gemini-g3: #c084fc;
-      --ag-g1: #22d3ee;
-      --ag-g2: #34d399;
-      --ag-g3: #60a5fa;
     }
 
     html[data-theme-tone="light"] {
       --gemini-g1: #2563eb;
       --gemini-g2: #6366f1;
       --gemini-g3: #9333ea;
-      --ag-g1: #0891b2;
-      --ag-g2: #059669;
-      --ag-g3: #2563eb;
     }
 
     .dump-gemini-btn {
@@ -18225,9 +18970,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: rgba(17, 94, 89, 0.55);
-      border-color: rgba(45, 212, 191, 0.55);
-      color: #99f6e4;
+      background: rgba(15, 23, 42, 0.78);
+      border-color: rgba(96, 165, 250, 0.52);
+      color: #e2e8f0;
       line-height: 1;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
@@ -18235,9 +18980,9 @@
     }
 
     .dump-antigravity-btn:hover {
-      background: rgba(15, 118, 110, 0.72);
-      border-color: rgba(94, 234, 212, 0.78);
-      color: #f0fdfa;
+      background: rgba(30, 41, 59, 0.92);
+      border-color: rgba(147, 197, 253, 0.75);
+      color: #f8fafc;
     }
 
     .dump-antigravity-btn:active {
@@ -18251,21 +18996,211 @@
     }
 
     html[data-theme-tone="light"] .dump-antigravity-btn {
-      background: rgba(240, 253, 250, 0.94);
-      border-color: rgba(13, 148, 136, 0.45);
-      color: #0f766e;
+      background: rgba(255, 255, 255, 0.95);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #1e293b;
     }
 
     html[data-theme-tone="light"] .dump-antigravity-btn:hover {
-      background: rgba(204, 251, 241, 0.98);
-      border-color: rgba(15, 118, 110, 0.65);
-      color: #134e4a;
+      background: rgba(241, 245, 249, 0.98);
+      border-color: rgba(37, 99, 235, 0.62);
+      color: #0f172a;
     }
 
     html[data-theme-tone="light"] .dump-antigravity-btn.is-done {
       background: rgba(209, 250, 229, 0.95);
       border-color: rgba(5, 150, 105, 0.55);
       color: #065f46;
+    }
+
+    html.hide-gemini-btn .dump-gemini-btn {
+      display: none !important;
+    }
+
+    html.hide-antigravity-btn .dump-antigravity-btn {
+      display: none !important;
+    }
+
+    html.hide-tab-housework #tab-housework-mode {
+      display: none !important;
+    }
+
+    html.hide-tab-health #tab-health-mode {
+      display: none !important;
+    }
+
+    html.hide-tool-assistant #home-section-assistant {
+      display: none !important;
+    }
+
+    html.hide-tool-qr #home-btn-qr {
+      display: none !important;
+    }
+
+    html.hide-tool-abstinence #home-btn-abstinence {
+      display: none !important;
+    }
+
+    html.hide-tool-metronome #home-btn-metronome {
+      display: none !important;
+    }
+
+    html.hide-tool-fortune #home-btn-fortune,
+    html.hide-tool-fortune #home-fortune-card {
+      display: none !important;
+    }
+
+    html.hide-tool-lap #home-btn-lap {
+      display: none !important;
+    }
+
+    html.hide-tool-wuxing-face #home-btn-wuxing-face {
+      display: none !important;
+    }
+
+    /* DUMP Tutorial Modal */
+    .dump-tut-backdrop {
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .dump-tut-card {
+      background: rgba(11, 16, 33, 0.98);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      color: #f1f5f9;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 32px rgba(34, 211, 238, 0.14);
+    }
+
+    .dump-tut-step-track {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+    }
+
+    .dump-tut-step-fill {
+      background: linear-gradient(90deg, #22d3ee, #818cf8);
+      transition: width 0.25s ease;
+    }
+
+    .dump-tut-row {
+      background: rgba(2, 6, 23, 0.52);
+      border: 1px solid rgba(51, 65, 85, 0.72);
+    }
+
+    .dump-tut-preset-btn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(71, 85, 105, 0.72);
+      color: #e2e8f0;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .dump-tut-preset-btn:hover {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(8, 47, 73, 0.55);
+    }
+
+    .dump-tut-preset-btn:active {
+      transform: scale(0.98);
+    }
+
+    .dump-tut-preset-btn.is-primary {
+      background: rgba(8, 47, 73, 0.62);
+      border-color: rgba(34, 211, 238, 0.6);
+    }
+
+    .dump-tut-choice {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1.5px solid rgba(71, 85, 105, 0.7);
+      color: #cbd5e1;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .dump-tut-choice.is-active {
+      background: rgba(14, 116, 144, 0.35);
+      border-color: rgba(34, 211, 238, 0.85);
+      color: #ecfeff;
+    }
+
+    .dump-tut-muted {
+      color: rgba(148, 163, 184, 0.95);
+    }
+
+    .dump-tut-divider {
+      border-color: rgba(51, 65, 85, 0.65);
+    }
+
+    .dump-tut-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: rgba(100, 116, 139, 0.55);
+      transition: all 0.2s ease;
+    }
+
+    .dump-tut-dot.is-active {
+      width: 20px;
+      background: #22d3ee;
+    }
+
+    .dump-tut-dot.is-done {
+      background: rgba(56, 189, 248, 0.6);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-card {
+      background: rgba(255, 255, 255, 0.98);
+      border-color: rgba(14, 165, 233, 0.4);
+      color: #0f172a;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-step-track {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-row {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-preset-btn {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-preset-btn.is-primary {
+      background: #e0f2fe;
+      border-color: #0284c7;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-choice {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-choice.is-active {
+      background: #cffafe;
+      border-color: #0891b2;
+      color: #0e7490;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-muted {
+      color: #475569;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-divider {
+      border-color: #e2e8f0;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-dot.is-active {
+      background: #0891b2;
     }
 
     #search-results .search-card-actions .dump-gemini-icon,
@@ -18369,17 +19304,36 @@
       <stop offset="52%" style="stop-color:var(--gemini-g2, #818cf8)" />
       <stop offset="100%" style="stop-color:var(--gemini-g3, #c084fc)" />
     </linearGradient>
-    <linearGradient id="dump-ag-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:var(--ag-g1, #22d3ee)" />
-      <stop offset="52%" style="stop-color:var(--ag-g2, #34d399)" />
-      <stop offset="100%" style="stop-color:var(--ag-g3, #60a5fa)" />
+    <linearGradient id="dump-ag-base" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#4285F4" />
+      <stop offset="100%" stop-color="#1A73E8" />
     </linearGradient>
+    <radialGradient id="dump-ag-red" cx="26%" cy="32%" r="58%">
+      <stop offset="0%" stop-color="#EA4335" stop-opacity="1" />
+      <stop offset="100%" stop-color="#EA4335" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="dump-ag-yellow" cx="20%" cy="88%" r="56%">
+      <stop offset="0%" stop-color="#FBBC04" stop-opacity="1" />
+      <stop offset="100%" stop-color="#FBBC04" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="dump-ag-green" cx="82%" cy="84%" r="58%">
+      <stop offset="0%" stop-color="#34A853" stop-opacity="1" />
+      <stop offset="100%" stop-color="#34A853" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="dump-ag-sky" cx="68%" cy="20%" r="46%">
+      <stop offset="0%" stop-color="#7CC4FF" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#4285F4" stop-opacity="0" />
+    </radialGradient>
   </defs>
   <symbol id="dump-gemini-star" viewBox="0 0 24 24">
     <path d="M12 2C12.35 7.45 16.55 11.65 22 12C16.55 12.35 12.35 16.55 12 22C11.65 16.55 7.45 12.35 2 12C7.45 11.65 11.65 7.45 12 2Z" fill="url(#dump-gemini-grad)" />
   </symbol>
   <symbol id="dump-antigravity-mark" viewBox="0 0 24 24">
-    <path d="M12 2.75C13.3 2.75 14.3 3.65 15.1 5.35L20.3 17.65C20.9 19.05 20.1 20.5 18.65 20.5C17.6 20.5 16.95 19.95 16.25 18.65C15.15 16.6 13.85 15.4 12 15.4C10.15 15.4 8.85 16.6 7.75 18.65C7.05 19.95 6.4 20.5 5.35 20.5C3.9 20.5 3.1 19.05 3.7 17.65L8.9 5.35C9.7 3.65 10.7 2.75 12 2.75ZM12 7.45L9.55 13.4C10.35 12.95 11.15 12.7 12 12.7C12.85 12.7 13.65 12.95 14.45 13.4L12 7.45Z" fill="url(#dump-ag-grad)" />
+    <path d="M12 2.4C14.3 2.4 15.8 4.2 17.1 7.6C18.3 10.7 19.5 14.3 20.4 17.3C21.1 19.6 19.6 21.3 17.6 20.7C16.4 20.3 15.7 19.1 14.8 17.2C13.9 15.2 13.2 13.0 12 13.0C10.8 13.0 10.1 15.2 9.2 17.2C8.3 19.1 7.6 20.3 6.4 20.7C4.4 21.3 2.9 19.6 3.6 17.3C4.5 14.3 5.7 10.7 6.9 7.6C8.2 4.2 9.7 2.4 12 2.4Z" fill="url(#dump-ag-base)" />
+    <path d="M12 2.4C14.3 2.4 15.8 4.2 17.1 7.6C18.3 10.7 19.5 14.3 20.4 17.3C21.1 19.6 19.6 21.3 17.6 20.7C16.4 20.3 15.7 19.1 14.8 17.2C13.9 15.2 13.2 13.0 12 13.0C10.8 13.0 10.1 15.2 9.2 17.2C8.3 19.1 7.6 20.3 6.4 20.7C4.4 21.3 2.9 19.6 3.6 17.3C4.5 14.3 5.7 10.7 6.9 7.6C8.2 4.2 9.7 2.4 12 2.4Z" fill="url(#dump-ag-red)" />
+    <path d="M12 2.4C14.3 2.4 15.8 4.2 17.1 7.6C18.3 10.7 19.5 14.3 20.4 17.3C21.1 19.6 19.6 21.3 17.6 20.7C16.4 20.3 15.7 19.1 14.8 17.2C13.9 15.2 13.2 13.0 12 13.0C10.8 13.0 10.1 15.2 9.2 17.2C8.3 19.1 7.6 20.3 6.4 20.7C4.4 21.3 2.9 19.6 3.6 17.3C4.5 14.3 5.7 10.7 6.9 7.6C8.2 4.2 9.7 2.4 12 2.4Z" fill="url(#dump-ag-yellow)" />
+    <path d="M12 2.4C14.3 2.4 15.8 4.2 17.1 7.6C18.3 10.7 19.5 14.3 20.4 17.3C21.1 19.6 19.6 21.3 17.6 20.7C16.4 20.3 15.7 19.1 14.8 17.2C13.9 15.2 13.2 13.0 12 13.0C10.8 13.0 10.1 15.2 9.2 17.2C8.3 19.1 7.6 20.3 6.4 20.7C4.4 21.3 2.9 19.6 3.6 17.3C4.5 14.3 5.7 10.7 6.9 7.6C8.2 4.2 9.7 2.4 12 2.4Z" fill="url(#dump-ag-green)" />
+    <path d="M12 2.4C14.3 2.4 15.8 4.2 17.1 7.6C18.3 10.7 19.5 14.3 20.4 17.3C21.1 19.6 19.6 21.3 17.6 20.7C16.4 20.3 15.7 19.1 14.8 17.2C13.9 15.2 13.2 13.0 12 13.0C10.8 13.0 10.1 15.2 9.2 17.2C8.3 19.1 7.6 20.3 6.4 20.7C4.4 21.3 2.9 19.6 3.6 17.3C4.5 14.3 5.7 10.7 6.9 7.6C8.2 4.2 9.7 2.4 12 2.4Z" fill="url(#dump-ag-sky)" />
   </symbol>
 </svg>
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
@@ -19796,6 +20750,14 @@
         title="リリースノート" aria-label="リリースノート">
         <svg class="ni ni-topbar ni-c-sky" style="width:22px;height:22px" aria-hidden="true"><use href="#ni-info-circle"></use></svg>
       </button>
+      <button type="button" id="app-topbar-tutorial-btn" onclick="openDumpTutorial({ manual: true })"
+        title="DUMPチュートリアル" aria-label="DUMPチュートリアル">
+        <svg class="ni ni-topbar ni-c-violet" style="width:21px;height:21px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.25"></circle>
+          <path d="M9.5 9.25a2.6 2.6 0 0 1 5.1.75c0 1.75-2.6 2.2-2.6 3.75"></path>
+          <circle cx="12" cy="16.75" r="0.9" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </button>
     </div>
     <div class="app-topbar-center">
       <button type="button" id="app-topbar-logo-btn" onclick="onAppTopbarLogoClick()"
@@ -20630,7 +21592,7 @@
         </section>
 
         <!-- 2. AI音声・自然言語アシスタント起動 -->
-        <section aria-label="AIアシスタント">
+        <section id="home-section-assistant" aria-label="AIアシスタント">
           <button type="button" id="home-btn-assistant" onclick="openDumpAssistantModal({ autoMic: true })"
             class="home-assistant-main" aria-label="AIでまとめて記録。タップで音声入力を開始">
             <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home ni-c-purple" aria-hidden="true"><use href="#ni-microphone"></use></svg></span>
@@ -20643,7 +21605,7 @@
         </section>
 
         <!-- 6. ツール -->
-        <section aria-label="ツール">
+        <section id="home-section-tools" aria-label="ツール">
           <span class="home-section-label">ツール</span>
           <div class="home-tool-grid">
             <button type="button" id="home-btn-qr" onclick="switchTab('qr-mode')" class="home-tool-btn home-tool-btn--qr">
@@ -20683,6 +21645,14 @@
               <span class="home-tool-meta">
                 <span class="home-tool-title">ラップ計測</span>
                 <span id="home-lap-sub" class="home-tool-desc">タップで記録・平均時間</span>
+              </span>
+              <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
+            </button>
+            <button type="button" id="home-btn-wuxing-face" onclick="switchTab('wuxing-face-mode')" class="home-tool-btn home-tool-btn--wuxing-face">
+              <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-camera"></use></svg></span>
+              <span class="home-tool-meta">
+                <span class="home-tool-title">表情・五行</span>
+                <span id="home-wuxing-face-sub" class="home-tool-desc">カメラで今の五行バランス分析</span>
               </span>
               <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
@@ -22417,6 +23387,155 @@
       </div>
     </div>
 
+    <div id="wuxing-face-mode" class="tab-content" aria-label="表情・五行分析">
+      <div class="wxf-shell">
+        <div class="wxf-top">
+          <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
+          <span class="wxf-top-title">表情・五行分析</span>
+          <span id="wxf-model-badge" class="wxf-model-badge">Decision 2</span>
+        </div>
+
+        <div id="wxf-banner" class="wxf-banner hidden" role="status" aria-live="polite"></div>
+
+        <!-- カメラ撮影セクション -->
+        <section id="wxf-camera-section" class="wxf-card" aria-label="カメラ撮影">
+          <div id="wxf-viewport" class="wxf-viewport">
+            <video id="wxf-video" class="is-mirrored" playsinline muted autoplay></video>
+            <img id="wxf-preview-img" class="hidden" alt="撮影した表情プレビュー">
+            <svg id="wxf-guide-svg" class="wxf-guide-svg" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <ellipse cx="150" cy="186" rx="92" ry="120" fill="none" stroke="rgba(255,255,255,0.58)" stroke-width="2" stroke-dasharray="7 6"/>
+            </svg>
+            <span id="wxf-camera-status" class="wxf-status-pill">カメラ起動待ち…</span>
+            <button type="button" id="wxf-flip-btn" class="wxf-flip-btn" onclick="switchWuxingFaceFacing()" aria-label="カメラ前後切替" title="カメラ前後切替">
+              <svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-refresh"></use></svg>
+            </button>
+            <div id="wxf-analyzing-overlay" class="wxf-analyzing-overlay hidden" aria-live="polite">
+              <span class="wxf-spinner" aria-hidden="true"></span>
+              <span>Gemini Decision で分析中…</span>
+            </div>
+          </div>
+
+          <div class="wxf-controls">
+            <button type="button" id="wxf-capture-btn" class="wxf-btn-primary" onclick="captureWuxingFacePhoto()" disabled>
+              <svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-camera"></use></svg>
+              <span>撮影して五行分析</span>
+            </button>
+            <button type="button" id="wxf-file-btn" class="wxf-btn-secondary" onclick="document.getElementById('wxf-file-input').click()">
+              <span>写真・端末カメラ</span>
+            </button>
+            <input type="file" id="wxf-file-input" accept="image/*" capture="user" class="hidden" onchange="handleWuxingFaceFileInput(this)">
+          </div>
+
+          <p class="wxf-privacy-note">🔒 顔写真は分析のみに使用し、サーバー・端末履歴には保存されません（スコアのみ記録）</p>
+        </section>
+
+        <!-- 分析結果セクション -->
+        <section id="wxf-result-section" class="hidden space-y-3" aria-label="五行分析結果">
+          <div id="wxf-hero-card" class="wxf-hero-card">
+            <div class="wxf-hero-row">
+              <img id="wxf-hero-thumb" class="wxf-hero-thumb hidden" alt="今回の表情">
+              <span id="wxf-hero-emoji" class="wxf-hero-emoji" aria-hidden="true">🌿</span>
+              <div class="wxf-hero-info">
+                <div class="wxf-hero-title-row">
+                  <span id="wxf-hero-title" class="wxf-hero-title">—</span>
+                  <span id="wxf-state-pill" class="wxf-state-pill">—</span>
+                </div>
+                <p id="wxf-hero-meta" class="wxf-hero-meta">—</p>
+              </div>
+            </div>
+            <p id="wxf-hero-desc" class="wxf-hero-desc"></p>
+          </div>
+
+          <div id="wxf-reset-card" class="wxf-reset-card" data-state="balanced">
+            <span id="wxf-reset-badge" class="wxf-reset-badge">表情から五行を整える</span>
+            <p id="wxf-reset-title" class="wxf-reset-title">—</p>
+            <p id="wxf-reset-tip" class="wxf-reset-tip"></p>
+            <div class="pt-1">
+              <button type="button" class="wxf-btn-secondary" style="height:2.4rem;width:100%;font-size:0.78rem" onclick="retakeWuxingFace()">
+                この表情で再チェック
+              </button>
+            </div>
+          </div>
+
+          <div class="wxf-card">
+            <div class="wxf-section-head">
+              <span class="wxf-section-title">五行バランス（木・火・土・金・水）</span>
+            </div>
+            <div id="wxf-radar-wrap" class="wxf-radar-wrap"></div>
+            <div id="wxf-bars" class="wxf-bars-grid"></div>
+          </div>
+
+          <div class="wxf-card">
+            <div class="wxf-section-head">
+              <span class="wxf-section-title">検出された表情サイン</span>
+            </div>
+            <div id="wxf-cues" class="wxf-cue-chips"></div>
+          </div>
+
+          <div class="wxf-result-actions">
+            <button type="button" class="wxf-btn-secondary" onclick="retakeWuxingFace()">📷 撮り直す</button>
+            <button type="button" id="wxf-save-inbox-btn" class="wxf-btn-primary" style="font-size:0.82rem" onclick="saveWuxingFaceToInbox()">📥 結果をINBOXにメモ</button>
+          </div>
+        </section>
+
+        <!-- 直近履歴 -->
+        <section id="wxf-history-card" class="wxf-card" aria-label="直近の分析履歴">
+          <div class="wxf-section-head">
+            <span class="wxf-section-title">直近の分析履歴</span>
+            <button type="button" id="wxf-history-clear-btn" class="wxf-clear-btn hidden" onclick="clearWuxingFaceHistory()">履歴削除</button>
+          </div>
+          <div id="wxf-history-list" class="wxf-history-list"></div>
+        </section>
+
+        <!-- 五行×表情リファレンス表 -->
+        <details class="wxf-ref-details">
+          <summary class="wxf-ref-summary">
+            <span>📖 表情と五行のサイン早見表</span>
+            <span aria-hidden="true">▾</span>
+          </summary>
+          <div class="wxf-ref-body">
+            <table class="wxf-ref-table">
+              <thead>
+                <tr>
+                  <th style="width:2.2rem">五行</th>
+                  <th>直近の表情のサイン</th>
+                  <th>強まっている性質・状態</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight:900;color:#10b981">木</td>
+                  <td>眉間にシワ、目力が強い、口元をギュッと結ぶ</td>
+                  <td>前進・集中・自立モード。強すぎると「張り詰め・イライラ・譲れない」状態。</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f43f5e">火</td>
+                  <td>自然な笑顔、目尻が下がる、表情の動きが豊か</td>
+                  <td>楽しさ・発散・表現モード。強すぎると「空回り・無理な愛想笑い」になりやすい。</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f59e0b">土</td>
+                  <td>穏やかな微笑み、力が抜けた真顔、どっしりした目元</td>
+                  <td>安定・受容・思考モード。強すぎると「考え込みすぎ・表情が重く動かない」状態。</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#0ea5e9">金</td>
+                  <td>スッと引き締まった無表情、涼しげ・少し憂いのある目</td>
+                  <td>冷静・客観視・割り切りモード。強すぎると「硬直・ドライすぎ・寂しさ」に傾く。</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#6366f1">水</td>
+                  <td>伏し目がち、静かに観察する目、少しこわばった口元</td>
+                  <td>慎重・内省・知性モード。強すぎると「警戒心・不安・疲労感」が出やすい。</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="wxf-ref-note">💡 眉間にシワ（木）や重い真顔（土）が続いているなと感じたら、あえて少し口角を上げる（火を足す）だけで、内側の気の巡りもフッと切り替わりやすくなります。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+
     <div id="settings-mode"
       class="tab-content bg-[#0b1021]/80 backdrop-blur-xl p-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.15)] border border-cyan-900/50 pb-28">
       <h2 class="mb-1 text-lg font-black text-cyan-50 tracking-wide drop-shadow-md">設定</h2>
@@ -22438,6 +23557,23 @@
       </div>
 
       <div id="settings-panel-display" class="settings-acc-list space-y-3" data-settings-category="display" role="tabpanel">
+        <div id="settings-card-tutorial"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-extrabold text-cyan-300">DUMP チュートリアル</h3>
+              <span id="tutorial-settings-status" class="text-[11px] text-slate-400 font-bold">未完了</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
+            AIボタン・主要タブ・ホームツール・基本スタイルのON/OFFをステップ形式でまとめて見直せます。上部バーの「？」からもいつでも開けます。
+          </p>
+          <button type="button" onclick="openDumpTutorial({ manual: true })"
+            class="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-sm font-extrabold border border-cyan-300/30 active:scale-95 transition">
+            🎓 チュートリアルを開く
+          </button>
+        </div>
+
         <div id="settings-card-language"
           class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] space-y-3">
           <div class="flex items-center justify-between gap-3">
@@ -23068,6 +24204,160 @@
                   選んだGoogleカレンダーの予定だけを表示します。何も選ばない場合はすべてのカレンダーを表示します。
                 </p>
                 <div id="boot-mission-calendar-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-card-ai-handoff-buttons"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="text-base font-extrabold text-cyan-300">AIアプリ起動ボタンの表示</h3>
+              <span id="ai-handoff-buttons-status" class="text-[11px] text-slate-400 font-bold">両方 ON</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
+            メモのコピーボタン横に表示する Gemini・Antigravity のアイコンボタンを個別にON/OFFできます（全端末同期対応）。
+          </p>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>
+                <span class="text-sm font-extrabold text-cyan-50 truncate">Gemini ボタン</span>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="setting-show-gemini-btn" class="sr-only peer" checked onchange="saveSettings()">
+                <div
+                  class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
+                </div>
+              </label>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg>
+                <span class="text-sm font-extrabold text-cyan-50 truncate">Antigravity ボタン</span>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="setting-show-antigravity-btn" class="sr-only peer" checked onchange="saveSettings()">
+                <div
+                  class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]">
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-card-feature-visibility"
+          class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="text-base font-extrabold text-cyan-300">タブ・ホームツールの表示</h3>
+              <span id="feature-visibility-status" class="text-[11px] text-slate-400 font-bold">すべて表示</span>
+            </div>
+          </div>
+          <p class="text-xs text-cyan-100/70 font-bold leading-relaxed mb-3.5">
+            使わないタブやホームのツールを個別にOFFにしてスッキリ整理できます（メモ・ホーム・設定は常時表示／全端末同期対応）。
+          </p>
+          <div class="space-y-3.5">
+            <div>
+              <div class="text-[11px] font-extrabold text-cyan-300/90 mb-2">主要タブ（下部ナビ）</div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">家事</div>
+                    <div class="text-[10px] font-bold text-slate-400">タスク・収支管理</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tab-housework" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">ヘルスケア</div>
+                    <div class="text-[10px] font-bold text-slate-400">食事・サプリ・睡眠・筋トレ</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tab-health" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-cyan-900/40">
+              <div class="text-[11px] font-extrabold text-cyan-300/90 mb-2">ホームツール</div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">AIでまとめて記録</div>
+                    <div class="text-[10px] font-bold text-slate-400">音声・自然言語で一括登録</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-assistant" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">QRリーダー</div>
+                    <div class="text-[10px] font-bold text-slate-400">読み取り・コピー・保存</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-qr" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">メトロノーム</div>
+                    <div class="text-[10px] font-bold text-slate-400">4拍子フラッシュとBPM</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-metronome" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">道標（干支・命式）</div>
+                    <div class="text-[10px] font-bold text-slate-400">今日の干支カード・鑑定</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-fortune" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">ラップ計測</div>
+                    <div class="text-[10px] font-bold text-slate-400">タップで記録・平均時間</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-lap" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">表情・五行</div>
+                    <div class="text-[10px] font-bold text-slate-400">カメラで五行バランス分析</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-wuxing-face" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div id="setting-row-tool-abstinence" class="flex items-center justify-between gap-3 hidden">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">鍛錬</div>
+                    <div class="text-[10px] font-bold text-slate-400">継続日数と習慣化</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-abstinence" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -26981,30 +28271,30 @@
 
   <nav id="app-bottom-nav"
     class="fixed bottom-0 left-0 right-0 bg-[#070a14]/80 backdrop-blur-xl border-t border-cyan-900/50 shadow-[0_-10px_40px_rgba(34,211,238,0.15)] z-50">
-    <div class="w-full grid grid-cols-5 h-20">
+    <div id="app-bottom-nav-grid" class="w-full flex h-20">
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
         aria-current="page"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
+        class="flex-1 flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
         <svg class="ni ni-nav ni-c-sky" aria-hidden="true"><use href="#ni-edit"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('housework-mode')" id="tab-housework-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex-1 flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <svg class="ni ni-nav ni-c-amber" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
       </button>
       <button type="button" onclick="switchTab('home-mode')" id="tab-home-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex-1 flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <svg class="ni ni-nav ni-c-teal" aria-hidden="true"><use href="#ni-home"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ホーム</span>
       </button>
       <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex-1 flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <svg class="ni ni-nav ni-c-rose" aria-hidden="true"><use href="#ni-heart-pulse"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
-        class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
+        class="flex-1 flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
         <svg class="ni ni-nav ni-c-violet" aria-hidden="true"><use href="#ni-settings"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
@@ -29282,6 +30572,40 @@
     </div>
   </div>
 
+  <!-- DUMP チュートリアル（初回セットアップ＆いつでも見直し） -->
+  <div id="dump-tutorial-modal" class="hidden dump-tut-backdrop fixed inset-0 z-[9600] flex items-center justify-center p-3 sm:p-5"
+    role="dialog" aria-modal="true" aria-labelledby="dump-tutorial-title" aria-hidden="true">
+    <div class="dump-tut-card w-full max-w-lg max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-4 pb-3 border-b dump-tut-divider shrink-0 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider bg-cyan-500/20 border border-cyan-400/50 text-cyan-300">DUMP チュートリアル</span>
+            <span id="dump-tutorial-step-label" class="text-[11px] font-extrabold dump-tut-muted tabular-nums">1 / 5</span>
+          </div>
+          <button type="button" onclick="closeDumpTutorial({ markCompleted: true })"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold dump-tut-muted border dump-tut-divider hover:opacity-85 active:scale-95 transition">
+            スキップ
+          </button>
+        </div>
+        <div class="dump-tut-step-track w-full h-1.5 rounded-full overflow-hidden">
+          <div id="dump-tutorial-progress-fill" class="dump-tut-step-fill h-full rounded-full" style="width: 20%"></div>
+        </div>
+      </div>
+      <div id="dump-tutorial-body" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5"></div>
+      <div class="px-5 py-3.5 border-t dump-tut-divider shrink-0 flex items-center justify-between gap-3">
+        <button type="button" id="dump-tutorial-prev-btn" onclick="dumpTutorialPrevStep()"
+          class="h-11 px-4 rounded-xl text-xs font-extrabold dump-tut-choice active:scale-95 transition disabled:opacity-35" disabled>
+          ← 戻る
+        </button>
+        <div id="dump-tutorial-dots" class="flex items-center gap-1.5" aria-hidden="true"></div>
+        <button type="button" id="dump-tutorial-next-btn" onclick="dumpTutorialNextStep()"
+          class="h-11 px-5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white border border-cyan-300/30 active:scale-95 transition">
+          次へ →
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="./js/i18n.js" defer></script>
   <script src="./js/dump-auth.js" defer></script>
@@ -29292,6 +30616,7 @@
   <script src="./js/workout.js" defer></script>
   <script src="./js/housework.js" defer></script>
   <script src="./js/assistant.js" defer></script>
+  <script src="./js/wuxing-face.js" defer></script>
 </body>
 
 </html>

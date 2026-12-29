@@ -1814,6 +1814,7 @@ async function handleDumpClassifyLane(request, env) {
   }, 200);
 }
 
+
 async function classifyDumpBatchWithGemini(items, lanes, env) {
   const apiKey = String(env?.GEMINI_API_KEY || "").trim();
   if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
@@ -2894,6 +2895,410 @@ async function handleMealClassifyKind(request, env) {
   }, 200);
 }
 
+// ============================================================
+// Five Elements (五行) Facial Expression Analysis (Gemini Decision)
+// ============================================================
+
+const WUXING_ELEMENT_SPECS = [
+  {
+    key: "wood",
+    instructions: "この顔の表情に、五行の「木」のサイン（眉間にシワ、目力が強い、口元をギュッと結ぶ、前進・集中・張り詰め）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。眉間・目元・口元に鋭さや前進の力みがない。",
+      "わずかに感じる。やや集中しているが、全体的に柔らかさが勝っている。",
+      "中程度に表れている。目力や引き締まりがあり、適度な集中・自立モード。",
+      "強く表れている。眉間や口元に明確な緊張・気迫があり、かなり張り詰めた印象。",
+      "非常に強く過剰気味。眉間のシワや食いしばり・険しい目力が目立ち、イライラや譲れなさが出ている。"
+    ]
+  },
+  {
+    key: "fire",
+    instructions: "この顔の表情に、五行の「火」のサイン（自然な笑顔、目尻が下がる、表情の動きが豊か、楽しさ・発散・愛想笑い）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。笑顔や頬の上がり、目元の柔らかさがほとんどない。",
+      "わずかに感じる。口元にほのかな明るさがあるが、動きは控えめ。",
+      "中程度に表れている。穏やかで自然な明るさ・柔らかさがあり、親しみやすい表情。",
+      "強く表れている。はっきりした笑顔や下がった目尻、豊かな表情の動きがある。",
+      "非常に強く過剰気味。大げさな笑顔、または目元が硬い無理な愛想笑い・空回り感が強い。"
+    ]
+  },
+  {
+    key: "earth",
+    instructions: "この顔の表情に、五行の「土」のサイン（穏やかな微笑み、力が抜けた真顔、どっしりした目元、受容・安定・考え込み・重さ）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。落ち着いたどっしり感や脱力した真顔ではなく、別の緊張や動きが強い。",
+      "わずかに感じる。少し落ち着きがあるが、別の性質の表情が優勢。",
+      "中程度に表れている。穏やかな微笑みや力の抜けた真顔で、安定した受容・思考モード。",
+      "強く表れている。どっしり構えた目元と動きの少ない落ち着いた表情が際立つ。",
+      "非常に強く過剰気味。表情が重く固定され、考え込みすぎや停滞した重だるさが目立つ。"
+    ]
+  },
+  {
+    key: "metal",
+    instructions: "この顔の表情に、五行の「金」のサイン（スッと引き締まった無表情、涼しげ・少し憂いのある目、冷静・客観視・割り切り・硬直）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。涼しげな無表情やスッと整った輪郭の引き締まりはない。",
+      "わずかに感じる。少し冷静さはあるが、温かさや別要素の緊張が優勢。",
+      "中程度に表れている。すっきりと落ち着いた冷静な目元で、客観視・割り切りモード。",
+      "強く表れている。引き締まった無表情と涼しげ・少し憂いのある目が印象的。",
+      "非常に強く過剰気味。表情が硬直しドライすぎる、距離感や寂しさを強く感じる状態。"
+    ]
+  },
+  {
+    key: "water",
+    instructions: "この顔の表情に、五行の「水」のサイン（伏し目がち、静かに観察する目、少しこわばった口元、慎重・内省・警戒心・疲労感）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。視線の伏せや静かな観察眼、口元のこわばり・疲労感がない。",
+      "わずかに感じる。やや静かな印象はあるが、警戒や疲れは薄い。",
+      "中程度に表れている。静かに観察する目元や慎重な佇まいで、内省・知性モード。",
+      "強く表れている。伏し目がちな視線、少しこわばった口元、内向きな慎重さが目立つ。",
+      "非常に強く過剰気味。強い警戒心・不安感・疲労感が目元と口元にはっきり出ている。"
+    ]
+  }
+];
+
+const WUXING_DOMINANT_CRITERIA = {
+  wood: "木：眉間にシワ、目力が強い、口元をギュッと結ぶ。前進・集中・自立、または張り詰め・イライラ。",
+  fire: "火：自然な笑顔、目尻が下がる、表情の動きが豊か。楽しさ・発散・表現、または空回り・無理な愛想笑い。",
+  earth: "土：穏やかな微笑み、力が抜けた真顔、どっしりした目元。安定・受容・思考、または考え込みすぎ・重さ。",
+  metal: "金：スッと引き締まった無表情、涼しげ・少し憂いのある目。冷静・客観視・割り切り、または硬直・ドライすぎ・寂しさ。",
+  water: "水：伏し目がち、静かに観察する目、少しこわばった口元。慎重・内省・知性、または警戒心・不安・疲労感。"
+};
+
+const WUXING_CUE_SPECS = [
+  {
+    key: "cue_brow_furrow",
+    instructions: "眉間にシワや力み、眉が中央・下に寄る緊張サインがありますか？",
+    trueDesc: "眉間に縦ジワ・寄せ・力みがはっきり見られる。",
+    falseDesc: "眉間は平らでリラックスしており、力みが見られない。"
+  },
+  {
+    key: "cue_strong_gaze",
+    instructions: "目力が強く、鋭く真っ直ぐ見据えるような集中・気迫のある目元ですか？",
+    trueDesc: "瞳や目元に強い力・鋭さ・一点集中の印象がある。",
+    falseDesc: "柔らかい、穏やか、涼しげ、または伏し目がちな目元。"
+  },
+  {
+    key: "cue_tight_lips",
+    instructions: "口元をギュッと結んだり、唇や顎まわりにこわばり・力みがありますか？",
+    trueDesc: "唇を強く閉じている、口角が固い、または顎に力が入っている。",
+    falseDesc: "口元が自然に緩んでいる、または柔らかく微笑んでいる。"
+  },
+  {
+    key: "cue_natural_smile",
+    instructions: "目尻が下がり頬も柔らかく上がった、自然な笑顔ですか？",
+    trueDesc: "目元と口元が連動した自然な笑顔・柔らかな微笑みがある。",
+    falseDesc: "笑顔ではない、または口元だけで目元が笑っていない。"
+  },
+  {
+    key: "cue_forced_smile",
+    instructions: "口角だけ上がっていて目元が硬いなど、無理な愛想笑い・空回り感のある笑顔ですか？",
+    trueDesc: "笑っているが目元や頬が硬く、やや無理をしている印象がある。",
+    falseDesc: "自然な笑顔、またはそもそも笑顔ではない。"
+  },
+  {
+    key: "cue_calm_heavy",
+    instructions: "力が抜けた真顔や穏やかな微笑み、どっしり・やや重い印象の目元ですか？",
+    trueDesc: "動きが少なく安定している、または考え込みで重めの表情。",
+    falseDesc: "鋭い緊張、豊かな笑顔、または強い伏し目・硬直が優勢。"
+  },
+  {
+    key: "cue_cool_composed",
+    instructions: "スッと引き締まった無表情、あるいは涼しげ・少し憂いのある冷静な目元ですか？",
+    trueDesc: "感情の起伏を抑えたクールで整った無表情・涼しげな目元。",
+    falseDesc: "明確な笑顔、強い眉間の力み、または重さや強い疲労が優勢。"
+  },
+  {
+    key: "cue_downcast_tired",
+    instructions: "伏し目がち、静かに観察する視線、または疲労感・警戒心・不安がにじむ目元ですか？",
+    trueDesc: "視線が控えめ・下向き、または目の下の重さ・警戒・疲れを感じる。",
+    falseDesc: "視線が明るく真っ直ぐ、または疲労・警戒のサインが薄い。"
+  }
+];
+
+function buildWuxingFaceQuestions() {
+  const questions = {
+    face_visible: {
+      type: "noul",
+      instructions: "この画像に人の顔と表情がはっきり写っており、目元・眉間・口元の表情を読み取れる状態ですか？",
+      criteria: {
+        true_description: "人の顔全体（目・眉・口）が十分明るく鮮明に写っており、表情の特徴を判断できる。",
+        false_description: "顔が写っていない、暗すぎる・ぼやけている、マスクや手・スタンプ等で顔の大半が隠れている、またはイラスト・風景など実写の人の顔ではない。"
+      }
+    },
+    dominant_element: {
+      type: "choice",
+      instructions: "この表情全体から最も強く表れている五行の気を1つ選んでください。",
+      criteria: WUXING_DOMINANT_CRITERIA
+    },
+    excess_state: {
+      type: "score",
+      instructions: "表情全体の力み・こわばり・疲労・無理な愛想笑い・重さなど、「気が強すぎる／滞っている」サインはどの程度ありますか？",
+      criteria: [
+        "とても自然で軽やか。力みや滞りのサインはほとんどない。",
+        "概ね調和しているが、わずかに片寄りの癖が出始めている。",
+        "やや強すぎ・滞り気味。力み・重さ・硬さ・無理・疲労のいずれかが感じられる。",
+        "はっきり強すぎ・滞り状態。強い緊張・硬直・重さ・愛想笑い・疲労感が目立つ。"
+      ]
+    }
+  };
+
+  for (const spec of WUXING_ELEMENT_SPECS) {
+    questions[`elem_${spec.key}`] = {
+      type: "score",
+      instructions: spec.instructions,
+      criteria: spec.criteria
+    };
+  }
+
+  for (const cue of WUXING_CUE_SPECS) {
+    questions[cue.key] = {
+      type: "noul",
+      instructions: cue.instructions,
+      criteria: {
+        true_description: cue.trueDesc,
+        false_description: cue.falseDesc
+      }
+    };
+  }
+
+  return questions;
+}
+
+async function analyzeWuxingFaceWithGeminiDecision(image, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
+
+  const inputBlocks = [
+    {
+      type: "text",
+      text: "人物の顔写真から、五行（木・火・土・金・水）に対応する表情のサインを客観的に読み取ってください。背景・服装・性別・年齢・画質ではなく、眉間・目元・視線・頬・口元の緊張や動きのみに注目して評価してください。"
+    },
+    {
+      type: "image",
+      data: image.data,
+      mime_type: image.mimeType,
+      resolution: "high"
+    }
+  ];
+
+  const questions = buildWuxingFaceQuestions();
+  const models = getDecisionModelChain(env);
+  const attempts = [];
+
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input: inputBlocks,
+          questions
+        })
+      });
+      if (!res.ok) {
+        attempts.push(`${model}:http_${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (data?.prompt_feedback?.block_reason) {
+        attempts.push(`${model}:blocked_${data.prompt_feedback.block_reason}`);
+        continue;
+      }
+      const answers = data?.answers;
+      if (!answers || typeof answers !== "object") {
+        attempts.push(`${model}:bad_format`);
+        continue;
+      }
+
+      // Face visibility
+      const visAns = answers.face_visible;
+      let faceVisible = { visible: true, probability: 0.5, confidence: 0.5 };
+      if (visAns && visAns.type === "noul" && Number.isFinite(Number(visAns.noul))) {
+        const prob = Math.max(0, Math.min(1, Number(visAns.noul)));
+        const rawConf = Number(visAns.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        faceVisible = {
+          visible: prob >= 0.35,
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      // Dominant element choice probabilities
+      const domAns = answers.dominant_element;
+      const shareByKey = {};
+      const ranked = [];
+      if (domAns && domAns.type === "choice" && domAns.probabilities && typeof domAns.probabilities === "object") {
+        for (const spec of WUXING_ELEMENT_SPECS) {
+          const rawP = Number(domAns.probabilities[spec.key]);
+          const p = Number.isFinite(rawP) ? Math.max(0, Math.min(1, rawP)) : 0;
+          shareByKey[spec.key] = Math.round(p * 1000) / 1000;
+          ranked.push({ key: spec.key, probability: Math.round(p * 1000) / 1000 });
+        }
+        ranked.sort((a, b) => b.probability - a.probability);
+      }
+
+      // 5 element intensity rubrics
+      const elements = {};
+      let validElemCount = 0;
+      for (const spec of WUXING_ELEMENT_SPECS) {
+        const ans = answers[`elem_${spec.key}`];
+        if (!ans || ans.type !== "score") continue;
+        const rawScore = Number(ans.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const score = Math.max(0, Math.min(4, rawScore));
+        const { probs, topProb } = normalizeScoreProbabilities(ans.probabilities);
+        const rawConf = Number(ans.confidence);
+        const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        elements[spec.key] = {
+          score: Math.round(score * 100) / 100,
+          score100: Math.round((score / 4) * 100),
+          share: shareByKey[spec.key] ?? 0,
+          confidence: Math.round(confidence * 1000) / 1000,
+          topProbability: Math.round(topProb * 1000) / 1000,
+          probabilities: probs
+        };
+        validElemCount++;
+      }
+
+      if (validElemCount < 5) {
+        attempts.push(`${model}:incomplete_elements_${validElemCount}`);
+        continue;
+      }
+
+      if (!ranked.length) {
+        for (const spec of WUXING_ELEMENT_SPECS) {
+          ranked.push({ key: spec.key, probability: elements[spec.key].score100 / 100 });
+        }
+        ranked.sort((a, b) => b.probability - a.probability);
+      }
+
+      const domKey = (ranked[0] && ranked[0].key) || (domAns?.choice && elements[domAns.choice] ? domAns.choice : "earth");
+      const domProb = ranked[0] ? ranked[0].probability : 0;
+      const domRawConf = Number(domAns?.confidence);
+      const dominant = {
+        key: domKey,
+        probability: domProb,
+        confidence: Math.round((Number.isFinite(domRawConf) ? Math.max(0, Math.min(1, domRawConf)) : domProb) * 1000) / 1000,
+        ranked
+      };
+
+      // Excess / stagnation rubric
+      const excAns = answers.excess_state;
+      let excess = { score: 1, score100: 33, confidence: 0.5, probabilities: {} };
+      if (excAns && excAns.type === "score" && Number.isFinite(Number(excAns.score))) {
+        const eScore = Math.max(0, Math.min(3, Number(excAns.score)));
+        const { probs, topProb } = normalizeScoreProbabilities(excAns.probabilities);
+        const rawConf = Number(excAns.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        excess = {
+          score: Math.round(eScore * 100) / 100,
+          score100: Math.round((eScore / 3) * 100),
+          confidence: Math.round(conf * 1000) / 1000,
+          probabilities: probs
+        };
+      }
+
+      // 8 facial cues
+      const cues = {};
+      for (const spec of WUXING_CUE_SPECS) {
+        const ans = answers[spec.key];
+        if (!ans || ans.type !== "noul") continue;
+        const rawNoul = Number(ans.noul);
+        if (!Number.isFinite(rawNoul)) continue;
+        const prob = Math.max(0, Math.min(1, rawNoul));
+        const rawConf = Number(ans.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        cues[spec.key] = {
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      return {
+        ok: true,
+        model,
+        fallbackUsed: idx > 0,
+        attempts,
+        faceVisible,
+        dominant,
+        elements,
+        excess,
+        cues
+      };
+    } catch (err) {
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "decision_failed",
+    attempts
+  };
+}
+
+async function handleWuxingFaceAnalyze(request, env) {
+  const startedAt = Date.now();
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawImg = (body?.image && typeof body.image === "object") ? body.image : body;
+  let mimeType = String(rawImg?.mimeType || rawImg?.mime_type || "image/jpeg").trim().toLowerCase();
+  let data = String(rawImg?.data || "").replace(/\s+/g, "");
+  const m = data.match(/^data:([^;]+);base64,(.+)$/i);
+  if (m) {
+    mimeType = (m[1] || mimeType).toLowerCase();
+    data = m[2].replace(/\s+/g, "");
+  }
+  if (mimeType === "image/jpg") mimeType = "image/jpeg";
+
+  if (!data) {
+    return jsonResponse({ ok: false, error: "empty_image" }, 400);
+  }
+  if (data.length > 3000000) {
+    return jsonResponse({ ok: false, error: "image_too_large" }, 413);
+  }
+  if (!DECISION_ALLOWED_IMAGE_MIMES.has(mimeType)) {
+    return jsonResponse({ ok: false, error: "unsupported_mime" }, 400);
+  }
+
+  const res = await analyzeWuxingFaceWithGeminiDecision({ data, mimeType }, env);
+  if (!res.ok) {
+    return jsonResponse({
+      ok: false,
+      error: res.reason || "decision_failed",
+      attempts: res.attempts || []
+    }, 502);
+  }
+
+  return jsonResponse({
+    ok: true,
+    analyzedAt: new Date().toISOString(),
+    elapsedMs: Date.now() - startedAt,
+    ...res
+  }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2997,6 +3402,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/meal/classify-kind") {
       return handleMealClassifyKind(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/wuxing/face-analyze") {
+      return handleWuxingFaceAnalyze(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

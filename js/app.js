@@ -1977,12 +1977,12 @@
       }
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] gap-1 sm:gap-2 mt-1 items-center';
+      actions.className = 'search-card-actions flex items-center gap-1 sm:gap-2 mt-1';
 
       const autoBtn = document.createElement('button');
       autoBtn.type = 'button';
       autoBtn.disabled = !!state.autoClassifyBusy || !!state.movedState;
-      autoBtn.className = 'whitespace-nowrap h-9 px-2.5 rounded-lg border border-sky-500/60 bg-sky-950/70 hover:bg-sky-900/80 text-sky-100 font-extrabold text-xs transition active:scale-95 truncate disabled:opacity-60';
+      autoBtn.className = 'flex-1 min-w-0 whitespace-nowrap h-9 px-2.5 rounded-lg border border-sky-500/60 bg-sky-950/70 hover:bg-sky-900/80 text-sky-100 font-extrabold text-xs transition active:scale-95 truncate disabled:opacity-60';
       autoBtn.textContent = state.autoClassifyBusy ? '✨ 判定中…' : '✨ 自動振り分け';
       autoBtn.onclick = () => runSimilarItemAutoClassify(item);
 
@@ -23559,26 +23559,15 @@
     }
 
     function syncAbstinenceTabVisibility() {
+      if (typeof applyFeatureVisibilityPrefs === 'function') {
+        return applyFeatureVisibilityPrefs({ returnAbstinenceVisible: true });
+      }
       const show = !!(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
         && window.dumpAuth.shouldShowAbstinenceTab());
       const homeAbstBtn = document.getElementById('home-btn-abstinence');
       if (homeAbstBtn) {
         homeAbstBtn.classList.toggle('hidden', !show);
         homeAbstBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
-      }
-      const homeToolBtns = Array.from(document.querySelectorAll('#home-mode .home-tool-grid .home-tool-btn'));
-      if (homeToolBtns.length) {
-        homeToolBtns.forEach((btn) => btn.classList.remove('is-full-row'));
-        const visibleBtns = homeToolBtns.filter((btn) => !btn.classList.contains('hidden'));
-        if (visibleBtns.length % 2 === 1) {
-          visibleBtns[visibleBtns.length - 1].classList.add('is-full-row');
-        }
-      }
-      if (!show) {
-        const abstSection = document.getElementById('abstinence-mode');
-        if (abstSection && abstSection.classList.contains('active')) {
-          switchTab('home-mode', { skipHelp: true });
-        }
       }
       return show;
     }
@@ -24143,6 +24132,7 @@
       syncAbstinenceTabVisibility();
       updateHomeAbstinenceBadge();
       updateHomeLapBadge();
+      if (typeof updateHomeWuxingFaceBadge === 'function') updateHomeWuxingFaceBadge();
     }
     window.renderHomeTab = renderHomeTab;
     window.homeQuickOpenHealthModal = homeQuickOpenHealthModal;
@@ -24194,6 +24184,7 @@
           syncAuthProfileToBirthProfile(window.dumpAuth.getUserProfile(), { touch: false });
         }
       } catch (_) { }
+      try { scheduleDumpTutorialAutoCheck(2500); } catch (_) { }
     });
 
     window.addEventListener('dump:profile-updated', function (ev) {
@@ -26385,7 +26376,7 @@
           const titleColor = colorMatch ? colorMatch[0] : 'text-cyan-300';
           const titleHtml = titleEl.innerHTML;
 
-          const statusSel = '#lightweight-mode-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status, #settings-language-status, #settings-startup-tab-status';
+          const statusSel = '#lightweight-mode-status, #ai-handoff-buttons-status, #tutorial-settings-status, #feature-visibility-status, #sanmei-mode-status, #ziwei-mode-status, #bazi-mode-status, #profile-birth-status, #unified-mode-status, #direct-destination-mode-status, #abstinence-acc-status, #dump-extra-lanes-status, #dump-sparkle-style-status, #boot-splash-style-status, #release-notes-status, #android-apk-status, #color-theme-status, #screen-style-status, #app-font-status, #settings-language-status, #settings-startup-tab-status';
           const statusEl = card.querySelector(statusSel);
           const headerRow = card.querySelector(':scope > .flex.items-center.justify-between');
           const toggleLabel = headerRow ? headerRow.querySelector('label.relative') : null;
@@ -26500,6 +26491,18 @@
       setting_ui_style: 'standard',
       setting_frame_style: 'standard',
       setting_lightweight_mode: 'false',
+      setting_tutorial_completed: 'false',
+      setting_show_gemini_btn: 'true',
+      setting_show_antigravity_btn: 'true',
+      setting_show_tab_housework: 'true',
+      setting_show_tab_health: 'true',
+      setting_show_tool_assistant: 'true',
+      setting_show_tool_qr: 'true',
+      setting_show_tool_abstinence: 'true',
+      setting_show_tool_metronome: 'true',
+      setting_show_tool_fortune: 'true',
+      setting_show_tool_lap: 'true',
+      setting_show_tool_wuxing_face: 'true',
       setting_prevent_duplicates: 'true',
       dump_boot_splash_style: 'cyber-ring',
       setting_dump_lane_sparkle_style: 'starlight',
@@ -26528,7 +26531,13 @@
       if (key === 'setting_color_theme') return normalizeColorTheme(value);
       if (key === 'setting_ui_style') return normalizeUiStyle(value);
       if (key === 'setting_frame_style') return normalizeFrameStyle(value);
-      if (key === 'setting_lightweight_mode') return value === 'true' ? 'true' : 'false';
+      if (key === 'setting_lightweight_mode' || key === 'setting_tutorial_completed') {
+        return value === 'true' ? 'true' : 'false';
+      }
+      if (key === 'setting_show_gemini_btn' || key === 'setting_show_antigravity_btn'
+        || key.indexOf('setting_show_tab_') === 0 || key.indexOf('setting_show_tool_') === 0) {
+        return value === 'false' ? 'false' : 'true';
+      }
       if (key === 'setting_prevent_duplicates') {
         return value === 'false' ? 'false' : 'true';
       }
@@ -26664,6 +26673,12 @@
       const lightEl = document.getElementById('setting-lightweight-mode');
       if (lightEl) lightEl.checked = light;
       applyLightweightMode(light);
+      applyAiHandoffButtonsVisibility(
+        readLocalAppPref('setting_show_gemini_btn') !== 'false',
+        readLocalAppPref('setting_show_antigravity_btn') !== 'false'
+      );
+      applyFeatureVisibilityPrefs();
+      updateTutorialSettingsStatus();
       applyColorTheme(readLocalAppPref('setting_color_theme'));
       applyUiStyle(readLocalAppPref('setting_ui_style'));
       applyFrameStyle(readLocalAppPref('setting_frame_style'));
@@ -26842,6 +26857,7 @@
         return false;
       } finally {
         appPrefsSyncing = false;
+        try { maybeAutoOpenDumpTutorial(); } catch (_) { }
         if (appPrefsRepublish) {
           appPrefsRepublish = false;
           queueAppPrefsSync();
@@ -26895,6 +26911,9 @@
       const lightweightMode = localStorage.getItem('setting_lightweight_mode') === 'true';
       document.getElementById('setting-lightweight-mode').checked = lightweightMode;
       updateLightweightModeStatus(lightweightMode);
+      applyAiHandoffButtonsVisibility(isGeminiHandoffBtnEnabled(), isAntigravityHandoffBtnEnabled());
+      applyFeatureVisibilityPrefs();
+      updateTutorialSettingsStatus();
       applyColorTheme(getColorTheme());
       applyUiStyle(getUiStyle());
       applyFrameStyle(getFrameStyle());
@@ -27031,6 +27050,10 @@
       const skipInputTopEl = document.getElementById('setting-skip-input-top');
       const skipInputTop = skipInputTopEl ? skipInputTopEl.checked : false;
       const lightweightMode = document.getElementById('setting-lightweight-mode').checked;
+      const showGeminiEl = document.getElementById('setting-show-gemini-btn');
+      const showAntigravityEl = document.getElementById('setting-show-antigravity-btn');
+      const showGemini = showGeminiEl ? showGeminiEl.checked : isGeminiHandoffBtnEnabled();
+      const showAntigravity = showAntigravityEl ? showAntigravityEl.checked : isAntigravityHandoffBtnEnabled();
       const directDestEl = document.getElementById('setting-direct-destination-enabled');
       const directDestEnabled = directDestEl ? directDestEl.checked : false;
 
@@ -27039,10 +27062,22 @@
       localStorage.setItem('setting_auto_purge_inbox_exact', autoPurgeInboxExact ? 'true' : 'false');
       localStorage.setItem('setting_skip_input_top', skipInputTop ? 'true' : 'false');
       localStorage.setItem('setting_lightweight_mode', lightweightMode ? 'true' : 'false');
+      localStorage.setItem('setting_show_gemini_btn', showGemini ? 'true' : 'false');
+      localStorage.setItem('setting_show_antigravity_btn', showAntigravity ? 'true' : 'false');
       touchAppPrefKey('setting_prevent_duplicates');
       touchAppPrefKey('setting_lightweight_mode');
+      touchAppPrefKey('setting_show_gemini_btn');
+      touchAppPrefKey('setting_show_antigravity_btn');
+      FEATURE_VISIBILITY_SPECS.forEach((spec) => {
+        const el = document.getElementById(spec.checkboxId);
+        const enabled = el ? !!el.checked : isFeaturePrefEnabled(spec.key);
+        localStorage.setItem(spec.key, enabled ? 'true' : 'false');
+        touchAppPrefKey(spec.key);
+      });
       updateSkipInputTopUI(skipInputTop);
       applyLightweightMode(lightweightMode);
+      applyAiHandoffButtonsVisibility(showGemini, showAntigravity);
+      applyFeatureVisibilityPrefs();
       toggleDirectDestinationUI();
       if (skipInputTop) {
         ensureInputTopPreferenceApplied();
@@ -32588,6 +32623,534 @@
       container.replaceChildren();
     }
 
+    function isGeminiHandoffBtnEnabled() {
+      try { return localStorage.getItem('setting_show_gemini_btn') !== 'false'; } catch (_) { return true; }
+    }
+
+    function isAntigravityHandoffBtnEnabled() {
+      try { return localStorage.getItem('setting_show_antigravity_btn') !== 'false'; } catch (_) { return true; }
+    }
+
+    function updateAiHandoffButtonsStatus(showGemini, showAntigravity) {
+      const status = document.getElementById('ai-handoff-buttons-status');
+      if (!status) return;
+      if (showGemini && showAntigravity) status.textContent = '両方 ON';
+      else if (showGemini) status.textContent = 'Gemini のみ';
+      else if (showAntigravity) status.textContent = 'Antigravity のみ';
+      else status.textContent = '両方 OFF';
+    }
+
+    function applyAiHandoffButtonsVisibility(showGemini, showAntigravity) {
+      const g = !!showGemini;
+      const a = !!showAntigravity;
+      document.documentElement.classList.toggle('hide-gemini-btn', !g);
+      document.documentElement.classList.toggle('hide-antigravity-btn', !a);
+      const gEl = document.getElementById('setting-show-gemini-btn');
+      if (gEl) gEl.checked = g;
+      const aEl = document.getElementById('setting-show-antigravity-btn');
+      if (aEl) aEl.checked = a;
+      updateAiHandoffButtonsStatus(g, a);
+    }
+
+    const FEATURE_VISIBILITY_SPECS = [
+      { key: 'setting_show_tab_housework', checkboxId: 'setting-show-tab-housework', hideClass: 'hide-tab-housework', domIds: ['tab-housework-mode'], modes: ['housework-mode'], kind: 'tab', title: '家事', desc: 'タスク・収支管理' },
+      { key: 'setting_show_tab_health', checkboxId: 'setting-show-tab-health', hideClass: 'hide-tab-health', domIds: ['tab-health-mode'], modes: ['health-mode', 'supplement-mode', 'sleep-mode', 'workout-mode'], kind: 'tab', title: 'ヘルスケア', desc: '食事・サプリ・睡眠・筋トレ' },
+      { key: 'setting_show_tool_assistant', checkboxId: 'setting-show-tool-assistant', hideClass: 'hide-tool-assistant', domIds: ['home-section-assistant'], modes: [], kind: 'tool', title: 'AIでまとめて記録', desc: '音声・自然言語で一括登録' },
+      { key: 'setting_show_tool_qr', checkboxId: 'setting-show-tool-qr', hideClass: 'hide-tool-qr', domIds: ['home-btn-qr'], modes: ['qr-mode'], kind: 'tool', title: 'QRリーダー', desc: '読み取り・コピー・保存' },
+      { key: 'setting_show_tool_metronome', checkboxId: 'setting-show-tool-metronome', hideClass: 'hide-tool-metronome', domIds: ['home-btn-metronome'], modes: ['metronome-mode'], kind: 'tool', title: 'メトロノーム', desc: '4拍子フラッシュとBPM' },
+      { key: 'setting_show_tool_fortune', checkboxId: 'setting-show-tool-fortune', hideClass: 'hide-tool-fortune', domIds: ['home-btn-fortune', 'home-fortune-card'], modes: ['fortune-mode'], kind: 'tool', title: '道標（干支・命式）', desc: '今日の干支カード・鑑定' },
+      { key: 'setting_show_tool_lap', checkboxId: 'setting-show-tool-lap', hideClass: 'hide-tool-lap', domIds: ['home-btn-lap'], modes: ['lap-mode'], kind: 'tool', title: 'ラップ計測', desc: 'タップで記録・平均時間' },
+      { key: 'setting_show_tool_wuxing_face', checkboxId: 'setting-show-tool-wuxing-face', hideClass: 'hide-tool-wuxing-face', domIds: ['home-btn-wuxing-face'], modes: ['wuxing-face-mode'], kind: 'tool', title: '表情・五行', desc: 'カメラで五行バランス分析' },
+      { key: 'setting_show_tool_abstinence', checkboxId: 'setting-show-tool-abstinence', hideClass: 'hide-tool-abstinence', domIds: ['home-btn-abstinence'], modes: ['abstinence-mode'], kind: 'tool', title: '鍛錬', desc: '継続日数と習慣化', requiresAbstinenceAccess: true }
+    ];
+
+    function isFeaturePrefEnabled(key) {
+      try { return localStorage.getItem(key) !== 'false'; } catch (_) { return true; }
+    }
+
+    function hasAbstinenceAccountAccess() {
+      return !!(window.dumpAuth && typeof window.dumpAuth.shouldShowAbstinenceTab === 'function'
+        && window.dumpAuth.shouldShowAbstinenceTab());
+    }
+
+    function isTabModeBlockedByFeaturePref(modeId) {
+      if (!modeId) return false;
+      for (let i = 0; i < FEATURE_VISIBILITY_SPECS.length; i++) {
+        const spec = FEATURE_VISIBILITY_SPECS[i];
+        if (!spec.modes.includes(modeId)) continue;
+        if (spec.requiresAbstinenceAccess && !hasAbstinenceAccountAccess()) return true;
+        if (!isFeaturePrefEnabled(spec.key)) return true;
+      }
+      return false;
+    }
+
+    function applyFeatureVisibilityPrefs(opts) {
+      const hasAbst = hasAbstinenceAccountAccess();
+      let abstVisible = false;
+      let totalCount = 0;
+      let shownCount = 0;
+      const tutModal = document.getElementById('dump-tutorial-modal');
+      const tutOpen = !!(tutModal && !tutModal.classList.contains('hidden'));
+
+      FEATURE_VISIBILITY_SPECS.forEach((spec) => {
+        const prefOn = isFeaturePrefEnabled(spec.key);
+        const available = spec.requiresAbstinenceAccess ? hasAbst : true;
+        const effectiveOn = available && prefOn;
+        if (spec.key === 'setting_show_tool_abstinence') {
+          abstVisible = effectiveOn;
+          const row = document.getElementById('setting-row-tool-abstinence');
+          if (row) row.classList.toggle('hidden', !hasAbst);
+        }
+        if (available) {
+          totalCount++;
+          if (effectiveOn) shownCount++;
+        }
+        document.documentElement.classList.toggle(spec.hideClass, !effectiveOn);
+        const chk = document.getElementById(spec.checkboxId);
+        if (chk) chk.checked = prefOn;
+        spec.domIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.classList.toggle('hidden', !effectiveOn);
+          el.setAttribute('aria-hidden', effectiveOn ? 'false' : 'true');
+        });
+      });
+
+      const homeToolBtns = Array.from(document.querySelectorAll('#home-mode .home-tool-grid .home-tool-btn'));
+      let visibleToolBtnCount = 0;
+      if (homeToolBtns.length) {
+        homeToolBtns.forEach((btn) => btn.classList.remove('is-full-row'));
+        const visibleBtns = homeToolBtns.filter((btn) => !btn.classList.contains('hidden'));
+        visibleToolBtnCount = visibleBtns.length;
+        if (visibleBtns.length % 2 === 1) {
+          visibleBtns[visibleBtns.length - 1].classList.add('is-full-row');
+        }
+      }
+      const toolsSection = document.getElementById('home-section-tools');
+      if (toolsSection) {
+        toolsSection.classList.toggle('hidden', visibleToolBtnCount === 0);
+      }
+
+      const statusEl = document.getElementById('feature-visibility-status');
+      if (statusEl) {
+        statusEl.textContent = shownCount >= totalCount ? 'すべて表示' : `${shownCount} / ${totalCount} 表示中`;
+      }
+
+      if (!tutOpen) {
+        const active = document.querySelector('.tab-content.active');
+        const activeId = active ? active.id : '';
+        if (activeId && activeId !== 'settings-mode' && isTabModeBlockedByFeaturePref(activeId)) {
+          if (typeof switchTab === 'function') switchTab('home-mode', { skipHelp: true });
+        }
+      }
+
+      if (opts && opts.returnAbstinenceVisible) return abstVisible;
+      return { shownCount, totalCount, abstVisible };
+    }
+
+    // ===== DUMP チュートリアル（初回セットアップ＆見直しウィザード） =====
+    const DUMP_TUTORIAL_TOTAL_STEPS = 5;
+    let dumpTutorialStep = 1;
+    let dumpTutorialAutoChecked = false;
+    let dumpTutorialAutoFallbackTimer = null;
+    let dumpTutorialSplashPollTimer = null;
+
+    function updateTutorialSettingsStatus() {
+      const el = document.getElementById('tutorial-settings-status');
+      if (!el) return;
+      const done = readLocalAppPref('setting_tutorial_completed') === 'true';
+      el.textContent = done ? '完了済み' : '未完了';
+    }
+
+    function setTutorialBoolPref(key, enabled) {
+      const val = enabled ? 'true' : 'false';
+      try { localStorage.setItem(key, val); } catch (_) { }
+      touchAppPrefKey(key);
+      if (key === 'setting_show_gemini_btn' || key === 'setting_show_antigravity_btn') {
+        applyAiHandoffButtonsVisibility(isGeminiHandoffBtnEnabled(), isAntigravityHandoffBtnEnabled());
+      } else if (key === 'setting_lightweight_mode') {
+        const el = document.getElementById('setting-lightweight-mode');
+        if (el) el.checked = !!enabled;
+        applyLightweightMode(!!enabled);
+      } else if (key === 'setting_prevent_duplicates') {
+        const el = document.getElementById('setting-prevent-duplicates');
+        if (el) el.checked = !!enabled;
+      } else if (key.indexOf('setting_show_tab_') === 0 || key.indexOf('setting_show_tool_') === 0) {
+        applyFeatureVisibilityPrefs();
+      }
+      renderDumpTutorialStep();
+    }
+
+    function dumpTutorialTogglePref(key, checked) {
+      setTutorialBoolPref(key, !!checked);
+    }
+
+    function dumpTutorialApplyPreset(preset) {
+      const isMinimal = preset === 'minimal';
+      const vals = {
+        setting_show_gemini_btn: true,
+        setting_show_antigravity_btn: true,
+        setting_show_tab_housework: !isMinimal,
+        setting_show_tab_health: !isMinimal,
+        setting_show_tool_assistant: true,
+        setting_show_tool_qr: !isMinimal,
+        setting_show_tool_metronome: !isMinimal,
+        setting_show_tool_fortune: !isMinimal,
+        setting_show_tool_lap: !isMinimal,
+        setting_show_tool_wuxing_face: !isMinimal,
+        setting_show_tool_abstinence: !isMinimal
+      };
+      Object.keys(vals).forEach((k) => {
+        try { localStorage.setItem(k, vals[k] ? 'true' : 'false'); } catch (_) { }
+        touchAppPrefKey(k);
+      });
+      applyAiHandoffButtonsVisibility(vals.setting_show_gemini_btn, vals.setting_show_antigravity_btn);
+      applyFeatureVisibilityPrefs();
+      renderDumpTutorialStep();
+    }
+
+    function dumpTutorialSetAllTools(on) {
+      const enabled = !!on;
+      FEATURE_VISIBILITY_SPECS.forEach((spec) => {
+        if (spec.kind !== 'tool') return;
+        if (spec.requiresAbstinenceAccess && !hasAbstinenceAccountAccess()) return;
+        try { localStorage.setItem(spec.key, enabled ? 'true' : 'false'); } catch (_) { }
+        touchAppPrefKey(spec.key);
+      });
+      applyFeatureVisibilityPrefs();
+      renderDumpTutorialStep();
+    }
+
+    function buildTutorialSwitchRow(opts) {
+      const checkedAttr = opts.checked ? 'checked' : '';
+      const iconHtml = opts.icon ? `<span class="shrink-0 flex items-center justify-center w-8 h-8 rounded-xl bg-cyan-950/50 border border-cyan-800/40">${opts.icon}</span>` : '';
+      const descHtml = opts.desc ? `<div class="text-[11px] font-bold dump-tut-muted leading-snug">${opts.desc}</div>` : '';
+      const lockBadge = opts.locked
+        ? '<span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black border dump-tut-divider dump-tut-muted">常時表示</span>'
+        : `<label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" class="sr-only peer" ${checkedAttr} onchange="dumpTutorialTogglePref('${opts.key}', this.checked)">
+            <div class="w-12 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+          </label>`;
+      return `<div class="dump-tut-row rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          ${iconHtml}
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold truncate">${opts.title}</div>
+            ${descHtml}
+          </div>
+        </div>
+        ${lockBadge}
+      </div>`;
+    }
+
+    function renderDumpTutorialStep() {
+      const body = document.getElementById('dump-tutorial-body');
+      const label = document.getElementById('dump-tutorial-step-label');
+      const fill = document.getElementById('dump-tutorial-progress-fill');
+      const prevBtn = document.getElementById('dump-tutorial-prev-btn');
+      const nextBtn = document.getElementById('dump-tutorial-next-btn');
+      const dots = document.getElementById('dump-tutorial-dots');
+      if (!body) return;
+
+      const s = Math.max(1, Math.min(DUMP_TUTORIAL_TOTAL_STEPS, dumpTutorialStep));
+      dumpTutorialStep = s;
+      if (label) label.textContent = `${s} / ${DUMP_TUTORIAL_TOTAL_STEPS}`;
+      if (fill) fill.style.width = `${Math.round((s / DUMP_TUTORIAL_TOTAL_STEPS) * 100)}%`;
+      if (prevBtn) prevBtn.disabled = s <= 1;
+      if (nextBtn) nextBtn.textContent = s >= DUMP_TUTORIAL_TOTAL_STEPS ? '完了してはじめる ✓' : '次へ →';
+      if (dots) {
+        let dh = '';
+        for (let i = 1; i <= DUMP_TUTORIAL_TOTAL_STEPS; i++) {
+          const cls = i === s ? 'dump-tut-dot is-active' : (i < s ? 'dump-tut-dot is-done' : 'dump-tut-dot');
+          dh += `<span class="${cls}"></span>`;
+        }
+        dots.innerHTML = dh;
+      }
+
+      const gOn = isGeminiHandoffBtnEnabled();
+      const aOn = isAntigravityHandoffBtnEnabled();
+      const hasAbst = hasAbstinenceAccountAccess();
+      const visSpecs = FEATURE_VISIBILITY_SPECS.filter((sp) => !sp.requiresAbstinenceAccess || hasAbst);
+      const visCount = visSpecs.filter((sp) => isFeaturePrefEnabled(sp.key)).length;
+
+      let html = '';
+      if (s === 1) {
+        html = `
+          <div class="space-y-1.5">
+            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">DUMPへようこそ</h2>
+            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
+              最初に、使う機能・使わない機能をON/OFFで選べます。ここで決めた内容はいつでも「設定 → 表示」や上部バーの「？」から変更できます（全端末同期）。
+            </p>
+          </div>
+          <div class="space-y-2.5 pt-1">
+            <button type="button" onclick="dumpTutorialApplyPreset('full')" class="dump-tut-preset-btn is-primary w-full rounded-2xl p-4 text-left space-y-1">
+              <div class="text-sm font-black">✨ フル装備（おすすめ）</div>
+              <div class="text-[11px] font-bold dump-tut-muted leading-relaxed">すべてのタブ・ホームツール・Gemini / Antigravity ボタンをONにします。</div>
+            </button>
+            <button type="button" onclick="dumpTutorialApplyPreset('minimal')" class="dump-tut-preset-btn w-full rounded-2xl p-4 text-left space-y-1">
+              <div class="text-sm font-black">📝 メモ集中（シンプル）</div>
+              <div class="text-[11px] font-bold dump-tut-muted leading-relaxed">メモ・AI音声記録・Gemini / Antigravity に絞り、家事・ヘルスケア・その他ツールを一旦OFFにします。</div>
+            </button>
+          </div>
+          <div class="dump-tut-row rounded-2xl px-3.5 py-2.5 text-[11px] font-extrabold flex items-center justify-between">
+            <span class="dump-tut-muted">現在の設定</span>
+            <span>タブ・ツール ${visCount}/${visSpecs.length} · AIボタン ${(gOn ? 1 : 0) + (aOn ? 1 : 0)}/2</span>
+          </div>
+        `;
+      } else if (s === 2) {
+        const previewG = gOn
+          ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-indigo-400/60 bg-indigo-950/60"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></span>`
+          : '';
+        const previewA = aOn
+          ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-blue-400/60 bg-slate-900/85"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></span>`
+          : '';
+        html = `
+          <div class="space-y-1.5">
+            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">AIアプリ起動ボタン</h2>
+            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
+              メモのコピーボタン横に表示するアイコンボタンです。ワンタップで本文をコピーして各アプリを起動します。
+            </p>
+          </div>
+          <div class="dump-tut-row rounded-2xl px-4 py-3 space-y-1.5">
+            <div class="text-[10px] font-extrabold dump-tut-muted">表示プレビュー</div>
+            <div class="flex items-center gap-1.5">
+              <span class="flex-1 h-9 px-3 rounded-lg bg-slate-800/70 border border-slate-600/60 text-slate-100 text-xs font-extrabold inline-flex items-center justify-center">📋 コピー</span>
+              ${previewG}
+              ${previewA}
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${buildTutorialSwitchRow({
+              key: 'setting_show_gemini_btn',
+              checked: gOn,
+              icon: '<svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>',
+              title: 'Gemini ボタン',
+              desc: 'コピーしたメモを Gemini へ移して開きます'
+            })}
+            ${buildTutorialSwitchRow({
+              key: 'setting_show_antigravity_btn',
+              checked: aOn,
+              icon: '<svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg>',
+              title: 'Antigravity ボタン',
+              desc: 'コピーしたメモを Antigravity へ移して開きます'
+            })}
+          </div>
+        `;
+      } else if (s === 3) {
+        html = `
+          <div class="space-y-1.5">
+            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">主要タブ（下部ナビ）</h2>
+            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
+              使わないタブはOFFにして下部ナビを広くスッキリ使えます。
+            </p>
+          </div>
+          <div class="space-y-2.5">
+            ${buildTutorialSwitchRow({
+              locked: true,
+              icon: '📝',
+              title: 'メモ',
+              desc: '入力・登録チェック・検索・ブロック'
+            })}
+            ${buildTutorialSwitchRow({
+              key: 'setting_show_tab_housework',
+              checked: isFeaturePrefEnabled('setting_show_tab_housework'),
+              icon: '✨',
+              title: '家事',
+              desc: 'タスク・収支管理'
+            })}
+            ${buildTutorialSwitchRow({
+              key: 'setting_show_tab_health',
+              checked: isFeaturePrefEnabled('setting_show_tab_health'),
+              icon: '💗',
+              title: 'ヘルスケア',
+              desc: '食事・サプリ・睡眠・筋トレ'
+            })}
+            ${buildTutorialSwitchRow({
+              locked: true,
+              icon: '🏠',
+              title: 'ホーム / ⚙️ 設定',
+              desc: '各ツールとアプリ設定への入口'
+            })}
+          </div>
+        `;
+      } else if (s === 4) {
+        const toolIcons = {
+          setting_show_tool_assistant: '🎙️',
+          setting_show_tool_qr: '▦',
+          setting_show_tool_metronome: '♪',
+          setting_show_tool_fortune: '🧭',
+          setting_show_tool_lap: '⏱️',
+          setting_show_tool_wuxing_face: '📷',
+          setting_show_tool_abstinence: '🛡️'
+        };
+        const rowsHtml = FEATURE_VISIBILITY_SPECS
+          .filter((sp) => sp.kind === 'tool' && (!sp.requiresAbstinenceAccess || hasAbst))
+          .map((sp) => buildTutorialSwitchRow({
+            key: sp.key,
+            checked: isFeaturePrefEnabled(sp.key),
+            icon: toolIcons[sp.key] || '•',
+            title: sp.title,
+            desc: sp.desc
+          }))
+          .join('');
+        html = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">ホームツール</h2>
+              <p class="text-xs font-bold dump-tut-muted leading-relaxed">
+                ホーム画面に表示するツールを選んでください。
+              </p>
+            </div>
+            <div class="flex gap-1.5 shrink-0 pt-0.5">
+              <button type="button" onclick="dumpTutorialSetAllTools(true)" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold dump-tut-choice is-active">すべてON</button>
+              <button type="button" onclick="dumpTutorialSetAllTools(false)" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold dump-tut-choice">すべてOFF</button>
+            </div>
+          </div>
+          <div class="space-y-2">${rowsHtml}</div>
+        `;
+      } else {
+        const startup = readLocalAppPref('setting_startup_tab');
+        const curTheme = getColorTheme();
+        const themeChoices = [
+          { id: 'dark', label: 'ダーク' },
+          { id: 'light', label: 'ライト' },
+          { id: 'soft', label: 'ウォーム' },
+          { id: 'emerald', label: 'エメラルド' }
+        ];
+        const themeBtns = themeChoices.map((t) =>
+          `<button type="button" onclick="setColorTheme('${t.id}'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${curTheme === t.id ? 'is-active' : ''}">${t.label}</button>`
+        ).join('');
+        html = `
+          <div class="space-y-1.5">
+            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">基本スタイル＆完了</h2>
+            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
+              最後に基本の使い勝手を選べば準備完了です。いつでも「設定 → 表示」でさらに細かく調整できます。
+            </p>
+          </div>
+          <div class="dump-tut-row rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-extrabold">最初に開くタブ</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="setStartupTab('memo-mode'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${startup !== 'home-mode' ? 'is-active' : ''}">📝 メモ</button>
+              <button type="button" onclick="setStartupTab('home-mode'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${startup === 'home-mode' ? 'is-active' : ''}">🏠 ホーム</button>
+            </div>
+          </div>
+          <div class="dump-tut-row rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-extrabold">カラーテーマ（クイック選択）</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${themeBtns}</div>
+          </div>
+          <div class="space-y-2">
+            ${buildTutorialSwitchRow({
+              key: 'setting_prevent_duplicates',
+              checked: readLocalAppPref('setting_prevent_duplicates') !== 'false',
+              title: '同じ内容は上書き保存',
+              desc: '重複したメモを新しい保存に置き換えます'
+            })}
+            ${buildTutorialSwitchRow({
+              key: 'setting_lightweight_mode',
+              checked: readLocalAppPref('setting_lightweight_mode') === 'true',
+              title: '軽量モード',
+              desc: 'アニメーションや装飾を減らして動作を軽くします'
+            })}
+          </div>
+        `;
+      }
+      body.innerHTML = html;
+      body.scrollTop = 0;
+    }
+
+    function openDumpTutorial(opts) {
+      const modal = document.getElementById('dump-tutorial-modal');
+      if (!modal) return;
+      if (dumpTutorialSplashPollTimer) {
+        clearTimeout(dumpTutorialSplashPollTimer);
+        dumpTutorialSplashPollTimer = null;
+      }
+      dumpTutorialStep = (opts && Number(opts.step) >= 1) ? Number(opts.step) : 1;
+      renderDumpTutorialStep();
+      modal.classList.remove('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDumpTutorial(opts) {
+      const modal = document.getElementById('dump-tutorial-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+      }
+      document.body.style.overflow = '';
+      if (opts && opts.markCompleted) {
+        try { localStorage.setItem('setting_tutorial_completed', 'true'); } catch (_) { }
+        touchAppPrefKey('setting_tutorial_completed');
+        updateTutorialSettingsStatus();
+        applyFeatureVisibilityPrefs();
+      }
+    }
+
+    function dumpTutorialNextStep() {
+      if (dumpTutorialStep >= DUMP_TUTORIAL_TOTAL_STEPS) {
+        closeDumpTutorial({ markCompleted: true });
+        return;
+      }
+      dumpTutorialStep += 1;
+      renderDumpTutorialStep();
+    }
+
+    function dumpTutorialPrevStep() {
+      if (dumpTutorialStep <= 1) return;
+      dumpTutorialStep -= 1;
+      renderDumpTutorialStep();
+    }
+
+    function scheduleDumpTutorialAutoCheck(delayMs) {
+      if (dumpTutorialAutoChecked || dumpTutorialAutoFallbackTimer) return;
+      dumpTutorialAutoFallbackTimer = setTimeout(() => {
+        dumpTutorialAutoFallbackTimer = null;
+        maybeAutoOpenDumpTutorial();
+      }, Number(delayMs) || 2500);
+    }
+
+    function maybeAutoOpenDumpTutorial() {
+      if (dumpTutorialAutoChecked) return;
+      if (readLocalAppPref('setting_tutorial_completed') === 'true') {
+        dumpTutorialAutoChecked = true;
+        return;
+      }
+      const authScreen = document.getElementById('auth-screen');
+      const authVisible = !!(authScreen && !authScreen.classList.contains('hidden'));
+      if (document.documentElement.dataset.authGate === '1' || authVisible) return;
+
+      const tryOpenWhenReady = (attemptsLeft) => {
+        if (readLocalAppPref('setting_tutorial_completed') === 'true') {
+          dumpTutorialAutoChecked = true;
+          return;
+        }
+        const authNow = document.getElementById('auth-screen');
+        if (document.documentElement.dataset.authGate === '1' || (authNow && !authNow.classList.contains('hidden'))) {
+          return;
+        }
+        if (document.documentElement.dataset.bootSurface === 'ready') {
+          dumpTutorialAutoChecked = true;
+          openDumpTutorial({ manual: false });
+          return;
+        }
+        if (attemptsLeft <= 0) return;
+        dumpTutorialSplashPollTimer = setTimeout(() => tryOpenWhenReady(attemptsLeft - 1), 250);
+      };
+
+      tryOpenWhenReady(32);
+    }
+
+    window.openDumpTutorial = openDumpTutorial;
+    window.closeDumpTutorial = closeDumpTutorial;
+    window.dumpTutorialNextStep = dumpTutorialNextStep;
+    window.dumpTutorialPrevStep = dumpTutorialPrevStep;
+    window.dumpTutorialApplyPreset = dumpTutorialApplyPreset;
+    window.dumpTutorialTogglePref = dumpTutorialTogglePref;
+    window.dumpTutorialSetAllTools = dumpTutorialSetAllTools;
+    window.applyFeatureVisibilityPrefs = applyFeatureVisibilityPrefs;
+    window.maybeAutoOpenDumpTutorial = maybeAutoOpenDumpTutorial;
+
     const COLOR_THEME_META = {
       dark: {
         label: 'オブシディアン（ダーク）',
@@ -33780,8 +34343,8 @@
     const MEMO_SUB_TABS = ['input-mode', 'blocks-mode', 'search-mode', 'favorites-mode', 'gantt-mode', 'tree-mode'];
     const RETIRED_MEMO_SUB_TABS = ['organize-mode', 'confirm-mode', 'diary-mode'];
     const HEALTH_SUB_TABS = ['supplement-mode', 'sleep-mode', 'workout-mode'];
-    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'metronome-mode', 'lap-mode', 'settings-mode'];
-    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode', 'metronome-mode', 'lap-mode'];
+    const MAIN_TAB_IDS = ['home-mode', 'fortune-mode', 'housework-mode', 'health-mode', 'abstinence-mode', 'qr-mode', 'metronome-mode', 'lap-mode', 'wuxing-face-mode', 'settings-mode'];
+    const HOME_LAUNCH_TABS = ['qr-mode', 'abstinence-mode', 'fortune-mode', 'metronome-mode', 'lap-mode', 'wuxing-face-mode'];
 
     // ========== ツリー（レール揃えフロー） ==========
     const TREE_STORAGE_KEY = 'dump_tree_v1'; // 旧単一パレット（移行用）
@@ -41182,6 +41745,9 @@
         && !window.dumpAuth.shouldShowAbstinenceTab()) {
         targetTab = 'home-mode';
       }
+      if (typeof isTabModeBlockedByFeaturePref === 'function' && isTabModeBlockedByFeaturePref(targetTab)) {
+        targetTab = targetTab === 'housework-mode' || targetTab === 'health-mode' ? 'memo-mode' : 'home-mode';
+      }
       if (targetTab === 'memo-mode') {
         try {
           targetTab = localStorage.getItem('memo_sub_tab') || 'input-mode';
@@ -41213,7 +41779,7 @@
         }
         const _syncBtnTop = document.getElementById('cross-device-sync-btn');
         if (_syncBtnTop) {
-          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode' || mainTab === 'wuxing-face-mode') {
             _syncBtnTop.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtnTop.style.removeProperty('display');
@@ -41267,6 +41833,9 @@
       }
       if (mainTab !== 'lap-mode' && typeof leaveLapTab === 'function') {
         leaveLapTab();
+      }
+      if (mainTab !== 'wuxing-face-mode' && typeof stopWuxingFaceCamera === 'function') {
+        stopWuxingFaceCamera({ silent: true });
       }
       if (isReviewSelectMode && targetTab !== 'confirm-mode') toggleReviewSelectMode(false);
       if (isSearchSelectMode && targetTab !== 'search-mode') toggleSearchSelectMode(false);
@@ -41360,7 +41929,7 @@
         // ホーム・ヘルスケア・家事タブ時はくるくるボタン（同期ボタン）を非表示
         const _syncBtn = document.getElementById('cross-device-sync-btn');
         if (_syncBtn) {
-          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode') {
+          if (mainTab === 'home-mode' || mainTab === 'health-mode' || mainTab === 'housework-mode' || mainTab === 'lap-mode' || mainTab === 'wuxing-face-mode') {
             _syncBtn.style.setProperty('display', 'none', 'important');
           } else {
             _syncBtn.style.removeProperty('display');
@@ -41401,6 +41970,9 @@
         }
         if (mainTab === 'lap-mode') {
           if (typeof initLapTab === 'function') initLapTab();
+        }
+        if (mainTab === 'wuxing-face-mode') {
+          if (typeof initWuxingFaceTab === 'function') initWuxingFaceTab();
         }
       }
       if (targetTab === 'search-mode') {
@@ -52628,19 +53200,25 @@
         e.preventDefault();
         e.stopPropagation();
         const favorited = typeof isHistoryEntryFavorited === 'function' && isHistoryEntryFavorited(entry);
-        openCheckBlockMenu(moreBtn, [
+        const menuItems = [
           {
             label: '📋 コピー',
             onSelect: () => copyTextToClipboard(entry.content || '')
-          },
-          {
+          }
+        ];
+        if (isGeminiHandoffBtnEnabled()) {
+          menuItems.push({
             label: '✦ Geminiへ送る',
             onSelect: () => { void sendPromptToGemini(entry.content || ''); }
-          },
-          {
+          });
+        }
+        if (isAntigravityHandoffBtnEnabled()) {
+          menuItems.push({
             label: '▲ Antigravityへ送る',
             onSelect: () => { void sendPromptToAntigravity(entry.content || ''); }
-          },
+          });
+        }
+        menuItems.push(
           {
             label: favorited ? '★ お気に入り解除' : '☆ お気に入り',
             onSelect: () => toggleFavoriteFromInputHistory(entry)
@@ -52650,7 +53228,8 @@
             danger: true,
             onSelect: () => deleteInputTabHistoryEntry(entry, { fromOverlap: false })
           }
-        ]);
+        );
+        openCheckBlockMenu(moreBtn, menuItems);
       });
 
       actions.appendChild(moreBtn);
@@ -58650,7 +59229,7 @@
           bottomRow.className = 'flex gap-1';
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
-          copyBtn.className = 'text-xs bg-slate-800/70 hover:bg-slate-700 text-slate-200 px-2.5 py-2 rounded-xl border border-slate-600/60 transition active:scale-95 font-bold';
+          copyBtn.className = 'flex-1 text-xs bg-slate-800/70 hover:bg-slate-700 text-slate-200 px-2.5 py-2 rounded-xl border border-slate-600/60 transition active:scale-95 font-bold';
           copyBtn.textContent = '📋';
           copyBtn.title = 'コピー';
           copyBtn.onclick = (e) => {
@@ -62390,10 +62969,10 @@
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : '📋 コピーはボタン／カードタップで保存場所へ';
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem_2.25rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem_2.5rem_minmax(0,1fr)] gap-1 sm:gap-2 mt-2.5';
+      actions.className = 'search-card-actions flex items-center gap-1 sm:gap-2 mt-2.5';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
+      editBtn.className = 'flex-1 min-w-0 whitespace-nowrap bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
       editBtn.textContent = '✏️ 編集';
       editBtn.onclick = (e) => {
         e.stopPropagation();
@@ -62403,19 +62982,19 @@
       };
       const copyBtn = createCopyButton(
         () => entry.content || '',
-        'whitespace-nowrap bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs'
+        'flex-1 min-w-0 whitespace-nowrap bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs'
       );
       const geminiBtn = createGeminiButton(
         () => entry.content || '',
-        'border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
+        'w-9 sm:w-10 shrink-0 border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
       );
       const agBtn = createAntigravityButton(
         () => entry.content || '',
-        'border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
+        'w-9 sm:w-10 shrink-0 border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
       );
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
-      deleteBtn.className = 'whitespace-nowrap border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
+      deleteBtn.className = 'flex-1 min-w-0 whitespace-nowrap border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
       deleteBtn.textContent = '🗑️ 削除';
       deleteBtn.onclick = (e) => {
         e.stopPropagation();
@@ -64528,13 +65107,13 @@
           }, { fromFavorites: true });
         };
         const actions = document.createElement('div');
-        actions.className = 'grid grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2 sm:mt-3';
-        const copyBtn = createCopyButton(() => shown || '');
-        const geminiBtn = createGeminiButton(() => shown || '', 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
-        const agBtn = createAntigravityButton(() => shown || '', 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+        actions.className = 'flex items-center gap-1.5 sm:gap-2 mt-2 sm:mt-3';
+        const copyBtn = createCopyButton(() => shown || '', 'flex-1 min-w-0 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm');
+        const geminiBtn = createGeminiButton(() => shown || '', 'w-11 shrink-0 border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+        const agBtn = createAntigravityButton(() => shown || '', 'w-11 shrink-0 border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
         const unfavBtn = document.createElement('button');
         unfavBtn.type = 'button';
-        unfavBtn.className = 'border-2 border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
+        unfavBtn.className = 'flex-1 min-w-0 border-2 border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
         unfavBtn.textContent = '★ 解除';
         unfavBtn.onclick = () => {
           saveFavorites(getFavorites().filter((f) => f.favKey !== fav.favKey), { replace: true });
@@ -67743,28 +68322,28 @@
       hint.className = 'mt-2 text-[11px] text-cyan-600/80 font-bold';
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : 'タップで確認 · 下のボタンで振り分け';
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[2.15rem_minmax(0,1fr)_minmax(0,1fr)_2.15rem_2.15rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem_minmax(0,1fr)] gap-1 sm:gap-2 mt-2.5 sm:mt-3';
+      actions.className = 'search-card-actions flex items-center gap-1 sm:gap-2 mt-2.5 sm:mt-3';
       const favOn = searchItemFavorited(item, favLookup);
       const favBtn = createFavoriteButton(item, {
         folder: item.folder,
         file: item.file,
         isInbox: !!item.isInbox
       }, favOn);
-      favBtn.className = 'bg-amber-950/40 text-amber-200 border-2 border-amber-700/50 hover:bg-amber-900/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
+      favBtn.className = 'w-[2.15rem] sm:w-[2.75rem] shrink-0 bg-amber-950/40 text-amber-200 border-2 border-amber-700/50 hover:bg-amber-900/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       favBtn.dataset.favLabelOn = '★';
       favBtn.dataset.favLabelOff = '☆';
       styleFavoriteButton(favBtn, favOn);
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
+      editBtn.className = 'flex-1 min-w-0 bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       editBtn.textContent = '✏️ 編集';
       editBtn.onclick = (e) => editSearchResult(index, e);
-      const copyBtn = createCopyButton(() => item.content || '', 'bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap');
-      const geminiBtn = createGeminiButton(() => item.content || '', 'border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
-      const agBtn = createAntigravityButton(() => item.content || '', 'border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
+      const copyBtn = createCopyButton(() => item.content || '', 'flex-1 min-w-0 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap');
+      const geminiBtn = createGeminiButton(() => item.content || '', 'w-[2.15rem] sm:w-[2.75rem] shrink-0 border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
+      const agBtn = createAntigravityButton(() => item.content || '', 'w-[2.15rem] sm:w-[2.75rem] shrink-0 border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
-      deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
+      deleteBtn.className = 'flex-1 min-w-0 border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
       deleteBtn.textContent = '🗑️ 削除';
       deleteBtn.onclick = (e) => deleteSearchResult(index, e);
       actions.appendChild(favBtn);

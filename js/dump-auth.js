@@ -1395,7 +1395,7 @@
     const modalEmailEl = document.getElementById('app-account-modal-email');
     const modalProviderEl = document.getElementById('app-account-modal-provider');
     const modalIdEl = document.getElementById('app-account-modal-id');
-    const fallbackPersonSvg = '<svg class="ni" style="width:18px;height:18px;--ni-fill-opacity:0.24" aria-hidden="true"><use href="#ni-user"></use></svg>';
+    const fallbackPersonSvg = '<svg class="ni ni-c-purple" style="width:18px;height:18px;--ni-fill-opacity:0.24" aria-hidden="true"><use href="#ni-user"></use></svg>';
 
     if (!info) {
       if (nameEl) {

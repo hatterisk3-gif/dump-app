@@ -1977,7 +1977,7 @@
       }
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-1.5 sm:gap-2 mt-1 items-center';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] gap-1.5 sm:gap-2 mt-1 items-center';
 
       const autoBtn = document.createElement('button');
       autoBtn.type = 'button';
@@ -1988,6 +1988,8 @@
 
       const copyBtn = createCopyButton(() => item.content || '', 'whitespace-nowrap px-2.5 bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-[11px] sm:text-xs shrink-0');
       copyBtn.textContent = '📋 コピー';
+
+      const geminiBtn = createGeminiButton(() => item.content || '', 'w-9 sm:w-10 h-9 rounded-lg border transition active:scale-95 shrink-0');
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
@@ -2016,6 +2018,7 @@
 
       actions.appendChild(autoBtn);
       actions.appendChild(copyBtn);
+      actions.appendChild(geminiBtn);
       actions.appendChild(editBtn);
       actions.appendChild(deleteBtn);
       itemCard.appendChild(actions);
@@ -51288,6 +51291,16 @@
         copyTextToClipboard(entry.content || '', copyBtn);
       });
 
+      const geminiBtn = document.createElement('button');
+      geminiBtn.type = 'button';
+      geminiBtn.className = 'input-tab-history-icon-btn dump-gemini-btn border';
+      geminiBtn.innerHTML = GEMINI_ICON_SVG;
+      geminiBtn.title = 'Geminiへ送る';
+      geminiBtn.setAttribute('aria-label', 'Geminiへ送る');
+      bindInputHistoryActionButton(geminiBtn, () => {
+        void sendPromptToGemini(entry.content || '', geminiBtn);
+      });
+
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'input-tab-history-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60';
@@ -51299,6 +51312,7 @@
       });
       toolbarRight.appendChild(favBtn);
       toolbarRight.appendChild(copyBtn);
+      toolbarRight.appendChild(geminiBtn);
       toolbarRight.appendChild(deleteBtn);
       toolbar.appendChild(toolbarRight);
 
@@ -52607,6 +52621,10 @@
             onSelect: () => copyTextToClipboard(entry.content || '')
           },
           {
+            label: '✦ Geminiへ送る',
+            onSelect: () => { void sendPromptToGemini(entry.content || ''); }
+          },
+          {
             label: favorited ? '★ お気に入り解除' : '☆ お気に入り',
             onSelect: () => toggleFavoriteFromInputHistory(entry)
           },
@@ -53085,12 +53103,14 @@
       const delBtn = document.getElementById('check-blocks-expand-delete');
       const favBtn = document.getElementById('check-blocks-expand-fav');
       const copyBtn = document.getElementById('check-blocks-expand-copy');
+      const geminiBtn = document.getElementById('check-blocks-expand-gemini');
       const clearBtn = document.getElementById('check-blocks-expand-clear');
       const state = checkBlocksExpandState;
       const editing = !!(state && state.mode === 'edit' && state.entry);
       const isNew = !!(state && state.mode === 'new');
       if (delBtn) delBtn.classList.toggle('hidden', !editing);
       if (copyBtn) copyBtn.classList.toggle('hidden', !editing);
+      if (geminiBtn) geminiBtn.classList.toggle('hidden', !editing);
       if (clearBtn) clearBtn.classList.toggle('hidden', !isNew);
       if (!favBtn) return;
       favBtn.classList.toggle('hidden', !editing);
@@ -58604,7 +58624,7 @@
         row.appendChild(contentCol);
         if (!isReviewSelectMode) {
           const sideActions = document.createElement('div');
-          sideActions.className = 'flex-shrink-0 self-center flex flex-col gap-1.5';
+          sideActions.className = 'flex-shrink-0 self-center grid grid-cols-2 gap-1.5';
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'text-xs bg-slate-800/70 hover:bg-slate-700 text-slate-200 px-2.5 py-2 rounded-xl border border-slate-600/60 transition active:scale-95 font-bold';
@@ -58615,6 +58635,13 @@
             e.preventDefault();
             cancelPress();
             copyTextToClipboard(item.content || '', copyBtn);
+          };
+          const geminiBtn = createGeminiButton(() => item.content || '', 'px-2.5 py-2 rounded-xl border transition active:scale-95');
+          geminiBtn.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            cancelPress();
+            void sendPromptToGemini(item.content || '', geminiBtn);
           };
           const deleteBtn = document.createElement('button');
           deleteBtn.type = 'button';
@@ -58633,12 +58660,13 @@
             cancelPress();
             deleteReviewItemAt(index);
           };
+          sideActions.appendChild(copyBtn);
+          sideActions.appendChild(geminiBtn);
           sideActions.appendChild(createFavoriteButton(item, {
             folder: isReviewingInbox ? 'INBOX' : reviewSelectedFolder,
             file: isReviewingInbox ? '未整理' : reviewSelectedFile,
             isInbox: !!isReviewingInbox || reviewSelectedFile === '未整理'
           }));
-          sideActions.appendChild(copyBtn);
           sideActions.appendChild(deleteBtn);
           row.appendChild(sideActions);
         }
@@ -58921,7 +58949,7 @@
           ? 'grid grid-cols-1 gap-3 mt-3 pb-1 shrink-0'
           : 'grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pb-1 shrink-0';
       }
-      ['review-detail-fav-btn', 'review-detail-copy-btn', 'review-detail-delete-btn'].forEach((id) => {
+      ['review-detail-fav-btn', 'review-detail-copy-group', 'review-detail-delete-btn'].forEach((id) => {
         const btn = document.getElementById(id);
         if (btn) btn.classList.toggle('hidden', fromFav);
       });
@@ -62327,7 +62355,7 @@
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : '📋 コピーはボタン／カードタップで保存場所へ';
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-3 gap-1.5 sm:gap-2 mt-2.5';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2.5';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
@@ -62342,6 +62370,10 @@
         () => entry.content || '',
         'whitespace-nowrap bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs'
       );
+      const geminiBtn = createGeminiButton(
+        () => entry.content || '',
+        'border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
+      );
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'whitespace-nowrap border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
@@ -62352,6 +62384,7 @@
       };
       actions.appendChild(editBtn);
       actions.appendChild(copyBtn);
+      actions.appendChild(geminiBtn);
       actions.appendChild(deleteBtn);
 
       card.appendChild(header);
@@ -62390,8 +62423,10 @@
           };
           const matchCopy = createCopyButton(() => match.content || '', 'flex-shrink-0 text-xs bg-slate-800/70 text-slate-200 px-2.5 py-2 rounded-lg border border-slate-600 font-bold');
           matchCopy.textContent = '📋';
+          const matchGemini = createGeminiButton(() => match.content || '', 'flex-shrink-0 w-9 h-9 rounded-lg border transition active:scale-95');
           row.appendChild(meta);
           row.appendChild(matchCopy);
+          row.appendChild(matchGemini);
           row.appendChild(jumpBtn);
           similarBox.appendChild(row);
         });
@@ -63040,13 +63075,18 @@
       const prevText = btn.dataset.label || btn.textContent;
       btn.dataset.html = prevHtml;
       btn.dataset.label = prevText;
-      const iconOnly = btn.classList.contains('input-tab-history-icon-btn')
-        && !btn.classList.contains('is-wide');
+      const iconOnly = btn.classList.contains('dump-gemini-btn')
+        || (btn.classList.contains('input-tab-history-icon-btn')
+          && !btn.classList.contains('is-wide'));
       btn.textContent = ok
         ? (iconOnly ? '✓' : '✓ 済')
         : (btn.dataset.label || '📋');
+      if (btn.classList.contains('dump-gemini-btn')) {
+        btn.classList.toggle('is-done', !!ok);
+      }
       if (ok) {
         setTimeout(() => {
+          if (btn.classList.contains('dump-gemini-btn')) btn.classList.remove('is-done');
           if (btn.dataset.html && btn.dataset.html.includes('<')) btn.innerHTML = btn.dataset.html;
           else btn.textContent = btn.dataset.label || prevText;
         }, 900);
@@ -63257,6 +63297,126 @@
         return false;
       }
     }
+
+    const GEMINI_APP_URL = 'https://gemini.google.com/app';
+    const GEMINI_ICON_SVG = '<svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>';
+    let dumpGeminiToastTimer = null;
+
+    function extractPromptTextForGemini(rawText) {
+      const s = rawText == null ? '' : String(rawText);
+      const stripped = typeof stripDumpImageTokens === 'function' ? stripDumpImageTokens(s) : s;
+      return String(stripped || '').trim();
+    }
+
+    function hideDumpGeminiToast() {
+      const el = document.getElementById('dump-gemini-toast');
+      if (el) el.classList.add('hidden');
+      if (dumpGeminiToastTimer) {
+        clearTimeout(dumpGeminiToastTimer);
+        dumpGeminiToastTimer = null;
+      }
+    }
+
+    function showDumpGeminiToast(message, opts = {}) {
+      const el = document.getElementById('dump-gemini-toast');
+      const text = document.getElementById('dump-gemini-toast-text');
+      const openLink = document.getElementById('dump-gemini-toast-open');
+      if (!el || !text) return;
+      text.textContent = message;
+      const showOpen = !!(opts && opts.showOpenButton);
+      if (openLink) openLink.classList.toggle('hidden', !showOpen);
+      el.classList.remove('hidden');
+      if (dumpGeminiToastTimer) clearTimeout(dumpGeminiToastTimer);
+      dumpGeminiToastTimer = setTimeout(() => hideDumpGeminiToast(), showOpen ? 8000 : 4500);
+    }
+
+    async function sendPromptToGemini(rawText, btn) {
+      const promptText = extractPromptTextForGemini(rawText);
+      if (!promptText) {
+        showDumpGeminiToast('Geminiへ送るテキストがありません');
+        return false;
+      }
+      if (btn) flashCopyButton(btn, true);
+
+      const apkInfo = typeof getInstalledDumpApkInfo === 'function' ? getInstalledDumpApkInfo() : null;
+      const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      const canUseNativeBridge = !!(apkInfo && apkInfo.versionCode >= 25 && ua.includes('DumpNative/'));
+
+      if (canUseNativeBridge) {
+        try {
+          const raw = window.prompt('DUMP:openGemini', JSON.stringify({ text: promptText }));
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.ok) {
+            const msg = (parsed.mode === 'send' || parsed.mode === 'process_text')
+              ? 'Geminiアプリへプロンプトを送りました（コピー済み）'
+              : 'プロンプトをコピーしてGeminiを開きました';
+            showDumpGeminiToast(msg);
+            return true;
+          }
+        } catch (err) {
+          console.warn('DUMP:openGemini failed, fallback to web', err);
+        }
+      }
+
+      const copied = await copyPlainTextRobust(promptText);
+      let win = null;
+      try {
+        win = window.open(GEMINI_APP_URL, '_blank', 'noopener');
+      } catch (_) {
+        win = null;
+      }
+      if (win) {
+        showDumpGeminiToast(
+          copied
+            ? 'プロンプトをコピーしてGeminiを開きました（貼り付けて送信してください）'
+            : 'Geminiを開きました（コピーに失敗したため手動で貼り付けてください）',
+          { showOpenButton: false }
+        );
+      } else {
+        showDumpGeminiToast(
+          copied
+            ? 'プロンプトをコピーしました。下のボタンからGeminiを開いて貼り付けてください'
+            : '下のボタンからGeminiを開いてください',
+          { showOpenButton: true }
+        );
+      }
+      return true;
+    }
+
+    function createGeminiButton(getText, className) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dump-gemini-btn ' + (className || 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+      btn.innerHTML = GEMINI_ICON_SVG;
+      btn.title = 'Geminiへ送る';
+      btn.setAttribute('aria-label', 'Geminiへ送る');
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const text = typeof getText === 'function' ? getText() : getText;
+        void sendPromptToGemini(text, btn);
+      };
+      return btn;
+    }
+
+    function sendCheckBlockExpandToGemini() {
+      const editor = document.getElementById('check-blocks-editor');
+      const btn = document.getElementById('check-blocks-expand-gemini');
+      const text = editor ? editor.value : '';
+      void sendPromptToGemini(text, btn);
+    }
+
+    function sendReviewDetailToGemini(btn) {
+      const textarea = document.getElementById('review-edit-textarea');
+      const text = textarea
+        ? textarea.value
+        : ((reviewItems[reviewCurrentIndex] && reviewItems[reviewCurrentIndex].content) || '');
+      void sendPromptToGemini(text, btn);
+    }
+
+    window.sendPromptToGemini = sendPromptToGemini;
+    window.sendCheckBlockExpandToGemini = sendCheckBlockExpandToGemini;
+    window.sendReviewDetailToGemini = sendReviewDetailToGemini;
+    window.hideDumpGeminiToast = hideDumpGeminiToast;
 
     function createCopyButton(getText, className) {
       const btn = document.createElement('button');
@@ -64213,8 +64373,9 @@
           }, { fromFavorites: true });
         };
         const actions = document.createElement('div');
-        actions.className = 'grid grid-cols-2 gap-1.5 sm:gap-2 mt-2 sm:mt-3';
+        actions.className = 'grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2 sm:mt-3';
         const copyBtn = createCopyButton(() => shown || '');
+        const geminiBtn = createGeminiButton(() => shown || '', 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
         const unfavBtn = document.createElement('button');
         unfavBtn.type = 'button';
         unfavBtn.className = 'border-2 border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
@@ -64230,6 +64391,7 @@
           }
         };
         actions.appendChild(copyBtn);
+        actions.appendChild(geminiBtn);
         actions.appendChild(unfavBtn);
         card.appendChild(header);
         card.appendChild(content);
@@ -67424,7 +67586,7 @@
       hint.className = 'mt-2 text-[11px] text-cyan-600/80 font-bold';
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : 'タップで確認 · 下のボタンで振り分け';
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-4 gap-1.5 sm:gap-2 mt-2.5 sm:mt-3';
+      actions.className = 'search-card-actions grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2.5 sm:mt-3';
       const favOn = searchItemFavorited(item, favLookup);
       const favBtn = createFavoriteButton(item, {
         folder: item.folder,
@@ -67441,6 +67603,7 @@
       editBtn.textContent = '✏️ 編集';
       editBtn.onclick = (e) => editSearchResult(index, e);
       const copyBtn = createCopyButton(() => item.content || '', 'bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap');
+      const geminiBtn = createGeminiButton(() => item.content || '', 'border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
@@ -67449,6 +67612,7 @@
       actions.appendChild(favBtn);
       actions.appendChild(editBtn);
       actions.appendChild(copyBtn);
+      actions.appendChild(geminiBtn);
       actions.appendChild(deleteBtn);
       card.appendChild(header);
       card.appendChild(content);
@@ -68076,7 +68240,7 @@
         const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
           ? `Android版 ${apkUpdateLatest.versionName} があります`
           : 'Android版の最新版があります';
-        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=22';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=25';
         items.push(`
           <div class="app-topbar-modal-subcard p-3 space-y-2">
             <p class="text-xs font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>

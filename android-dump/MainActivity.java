@@ -325,6 +325,18 @@ public final class MainActivity extends Activity {
                     result.confirm("");
                     return true;
                 }
+                if ("DUMP:openGemini".equals(message)) {
+                    String promptText = "";
+                    try {
+                        if (value != null && !value.trim().isEmpty()) {
+                            JSONObject json = new JSONObject(value);
+                            promptText = json.optString("text", "");
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    result.confirm(openGeminiWithPrompt(promptText).toString());
+                    return true;
+                }
                 if ("DUMP:clearNativeSession".equals(message)) {
                     SleepPrefs.clearSession(MainActivity.this);
                     SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);
@@ -624,6 +636,98 @@ public final class MainActivity extends Activity {
 
     private boolean trusted() {
         return web.getUrl() != null && web.getUrl().startsWith(HOME);
+    }
+
+    private JSONObject openGeminiWithPrompt(String rawText) {
+        JSONObject out = new JSONObject();
+        String trimmed = rawText == null ? "" : rawText.trim();
+        if (trimmed.isEmpty()) {
+            try {
+                out.put("ok", false);
+                out.put("mode", "empty");
+                out.put("copied", false);
+            } catch (Exception ignored) {
+            }
+            return out;
+        }
+        boolean copied = false;
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("DUMP Prompt", trimmed));
+                copied = true;
+            }
+        } catch (Exception ignored) {
+        }
+        String intentText = trimmed.length() > 100000 ? trimmed.substring(0, 100000) : trimmed;
+        PackageManager pm = getPackageManager();
+        boolean launched = false;
+        String mode = "none";
+
+        try {
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("text/plain");
+            sendIntent.putExtra(Intent.EXTRA_TEXT, intentText);
+            sendIntent.setPackage("com.google.android.apps.bard");
+            sendIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (sendIntent.resolveActivity(pm) != null) {
+                startActivity(sendIntent);
+                launched = true;
+                mode = "send";
+            }
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+        }
+
+        if (!launched) {
+            try {
+                Intent processIntent = new Intent(Intent.ACTION_PROCESS_TEXT);
+                processIntent.setType("text/plain");
+                processIntent.putExtra(Intent.EXTRA_PROCESS_TEXT, intentText);
+                processIntent.putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true);
+                processIntent.setPackage("com.google.android.apps.bard");
+                processIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (processIntent.resolveActivity(pm) != null) {
+                    startActivity(processIntent);
+                    launched = true;
+                    mode = "process_text";
+                }
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+            }
+        }
+
+        if (!launched) {
+            try {
+                Intent launchIntent = pm.getLaunchIntentForPackage("com.google.android.apps.bard");
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launchIntent);
+                    toast("プロンプトをコピーしました。Geminiに貼り付けてください");
+                    launched = true;
+                    mode = "launch";
+                }
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+            }
+        }
+
+        if (!launched) {
+            try {
+                Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/app"));
+                webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(webIntent);
+                toast("プロンプトをコピーしました。Geminiに貼り付けてください");
+                launched = true;
+                mode = "web";
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+            }
+        }
+
+        try {
+            out.put("ok", launched);
+            out.put("mode", mode);
+            out.put("copied", copied);
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     private void openExternal(Uri uri) {

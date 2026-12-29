@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v724';
+    window.__DUMP_BUILD__ = 'v726';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -18036,13 +18036,13 @@
     .ni-nav {
       width: 22px;
       height: 22px;
-      transition: transform 0.16s ease;
+      transition: transform 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
     }
 
     .ni-subnav {
       width: 19px;
       height: 19px;
-      transition: transform 0.16s ease;
+      transition: transform 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
     }
 
     .ni-home {
@@ -18078,22 +18078,158 @@
     #app-bottom-nav button .ni,
     #memo-sub-nav .memo-sub-btn .ni,
     #health-sub-nav .health-sub-btn .ni {
-      --ni-fill-opacity: 0;
+      opacity: 0.74;
+      --ni-fill-opacity: 0.14;
+    }
+
+    html[data-theme-tone="light"] #app-bottom-nav button .ni,
+    html[data-theme-tone="light"] #memo-sub-nav .memo-sub-btn .ni,
+    html[data-theme-tone="light"] #health-sub-nav .health-sub-btn .ni {
+      opacity: 0.8;
+      --ni-fill-opacity: 0.12;
     }
 
     #app-bottom-nav button.is-active .ni,
     #app-bottom-nav button.text-cyan-300 .ni,
     #memo-sub-nav .memo-sub-btn.active .ni,
     #health-sub-nav .health-sub-btn.active .ni {
-      --ni-fill-opacity: 0.34;
-      transform: translateY(-0.5px) scale(1.05);
+      opacity: 1;
+      --ni-fill-opacity: 0.38;
+      transform: translateY(-0.5px) scale(1.06);
+      filter: drop-shadow(0 0 8px color-mix(in srgb, currentColor 42%, transparent));
     }
 
     html[data-theme-tone="light"] #app-bottom-nav button.is-active .ni,
     html[data-theme-tone="light"] #app-bottom-nav button.text-cyan-300 .ni,
     html[data-theme-tone="light"] #memo-sub-nav .memo-sub-btn.active .ni,
     html[data-theme-tone="light"] #health-sub-nav .health-sub-btn.active .ni {
-      --ni-fill-opacity: 0.26;
+      --ni-fill-opacity: 0.28;
+      filter: none;
+    }
+
+    /* Semantic per-icon color palette (Dark defaults / Light overrides) */
+    .ni.ni-c-sky { color: #38bdf8; }
+    .ni.ni-c-cyan { color: #22d3ee; }
+    .ni.ni-c-blue { color: #60a5fa; }
+    .ni.ni-c-indigo { color: #818cf8; }
+    .ni.ni-c-violet { color: #a78bfa; }
+    .ni.ni-c-purple { color: #c084fc; }
+    .ni.ni-c-teal { color: #2dd4bf; }
+    .ni.ni-c-emerald { color: #34d399; }
+    .ni.ni-c-amber { color: #fbbf24; }
+    .ni.ni-c-yellow { color: #facc15; }
+    .ni.ni-c-orange { color: #fb923c; }
+    .ni.ni-c-rose { color: #fb7185; }
+    .ni.ni-c-gold-bright { color: #fde047; }
+
+    html[data-theme-tone="light"] .ni.ni-c-sky { color: #0284c7; }
+    html[data-theme-tone="light"] .ni.ni-c-cyan { color: #0891b2; }
+    html[data-theme-tone="light"] .ni.ni-c-blue { color: #2563eb; }
+    html[data-theme-tone="light"] .ni.ni-c-indigo { color: #4f46e5; }
+    html[data-theme-tone="light"] .ni.ni-c-violet { color: #7c3aed; }
+    html[data-theme-tone="light"] .ni.ni-c-purple { color: #7c3aed; }
+    html[data-theme-tone="light"] .ni.ni-c-teal { color: #0d9488; }
+    html[data-theme-tone="light"] .ni.ni-c-emerald { color: #059669; }
+    html[data-theme-tone="light"] .ni.ni-c-amber { color: #d97706; }
+    html[data-theme-tone="light"] .ni.ni-c-yellow { color: #ca8a04; }
+    html[data-theme-tone="light"] .ni.ni-c-orange { color: #ea580c; }
+    html[data-theme-tone="light"] .ni.ni-c-rose { color: #e11d48; }
+
+    #home-btn-assistant .home-tool-icon {
+      background: rgba(192, 132, 252, 0.14);
+      border-color: rgba(192, 132, 252, 0.34);
+      color: #c084fc;
+    }
+
+    html[data-theme-tone="light"] #home-btn-assistant .home-tool-icon {
+      background: rgba(124, 58, 237, 0.1);
+      border-color: rgba(124, 58, 237, 0.28);
+      color: #7c3aed;
+    }
+
+    /* Gemini handoff button & gradient star icon */
+    :root {
+      --gemini-g1: #38bdf8;
+      --gemini-g2: #818cf8;
+      --gemini-g3: #c084fc;
+    }
+
+    html[data-theme-tone="light"] {
+      --gemini-g1: #2563eb;
+      --gemini-g2: #6366f1;
+      --gemini-g3: #9333ea;
+    }
+
+    .dump-gemini-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(49, 46, 129, 0.55);
+      border-color: rgba(129, 140, 248, 0.55);
+      color: #c7d2fe;
+      line-height: 1;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .dump-gemini-btn:hover {
+      background: rgba(55, 48, 163, 0.72);
+      border-color: rgba(165, 180, 252, 0.78);
+      color: #eef2ff;
+    }
+
+    .dump-gemini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .dump-gemini-btn.is-done {
+      background: rgba(6, 78, 59, 0.75);
+      border-color: rgba(52, 211, 153, 0.7);
+      color: #a7f3d0;
+    }
+
+    html[data-theme-tone="light"] .dump-gemini-btn {
+      background: rgba(238, 242, 255, 0.92);
+      border-color: rgba(99, 102, 241, 0.45);
+      color: #4338ca;
+    }
+
+    html[data-theme-tone="light"] .dump-gemini-btn:hover {
+      background: rgba(224, 231, 255, 0.98);
+      border-color: rgba(79, 70, 229, 0.65);
+      color: #312e81;
+    }
+
+    html[data-theme-tone="light"] .dump-gemini-btn.is-done {
+      background: rgba(209, 250, 229, 0.95);
+      border-color: rgba(5, 150, 105, 0.55);
+      color: #065f46;
+    }
+
+    .dump-gemini-icon {
+      width: 18px;
+      height: 18px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    #search-results .search-card-actions .dump-gemini-icon,
+    .dump-gemini-btn.w-9 .dump-gemini-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    @media (max-width: 420px) {
+      #input-tab-history .input-tab-history-icon-btn {
+        min-width: 2.35rem;
+        width: 2.35rem;
+        min-height: 2.35rem;
+      }
+      #input-tab-history .input-tab-history-icon-btn .dump-gemini-icon {
+        width: 16px;
+        height: 16px;
+      }
     }
 
     /* Favorite star outline -> solid-duotone fill */
@@ -18160,6 +18296,18 @@
   <symbol id="ni-wallet" viewBox="0 0 24 24"><g transform="translate(0 0.13)"><g style="opacity:var(--ni-fill-opacity,0.28);transition:opacity 0.18s ease"><path d="M2.75 6.45C2.75 5.08 3.33 4.5 4.7 4.5L14.8 4.5C16.16 4.5 16.75 5.08 16.75 6.45L16.75 7.75L19.3 7.75C20.66 7.75 21.25 8.34 21.25 9.7L21.25 16.07C21.25 18.29 20.29 19.25 18.07 19.25L5.93 19.25C3.71 19.25 2.75 18.29 2.75 16.07L2.75 6.45Z" fill="currentColor"/></g><path d="M2.75 6.45C2.75 5.08 3.33 4.5 4.7 4.5L14.8 4.5C16.16 4.5 16.75 5.08 16.75 6.45L16.75 7.75L19.3 7.75C20.66 7.75 21.25 8.34 21.25 9.7L21.25 16.07C21.25 18.29 20.29 19.25 18.07 19.25L5.93 19.25C3.71 19.25 2.75 18.29 2.75 16.07L2.75 6.45Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M2.75 7.75H16.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/><path d="M21.25 11.5L18 11.5C16.77 11.5 16.25 12.03 16.25 13.25L16.25 13.25C16.25 14.47 16.77 15 18 15L21.25 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="10"/></g></symbol>
 </svg>
 <!-- NEAT-ICONS-SPRITE:END -->
+<svg id="dump-gemini-sprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <defs>
+    <linearGradient id="dump-gemini-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:var(--gemini-g1, #38bdf8)" />
+      <stop offset="52%" style="stop-color:var(--gemini-g2, #818cf8)" />
+      <stop offset="100%" style="stop-color:var(--gemini-g3, #c084fc)" />
+    </linearGradient>
+  </defs>
+  <symbol id="dump-gemini-star" viewBox="0 0 24 24">
+    <path d="M12 2C12.35 7.45 16.55 11.65 22 12C16.55 12.35 12.35 16.55 12 22C11.65 16.55 7.45 12.35 2 12C7.45 11.65 11.65 7.45 12 2Z" fill="url(#dump-gemini-grad)" />
+  </symbol>
+</svg>
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
   <div id="boot-splash" data-splash-playing="1">
     <div class="splash-fade-in" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
@@ -18190,7 +18338,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=22"
+        <a href="/dump.apk?v=25"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -19276,6 +19424,18 @@
       </div>
     </div>
   </div>
+  <div id="dump-gemini-toast" class="fixed left-3 right-3 bottom-24 z-[92] hidden" role="status" aria-live="polite">
+    <div
+      class="mx-auto max-w-md rounded-2xl border border-indigo-500/50 bg-[#0b1021]/95 backdrop-blur-md px-4 py-3 space-y-2 shadow-[0_8px_32px_rgba(99,102,241,0.28)]">
+      <p id="dump-gemini-toast-text" class="text-xs text-indigo-50 font-bold leading-relaxed"></p>
+      <div class="flex gap-2">
+        <a id="dump-gemini-toast-open" href="https://gemini.google.com/app" target="_blank" rel="noopener"
+          class="hidden flex-1 text-center px-3 py-2 rounded-xl text-[11px] font-extrabold text-indigo-50 bg-indigo-700/85 hover:bg-indigo-600 border border-indigo-400/50 active:scale-95 transition">Geminiを開く</a>
+        <button type="button" onclick="hideDumpGeminiToast()"
+          class="px-3 py-2 rounded-xl text-[11px] font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">閉じる</button>
+      </div>
+    </div>
+  </div>
   <div id="apk-update-banner" class="fixed left-3 right-3 z-[91] hidden"
     style="bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));"
     role="status" aria-live="polite">
@@ -19291,7 +19451,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=22" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=25" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -19560,7 +19720,7 @@
     <div class="app-topbar-left">
       <button type="button" id="app-topbar-info-btn" onclick="openAppNotifModal()"
         title="リリースノート" aria-label="リリースノート">
-        <svg class="ni ni-topbar" style="width:22px;height:22px" aria-hidden="true"><use href="#ni-info-circle"></use></svg>
+        <svg class="ni ni-topbar ni-c-sky" style="width:22px;height:22px" aria-hidden="true"><use href="#ni-info-circle"></use></svg>
       </button>
     </div>
     <div class="app-topbar-center">
@@ -19572,19 +19732,19 @@
     <div class="app-topbar-right">
       <button type="button" id="app-topbar-notif-btn" onclick="openAppAlertModal()"
         title="通知" aria-label="通知">
-        <svg class="ni ni-topbar" aria-hidden="true"><use href="#ni-notification"></use></svg>
+        <svg class="ni ni-topbar ni-c-amber" aria-hidden="true"><use href="#ni-notification"></use></svg>
         <span id="app-topbar-notif-dot" class="hidden" aria-hidden="true"></span>
       </button>
       <button type="button" id="app-topbar-sync-btn" onclick="updateDumpToLatest()"
         title="アプリを最新に更新" aria-label="アプリを最新に更新">
         <span class="sync-icon" aria-hidden="true">
-          <svg class="ni ni-topbar" aria-hidden="true"><use href="#ni-refresh"></use></svg>
+          <svg class="ni ni-topbar ni-c-teal" aria-hidden="true"><use href="#ni-refresh"></use></svg>
         </span>
       </button>
       <button type="button" id="app-topbar-account-btn" onclick="openAppAccountModal()"
         title="プロフィール" aria-label="プロフィール">
         <span id="app-topbar-account-avatar" aria-hidden="true">
-          <svg class="ni" style="width:18px;height:18px;--ni-fill-opacity:0.24" aria-hidden="true"><use href="#ni-user"></use></svg>
+          <svg class="ni ni-c-purple" style="width:18px;height:18px;--ni-fill-opacity:0.24" aria-hidden="true"><use href="#ni-user"></use></svg>
         </span>
       </button>
     </div>
@@ -19607,21 +19767,21 @@
               <button type="button" id="capture-cancel-replace-btn" onclick="cancelInputHistoryReplace()"
                 title="登録チェックの読み込みを取り消す" aria-label="登録チェックの読み込みを取り消す"
                 class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-950/70 border border-amber-600/60 text-amber-200 hover:text-amber-50 hover:border-amber-400 active:scale-95 transition">
-                <svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg>
+                <svg class="ni ni-btn ni-c-amber" aria-hidden="true"><use href="#ni-undo"></use></svg>
               </button>
               <button type="button" id="capture-undo-btn" onclick="undoCaptureInput()" title="入力を元に戻す"
                 aria-label="入力を元に戻す" disabled
-                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
               <button type="button" id="capture-redo-btn" onclick="redoCaptureInput()" title="入力を次に進む"
                 aria-label="入力を次に進む" disabled
-                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/70 border border-slate-600/60 text-slate-100 font-black active:scale-95 transition disabled:opacity-40"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
               <button type="button" id="capture-clear-btn" onclick="clearQuickInput()" title="入力欄をクリア"
                 aria-label="入力欄をクリア"
                 class="inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-slate-950/70 border border-slate-600/60 text-[11px] font-extrabold text-slate-200 hover:text-white hover:border-slate-400 active:scale-95 transition">クリア</button>
               <button type="button" id="capture-delete-replace-btn" onclick="deleteEditingInputHistoryReplace()"
                 title="編集中の項目を削除" aria-label="編集中の項目を削除"
                 class="hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-rose-950/70 border border-rose-600/60 text-rose-200 hover:text-rose-50 hover:border-rose-400 active:scale-95 transition">
-                <svg class="ni ni-btn" aria-hidden="true"><use href="#ni-trash"></use></svg>
+                <svg class="ni ni-btn ni-c-rose" aria-hidden="true"><use href="#ni-trash"></use></svg>
               </button>
             </div>
           </div>
@@ -19642,19 +19802,19 @@
                       aria-expanded="false" aria-controls="dump-compose-attach-menu"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-plus"></use></svg></button>
                     <div id="dump-compose-attach-menu" class="dump-compose-attach-menu" role="menu"
                       aria-label="添付メニュー">
-                      <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
-                      <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
-                      <button type="button" role="menuitem" onclick="openDumpTableEditorFromComposeMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
+                      <button type="button" role="menuitem" onclick="pickDumpComposeImagesFromMenu()"><svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
+                      <button type="button" role="menuitem" onclick="pickDumpComposeJsonFromMenu()"><svg class="ni ni-inline ni-c-violet" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
+                      <button type="button" role="menuitem" onclick="openDumpTableEditorFromComposeMenu()"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
                     </div>
                   </div>
                   <button type="button" id="dump-compose-table-edit-btn" class="dump-compose-image-add hidden"
                     onclick="openDumpTableEditorForExisting('compose')"
-                    title="入力欄の表をセル画面で編集"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
+                    title="入力欄の表をセル画面で編集"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
                   <button type="button" id="dump-auto-classify-btn"
                     class="dump-auto-classify-btn is-empty"
                     onclick="runDumpAutoClassify()"
                     title="フォルダ名と直近メモからAIが自動で保存先を判定します"
-                    aria-label="AI自動振り分けで保存"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span class="dump-auto-classify-label">自動振り分け</span></button>
+                    aria-label="AI自動振り分けで保存"><svg class="ni ni-inline ni-c-gold-bright" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span class="dump-auto-classify-label">自動振り分け</span></button>
                   <input type="file" id="dump-compose-image-input" class="hidden" accept="image/*" multiple
                     onchange="onDumpComposeImageInputChange(this)">
                   <input type="file" id="dump-compose-json-input" class="hidden" accept="application/json,.json" multiple
@@ -19853,9 +20013,14 @@
           <button type="button" id="btn-save-edit" onclick="saveEditReviewItem()"
             class="bg-cyan-700 border-2 border-cyan-500 hover:bg-cyan-600 text-cyan-50 font-extrabold h-14 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.3)] transition active:scale-95 text-base">💾
             保存</button>
-          <button type="button" id="review-detail-copy-btn" onclick="copyReviewDetailContent(this)"
-            class="bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">📋
-            コピー</button>
+          <div id="review-detail-copy-group" class="flex gap-2 min-w-0">
+            <button type="button" id="review-detail-copy-btn" onclick="copyReviewDetailContent(this)"
+              class="flex-1 min-w-0 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">📋
+              コピー</button>
+            <button type="button" id="review-detail-gemini-btn" onclick="sendReviewDetailToGemini(this)"
+              title="Geminiへ送る" aria-label="Geminiへ送る"
+              class="w-14 h-14 shrink-0 rounded-xl border-2 dump-gemini-btn transition active:scale-95"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
+          </div>
           <button type="button" id="review-detail-delete-btn" onclick="deleteReviewItem()"
             class="border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">🗑️
             削除</button>
@@ -20004,26 +20169,29 @@
 
       <div id="check-blocks-expand-view"
         class="hidden absolute inset-0 z-20 flex flex-col bg-[#070a14]/98 backdrop-blur-md rounded-3xl border border-cyan-800/40 overflow-hidden">
-        <div class="flex items-center justify-end gap-2 px-4 pt-4 pb-3 border-b border-cyan-900/50 shrink-0">
+        <div class="flex items-center justify-end gap-1.5 sm:gap-2 px-3 sm:px-4 pt-4 pb-3 border-b border-cyan-900/50 shrink-0">
           <button type="button" id="check-blocks-undo-btn" onclick="undoBlocksEditor()" title="入力を元に戻す"
             aria-label="入力を元に戻す" disabled
-            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
           <button type="button" id="check-blocks-redo-btn" onclick="redoBlocksEditor()" title="入力を次に進む"
             aria-label="入力を次に進む" disabled
-            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
           <button type="button" id="check-blocks-expand-fav" onclick="toggleCheckBlockExpandFavorite()" title="お気に入り"
             aria-label="お気に入り"
-            class="hidden check-block-icon-btn bg-amber-950/50 text-amber-200 border border-amber-700/60"><svg class="ni ni-btn ni-star" aria-hidden="true"><use href="#ni-star"></use></svg></button>
+            class="hidden check-block-icon-btn bg-amber-950/50 text-amber-200 border border-amber-700/60"><svg class="ni ni-btn ni-star ni-c-amber" aria-hidden="true"><use href="#ni-star"></use></svg></button>
           <button type="button" id="check-blocks-expand-copy" onclick="copyCheckBlockExpand()" title="コピー"
             aria-label="コピー"
-            class="hidden check-block-icon-btn input-tab-history-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-copy"></use></svg></button>
+            class="hidden check-block-icon-btn input-tab-history-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-copy"></use></svg></button>
+          <button type="button" id="check-blocks-expand-gemini" onclick="sendCheckBlockExpandToGemini()" title="Geminiへ送る"
+            aria-label="Geminiへ送る"
+            class="hidden check-block-icon-btn input-tab-history-icon-btn dump-gemini-btn border"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
           <button type="button" id="check-blocks-expand-clear" onclick="clearCheckBlockExpand()" title="クリア"
             aria-label="クリア"
             class="hidden check-block-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70 text-[11px] font-extrabold tracking-wide"
             style="width:auto;min-width:3.4rem;padding:0 0.55rem">クリア</button>
           <button type="button" id="check-blocks-expand-delete" onclick="deleteCheckBlockExpand()" title="削除"
             aria-label="削除"
-            class="hidden check-block-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-trash"></use></svg></button>
+            class="hidden check-block-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60"><svg class="ni ni-btn ni-c-rose" aria-hidden="true"><use href="#ni-trash"></use></svg></button>
           <button type="button" onclick="closeCheckBlockExpand()" aria-label="一覧へ戻る" title="一覧へ戻る"
             class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-close"></use></svg></button>
         </div>
@@ -20039,14 +20207,14 @@
               aria-expanded="false" aria-controls="check-blocks-attach-menu"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-plus"></use></svg></button>
             <div id="check-blocks-attach-menu" class="dump-compose-attach-menu" role="menu"
               aria-label="ブロック添付メニュー">
-              <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
-              <button type="button" role="menuitem" onclick="pickCheckBlockJsonFromMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
-              <button type="button" role="menuitem" onclick="openDumpTableEditorFromCheckBlockMenu()"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
+              <button type="button" role="menuitem" onclick="pickCheckBlockImagesFromMenu()"><svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-camera"></use></svg><span>写真</span></button>
+              <button type="button" role="menuitem" onclick="pickCheckBlockJsonFromMenu()"><svg class="ni ni-inline ni-c-violet" aria-hidden="true"><use href="#ni-code"></use></svg><span>JSON</span></button>
+              <button type="button" role="menuitem" onclick="openDumpTableEditorFromCheckBlockMenu()"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-table"></use></svg><span>表</span></button>
             </div>
           </div>
           <button type="button" id="check-blocks-table-edit-btn" class="dump-compose-image-add hidden"
             onclick="openDumpTableEditorForExisting('checkblock')"
-            title="メモ内の表をセル画面で編集"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
+            title="メモ内の表をセル画面で編集"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
 
           <span class="text-[10px] text-cyan-700/90 font-bold">貼付け・ドロップ・＋で写真・JSON・表を追加</span>
           <input type="file" id="check-blocks-image-input" class="hidden" accept="image/*" multiple
@@ -20073,12 +20241,12 @@
       <div class="gantt-subtabs" role="tablist" aria-label="タスク表示切替">
         <button type="button" id="gantt-subtab-priority" role="tab" aria-selected="false"
           onclick="switchGanttSubTab('priority')" class="gantt-subtab-btn">
-          <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-star"></use></svg><span>優先順位</span>
+          <svg class="ni ni-inline ni-c-yellow" aria-hidden="true"><use href="#ni-star"></use></svg><span>優先順位</span>
           <span id="gantt-subtab-priority-count" class="gantt-subtab-badge">0</span>
         </button>
         <button type="button" id="gantt-subtab-chart" role="tab" aria-selected="true"
           onclick="switchGanttSubTab('chart')" class="gantt-subtab-btn is-active">
-          <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-list"></use></svg><span>タスク</span>
+          <svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-list"></use></svg><span>タスク</span>
         </button>
       </div>
 
@@ -20102,7 +20270,7 @@
         <div
           class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-800/40 bg-sky-950/25 mb-3 text-xs">
           <div class="flex items-center gap-2">
-            <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-calendar"></use></svg>
+            <svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-calendar"></use></svg>
             <span class="font-extrabold text-sky-200 text-[11px]">Googleカレンダー同期</span>
             <label class="relative inline-flex items-center cursor-pointer ml-1" title="Googleカレンダー自動連動">
               <input type="checkbox" id="gantt-gcal-sync-toggle" onchange="toggleGanttGCalSync(this.checked)"
@@ -20374,7 +20542,7 @@
         <!-- 1. 今日の干支・道標ダイジェスト -->
         <section id="home-fortune-card" class="home-card" aria-label="今日の干支と道標">
           <div class="home-card-head">
-            <h3 class="home-card-title"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-compass"></use></svg><span>今日の干支・道標</span></h3>
+            <h3 class="home-card-title"><svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-compass"></use></svg><span>今日の干支・道標</span></h3>
             <button type="button" onclick="switchTab('fortune-mode')" class="home-card-link">鑑定を開く ›</button>
           </div>
           <div id="home-fortune-kanshi" class="home-kanshi-strip"></div>
@@ -20385,7 +20553,7 @@
         <section aria-label="AIアシスタント">
           <button type="button" id="home-btn-assistant" onclick="openDumpAssistantModal({ autoMic: true })"
             class="home-assistant-main" aria-label="AIでまとめて記録。タップで音声入力を開始">
-            <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-microphone"></use></svg></span>
+            <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home ni-c-purple" aria-hidden="true"><use href="#ni-microphone"></use></svg></span>
             <span class="home-tool-meta">
               <span class="home-tool-title">AIでまとめて記録</span>
               <span class="home-tool-desc">話して、サプリ・食事・メモ・筋トレ・睡眠を一括登録</span>
@@ -21049,16 +21217,16 @@
           <div class="housework-seg-wrap flex p-1 rounded-2xl text-xs font-black" role="tablist" aria-label="家事タブ表示切替">
             <button type="button" id="housework-subtab-overview" onclick="setHouseworkSubTab('overview')"
               aria-selected="true"
-              class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-chart-bar"></use></svg><span>メイン</span></button>
+              class="housework-seg-btn is-active flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline ni-c-sky" aria-hidden="true"><use href="#ni-chart-bar"></use></svg><span>メイン</span></button>
             <button type="button" id="housework-subtab-chores" onclick="setHouseworkSubTab('chores')"
               aria-selected="false"
               class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5">
-              <svg class="ni ni-inline" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span>家事</span>
+              <svg class="ni ni-inline ni-c-amber" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span>家事</span>
               <span id="hw-chores-pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 border border-amber-500/45 text-[10px] font-black leading-none tabular-nums">0</span>
             </button>
             <button type="button" id="housework-subtab-expenses" onclick="setHouseworkSubTab('expenses')"
               aria-selected="false"
-              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline" aria-hidden="true"><use href="#ni-wallet"></use></svg><span>出費</span></button>
+              class="housework-seg-btn flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-wallet"></use></svg><span>出費</span></button>
           </div>
 
           <!-- 期間フィルタバー & 追加アクション -->
@@ -23058,9 +23226,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=22"
+          <a id="settings-android-apk-link" href="/dump.apk?v=25"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.21 をダウンロード（APK）
+            Android版 1.24 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -26643,32 +26811,32 @@
     <div class="w-full grid grid-cols-6 h-14">
       <button type="button" onclick="switchMemoSubTab('input-mode')" id="memo-sub-input-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-inbox"></use></svg><span
+        <svg class="ni ni-subnav ni-c-cyan" aria-hidden="true"><use href="#ni-inbox"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">入力</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('blocks-mode')" id="memo-sub-blocks-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-layers"></use></svg><span
+        <svg class="ni ni-subnav ni-c-orange" aria-hidden="true"><use href="#ni-layers"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">ブロック</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('search-mode')" id="memo-sub-search-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-search"></use></svg><span
+        <svg class="ni ni-subnav ni-c-blue" aria-hidden="true"><use href="#ni-search"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">検索</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('favorites-mode')" id="memo-sub-favorites-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-star"></use></svg><span
+        <svg class="ni ni-subnav ni-c-yellow" aria-hidden="true"><use href="#ni-star"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">お気に入り</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('gantt-mode')" id="memo-sub-gantt-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-list"></use></svg><span
+        <svg class="ni ni-subnav ni-c-violet" aria-hidden="true"><use href="#ni-list"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">タスク</span>
       </button>
       <button type="button" onclick="switchMemoSubTab('tree-mode')" id="memo-sub-tree-mode"
         class="memo-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-git-branch"></use></svg><span
+        <svg class="ni ni-subnav ni-c-emerald" aria-hidden="true"><use href="#ni-git-branch"></use></svg><span
           class="text-[8px] sm:text-[9px] font-black mt-0.5 tracking-wide">ツリー</span>
       </button>
     </div>
@@ -26680,17 +26848,17 @@
     <div class="w-full grid grid-cols-3 h-14">
       <button type="button" onclick="switchHealthSubTab('supplement-mode')" id="health-sub-supplement-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-pill"></use></svg><span
+        <svg class="ni ni-subnav ni-c-emerald" aria-hidden="true"><use href="#ni-pill"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">食事/サプリ</span>
       </button>
       <button type="button" onclick="switchHealthSubTab('sleep-mode')" id="health-sub-sleep-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-moon"></use></svg><span
+        <svg class="ni ni-subnav ni-c-indigo" aria-hidden="true"><use href="#ni-moon"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">睡眠</span>
       </button>
       <button type="button" onclick="switchHealthSubTab('workout-mode')" id="health-sub-workout-mode"
         class="health-sub-btn flex flex-col items-center justify-center h-full text-cyan-900/60 transition active:scale-90">
-        <svg class="ni ni-subnav" aria-hidden="true"><use href="#ni-dumbbell"></use></svg><span
+        <svg class="ni ni-subnav ni-c-rose" aria-hidden="true"><use href="#ni-dumbbell"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-0.5 tracking-wide">筋トレ</span>
       </button>
     </div>
@@ -26705,13 +26873,13 @@
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-emerald-600/55 text-emerald-50 shadow-lg shadow-black/40 active:scale-95 transition">
         <span class="text-[11px] font-extrabold whitespace-nowrap">サプリを記録</span>
         <span
-          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center"><svg class="ni" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-pill"></use></svg></span>
+          class="w-10 h-10 rounded-full bg-emerald-900/80 border border-emerald-500/50 text-base flex items-center justify-center"><svg class="ni ni-c-emerald" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-pill"></use></svg></span>
       </button>
       <button type="button" onclick="closeSuppleFabMenu(); openMealModal()"
         class="flex items-center gap-2 pl-3 pr-2 py-2 rounded-full bg-[#0b1021]/95 border border-amber-500/60 text-amber-50 shadow-lg shadow-black/40 active:scale-95 transition">
         <span class="text-[11px] font-extrabold whitespace-nowrap">食事・飲料を記録</span>
         <span
-          class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center"><svg class="ni" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-utensils"></use></svg></span>
+          class="w-10 h-10 rounded-full bg-amber-900/80 border border-amber-500/50 text-base flex items-center justify-center"><svg class="ni ni-c-amber" style="width:19px;height:19px;--ni-fill-opacity:0.28" aria-hidden="true"><use href="#ni-utensils"></use></svg></span>
       </button>
     </div>
     <button type="button" id="supple-fab-main" onclick="handleSuppleFabMainClick()" aria-label="サプリ・食事メニューを開く"
@@ -26737,27 +26905,27 @@
       <button type="button" onclick="switchTab('memo-mode')" id="tab-memo-mode"
         aria-current="page"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] is-active transition duration-155 active:scale-90">
-        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-edit"></use></svg><span
+        <svg class="ni ni-nav ni-c-sky" aria-hidden="true"><use href="#ni-edit"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">メモ</span>
       </button>
       <button type="button" onclick="switchTab('housework-mode')" id="tab-housework-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span
+        <svg class="ni ni-nav ni-c-amber" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">家事</span>
       </button>
       <button type="button" onclick="switchTab('home-mode')" id="tab-home-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-home"></use></svg><span
+        <svg class="ni ni-nav ni-c-teal" aria-hidden="true"><use href="#ni-home"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ホーム</span>
       </button>
       <button type="button" onclick="switchTab('health-mode')" id="tab-health-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-heart-pulse"></use></svg><span
+        <svg class="ni ni-nav ni-c-rose" aria-hidden="true"><use href="#ni-heart-pulse"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">ヘルスケア</span>
       </button>
       <button type="button" onclick="switchTab('settings-mode')" id="tab-settings-mode"
         class="flex flex-col items-center justify-center h-full min-w-0 px-0.5 text-cyan-900/60 transition duration-155 active:scale-90">
-        <svg class="ni ni-nav" aria-hidden="true"><use href="#ni-settings"></use></svg><span
+        <svg class="ni ni-nav ni-c-violet" aria-hidden="true"><use href="#ni-settings"></use></svg><span
           class="text-[9px] sm:text-[10px] font-black mt-1 tracking-tight whitespace-nowrap">設定</span>
       </button>
     </div>
@@ -28130,14 +28298,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=22"
+              <a href="/dump.apk?v=25"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.21 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.24 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.21</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.24</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>

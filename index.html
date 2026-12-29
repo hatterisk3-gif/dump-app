@@ -1130,7 +1130,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v726';
+    window.__DUMP_BUILD__ = 'v729';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -18147,17 +18147,23 @@
       color: #7c3aed;
     }
 
-    /* Gemini handoff button & gradient star icon */
+    /* Gemini / Antigravity handoff buttons & gradient icons */
     :root {
       --gemini-g1: #38bdf8;
       --gemini-g2: #818cf8;
       --gemini-g3: #c084fc;
+      --ag-g1: #22d3ee;
+      --ag-g2: #34d399;
+      --ag-g3: #60a5fa;
     }
 
     html[data-theme-tone="light"] {
       --gemini-g1: #2563eb;
       --gemini-g2: #6366f1;
       --gemini-g3: #9333ea;
+      --ag-g1: #0891b2;
+      --ag-g2: #059669;
+      --ag-g3: #2563eb;
     }
 
     .dump-gemini-btn {
@@ -18207,28 +18213,88 @@
       color: #065f46;
     }
 
-    .dump-gemini-icon {
+    .dump-gemini-icon,
+    .dump-antigravity-icon {
       width: 18px;
       height: 18px;
       display: block;
       flex-shrink: 0;
     }
 
+    .dump-antigravity-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(17, 94, 89, 0.55);
+      border-color: rgba(45, 212, 191, 0.55);
+      color: #99f6e4;
+      line-height: 1;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .dump-antigravity-btn:hover {
+      background: rgba(15, 118, 110, 0.72);
+      border-color: rgba(94, 234, 212, 0.78);
+      color: #f0fdfa;
+    }
+
+    .dump-antigravity-btn:active {
+      transform: scale(0.95);
+    }
+
+    .dump-antigravity-btn.is-done {
+      background: rgba(6, 78, 59, 0.75);
+      border-color: rgba(52, 211, 153, 0.7);
+      color: #a7f3d0;
+    }
+
+    html[data-theme-tone="light"] .dump-antigravity-btn {
+      background: rgba(240, 253, 250, 0.94);
+      border-color: rgba(13, 148, 136, 0.45);
+      color: #0f766e;
+    }
+
+    html[data-theme-tone="light"] .dump-antigravity-btn:hover {
+      background: rgba(204, 251, 241, 0.98);
+      border-color: rgba(15, 118, 110, 0.65);
+      color: #134e4a;
+    }
+
+    html[data-theme-tone="light"] .dump-antigravity-btn.is-done {
+      background: rgba(209, 250, 229, 0.95);
+      border-color: rgba(5, 150, 105, 0.55);
+      color: #065f46;
+    }
+
     #search-results .search-card-actions .dump-gemini-icon,
-    .dump-gemini-btn.w-9 .dump-gemini-icon {
+    #search-results .search-card-actions .dump-antigravity-icon,
+    .dump-gemini-btn.w-9 .dump-gemini-icon,
+    .dump-gemini-btn.w-8 .dump-gemini-icon,
+    .dump-antigravity-btn.w-9 .dump-antigravity-icon,
+    .dump-antigravity-btn.w-8 .dump-antigravity-icon {
       width: 16px;
       height: 16px;
     }
 
     @media (max-width: 420px) {
-      #input-tab-history .input-tab-history-icon-btn {
-        min-width: 2.35rem;
-        width: 2.35rem;
-        min-height: 2.35rem;
+      #input-tab-history .input-tab-history-actions {
+        gap: 0.25rem;
       }
-      #input-tab-history .input-tab-history-icon-btn .dump-gemini-icon {
-        width: 16px;
-        height: 16px;
+      #input-tab-history .input-tab-history-icon-btn {
+        min-width: 2.1rem;
+        width: 2.1rem;
+        min-height: 2.25rem;
+      }
+      #input-tab-history .input-tab-history-icon-btn .dump-gemini-icon,
+      #input-tab-history .input-tab-history-icon-btn .dump-antigravity-icon {
+        width: 15px;
+        height: 15px;
+      }
+      #check-blocks-expand-view .check-block-icon-btn {
+        width: 2.15rem;
+        height: 2.15rem;
       }
     }
 
@@ -18303,9 +18369,17 @@
       <stop offset="52%" style="stop-color:var(--gemini-g2, #818cf8)" />
       <stop offset="100%" style="stop-color:var(--gemini-g3, #c084fc)" />
     </linearGradient>
+    <linearGradient id="dump-ag-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:var(--ag-g1, #22d3ee)" />
+      <stop offset="52%" style="stop-color:var(--ag-g2, #34d399)" />
+      <stop offset="100%" style="stop-color:var(--ag-g3, #60a5fa)" />
+    </linearGradient>
   </defs>
   <symbol id="dump-gemini-star" viewBox="0 0 24 24">
     <path d="M12 2C12.35 7.45 16.55 11.65 22 12C16.55 12.35 12.35 16.55 12 22C11.65 16.55 7.45 12.35 2 12C7.45 11.65 11.65 7.45 12 2Z" fill="url(#dump-gemini-grad)" />
+  </symbol>
+  <symbol id="dump-antigravity-mark" viewBox="0 0 24 24">
+    <path d="M12 2.75C13.3 2.75 14.3 3.65 15.1 5.35L20.3 17.65C20.9 19.05 20.1 20.5 18.65 20.5C17.6 20.5 16.95 19.95 16.25 18.65C15.15 16.6 13.85 15.4 12 15.4C10.15 15.4 8.85 16.6 7.75 18.65C7.05 19.95 6.4 20.5 5.35 20.5C3.9 20.5 3.1 19.05 3.7 17.65L8.9 5.35C9.7 3.65 10.7 2.75 12 2.75ZM12 7.45L9.55 13.4C10.35 12.95 11.15 12.7 12 12.7C12.85 12.7 13.65 12.95 14.45 13.4L12 7.45Z" fill="url(#dump-ag-grad)" />
   </symbol>
 </svg>
   <!-- Boot Splash（暗闇から選択された演出をフェードイン表示） -->
@@ -18338,7 +18412,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=25"
+        <a href="/dump.apk?v=26"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -19451,7 +19525,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=25" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=26" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -20013,13 +20087,16 @@
           <button type="button" id="btn-save-edit" onclick="saveEditReviewItem()"
             class="bg-cyan-700 border-2 border-cyan-500 hover:bg-cyan-600 text-cyan-50 font-extrabold h-14 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.3)] transition active:scale-95 text-base">💾
             保存</button>
-          <div id="review-detail-copy-group" class="flex gap-2 min-w-0">
+          <div id="review-detail-copy-group" class="flex gap-1.5 min-w-0">
             <button type="button" id="review-detail-copy-btn" onclick="copyReviewDetailContent(this)"
-              class="flex-1 min-w-0 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">📋
+              class="flex-1 min-w-0 px-2 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-14 rounded-xl transition active:scale-95 text-sm sm:text-base whitespace-nowrap">📋
               コピー</button>
             <button type="button" id="review-detail-gemini-btn" onclick="sendReviewDetailToGemini(this)"
               title="Geminiへ送る" aria-label="Geminiへ送る"
-              class="w-14 h-14 shrink-0 rounded-xl border-2 dump-gemini-btn transition active:scale-95"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
+              class="w-11 sm:w-12 h-14 shrink-0 rounded-xl border-2 dump-gemini-btn transition active:scale-95"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
+            <button type="button" id="review-detail-antigravity-btn" onclick="sendReviewDetailToAntigravity(this)"
+              title="Antigravityへ送る" aria-label="Antigravityへ送る"
+              class="w-11 sm:w-12 h-14 shrink-0 rounded-xl border-2 dump-antigravity-btn transition active:scale-95"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></button>
           </div>
           <button type="button" id="review-detail-delete-btn" onclick="deleteReviewItem()"
             class="border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-14 rounded-xl transition active:scale-95 text-base">🗑️
@@ -20169,13 +20246,13 @@
 
       <div id="check-blocks-expand-view"
         class="hidden absolute inset-0 z-20 flex flex-col bg-[#070a14]/98 backdrop-blur-md rounded-3xl border border-cyan-800/40 overflow-hidden">
-        <div class="flex items-center justify-end gap-1.5 sm:gap-2 px-3 sm:px-4 pt-4 pb-3 border-b border-cyan-900/50 shrink-0">
+        <div class="flex items-center justify-end gap-1 sm:gap-2 px-2.5 sm:px-4 pt-4 pb-3 border-b border-cyan-900/50 shrink-0">
           <button type="button" id="check-blocks-undo-btn" onclick="undoBlocksEditor()" title="入力を元に戻す"
             aria-label="入力を元に戻す" disabled
-            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
+            class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-undo"></use></svg></button>
           <button type="button" id="check-blocks-redo-btn" onclick="redoBlocksEditor()" title="入力を次に進む"
             aria-label="入力を次に進む" disabled
-            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
+            class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-600/60 bg-black/40 text-slate-100 font-black disabled:opacity-40 active:scale-95"><svg class="ni ni-btn ni-c-sky" aria-hidden="true"><use href="#ni-redo"></use></svg></button>
           <button type="button" id="check-blocks-expand-fav" onclick="toggleCheckBlockExpandFavorite()" title="お気に入り"
             aria-label="お気に入り"
             class="hidden check-block-icon-btn bg-amber-950/50 text-amber-200 border border-amber-700/60"><svg class="ni ni-btn ni-star ni-c-amber" aria-hidden="true"><use href="#ni-star"></use></svg></button>
@@ -20185,6 +20262,9 @@
           <button type="button" id="check-blocks-expand-gemini" onclick="sendCheckBlockExpandToGemini()" title="Geminiへ送る"
             aria-label="Geminiへ送る"
             class="hidden check-block-icon-btn input-tab-history-icon-btn dump-gemini-btn border"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
+          <button type="button" id="check-blocks-expand-antigravity" onclick="sendCheckBlockExpandToAntigravity()" title="Antigravityへ送る"
+            aria-label="Antigravityへ送る"
+            class="hidden check-block-icon-btn input-tab-history-icon-btn dump-antigravity-btn border"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></button>
           <button type="button" id="check-blocks-expand-clear" onclick="clearCheckBlockExpand()" title="クリア"
             aria-label="クリア"
             class="hidden check-block-icon-btn bg-slate-800/80 text-slate-100 border border-slate-500/70 text-[11px] font-extrabold tracking-wide"
@@ -20193,7 +20273,7 @@
             aria-label="削除"
             class="hidden check-block-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60"><svg class="ni ni-btn ni-c-rose" aria-hidden="true"><use href="#ni-trash"></use></svg></button>
           <button type="button" onclick="closeCheckBlockExpand()" aria-label="一覧へ戻る" title="一覧へ戻る"
-            class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-close"></use></svg></button>
+            class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-cyan-700/60 bg-black/40 text-cyan-200 hover:text-white hover:border-cyan-400 transition text-xl font-black leading-none"><svg class="ni ni-btn" aria-hidden="true"><use href="#ni-close"></use></svg></button>
         </div>
         <textarea id="check-blocks-editor" rows="12" placeholder="内容を入力..."
           class="flex-1 w-full min-h-0 m-0 p-4 bg-transparent text-cyan-50 dump-memo-font text-base leading-relaxed resize-none focus:outline-none placeholder-cyan-800"></textarea>
@@ -20577,7 +20657,7 @@
             <button type="button" id="home-btn-abstinence" onclick="switchTab('abstinence-mode')" class="home-tool-btn home-tool-btn--abstinence">
               <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-shield"></use></svg></span>
               <span class="home-tool-meta">
-                <span class="home-tool-title">禁欲</span>
+                <span class="home-tool-title">鍛錬</span>
                 <span id="home-abstinence-sub" class="home-tool-desc">継続日数と習慣化</span>
               </span>
               <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
@@ -23226,9 +23306,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=25"
+          <a id="settings-android-apk-link" href="/dump.apk?v=26"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.24 をダウンロード（APK）
+            Android版 1.25 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -27280,6 +27360,7 @@
               class="text-[11px] font-extrabold text-amber-100 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-700/50 hover:bg-amber-900 active:scale-95 transition">＋ 枠を追加</button>
           </div>
           <div id="meal-item-slots" class="space-y-2"></div>
+          <div id="meal-ai-classify-status" class="hidden mt-2 rounded-xl px-3 py-2 text-[11px] font-bold leading-snug"></div>
           <div id="meal-recent-wrap" class="hidden mt-2 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <span id="meal-recent-label" class="text-[10px] font-bold text-slate-400 truncate">この時間によく食べる項目（空いている枠へ）</span>
@@ -28298,14 +28379,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=25"
+              <a href="/dump.apk?v=26"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.24 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.25 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.24</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.25</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>

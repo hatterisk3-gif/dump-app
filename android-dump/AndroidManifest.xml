@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.dumpapp.mobile" android:versionCode="25" android:versionName="1.24">
+    package="dev.dumpapp.mobile" android:versionCode="26" android:versionName="1.25">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -13,6 +13,8 @@
     <queries>
         <package android:name="com.google.android.apps.bard"/>
         <package android:name="com.google.android.googlequicksearchbox"/>
+        <package android:name="com.google.android.apps.antigravity"/>
+        <package android:name="com.google.antigravity"/>
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>

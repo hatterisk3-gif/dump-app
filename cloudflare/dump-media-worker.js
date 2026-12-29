@@ -2697,6 +2697,203 @@ async function handleNutritionEvaluate(request, env) {
   }, 200);
 }
 
+const MEAL_KIND_CRITERIA = {
+  food: "主食・おかず・汁物・スープ・パン・麺類・丼・サラダ・おにぎり・果物（食事の一部）などの「食事」",
+  drink: "水・お茶・コーヒー・ラテ・ジュース・牛乳・豆乳・プロテイン飲料・スムージー・スポーツ飲料・酒類などの「飲料」",
+  dessert: "ケーキ・プリン・アイス・チョコ・クッキー・和菓子・スナック菓子・スイーツ・甘いヨーグルト・菓子類などの「デザート・間食」"
+};
+
+async function classifyMealKindsWithGemini(items, examples, note, env) {
+  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, reason: "no_api_key", attempts: [] };
+
+  const lines = [];
+  const exFood = Array.isArray(examples?.food) ? examples.food : [];
+  const exDrink = Array.isArray(examples?.drink) ? examples.drink : [];
+  const exDessert = Array.isArray(examples?.dessert) ? examples.dessert : [];
+  if (exFood.length || exDrink.length || exDessert.length) {
+    lines.push("=== ユーザーの過去の分類傾向 ===");
+    if (exFood.length) lines.push(`- 食事(food): ${exFood.join("、")}`);
+    if (exDrink.length) lines.push(`- 飲料(drink): ${exDrink.join("、")}`);
+    if (exDessert.length) lines.push(`- デザート(dessert): ${exDessert.join("、")}`);
+    lines.push("");
+  }
+  if (note) {
+    lines.push(`メモ: ${note}`);
+    lines.push("");
+  }
+  lines.push("=== 振り分け対象項目一覧 ===");
+  items.forEach((item, i) => {
+    lines.push(`[I${i}] ${item.text}`);
+  });
+  const inputText = lines.join("\n");
+
+  const questions = {};
+  items.forEach((item, i) => {
+    questions[`m_${i}`] = {
+      type: "choice",
+      instructions: `上の「振り分け対象項目一覧」の [I${i}]（「${item.text}」）が「食事（food）」「飲料（drink）」「デザート（dessert）」のどれに最も当てはまるか1つ選んでください。ユーザーの過去の分類傾向に同一・類似の項目があればそれを優先してください。`,
+      criteria: MEAL_KIND_CRITERIA
+    };
+  });
+
+  const allowedKeys = ["food", "drink", "dessert"];
+  const models = getDecisionModelChain(env);
+  const attempts = [];
+
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input: [{ type: "text", text: inputText }],
+          questions
+        })
+      });
+      if (!res.ok) {
+        attempts.push(`${model}:http_${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (data?.prompt_feedback?.block_reason) {
+        attempts.push(`${model}:blocked_${data.prompt_feedback.block_reason}`);
+        continue;
+      }
+      const answers = data?.answers;
+      if (!answers || typeof answers !== "object") {
+        attempts.push(`${model}:bad_format`);
+        continue;
+      }
+
+      const results = [];
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const answer = answers[`m_${i}`];
+        if (!answer || answer.type !== "choice" || !answer.probabilities || typeof answer.probabilities !== "object") {
+          continue;
+        }
+        const probabilities = {};
+        const ranked = [];
+        for (const key of allowedKeys) {
+          const p = Number(answer.probabilities[key]);
+          const clamped = Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0;
+          probabilities[key] = Math.round(clamped * 1000) / 1000;
+          ranked.push({ key, probability: probabilities[key] });
+        }
+        ranked.sort((a, b) => b.probability - a.probability);
+        const top1 = ranked[0];
+        const top2 = ranked[1] || null;
+        if (!top1) continue;
+        const confidence = top1.probability;
+        const margin = Math.round((confidence - (top2 ? top2.probability : 0)) * 1000) / 1000;
+        const mode = (confidence >= 0.72 && margin >= 0.25) ? "auto" : "suggest";
+        results.push({
+          index: item.index,
+          text: item.text,
+          choice: top1.key,
+          confidence,
+          margin,
+          mode,
+          probabilities,
+          candidates: ranked
+        });
+      }
+
+      if (!results.length) {
+        attempts.push(`${model}:empty_answers`);
+        continue;
+      }
+      return {
+        ok: true,
+        model,
+        fallbackUsed: idx > 0,
+        attempts,
+        results
+      };
+    } catch (err) {
+      attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "decision_failed",
+    attempts
+  };
+}
+
+async function handleMealClassifyKind(request, env) {
+  const startedAt = Date.now();
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawItems = Array.isArray(body?.items) ? body.items : null;
+  if (!rawItems || !rawItems.length || rawItems.length > 20) {
+    return jsonResponse({ ok: false, error: "invalid_items" }, 400);
+  }
+  const items = [];
+  for (let i = 0; i < rawItems.length; i++) {
+    const raw = rawItems[i];
+    if (!raw || typeof raw !== "object") continue;
+    const text = String(raw.text || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!text) continue;
+    const idxNum = Number(raw.index);
+    items.push({
+      index: Number.isInteger(idxNum) && idxNum >= 0 ? idxNum : i,
+      text
+    });
+  }
+  if (!items.length) {
+    return jsonResponse({ ok: false, error: "invalid_items" }, 400);
+  }
+
+  const sanitizeExamples = (arr) => (
+    Array.isArray(arr)
+      ? arr.map((v) => String(v || "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean).slice(0, 12)
+      : []
+  );
+  const rawExamples = body?.examples && typeof body.examples === "object" ? body.examples : {};
+  const examples = {
+    food: sanitizeExamples(rawExamples.food),
+    drink: sanitizeExamples(rawExamples.drink),
+    dessert: sanitizeExamples(rawExamples.dessert)
+  };
+  const note = String(body?.note || "").replace(/\s+/g, " ").trim().slice(0, 120);
+
+  const res = await classifyMealKindsWithGemini(items, examples, note, env);
+  if (!res.ok) {
+    return jsonResponse({
+      ok: false,
+      error: res.reason || "decision_failed",
+      attempts: res.attempts || []
+    }, 502);
+  }
+  return jsonResponse({
+    ok: true,
+    ...res,
+    elapsedMs: Date.now() - startedAt
+  }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2796,6 +2993,10 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/nutrition/evaluate") {
       return handleNutritionEvaluate(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/meal/classify-kind") {
+      return handleMealClassifyKind(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

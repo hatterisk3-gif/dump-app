@@ -5375,6 +5375,7 @@ function setMealItemSlotKind(index, kind) {
   slots[index].kinds = normalizeMealSlotKinds(set);
   const current = document.querySelector('#meal-item-slots [data-slot-index="' + index + '"]');
   if (current) slots[index].text = current.value;
+  setMealAiClassifyStatus('');
   renderMealItemSlots(slots, index);
 }
 
@@ -6028,6 +6029,8 @@ function openMealModal(opts) {
   renderMealItemSlots(buildMealItemSlotsFromParts(foodItems, drinkItems, dessertItems));
   if (noteEl) noteEl.value = '';
   clearMealPhoto();
+  setMealAiClassifyStatus('');
+  setMealSubmitBusy(false);
   mealRecentChipMode = 'time';
   renderMealRecentChips();
   showSuppleSheetModal('modal-supple-meal');
@@ -6079,38 +6082,264 @@ function openMealEditModal(mealId, ev) {
   if (noteEl) noteEl.value = editMeal.note || meal.note || '';
   clearMealPhoto();
   if (meal.photo) applyMealPhotoDataUrl(meal.photo, '');
+  setMealAiClassifyStatus('');
+  setMealSubmitBusy(false);
   mealRecentChipMode = 'time';
   renderMealRecentChips();
   showSuppleSheetModal('modal-supple-meal');
 }
 
 function closeMealModal() {
+  setMealAiClassifyStatus('');
+  setMealSubmitBusy(false);
   hideSuppleSheetModal('modal-supple-meal');
 }
 
-function submitMealRecord() {
+var mealClassifySubmitting = false;
+
+function mealKindShortLabelJa(kind) {
+  if (kind === 'drink') return '飲料';
+  if (kind === 'dessert') return 'デザート';
+  return '食事';
+}
+
+function setMealAiClassifyStatus(msg, tone = 'info') {
+  const el = document.getElementById('meal-ai-classify-status');
+  if (!el) return;
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  const isLight = document.documentElement.dataset.themeTone === 'light';
+  let cls = '';
+  if (tone === 'warn') {
+    cls = isLight
+      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+      : 'bg-amber-950/60 text-amber-200 border border-amber-500/45';
+  } else if (tone === 'error') {
+    cls = isLight
+      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+      : 'bg-rose-950/60 text-rose-200 border border-rose-500/45';
+  } else if (tone === 'ok') {
+    cls = isLight
+      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+      : 'bg-emerald-950/60 text-emerald-200 border border-emerald-500/45';
+  } else {
+    cls = isLight
+      ? 'bg-cyan-50 text-cyan-800 border border-cyan-200'
+      : 'bg-cyan-950/60 text-cyan-200 border border-cyan-500/45';
+  }
+  el.className = 'mt-2 rounded-xl px-3 py-2 text-[11px] font-bold leading-snug ' + cls;
+  el.textContent = msg;
+}
+
+function setMealSubmitBusy(busy, label) {
+  mealClassifySubmitting = !!busy;
+  const btn = document.getElementById('meal-btn-submit');
+  if (!btn) return;
+  btn.disabled = !!busy;
+  if (busy) {
+    btn.textContent = label || '✨ 振り分け中…';
+  } else {
+    const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
+    btn.textContent = editId ? '✓ 更新する' : '✓ 記録する';
+  }
+}
+
+function collectMealKindExamplesForAi(meals) {
+  const examples = { food: [], drink: [], dessert: [] };
+  const list = Array.isArray(meals) ? meals.slice() : [];
+  if (!list.length) return examples;
+  const kindMaster = buildMealItemKindMasterFromMeals(list);
+  list.sort((a, b) => {
+    const ka = suppleIntakeSortKey(a);
+    const kb = suppleIntakeSortKey(b);
+    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  });
+  const seen = { food: new Set(), drink: new Set(), dessert: new Set() };
+  for (const m of list) {
+    const allTexts = mealFoodItemsOf(m).concat(mealDrinkItemsOf(m)).concat(mealDessertItemsOf(m));
+    for (const rawText of allTexts) {
+      const text = String(rawText || '').trim();
+      const key = mealItemNameKey(text);
+      if (!text || !key) continue;
+      const kinds = kindMaster.has(key) ? kindMaster.get(key) : ['food'];
+      for (const k of kinds) {
+        if (!examples[k] || examples[k].length >= 12 || seen[k].has(key)) continue;
+        seen[k].add(key);
+        examples[k].push(text);
+      }
+    }
+    if (examples.food.length >= 12 && examples.drink.length >= 12 && examples.dessert.length >= 12) break;
+  }
+  return examples;
+}
+
+async function classifyUnassignedMealItemsWithDecision(unassignedEntries, note) {
+  if (!Array.isArray(unassignedEntries) || !unassignedEntries.length) {
+    return { ok: false, error: 'empty_items' };
+  }
+  if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
+    return { ok: false, error: 'no_worker_url' };
+  }
+  let jwt = '';
+  try {
+    if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+      jwt = await window.dumpAuth.getAccessToken();
+    }
+  } catch (_) {
+    jwt = '';
+  }
+  if (!jwt) {
+    return { ok: false, error: 'unauthorized' };
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => {
+    try { controller.abort(); } catch (_) { }
+  }, 12000) : null;
+
+  try {
+    const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
+    const res = await fetch(workerBase + '/meal/classify-kind', {
+      method: 'POST',
+      signal: controller ? controller.signal : undefined,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + jwt
+      },
+      body: JSON.stringify({
+        items: unassignedEntries.map((e) => ({ index: e.index, text: e.text })),
+        examples: collectMealKindExamplesForAi(suppleMeals),
+        note: String(note || '').trim().slice(0, 120)
+      })
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok || !data || !data.ok || !Array.isArray(data.results)) {
+      return { ok: false, error: (data && data.error) || ('http_' + res.status) };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: (err && err.name === 'AbortError') ? 'timeout' : 'network_error' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function submitMealRecord() {
+  if (mealClassifySubmitting) return;
   const editId = (document.getElementById('meal-edit-id')?.value || '').trim();
   const date = (document.getElementById('meal-input-date')?.value || '').trim();
   const time = normalizeSuppleTime(document.getElementById('meal-input-time')?.value) || getSuppleNowTimeStr();
-  const split = collectMealItemsByKind();
-  const foodItems = split.foodItems;
-  const drinkItems = split.drinkItems;
-  const dessertItems = split.dessertItems;
+  const slots = readMealItemSlots();
   const note = (document.getElementById('meal-input-note')?.value || '').trim();
   const photo = (document.getElementById('meal-photo-data')?.value || '').trim();
   const spanChecked = !!(document.getElementById('meal-input-time-span')?.checked);
   const spanState = spanChecked ? syncMealTimeSpanUi() : null;
 
-  if (date && split.unassignedItems && split.unassignedItems.length) {
-    alert('種類（食事・飲料・デザート）が未選択の項目があります：\n' + split.unassignedItems.slice(0, 5).join('、') + '\n各項目の右のボタンで選んでください');
-    return;
-  }
-  if (!date || (!foodItems.length && !drinkItems.length && !dessertItems.length)) {
+  let hasAnyText = false;
+  const unassignedEntries = [];
+  slots.forEach((slot, idx) => {
+    const text = String(slot.text || '').trim();
+    if (!text) return;
+    hasAnyText = true;
+    const kinds = normalizeMealSlotKinds(slot.kinds);
+    if (!kinds.length) unassignedEntries.push({ index: idx, text });
+  });
+
+  if (!date || !hasAnyText) {
     alert('日付と、食事・飲料・デザートのいずれかの内容を入力してください');
     return;
   }
   if (spanChecked && (!spanState || !spanState.timeStart)) {
     alert('時間帯の開始・終了を確認してください（開始は終了より前の日時にします）');
+    return;
+  }
+
+  let aiAssignedNote = '';
+  if (unassignedEntries.length) {
+    const modal = document.getElementById('modal-supple-meal');
+    setMealSubmitBusy(true, '✨ 振り分け中…');
+    setMealAiClassifyStatus('✨ Gemini Decision で食事・飲料・デザートを判定しています…', 'info');
+    let res = null;
+    try {
+      res = await classifyUnassignedMealItemsWithDecision(unassignedEntries, note);
+    } finally {
+      setMealSubmitBusy(false);
+    }
+    if (modal && modal.classList.contains('hidden')) return;
+
+    if (res && res.ok && Array.isArray(res.results)) {
+      const resultByIndex = new Map();
+      res.results.forEach((r) => {
+        if (r && Number.isInteger(r.index) && r.choice) resultByIndex.set(r.index, r);
+      });
+      const allMatched = unassignedEntries.every((e) => resultByIndex.has(e.index));
+      if (allMatched) {
+        const modelShort = res.fallbackUsed ? 'Decision 1' : 'Decision 2';
+        const suggestParts = [];
+        const autoParts = [];
+        unassignedEntries.forEach((e) => {
+          const r = resultByIndex.get(e.index);
+          if (!slots[e.index]) return;
+          slots[e.index].kinds = normalizeMealSlotKinds([r.choice]);
+          const label = mealKindShortLabelJa(r.choice);
+          autoParts.push(e.text + '→' + label);
+          if (r.mode !== 'auto') {
+            const cands = Array.isArray(r.candidates) ? r.candidates.slice(0, 2) : [];
+            const probText = cands.length
+              ? cands.map((c) => mealKindShortLabelJa(c.key) + ' ' + Math.round((Number(c.probability) || 0) * 100) + '%').join(' / ')
+              : (label + ' ' + Math.round((Number(r.confidence) || 0) * 100) + '%');
+            suggestParts.push('「' + e.text + '」(' + probText + ')');
+          }
+        });
+        renderMealItemSlots(slots);
+        if (suggestParts.length) {
+          setMealAiClassifyStatus(
+            '✨ ' + modelShort + ' で仮振り分けしました（要確認: ' + suggestParts.slice(0, 3).join('、') + '）。必要に応じて修正し、もう一度「記録する」を押してください',
+            'warn'
+          );
+          return;
+        }
+        setMealAiClassifyStatus('');
+        aiAssignedNote = '・AI振り分け(' + modelShort + '): ' + autoParts.slice(0, 3).join(' / ') + (autoParts.length > 3 ? ' 他' : '');
+      }
+    }
+
+    // API失敗または一部未返却時のフォールバック（過去履歴マスタ）
+    if (!aiAssignedNote) {
+      const kindMaster = buildMealItemKindMasterFromMeals(suppleMeals);
+      const stillMissing = [];
+      unassignedEntries.forEach((e) => {
+        if (!slots[e.index]) return;
+        const already = normalizeMealSlotKinds(slots[e.index].kinds);
+        if (already.length) return;
+        const key = mealItemNameKey(e.text);
+        if (key && kindMaster.has(key)) {
+          slots[e.index].kinds = normalizeMealSlotKinds(kindMaster.get(key));
+        } else {
+          stillMissing.push(e.text);
+        }
+      });
+      renderMealItemSlots(slots);
+      if (!stillMissing.length) {
+        setMealAiClassifyStatus('⚠️ AI振り分けに接続できなかったため、過去履歴から仮設定しました。確認して「記録する」を押してください', 'warn');
+        return;
+      }
+      setMealAiClassifyStatus('⚠️ AI振り分けに失敗しました。未選択の項目（' + stillMissing.slice(0, 5).join('、') + '）の右ボタンで種類を選んでください', 'error');
+      return;
+    }
+  }
+
+  const split = collectMealItemsByKind();
+  const foodItems = split.foodItems;
+  const drinkItems = split.drinkItems;
+  const dessertItems = split.dessertItems;
+
+  if (!foodItems.length && !drinkItems.length && !dessertItems.length) {
+    alert('日付と、食事・飲料・デザートのいずれかの内容を入力してください');
     return;
   }
 
@@ -6176,7 +6405,7 @@ function submitMealRecord() {
   const savedDessert = mealDessertItemsOf(saved);
   const statusIcon = savedFood.length ? '🍽️' : (savedDessert.length ? '🍰' : '🥤');
   const statusKind = deriveMealTypeFromItems(savedFood, savedDrink, savedDessert);
-  const syncNote = kindSynced ? '・同一名称の区分を同期' : '';
+  const syncNote = (kindSynced ? '・同一名称の区分を同期' : '') + aiAssignedNote;
   const timeShown = mealTimeStartOf(saved) ? formatMealTimeRangeLabel(saved) : time;
   setSuppleSyncStatus(statusIcon + ' ' + statusKind + '（' + timeShown + '）を記録しました' + syncNote, 'ok');
 }

@@ -1977,7 +1977,7 @@
       }
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] gap-1.5 sm:gap-2 mt-1 items-center';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] gap-1 sm:gap-2 mt-1 items-center';
 
       const autoBtn = document.createElement('button');
       autoBtn.type = 'button';
@@ -1989,7 +1989,8 @@
       const copyBtn = createCopyButton(() => item.content || '', 'whitespace-nowrap px-2.5 bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-9 rounded-lg transition active:scale-95 text-[11px] sm:text-xs shrink-0');
       copyBtn.textContent = '📋 コピー';
 
-      const geminiBtn = createGeminiButton(() => item.content || '', 'w-9 sm:w-10 h-9 rounded-lg border transition active:scale-95 shrink-0');
+      const geminiBtn = createGeminiButton(() => item.content || '', 'w-8 sm:w-10 h-9 rounded-lg border transition active:scale-95 shrink-0');
+      const agBtn = createAntigravityButton(() => item.content || '', 'w-8 sm:w-10 h-9 rounded-lg border transition active:scale-95 shrink-0');
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
@@ -2019,6 +2020,7 @@
       actions.appendChild(autoBtn);
       actions.appendChild(copyBtn);
       actions.appendChild(geminiBtn);
+      actions.appendChild(agBtn);
       actions.appendChild(editBtn);
       actions.appendChild(deleteBtn);
       itemCard.appendChild(actions);
@@ -51301,6 +51303,16 @@
         void sendPromptToGemini(entry.content || '', geminiBtn);
       });
 
+      const agBtn = document.createElement('button');
+      agBtn.type = 'button';
+      agBtn.className = 'input-tab-history-icon-btn dump-antigravity-btn border';
+      agBtn.innerHTML = ANTIGRAVITY_ICON_SVG;
+      agBtn.title = 'Antigravityへ送る';
+      agBtn.setAttribute('aria-label', 'Antigravityへ送る');
+      bindInputHistoryActionButton(agBtn, () => {
+        void sendPromptToAntigravity(entry.content || '', agBtn);
+      });
+
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'input-tab-history-icon-btn bg-rose-950/60 text-rose-200 border border-rose-700/60';
@@ -51313,6 +51325,7 @@
       toolbarRight.appendChild(favBtn);
       toolbarRight.appendChild(copyBtn);
       toolbarRight.appendChild(geminiBtn);
+      toolbarRight.appendChild(agBtn);
       toolbarRight.appendChild(deleteBtn);
       toolbar.appendChild(toolbarRight);
 
@@ -52625,6 +52638,10 @@
             onSelect: () => { void sendPromptToGemini(entry.content || ''); }
           },
           {
+            label: '▲ Antigravityへ送る',
+            onSelect: () => { void sendPromptToAntigravity(entry.content || ''); }
+          },
+          {
             label: favorited ? '★ お気に入り解除' : '☆ お気に入り',
             onSelect: () => toggleFavoriteFromInputHistory(entry)
           },
@@ -53104,6 +53121,7 @@
       const favBtn = document.getElementById('check-blocks-expand-fav');
       const copyBtn = document.getElementById('check-blocks-expand-copy');
       const geminiBtn = document.getElementById('check-blocks-expand-gemini');
+      const agBtn = document.getElementById('check-blocks-expand-antigravity');
       const clearBtn = document.getElementById('check-blocks-expand-clear');
       const state = checkBlocksExpandState;
       const editing = !!(state && state.mode === 'edit' && state.entry);
@@ -53111,6 +53129,7 @@
       if (delBtn) delBtn.classList.toggle('hidden', !editing);
       if (copyBtn) copyBtn.classList.toggle('hidden', !editing);
       if (geminiBtn) geminiBtn.classList.toggle('hidden', !editing);
+      if (agBtn) agBtn.classList.toggle('hidden', !editing);
       if (clearBtn) clearBtn.classList.toggle('hidden', !isNew);
       if (!favBtn) return;
       favBtn.classList.toggle('hidden', !editing);
@@ -58624,7 +58643,11 @@
         row.appendChild(contentCol);
         if (!isReviewSelectMode) {
           const sideActions = document.createElement('div');
-          sideActions.className = 'flex-shrink-0 self-center grid grid-cols-2 gap-1.5';
+          sideActions.className = 'flex-shrink-0 self-center flex flex-col gap-1.5';
+          const topRow = document.createElement('div');
+          topRow.className = 'flex gap-1';
+          const bottomRow = document.createElement('div');
+          bottomRow.className = 'flex gap-1';
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'text-xs bg-slate-800/70 hover:bg-slate-700 text-slate-200 px-2.5 py-2 rounded-xl border border-slate-600/60 transition active:scale-95 font-bold';
@@ -58636,16 +58659,29 @@
             cancelPress();
             copyTextToClipboard(item.content || '', copyBtn);
           };
-          const geminiBtn = createGeminiButton(() => item.content || '', 'px-2.5 py-2 rounded-xl border transition active:scale-95');
+          const geminiBtn = createGeminiButton(() => item.content || '', 'w-9 py-2 rounded-xl border transition active:scale-95');
           geminiBtn.onclick = (e) => {
             e.stopPropagation();
             e.preventDefault();
             cancelPress();
             void sendPromptToGemini(item.content || '', geminiBtn);
           };
+          const agBtn = createAntigravityButton(() => item.content || '', 'w-9 py-2 rounded-xl border transition active:scale-95');
+          agBtn.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            cancelPress();
+            void sendPromptToAntigravity(item.content || '', agBtn);
+          };
+          const favBtn = createFavoriteButton(item, {
+            folder: isReviewingInbox ? 'INBOX' : reviewSelectedFolder,
+            file: isReviewingInbox ? '未整理' : reviewSelectedFile,
+            isInbox: !!isReviewingInbox || reviewSelectedFile === '未整理'
+          });
+          favBtn.classList.add('flex-1');
           const deleteBtn = document.createElement('button');
           deleteBtn.type = 'button';
-          deleteBtn.className = 'text-xs bg-rose-950/60 hover:bg-rose-900/70 text-rose-400 px-2.5 py-2 rounded-xl border border-rose-800/50 transition active:scale-95 font-bold';
+          deleteBtn.className = 'flex-1 text-xs bg-rose-950/60 hover:bg-rose-900/70 text-rose-400 px-2.5 py-2 rounded-xl border border-rose-800/50 transition active:scale-95 font-bold';
           deleteBtn.textContent = '🗑️';
           deleteBtn.title = '削除';
           deleteBtn.setAttribute('aria-label', '削除');
@@ -58660,14 +58696,13 @@
             cancelPress();
             deleteReviewItemAt(index);
           };
-          sideActions.appendChild(copyBtn);
-          sideActions.appendChild(geminiBtn);
-          sideActions.appendChild(createFavoriteButton(item, {
-            folder: isReviewingInbox ? 'INBOX' : reviewSelectedFolder,
-            file: isReviewingInbox ? '未整理' : reviewSelectedFile,
-            isInbox: !!isReviewingInbox || reviewSelectedFile === '未整理'
-          }));
-          sideActions.appendChild(deleteBtn);
+          topRow.appendChild(copyBtn);
+          topRow.appendChild(geminiBtn);
+          topRow.appendChild(agBtn);
+          bottomRow.appendChild(favBtn);
+          bottomRow.appendChild(deleteBtn);
+          sideActions.appendChild(topRow);
+          sideActions.appendChild(bottomRow);
           row.appendChild(sideActions);
         }
         frag.appendChild(row);
@@ -62355,7 +62390,7 @@
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : '📋 コピーはボタン／カードタップで保存場所へ';
 
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2.5';
+      actions.className = 'search-card-actions grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem_2.25rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem_2.5rem_minmax(0,1fr)] gap-1 sm:gap-2 mt-2.5';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'whitespace-nowrap bg-cyan-900/40 text-cyan-200 border-2 border-cyan-700/50 hover:bg-cyan-800/60 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
@@ -62374,6 +62409,10 @@
         () => entry.content || '',
         'border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
       );
+      const agBtn = createAntigravityButton(
+        () => entry.content || '',
+        'border-2 font-extrabold h-10 rounded-xl transition active:scale-95'
+      );
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'whitespace-nowrap border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 rounded-xl transition active:scale-95 text-xs';
@@ -62385,6 +62424,7 @@
       actions.appendChild(editBtn);
       actions.appendChild(copyBtn);
       actions.appendChild(geminiBtn);
+      actions.appendChild(agBtn);
       actions.appendChild(deleteBtn);
 
       card.appendChild(header);
@@ -62423,10 +62463,12 @@
           };
           const matchCopy = createCopyButton(() => match.content || '', 'flex-shrink-0 text-xs bg-slate-800/70 text-slate-200 px-2.5 py-2 rounded-lg border border-slate-600 font-bold');
           matchCopy.textContent = '📋';
-          const matchGemini = createGeminiButton(() => match.content || '', 'flex-shrink-0 w-9 h-9 rounded-lg border transition active:scale-95');
+          const matchGemini = createGeminiButton(() => match.content || '', 'flex-shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-lg border transition active:scale-95');
+          const matchAntigravity = createAntigravityButton(() => match.content || '', 'flex-shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-lg border transition active:scale-95');
           row.appendChild(meta);
           row.appendChild(matchCopy);
           row.appendChild(matchGemini);
+          row.appendChild(matchAntigravity);
           row.appendChild(jumpBtn);
           similarBox.appendChild(row);
         });
@@ -63075,18 +63117,20 @@
       const prevText = btn.dataset.label || btn.textContent;
       btn.dataset.html = prevHtml;
       btn.dataset.label = prevText;
-      const iconOnly = btn.classList.contains('dump-gemini-btn')
+      const isHandoffIconBtn = btn.classList.contains('dump-gemini-btn')
+        || btn.classList.contains('dump-antigravity-btn');
+      const iconOnly = isHandoffIconBtn
         || (btn.classList.contains('input-tab-history-icon-btn')
           && !btn.classList.contains('is-wide'));
       btn.textContent = ok
         ? (iconOnly ? '✓' : '✓ 済')
         : (btn.dataset.label || '📋');
-      if (btn.classList.contains('dump-gemini-btn')) {
+      if (isHandoffIconBtn) {
         btn.classList.toggle('is-done', !!ok);
       }
       if (ok) {
         setTimeout(() => {
-          if (btn.classList.contains('dump-gemini-btn')) btn.classList.remove('is-done');
+          if (isHandoffIconBtn) btn.classList.remove('is-done');
           if (btn.dataset.html && btn.dataset.html.includes('<')) btn.innerHTML = btn.dataset.html;
           else btn.textContent = btn.dataset.label || prevText;
         }, 900);
@@ -63300,6 +63344,9 @@
 
     const GEMINI_APP_URL = 'https://gemini.google.com/app';
     const GEMINI_ICON_SVG = '<svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>';
+    const ANTIGRAVITY_WEB_URL = 'https://antigravity.google';
+    const ANTIGRAVITY_APP_URI = 'antigravity://';
+    const ANTIGRAVITY_ICON_SVG = '<svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg>';
     let dumpGeminiToastTimer = null;
 
     function extractPromptTextForGemini(rawText) {
@@ -63324,7 +63371,11 @@
       if (!el || !text) return;
       text.textContent = message;
       const showOpen = !!(opts && opts.showOpenButton);
-      if (openLink) openLink.classList.toggle('hidden', !showOpen);
+      if (openLink) {
+        openLink.setAttribute('href', (opts && opts.href) ? String(opts.href) : GEMINI_APP_URL);
+        openLink.textContent = (opts && opts.openLabel) ? String(opts.openLabel) : 'Geminiを開く';
+        openLink.classList.toggle('hidden', !showOpen);
+      }
       el.classList.remove('hidden');
       if (dumpGeminiToastTimer) clearTimeout(dumpGeminiToastTimer);
       dumpGeminiToastTimer = setTimeout(() => hideDumpGeminiToast(), showOpen ? 8000 : 4500);
@@ -63413,9 +63464,113 @@
       void sendPromptToGemini(text, btn);
     }
 
+    async function sendPromptToAntigravity(rawText, btn) {
+      const promptText = extractPromptTextForGemini(rawText);
+      if (!promptText) {
+        showDumpGeminiToast('Antigravityへ送るテキストがありません');
+        return false;
+      }
+      if (btn) flashCopyButton(btn, true);
+
+      const apkInfo = typeof getInstalledDumpApkInfo === 'function' ? getInstalledDumpApkInfo() : null;
+      const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      const canUseNativeBridge = !!(apkInfo && apkInfo.versionCode >= 26 && ua.includes('DumpNative/'));
+
+      if (canUseNativeBridge) {
+        try {
+          const raw = window.prompt('DUMP:openAntigravity', JSON.stringify({ text: promptText }));
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.ok) {
+            const msg = (parsed.mode === 'send' || parsed.mode === 'process_text')
+              ? 'Antigravityアプリへプロンプトを送りました（コピー済み）'
+              : 'プロンプトをコピーしてAntigravityを開きました';
+            showDumpGeminiToast(msg);
+            return true;
+          }
+        } catch (err) {
+          console.warn('DUMP:openAntigravity failed, fallback to web', err);
+        }
+      }
+
+      const copied = await copyPlainTextRobust(promptText);
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || ua.includes('DumpAndroid/');
+      if (isMobile) {
+        let win = null;
+        try {
+          win = window.open(ANTIGRAVITY_WEB_URL, '_blank', 'noopener');
+        } catch (_) {
+          win = null;
+        }
+        if (win) {
+          showDumpGeminiToast(
+            copied
+              ? 'プロンプトをコピーしてAntigravityを開きました（貼り付けて送信してください）'
+              : 'Antigravityを開きました（コピーに失敗したため手動で貼り付けてください）',
+            { showOpenButton: false, href: ANTIGRAVITY_WEB_URL, openLabel: 'Antigravityを開く' }
+          );
+        } else {
+          showDumpGeminiToast(
+            copied
+              ? 'プロンプトをコピーしました。下のボタンからAntigravityを開いて貼り付けてください'
+              : '下のボタンからAntigravityを開いてください',
+            { showOpenButton: true, href: ANTIGRAVITY_WEB_URL, openLabel: 'Antigravityを開く' }
+          );
+        }
+      } else {
+        try {
+          const a = document.createElement('a');
+          a.href = ANTIGRAVITY_APP_URI;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch (_) { }
+        showDumpGeminiToast(
+          copied
+            ? 'プロンプトをコピーしてAntigravityを起動しました（貼り付けて送信してください）'
+            : 'Antigravityを起動しました（手動で貼り付けてください）',
+          { showOpenButton: true, href: ANTIGRAVITY_WEB_URL, openLabel: 'Web版Antigravityを開く' }
+        );
+      }
+      return true;
+    }
+
+    function createAntigravityButton(getText, className) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dump-antigravity-btn ' + (className || 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+      btn.innerHTML = ANTIGRAVITY_ICON_SVG;
+      btn.title = 'Antigravityへ送る';
+      btn.setAttribute('aria-label', 'Antigravityへ送る');
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const text = typeof getText === 'function' ? getText() : getText;
+        void sendPromptToAntigravity(text, btn);
+      };
+      return btn;
+    }
+
+    function sendCheckBlockExpandToAntigravity() {
+      const editor = document.getElementById('check-blocks-editor');
+      const btn = document.getElementById('check-blocks-expand-antigravity');
+      const text = editor ? editor.value : '';
+      void sendPromptToAntigravity(text, btn);
+    }
+
+    function sendReviewDetailToAntigravity(btn) {
+      const textarea = document.getElementById('review-edit-textarea');
+      const text = textarea
+        ? textarea.value
+        : ((reviewItems[reviewCurrentIndex] && reviewItems[reviewCurrentIndex].content) || '');
+      void sendPromptToAntigravity(text, btn);
+    }
+
     window.sendPromptToGemini = sendPromptToGemini;
     window.sendCheckBlockExpandToGemini = sendCheckBlockExpandToGemini;
     window.sendReviewDetailToGemini = sendReviewDetailToGemini;
+    window.sendPromptToAntigravity = sendPromptToAntigravity;
+    window.sendCheckBlockExpandToAntigravity = sendCheckBlockExpandToAntigravity;
+    window.sendReviewDetailToAntigravity = sendReviewDetailToAntigravity;
     window.hideDumpGeminiToast = hideDumpGeminiToast;
 
     function createCopyButton(getText, className) {
@@ -64373,9 +64528,10 @@
           }, { fromFavorites: true });
         };
         const actions = document.createElement('div');
-        actions.className = 'grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2 sm:mt-3';
+        actions.className = 'grid grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2 sm:mt-3';
         const copyBtn = createCopyButton(() => shown || '');
         const geminiBtn = createGeminiButton(() => shown || '', 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+        const agBtn = createAntigravityButton(() => shown || '', 'border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
         const unfavBtn = document.createElement('button');
         unfavBtn.type = 'button';
         unfavBtn.className = 'border-2 border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
@@ -64392,6 +64548,7 @@
         };
         actions.appendChild(copyBtn);
         actions.appendChild(geminiBtn);
+        actions.appendChild(agBtn);
         actions.appendChild(unfavBtn);
         card.appendChild(header);
         card.appendChild(content);
@@ -67586,7 +67743,7 @@
       hint.className = 'mt-2 text-[11px] text-cyan-600/80 font-bold';
       hint.textContent = isSearchSelectMode ? 'タップで選択/解除' : 'タップで確認 · 下のボタンで振り分け';
       const actions = document.createElement('div');
-      actions.className = 'search-card-actions grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_minmax(0,1fr)] gap-1.5 sm:gap-2 mt-2.5 sm:mt-3';
+      actions.className = 'search-card-actions grid grid-cols-[2.15rem_minmax(0,1fr)_minmax(0,1fr)_2.15rem_2.15rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem_minmax(0,1fr)] gap-1 sm:gap-2 mt-2.5 sm:mt-3';
       const favOn = searchItemFavorited(item, favLookup);
       const favBtn = createFavoriteButton(item, {
         folder: item.folder,
@@ -67604,6 +67761,7 @@
       editBtn.onclick = (e) => editSearchResult(index, e);
       const copyBtn = createCopyButton(() => item.content || '', 'bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap');
       const geminiBtn = createGeminiButton(() => item.content || '', 'border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
+      const agBtn = createAntigravityButton(() => item.content || '', 'border-2 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95');
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'border-2 border-rose-900/50 text-rose-400 hover:bg-rose-950/50 font-extrabold h-10 sm:h-11 rounded-xl transition active:scale-95 text-xs sm:text-sm whitespace-nowrap';
@@ -67613,6 +67771,7 @@
       actions.appendChild(editBtn);
       actions.appendChild(copyBtn);
       actions.appendChild(geminiBtn);
+      actions.appendChild(agBtn);
       actions.appendChild(deleteBtn);
       card.appendChild(header);
       card.appendChild(content);
@@ -68240,7 +68399,7 @@
         const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
           ? `Android版 ${apkUpdateLatest.versionName} があります`
           : 'Android版の最新版があります';
-        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=25';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=26';
         items.push(`
           <div class="app-topbar-modal-subcard p-3 space-y-2">
             <p class="text-xs font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>

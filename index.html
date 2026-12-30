@@ -1139,7 +1139,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v734';
+    window.__DUMP_BUILD__ = 'v735';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -19058,11 +19058,95 @@
       display: none !important;
     }
 
-    /* DUMP Tutorial Modal */
+    /* DUMP Tutorial spotlight tour */
     .dump-tut-backdrop {
-      background: rgba(2, 6, 23, 0.82);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: transparent;
+    }
+
+    #dump-tutorial-modal.dump-tut-tour {
+      display: block;
+      padding: 0;
+      pointer-events: none;
+    }
+
+    #dump-tutorial-modal.dump-tut-tour.hidden {
+      display: none;
+    }
+
+    .dump-tut-blocker {
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+      background: transparent;
+    }
+
+    .dump-tut-blocker.is-plain {
+      background: rgba(2, 6, 23, 0.58);
+    }
+
+    .dump-tut-shade {
+      position: fixed;
+      pointer-events: none;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72);
+      transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+    }
+
+    .dump-tut-ring {
+      position: fixed;
+      pointer-events: none;
+      border: 2px solid rgba(34, 211, 238, 0.95);
+      border-radius: 14px;
+      box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.22), 0 0 24px rgba(34, 211, 238, 0.4);
+      transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+    }
+
+    .dump-tut-tip {
+      position: fixed;
+      z-index: 2;
+      pointer-events: auto;
+      width: min(22.5rem, calc(100vw - 1.25rem));
+      max-height: min(54dvh, 30rem);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .dump-tut-ai-demo {
+      margin: 0.5rem 0 0.25rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: 1rem;
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      background: rgba(8, 47, 73, 0.35);
+    }
+
+    .dump-tut-ai-demo-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .dump-tut-ai-demo-copy {
+      flex: 1;
+      height: 2.25rem;
+      border-radius: 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 800;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(71, 85, 105, 0.7);
+      color: #e2e8f0;
+    }
+
+    .dump-tut-ai-demo-btn {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .dump-tut-card {
@@ -19132,10 +19216,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 3rem;
-      height: 3rem;
-      border-radius: 1rem;
-      font-size: 1.45rem;
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 0.85rem;
+      font-size: 1.15rem;
       background: rgba(8, 47, 73, 0.55);
       border: 1px solid rgba(34, 211, 238, 0.35);
     }
@@ -19186,7 +19270,31 @@
     }
 
     html[data-theme-tone="light"] .dump-tut-backdrop {
-      background: rgba(15, 23, 42, 0.45);
+      background: transparent;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-blocker.is-plain {
+      background: rgba(15, 23, 42, 0.38);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-shade {
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.46);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-ring {
+      border-color: #0891b2;
+      box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.18), 0 0 20px rgba(8, 145, 178, 0.28);
+    }
+
+    html[data-theme-tone="light"] .dump-tut-ai-demo {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+    }
+
+    html[data-theme-tone="light"] .dump-tut-ai-demo-copy {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
     }
 
     html[data-theme-tone="light"] .dump-tut-card {
@@ -23620,7 +23728,7 @@
             </div>
           </div>
           <p class="text-xs text-cyan-100/70 font-bold leading-relaxed">
-            機能を1つずつ説明しながら、使う・使わないをその場で選べます。上部バーの「？」からもいつでも開けます。
+            画面を移動しながら、機能を1つずつその場所で説明します。使う・使わないもその場で選べます。上部バーの「？」からもいつでも開けます。
           </p>
           <button type="button" onclick="openDumpTutorial({ manual: true })"
             class="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-sm font-extrabold border border-cyan-300/30 active:scale-95 transition">
@@ -24417,7 +24525,7 @@
           </div>
         </div>
 
-        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+        <div id="settings-card-lightweight" class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between mb-2">
             <div>
               <h3 class="text-base font-extrabold text-cyan-300">軽量モード</h3>
@@ -24484,7 +24592,7 @@
           </div>
         </div>
 
-        <div class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+        <div id="settings-card-prevent-duplicates" class="bg-black/40 border-2 border-cyan-800/50 rounded-2xl p-5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-base font-extrabold text-cyan-300">同じ内容は上書き保存</h3>
             <label class="relative inline-flex items-center cursor-pointer">
@@ -30626,11 +30734,14 @@
     </div>
   </div>
 
-  <!-- DUMP チュートリアル（初回セットアップ＆いつでも見直し） -->
-  <div id="dump-tutorial-modal" class="hidden dump-tut-backdrop fixed inset-0 z-[9600] flex items-center justify-center p-3 sm:p-5"
+  <!-- DUMP チュートリアル（画面上の注目案内） -->
+  <div id="dump-tutorial-modal" class="hidden dump-tut-tour dump-tut-backdrop fixed inset-0 z-[9600]"
     role="dialog" aria-modal="true" aria-labelledby="dump-tutorial-title" aria-hidden="true">
-    <div class="dump-tut-card w-full max-w-lg max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden">
-      <div class="px-5 pt-4 pb-3 border-b dump-tut-divider shrink-0 space-y-2.5">
+    <div id="dump-tut-blocker" class="dump-tut-blocker is-plain"></div>
+    <div id="dump-tut-shade" class="dump-tut-shade hidden" aria-hidden="true"></div>
+    <div id="dump-tut-ring" class="dump-tut-ring hidden" aria-hidden="true"></div>
+    <div id="dump-tut-tip" class="dump-tut-tip dump-tut-card rounded-2xl">
+      <div class="px-4 pt-3 pb-2 border-b dump-tut-divider shrink-0 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider bg-cyan-500/20 border border-cyan-400/50 text-cyan-300">DUMP チュートリアル</span>
@@ -30645,14 +30756,14 @@
           <div id="dump-tutorial-progress-fill" class="dump-tut-step-fill h-full rounded-full" style="width: 6%"></div>
         </div>
       </div>
-      <div id="dump-tutorial-body" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5"></div>
-      <div class="px-5 py-3.5 border-t dump-tut-divider shrink-0 flex items-center justify-between gap-3">
+      <div id="dump-tutorial-body" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5"></div>
+      <div class="px-4 py-3 border-t dump-tut-divider shrink-0 flex items-center justify-between gap-3">
         <button type="button" id="dump-tutorial-prev-btn" onclick="dumpTutorialPrevStep()"
-          class="h-11 px-4 rounded-xl text-xs font-extrabold dump-tut-choice active:scale-95 transition disabled:opacity-35" disabled>
+          class="h-10 px-3.5 rounded-xl text-xs font-extrabold dump-tut-choice active:scale-95 transition disabled:opacity-35" disabled>
           ← 戻る
         </button>
         <button type="button" id="dump-tutorial-next-btn" onclick="dumpTutorialNextStep()"
-          class="h-11 px-5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white border border-cyan-300/30 active:scale-95 transition">
+          class="h-10 px-4 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white border border-cyan-300/30 active:scale-95 transition">
           次へ →
         </button>
       </div>

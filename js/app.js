@@ -32785,7 +32785,7 @@
       } else if (key.indexOf('setting_show_tab_') === 0 || key.indexOf('setting_show_tool_') === 0) {
         applyFeatureVisibilityPrefs();
       }
-      renderDumpTutorialStep();
+      renderDumpTutorialStep({ fromToggle: true });
     }
 
     function dumpTutorialTogglePref(key, checked) {
@@ -33055,6 +33055,36 @@
       return steps;
     }
 
+    let dumpTutorialRenderToken = 0;
+    let dumpTutorialFollowBound = false;
+    let dumpTutorialRevealed = [];
+    let dumpTutorialSpotRect = null;
+
+    function getDumpTutorialTour(step) {
+      const tours = {
+        welcome: { tab: 'input-mode', targets: ['#input-content'] },
+        memo: { tab: 'input-mode', targets: ['#input-content'] },
+        'home-settings': { tab: 'home-mode', targets: ['#tab-home-mode', '#tab-settings-mode'] },
+        gemini: { tab: 'input-mode', preview: 'gemini', targets: ['#input-tab-history-list .dump-gemini-btn', '#input-tab-history-recent .dump-gemini-btn', '#dump-tut-ai-demo-gemini'] },
+        antigravity: { tab: 'input-mode', preview: 'antigravity', targets: ['#input-tab-history-list .dump-antigravity-btn', '#input-tab-history-recent .dump-antigravity-btn', '#dump-tut-ai-demo-antigravity'] },
+        'tab-housework': { tab: 'input-mode', targets: ['#tab-housework-mode'] },
+        'tab-health': { tab: 'input-mode', targets: ['#tab-health-mode'] },
+        'tool-assistant': { tab: 'home-mode', targets: ['#home-section-assistant'] },
+        'tool-qr': { tab: 'home-mode', targets: ['#home-btn-qr'] },
+        'tool-metronome': { tab: 'home-mode', targets: ['#home-btn-metronome'] },
+        'tool-fortune': { tab: 'home-mode', targets: ['#home-btn-fortune'] },
+        'tool-lap': { tab: 'home-mode', targets: ['#home-btn-lap'] },
+        'tool-wuxing': { tab: 'home-mode', targets: ['#home-btn-wuxing-face'] },
+        'tool-abstinence': { tab: 'home-mode', targets: ['#home-btn-abstinence'] },
+        startup: { tab: 'settings-mode', settingsTab: 'display', card: '#settings-card-startup-tab', targets: ['#settings-card-startup-tab'] },
+        theme: { tab: 'settings-mode', settingsTab: 'display', card: '#settings-card-color-theme', targets: ['#settings-card-color-theme'] },
+        duplicates: { tab: 'settings-mode', settingsTab: 'input', card: '#settings-card-prevent-duplicates', targets: ['#settings-card-prevent-duplicates'] },
+        lightweight: { tab: 'settings-mode', settingsTab: 'display', card: '#settings-card-lightweight', targets: ['#settings-card-lightweight'] },
+        done: { tab: 'input-mode', targets: ['#input-content'] }
+      };
+      return tours[step && step.id] || { tab: 'input-mode', targets: [] };
+    }
+
     function buildDumpTutorialIcon(step) {
       if (step.iconHtml) {
         return `<span class="dump-tut-hero-icon" aria-hidden="true">${step.iconHtml}</span>`;
@@ -33064,24 +33094,8 @@
 
     function buildDumpTutorialBody(step) {
       return (step.body || []).map((line) =>
-        `<p class="text-sm font-bold dump-tut-muted leading-relaxed">${line}</p>`
+        `<p class="text-[13px] font-bold dump-tut-muted leading-relaxed">${line}</p>`
       ).join('');
-    }
-
-    function buildDumpTutorialAiPreview(kind) {
-      const showThis = kind === 'gemini' ? isGeminiHandoffBtnEnabled() : isAntigravityHandoffBtnEnabled();
-      const icon = kind === 'gemini'
-        ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-indigo-400/60 bg-indigo-950/60"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></span>`
-        : `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-blue-400/60 bg-slate-900/85"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></span>`;
-      return `
-        <div class="dump-tut-row rounded-2xl px-4 py-3 space-y-1.5">
-          <div class="text-[10px] font-extrabold dump-tut-muted">表示プレビュー</div>
-          <div class="flex items-center gap-1.5">
-            <span class="flex-1 h-9 px-3 rounded-lg dump-tut-preview-copy text-xs font-extrabold inline-flex items-center justify-center">📋 コピー</span>
-            ${showThis ? icon : '<span class="text-[11px] font-extrabold dump-tut-muted">このボタンは非表示</span>'}
-          </div>
-        </div>
-      `;
     }
 
     function buildDumpTutorialToggleActions(step) {
@@ -33092,8 +33106,8 @@
         <div class="space-y-2">
           <div class="text-[11px] font-extrabold dump-tut-muted">この機能をどうしますか？</div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="dumpTutorialSetPref('${step.key}', true)" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${on ? 'is-active' : ''}">${onLabel}</button>
-            <button type="button" onclick="dumpTutorialSetPref('${step.key}', false)" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${on ? '' : 'is-active'}">${offLabel}</button>
+            <button type="button" onclick="dumpTutorialSetPref('${step.key}', true)" class="dump-tut-choice dump-tut-onoff h-11 rounded-xl text-sm font-extrabold ${on ? 'is-active' : ''}">${onLabel}</button>
+            <button type="button" onclick="dumpTutorialSetPref('${step.key}', false)" class="dump-tut-choice dump-tut-onoff h-11 rounded-xl text-sm font-extrabold ${on ? '' : 'is-active'}">${offLabel}</button>
           </div>
           <p class="text-[11px] font-bold dump-tut-muted leading-relaxed">あとから「設定 → 表示」で変えられます。</p>
         </div>
@@ -33120,10 +33134,10 @@
         label: '軽量モード',
         value: readLocalAppPref('setting_lightweight_mode') === 'true' ? '軽くする' : '通常のまま'
       });
-      return `<div class="dump-tut-row rounded-2xl px-3.5 py-3 space-y-2">
+      return `<div class="dump-tut-row rounded-2xl px-3 py-2.5 space-y-1.5">
         <div class="text-[11px] font-extrabold dump-tut-muted">いまの設定</div>
         ${rows.map((row) => `
-          <div class="flex items-center justify-between gap-3 text-xs font-extrabold">
+          <div class="flex items-center justify-between gap-3 text-[11px] font-extrabold">
             <span class="min-w-0 truncate">${row.label}</span>
             <span class="shrink-0 dump-tut-muted">${row.value}</span>
           </div>
@@ -33137,31 +33151,30 @@
           ${buildDumpTutorialIcon(step)}
           <div class="min-w-0 space-y-1">
             <div class="text-[10px] font-black tracking-wider dump-tut-kicker">${step.kicker}</div>
-            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">${step.title}</h2>
+            <h2 id="dump-tutorial-title" class="text-base font-black leading-snug">${step.title}</h2>
           </div>
         </div>
-        <div class="space-y-2">${buildDumpTutorialBody(step)}</div>
+        <div class="space-y-1.5">${buildDumpTutorialBody(step)}</div>
       `;
 
       if (step.kind === 'locked') {
         return `${header}
-          <div class="dump-tut-row rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
+          <div class="dump-tut-row rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3">
             <span class="text-sm font-extrabold">この画面</span>
             <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black border dump-tut-divider dump-tut-muted">常時表示</span>
           </div>`;
       }
 
       if (step.kind === 'toggle') {
-        const preview = step.preview ? buildDumpTutorialAiPreview(step.preview) : '';
-        return `${header}${preview}${buildDumpTutorialToggleActions(step)}`;
+        return `${header}${buildDumpTutorialToggleActions(step)}`;
       }
 
       if (step.kind === 'startup') {
         const startup = readLocalAppPref('setting_startup_tab');
         return `${header}
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="setStartupTab('memo-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${startup !== 'home-mode' ? 'is-active' : ''}">📝 メモ</button>
-            <button type="button" onclick="setStartupTab('home-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${startup === 'home-mode' ? 'is-active' : ''}">🏠 ホーム</button>
+            <button type="button" onclick="setStartupTab('memo-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-11 rounded-xl text-sm font-extrabold ${startup !== 'home-mode' ? 'is-active' : ''}">📝 メモ</button>
+            <button type="button" onclick="setStartupTab('home-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-11 rounded-xl text-sm font-extrabold ${startup === 'home-mode' ? 'is-active' : ''}">🏠 ホーム</button>
           </div>`;
       }
 
@@ -33174,7 +33187,7 @@
           { id: 'emerald', label: 'エメラルド' }
         ];
         const themeBtns = themeChoices.map((t) =>
-          `<button type="button" onclick="setColorTheme('${t.id}'); renderDumpTutorialStep();" class="dump-tut-choice h-11 rounded-xl text-xs font-extrabold ${curTheme === t.id ? 'is-active' : ''}">${t.label}</button>`
+          `<button type="button" onclick="setColorTheme('${t.id}'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${curTheme === t.id ? 'is-active' : ''}">${t.label}</button>`
         ).join('');
         return `${header}<div class="grid grid-cols-2 gap-2">${themeBtns}</div>`;
       }
@@ -33186,7 +33199,213 @@
       return header;
     }
 
-    function renderDumpTutorialStep() {
+    function isDumpTutorialOpen() {
+      const modal = document.getElementById('dump-tutorial-modal');
+      return !!(modal && !modal.classList.contains('hidden'));
+    }
+
+    function isTutorialTargetVisible(el) {
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return false;
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    }
+
+    function findVisibleTutorialTarget(selector) {
+      const nodes = Array.from(document.querySelectorAll(selector));
+      return nodes.find((el) => isTutorialTargetVisible(el)) || null;
+    }
+
+    function unionTutorialRects(els) {
+      const rects = els.map((el) => el.getBoundingClientRect()).filter((r) => r.width >= 2 && r.height >= 2);
+      if (!rects.length) return null;
+      const left = Math.min.apply(null, rects.map((r) => r.left));
+      const top = Math.min.apply(null, rects.map((r) => r.top));
+      const right = Math.max.apply(null, rects.map((r) => r.right));
+      const bottom = Math.max.apply(null, rects.map((r) => r.bottom));
+      return { left, top, width: right - left, height: bottom - top, right, bottom };
+    }
+
+    function clearDumpTutorialReveal() {
+      dumpTutorialRevealed.forEach((item) => {
+        if (!item || !item.el) return;
+        if (item.hidden) item.el.classList.add('hidden');
+        if (item.display) item.el.style.setProperty('display', item.display, item.priority || '');
+        else item.el.style.removeProperty('display');
+      });
+      dumpTutorialRevealed = [];
+    }
+
+    function revealDumpTutorialElement(el) {
+      if (!el) return;
+      dumpTutorialRevealed.push({
+        el,
+        hidden: el.classList.contains('hidden'),
+        display: el.style.getPropertyValue('display'),
+        priority: el.style.getPropertyPriority('display')
+      });
+      el.classList.remove('hidden');
+      el.removeAttribute('aria-hidden');
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none') {
+        const fallback = (el.id && el.id.indexOf('tab-') === 0) ? 'flex' : 'flex';
+        el.style.setProperty('display', fallback, 'important');
+      }
+    }
+
+    function revealDumpTutorialHideClass(className) {
+      if (!className) return;
+      document.documentElement.classList.remove(className);
+    }
+
+    function ensureDumpTutorialAiDemo() {
+      let demo = document.getElementById('dump-tut-ai-demo');
+      if (demo) return demo;
+      const host = document.getElementById('input-tab-history') || document.getElementById('capture-overlay-panel');
+      if (!host) return null;
+      demo = document.createElement('div');
+      demo.id = 'dump-tut-ai-demo';
+      demo.className = 'dump-tut-ai-demo';
+      demo.innerHTML = `
+        <div class="text-[10px] font-extrabold dump-tut-muted mb-1.5">コピーボタンの横に表示されます</div>
+        <div class="dump-tut-ai-demo-row">
+          <span class="dump-tut-ai-demo-copy">📋 コピー</span>
+          <span id="dump-tut-ai-demo-gemini" class="dump-tut-ai-demo-btn dump-gemini-btn border border-indigo-400/60 bg-indigo-950/60"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></span>
+          <span id="dump-tut-ai-demo-antigravity" class="dump-tut-ai-demo-btn dump-antigravity-btn border border-blue-400/60 bg-slate-900/85"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></span>
+        </div>
+      `;
+      host.insertBefore(demo, host.firstChild);
+      return demo;
+    }
+
+    function removeDumpTutorialAiDemo() {
+      const demo = document.getElementById('dump-tut-ai-demo');
+      if (demo) demo.remove();
+    }
+
+    function prepareDumpTutorialScene(step, opts) {
+      const tour = getDumpTutorialTour(step);
+      clearDumpTutorialReveal();
+      applyAiHandoffButtonsVisibility(isGeminiHandoffBtnEnabled(), isAntigravityHandoffBtnEnabled());
+      applyFeatureVisibilityPrefs();
+
+      const keepDemo = tour.preview === 'gemini' || tour.preview === 'antigravity';
+      if (!keepDemo) removeDumpTutorialAiDemo();
+
+      if (typeof switchTab === 'function' && tour.tab) {
+        switchTab(tour.tab, { skipHelp: true, skipAutoFocus: true });
+      }
+      if (tour.settingsTab && typeof setSettingsSubTab === 'function') {
+        setSettingsSubTab(tour.settingsTab);
+      }
+      if (tour.card) {
+        const card = document.querySelector(tour.card);
+        if (card && typeof setSettingsAccExpanded === 'function') setSettingsAccExpanded(card, true);
+      }
+
+      const fromToggleOff = !!(opts && opts.fromToggle && step.key && !isTutorialToggleOn(step.key));
+      if (step.key === 'setting_show_gemini_btn' && !fromToggleOff) revealDumpTutorialHideClass('hide-gemini-btn');
+      if (step.key === 'setting_show_antigravity_btn' && !fromToggleOff) revealDumpTutorialHideClass('hide-antigravity-btn');
+      const spec = FEATURE_VISIBILITY_SPECS.find((item) => item.key === step.key);
+      if (spec && !fromToggleOff) revealDumpTutorialHideClass(spec.hideClass);
+
+      if (keepDemo) {
+        const liveSel = tour.preview === 'gemini'
+          ? '#input-tab-history-list .dump-gemini-btn, #input-tab-history-recent .dump-gemini-btn'
+          : '#input-tab-history-list .dump-antigravity-btn, #input-tab-history-recent .dump-antigravity-btn';
+        if (fromToggleOff || findVisibleTutorialTarget(liveSel)) removeDumpTutorialAiDemo();
+        else ensureDumpTutorialAiDemo();
+      }
+
+      const targets = [];
+      (tour.targets || []).forEach((selector) => {
+        const el = findVisibleTutorialTarget(selector) || document.querySelector(selector);
+        if (!el) return;
+        if (!fromToggleOff) revealDumpTutorialElement(el);
+        if (isTutorialTargetVisible(el) || !fromToggleOff) targets.push(el);
+      });
+
+      const scrollEl = targets.find((el) => isTutorialTargetVisible(el));
+      if (scrollEl && typeof scrollEl.scrollIntoView === 'function') {
+        try { scrollEl.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_) { }
+      }
+      return targets.filter((el) => isTutorialTargetVisible(el));
+    }
+
+    function placeDumpTutorialBox(el, rect, pad) {
+      if (!el) return;
+      if (!rect) {
+        el.classList.add('hidden');
+        return;
+      }
+      const p = pad || 0;
+      el.classList.remove('hidden');
+      el.style.left = `${Math.max(6, rect.left - p)}px`;
+      el.style.top = `${Math.max(6, rect.top - p)}px`;
+      el.style.width = `${Math.max(12, rect.width + p * 2)}px`;
+      el.style.height = `${Math.max(12, rect.height + p * 2)}px`;
+    }
+
+    function placeDumpTutorialTip(rect) {
+      const tip = document.getElementById('dump-tut-tip');
+      if (!tip) return;
+      const margin = 10;
+      const nav = document.getElementById('app-bottom-nav');
+      const navTop = nav ? nav.getBoundingClientRect().top : (window.innerHeight - 80);
+      const tipW = tip.offsetWidth || Math.min(360, window.innerWidth - 20);
+      const tipH = tip.offsetHeight || 220;
+      let left = Math.max(margin, (window.innerWidth - tipW) / 2);
+      let top = Math.max(margin, navTop - tipH - 12);
+
+      if (rect) {
+        const spaceBelow = navTop - rect.bottom;
+        const spaceAbove = rect.top - 8;
+        if (spaceBelow >= tipH + 12) {
+          top = rect.bottom + 10;
+        } else if (spaceAbove >= tipH + 12) {
+          top = rect.top - tipH - 10;
+        } else {
+          top = Math.max(margin, Math.min(navTop - tipH - 8, window.innerHeight - tipH - margin));
+        }
+        left = rect.left + (rect.width / 2) - (tipW / 2);
+        left = Math.max(margin, Math.min(left, window.innerWidth - tipW - margin));
+        top = Math.max(margin, Math.min(top, window.innerHeight - tipH - margin));
+      }
+
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+
+    function positionDumpTutorialSpotlight() {
+      if (!isDumpTutorialOpen()) return;
+      const blocker = document.getElementById('dump-tut-blocker');
+      const shade = document.getElementById('dump-tut-shade');
+      const ring = document.getElementById('dump-tut-ring');
+      const steps = getDumpTutorialSteps();
+      const step = steps[Math.max(0, dumpTutorialStep - 1)];
+      const tour = getDumpTutorialTour(step);
+      const els = [];
+      (tour.targets || []).forEach((selector) => {
+        const el = findVisibleTutorialTarget(selector);
+        if (el) els.push(el);
+      });
+      const rect = unionTutorialRects(els);
+      dumpTutorialSpotRect = rect;
+      if (blocker) blocker.classList.toggle('is-plain', !rect);
+      placeDumpTutorialBox(shade, rect, 6);
+      placeDumpTutorialBox(ring, rect, 6);
+      placeDumpTutorialTip(rect);
+    }
+
+    function bindDumpTutorialFollow() {
+      if (dumpTutorialFollowBound) return;
+      dumpTutorialFollowBound = true;
+      window.addEventListener('resize', positionDumpTutorialSpotlight);
+      window.addEventListener('scroll', positionDumpTutorialSpotlight, true);
+    }
+
+    function renderDumpTutorialStep(opts) {
       const body = document.getElementById('dump-tutorial-body');
       const label = document.getElementById('dump-tutorial-step-label');
       const fill = document.getElementById('dump-tutorial-progress-fill');
@@ -33203,8 +33422,19 @@
       if (prevBtn) prevBtn.disabled = s <= 1;
       if (nextBtn) nextBtn.textContent = s >= total ? '完了してはじめる ✓' : '次へ →';
 
-      body.innerHTML = renderDumpTutorialStepHtml(steps[s - 1]);
+      const step = steps[s - 1];
+      body.innerHTML = renderDumpTutorialStepHtml(step);
       body.scrollTop = 0;
+
+      const token = ++dumpTutorialRenderToken;
+      prepareDumpTutorialScene(step, opts);
+      const settle = () => {
+        if (token !== dumpTutorialRenderToken) return;
+        prepareDumpTutorialScene(step, opts);
+        positionDumpTutorialSpotlight();
+      };
+      requestAnimationFrame(() => requestAnimationFrame(settle));
+      setTimeout(settle, 80);
     }
 
     function openDumpTutorial(opts) {
@@ -33217,24 +33447,30 @@
       const total = getDumpTutorialSteps().length;
       const requested = (opts && Number(opts.step) >= 1) ? Number(opts.step) : 1;
       dumpTutorialStep = Math.max(1, Math.min(total, requested));
-      renderDumpTutorialStep();
       modal.classList.remove('hidden');
       modal.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
+      document.documentElement.classList.add('dump-tutorial-open');
+      bindDumpTutorialFollow();
+      renderDumpTutorialStep();
     }
 
     function closeDumpTutorial(opts) {
       const modal = document.getElementById('dump-tutorial-modal');
+      dumpTutorialRenderToken += 1;
+      clearDumpTutorialReveal();
+      removeDumpTutorialAiDemo();
+      document.documentElement.classList.remove('dump-tutorial-open');
       if (modal) {
         modal.classList.add('hidden');
         modal.setAttribute('aria-hidden', 'true');
       }
       document.body.style.overflow = '';
+      applyAiHandoffButtonsVisibility(isGeminiHandoffBtnEnabled(), isAntigravityHandoffBtnEnabled());
+      applyFeatureVisibilityPrefs();
       if (opts && opts.markCompleted) {
         try { localStorage.setItem('setting_tutorial_completed', 'true'); } catch (_) { }
         touchAppPrefKey('setting_tutorial_completed');
         updateTutorialSettingsStatus();
-        applyFeatureVisibilityPrefs();
       }
     }
 

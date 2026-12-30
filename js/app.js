@@ -32749,7 +32749,6 @@
     }
 
     // ===== DUMP チュートリアル（初回セットアップ＆見直しウィザード） =====
-    const DUMP_TUTORIAL_TOTAL_STEPS = 5;
     let dumpTutorialStep = 1;
     let dumpTutorialAutoChecked = false;
     let dumpTutorialAutoFallbackTimer = null;
@@ -32760,6 +32759,14 @@
       if (!el) return;
       const done = readLocalAppPref('setting_tutorial_completed') === 'true';
       el.textContent = done ? '完了済み' : '未完了';
+    }
+
+    function isTutorialToggleOn(key) {
+      if (key === 'setting_show_gemini_btn') return isGeminiHandoffBtnEnabled();
+      if (key === 'setting_show_antigravity_btn') return isAntigravityHandoffBtnEnabled();
+      if (key === 'setting_lightweight_mode') return readLocalAppPref('setting_lightweight_mode') === 'true';
+      if (key === 'setting_prevent_duplicates') return readLocalAppPref('setting_prevent_duplicates') !== 'false';
+      return isFeaturePrefEnabled(key);
     }
 
     function setTutorialBoolPref(key, enabled) {
@@ -32785,231 +32792,380 @@
       setTutorialBoolPref(key, !!checked);
     }
 
-    function dumpTutorialApplyPreset(preset) {
-      const isMinimal = preset === 'minimal';
-      const vals = {
-        setting_show_gemini_btn: true,
-        setting_show_antigravity_btn: true,
-        setting_show_tab_housework: !isMinimal,
-        setting_show_tab_health: !isMinimal,
-        setting_show_tool_assistant: true,
-        setting_show_tool_qr: !isMinimal,
-        setting_show_tool_metronome: !isMinimal,
-        setting_show_tool_fortune: !isMinimal,
-        setting_show_tool_lap: !isMinimal,
-        setting_show_tool_wuxing_face: !isMinimal,
-        setting_show_tool_abstinence: !isMinimal
-      };
-      Object.keys(vals).forEach((k) => {
-        try { localStorage.setItem(k, vals[k] ? 'true' : 'false'); } catch (_) { }
-        touchAppPrefKey(k);
-      });
-      applyAiHandoffButtonsVisibility(vals.setting_show_gemini_btn, vals.setting_show_antigravity_btn);
-      applyFeatureVisibilityPrefs();
-      renderDumpTutorialStep();
+    function dumpTutorialSetPref(key, enabled) {
+      setTutorialBoolPref(key, !!enabled);
     }
 
-    function dumpTutorialSetAllTools(on) {
-      const enabled = !!on;
-      FEATURE_VISIBILITY_SPECS.forEach((spec) => {
-        if (spec.kind !== 'tool') return;
-        if (spec.requiresAbstinenceAccess && !hasAbstinenceAccountAccess()) return;
-        try { localStorage.setItem(spec.key, enabled ? 'true' : 'false'); } catch (_) { }
-        touchAppPrefKey(spec.key);
-      });
-      applyFeatureVisibilityPrefs();
-      renderDumpTutorialStep();
+    function getDumpTutorialSteps() {
+      const steps = [
+        {
+          id: 'welcome',
+          kind: 'intro',
+          kicker: 'はじめに',
+          title: 'DUMPへようこそ',
+          icon: '👋',
+          body: [
+            'DUMPは、思いついたことをすぐメモして、あとから探したり整理したりできるアプリです。',
+            'これから画面や機能を1つずつ見ていきます。使うものだけ残せば、画面がスッキリします。',
+            '今すぐ全部決める必要はありません。あとから「設定 → 表示」や上部バーの「？」でいつでも変えられます。'
+          ]
+        },
+        {
+          id: 'memo',
+          kind: 'locked',
+          kicker: 'いつも表示される画面',
+          title: 'メモ',
+          icon: '📝',
+          body: [
+            '画面いちばん下の「メモ」は、DUMPの中心になる画面です。',
+            '思いついた文章を書いて保存し、あとから検索したり整理したりできます。',
+            'この画面はいつも表示されます。隠すことはできません。'
+          ]
+        },
+        {
+          id: 'home-settings',
+          kind: 'locked',
+          kicker: 'いつも表示される画面',
+          title: 'ホームと設定',
+          icon: '🏠',
+          body: [
+            '「ホーム」は、QRリーダーやメトロノームなど各ツールへの入口です。',
+            '「設定」では、表示・入力・連携・データをあとから調整できます。',
+            'ホームと設定もいつも表示されます。隠すことはできません。'
+          ]
+        },
+        {
+          id: 'gemini',
+          kind: 'toggle',
+          kicker: 'AIアプリ起動ボタン',
+          title: 'Gemini ボタン',
+          iconHtml: '<svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>',
+          key: 'setting_show_gemini_btn',
+          preview: 'gemini',
+          body: [
+            'メモをコピーしたあと、本文を Gemini に渡して開きたいときに使います。',
+            'コピーボタンの横に、星のアイコンとして表示されます。',
+            'Gemini を使わない場合は「使わない」を選ぶと、ボタンが隠れます。'
+          ]
+        },
+        {
+          id: 'antigravity',
+          kind: 'toggle',
+          kicker: 'AIアプリ起動ボタン',
+          title: 'Antigravity ボタン',
+          iconHtml: '<svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg>',
+          key: 'setting_show_antigravity_btn',
+          preview: 'antigravity',
+          body: [
+            'メモをコピーしたあと、本文を Antigravity に渡して開きたいときに使います。',
+            'コピーボタンの横に、Antigravity のアイコンとして表示されます。',
+            '使わない場合は「使わない」を選ぶと、ボタンが隠れます。'
+          ]
+        },
+        {
+          id: 'tab-housework',
+          kind: 'toggle',
+          kicker: '下部ナビのタブ',
+          title: '家事',
+          icon: '✨',
+          key: 'setting_show_tab_housework',
+          body: [
+            '家事タブでは、やることをリストにしたり、収支を記録したりできます。',
+            '画面いちばん下のナビに「家事」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、下部ナビから隠れます。'
+          ]
+        },
+        {
+          id: 'tab-health',
+          kind: 'toggle',
+          kicker: '下部ナビのタブ',
+          title: 'ヘルスケア',
+          icon: '💗',
+          key: 'setting_show_tab_health',
+          body: [
+            'ヘルスケアタブでは、食事・サプリ・睡眠・筋トレをまとめて記録できます。',
+            '画面いちばん下のナビに「ヘルスケア」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、下部ナビから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-assistant',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: 'AIでまとめて記録',
+          icon: '🎙️',
+          key: 'setting_show_tool_assistant',
+          body: [
+            '音声や自然な文章で、複数の記録をまとめて登録できます。',
+            'ホーム画面の上部に、入力エリアとして表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-qr',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: 'QRリーダー',
+          icon: '▦',
+          key: 'setting_show_tool_qr',
+          body: [
+            'カメラでQRコードを読み取り、内容をコピーしたり保存したりできます。',
+            'ホーム画面のツール一覧に「QRリーダー」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-metronome',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: 'メトロノーム',
+          icon: '♪',
+          key: 'setting_show_tool_metronome',
+          body: [
+            'テンポ（BPM）を合わせて、4拍子のフラッシュでリズムを取れます。',
+            'ホーム画面のツール一覧に「メトロノーム」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-fortune',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: '道標（干支・命式）',
+          icon: '🧭',
+          key: 'setting_show_tool_fortune',
+          body: [
+            '今日の干支カードや命式の鑑定を見られます。',
+            'ホーム画面に、今日のカードとツールボタンとして表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-lap',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: 'ラップ計測',
+          icon: '⏱️',
+          key: 'setting_show_tool_lap',
+          body: [
+            'タップするだけで経過時間を記録し、平均時間も確認できます。',
+            'ホーム画面のツール一覧に「ラップ計測」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
+          id: 'tool-wuxing',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: '表情・五行',
+          icon: '📷',
+          key: 'setting_show_tool_wuxing_face',
+          body: [
+            'カメラで顔を写し、五行のバランスを分析できます。',
+            'ホーム画面のツール一覧に「表情・五行」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        }
+      ];
+
+      if (hasAbstinenceAccountAccess()) {
+        steps.push({
+          id: 'tool-abstinence',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: '鍛錬',
+          icon: '🛡️',
+          key: 'setting_show_tool_abstinence',
+          body: [
+            '継続日数を数えながら、習慣化の記録を残せます。',
+            'ホーム画面のツール一覧に「鍛錬」として表示されます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        });
+      }
+
+      steps.push(
+        {
+          id: 'startup',
+          kind: 'startup',
+          kicker: '基本の使い勝手',
+          title: '最初に開くタブ',
+          icon: '🚀',
+          body: [
+            'アプリを起動したとき、最初にどの画面を開くかを選べます。',
+            'すぐメモを書きたいときは「メモ」、今日の全体を見たいときは「ホーム」が向いています。',
+            'あとから「設定 → 表示」で変えられます。'
+          ]
+        },
+        {
+          id: 'theme',
+          kind: 'theme',
+          kicker: '基本の使い勝手',
+          title: 'カラーテーマ',
+          icon: '🎨',
+          body: [
+            '画面の色味を、見やすいものに合わせられます。',
+            'ここではよく使う4種類から選べます。ほかのテーマは「設定 → 表示」にあります。',
+            '選んだ色はすぐに画面へ反映されます。'
+          ]
+        },
+        {
+          id: 'duplicates',
+          kind: 'toggle',
+          kicker: '基本の使い勝手',
+          title: '同じ内容は上書き保存',
+          icon: '📋',
+          key: 'setting_prevent_duplicates',
+          onLabel: '上書きする',
+          offLabel: 'そのまま残す',
+          body: [
+            '同じ内容のメモをもう一度保存したときの動きです。',
+            '「上書きする」にすると、以前の同じメモを消して、新しい保存に置き換えます。',
+            '「そのまま残す」にすると、同じ内容でも別々に残ります。'
+          ]
+        },
+        {
+          id: 'lightweight',
+          kind: 'toggle',
+          kicker: '基本の使い勝手',
+          title: '軽量モード',
+          icon: '🪶',
+          key: 'setting_lightweight_mode',
+          onLabel: '軽くする',
+          offLabel: '通常のまま',
+          body: [
+            'アニメーションや装飾を減らして、動作を軽くする設定です。',
+            '端末の動きが重いときや、電池を長持ちさせたいときに向いています。',
+            '見た目の演出を楽しみたい場合は「通常のまま」で大丈夫です。'
+          ]
+        },
+        {
+          id: 'done',
+          kind: 'done',
+          kicker: '準備完了',
+          title: 'これで準備OKです',
+          icon: '✅',
+          body: [
+            '選んだ内容はすぐに反映され、ほかの端末にも同期されます。',
+            'あとから変えたいときは、「設定 → 表示」か上部バーの「？」を開いてください。'
+          ]
+        }
+      );
+
+      return steps;
     }
 
-    function buildTutorialSwitchRow(opts) {
-      const checkedAttr = opts.checked ? 'checked' : '';
-      const iconHtml = opts.icon ? `<span class="shrink-0 flex items-center justify-center w-8 h-8 rounded-xl bg-cyan-950/50 border border-cyan-800/40">${opts.icon}</span>` : '';
-      const descHtml = opts.desc ? `<div class="text-[11px] font-bold dump-tut-muted leading-snug">${opts.desc}</div>` : '';
-      const lockBadge = opts.locked
-        ? '<span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black border dump-tut-divider dump-tut-muted">常時表示</span>'
-        : `<label class="relative inline-flex items-center cursor-pointer shrink-0">
-            <input type="checkbox" class="sr-only peer" ${checkedAttr} onchange="dumpTutorialTogglePref('${opts.key}', this.checked)">
-            <div class="w-12 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
-          </label>`;
-      return `<div class="dump-tut-row rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          ${iconHtml}
-          <div class="min-w-0">
-            <div class="text-sm font-extrabold truncate">${opts.title}</div>
-            ${descHtml}
+    function buildDumpTutorialIcon(step) {
+      if (step.iconHtml) {
+        return `<span class="dump-tut-hero-icon" aria-hidden="true">${step.iconHtml}</span>`;
+      }
+      return `<span class="dump-tut-hero-icon" aria-hidden="true">${step.icon || '•'}</span>`;
+    }
+
+    function buildDumpTutorialBody(step) {
+      return (step.body || []).map((line) =>
+        `<p class="text-sm font-bold dump-tut-muted leading-relaxed">${line}</p>`
+      ).join('');
+    }
+
+    function buildDumpTutorialAiPreview(kind) {
+      const showThis = kind === 'gemini' ? isGeminiHandoffBtnEnabled() : isAntigravityHandoffBtnEnabled();
+      const icon = kind === 'gemini'
+        ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-indigo-400/60 bg-indigo-950/60"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></span>`
+        : `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-blue-400/60 bg-slate-900/85"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></span>`;
+      return `
+        <div class="dump-tut-row rounded-2xl px-4 py-3 space-y-1.5">
+          <div class="text-[10px] font-extrabold dump-tut-muted">表示プレビュー</div>
+          <div class="flex items-center gap-1.5">
+            <span class="flex-1 h-9 px-3 rounded-lg dump-tut-preview-copy text-xs font-extrabold inline-flex items-center justify-center">📋 コピー</span>
+            ${showThis ? icon : '<span class="text-[11px] font-extrabold dump-tut-muted">このボタンは非表示</span>'}
           </div>
         </div>
-        ${lockBadge}
+      `;
+    }
+
+    function buildDumpTutorialToggleActions(step) {
+      const on = isTutorialToggleOn(step.key);
+      const onLabel = step.onLabel || '使う';
+      const offLabel = step.offLabel || '使わない';
+      return `
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold dump-tut-muted">この機能をどうしますか？</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="dumpTutorialSetPref('${step.key}', true)" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${on ? 'is-active' : ''}">${onLabel}</button>
+            <button type="button" onclick="dumpTutorialSetPref('${step.key}', false)" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${on ? '' : 'is-active'}">${offLabel}</button>
+          </div>
+          <p class="text-[11px] font-bold dump-tut-muted leading-relaxed">あとから「設定 → 表示」で変えられます。</p>
+        </div>
+      `;
+    }
+
+    function buildDumpTutorialSummaryHtml() {
+      const rows = [];
+      rows.push({ label: 'メモ / ホーム / 設定', value: 'いつも表示' });
+      rows.push({ label: 'Gemini ボタン', value: isGeminiHandoffBtnEnabled() ? '使う' : '使わない' });
+      rows.push({ label: 'Antigravity ボタン', value: isAntigravityHandoffBtnEnabled() ? '使う' : '使わない' });
+      FEATURE_VISIBILITY_SPECS.forEach((spec) => {
+        if (spec.requiresAbstinenceAccess && !hasAbstinenceAccountAccess()) return;
+        rows.push({ label: spec.title, value: isFeaturePrefEnabled(spec.key) ? '使う' : '使わない' });
+      });
+      const startup = readLocalAppPref('setting_startup_tab') === 'home-mode' ? 'ホーム' : 'メモ';
+      rows.push({ label: '最初に開くタブ', value: startup });
+      rows.push({ label: 'カラーテーマ', value: colorThemeLabel(getColorTheme()) });
+      rows.push({
+        label: '同じ内容は上書き保存',
+        value: readLocalAppPref('setting_prevent_duplicates') !== 'false' ? '上書きする' : 'そのまま残す'
+      });
+      rows.push({
+        label: '軽量モード',
+        value: readLocalAppPref('setting_lightweight_mode') === 'true' ? '軽くする' : '通常のまま'
+      });
+      return `<div class="dump-tut-row rounded-2xl px-3.5 py-3 space-y-2">
+        <div class="text-[11px] font-extrabold dump-tut-muted">いまの設定</div>
+        ${rows.map((row) => `
+          <div class="flex items-center justify-between gap-3 text-xs font-extrabold">
+            <span class="min-w-0 truncate">${row.label}</span>
+            <span class="shrink-0 dump-tut-muted">${row.value}</span>
+          </div>
+        `).join('')}
       </div>`;
     }
 
-    function renderDumpTutorialStep() {
-      const body = document.getElementById('dump-tutorial-body');
-      const label = document.getElementById('dump-tutorial-step-label');
-      const fill = document.getElementById('dump-tutorial-progress-fill');
-      const prevBtn = document.getElementById('dump-tutorial-prev-btn');
-      const nextBtn = document.getElementById('dump-tutorial-next-btn');
-      const dots = document.getElementById('dump-tutorial-dots');
-      if (!body) return;
+    function renderDumpTutorialStepHtml(step) {
+      const header = `
+        <div class="dump-tut-hero">
+          ${buildDumpTutorialIcon(step)}
+          <div class="min-w-0 space-y-1">
+            <div class="text-[10px] font-black tracking-wider dump-tut-kicker">${step.kicker}</div>
+            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">${step.title}</h2>
+          </div>
+        </div>
+        <div class="space-y-2">${buildDumpTutorialBody(step)}</div>
+      `;
 
-      const s = Math.max(1, Math.min(DUMP_TUTORIAL_TOTAL_STEPS, dumpTutorialStep));
-      dumpTutorialStep = s;
-      if (label) label.textContent = `${s} / ${DUMP_TUTORIAL_TOTAL_STEPS}`;
-      if (fill) fill.style.width = `${Math.round((s / DUMP_TUTORIAL_TOTAL_STEPS) * 100)}%`;
-      if (prevBtn) prevBtn.disabled = s <= 1;
-      if (nextBtn) nextBtn.textContent = s >= DUMP_TUTORIAL_TOTAL_STEPS ? '完了してはじめる ✓' : '次へ →';
-      if (dots) {
-        let dh = '';
-        for (let i = 1; i <= DUMP_TUTORIAL_TOTAL_STEPS; i++) {
-          const cls = i === s ? 'dump-tut-dot is-active' : (i < s ? 'dump-tut-dot is-done' : 'dump-tut-dot');
-          dh += `<span class="${cls}"></span>`;
-        }
-        dots.innerHTML = dh;
+      if (step.kind === 'locked') {
+        return `${header}
+          <div class="dump-tut-row rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
+            <span class="text-sm font-extrabold">この画面</span>
+            <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black border dump-tut-divider dump-tut-muted">常時表示</span>
+          </div>`;
       }
 
-      const gOn = isGeminiHandoffBtnEnabled();
-      const aOn = isAntigravityHandoffBtnEnabled();
-      const hasAbst = hasAbstinenceAccountAccess();
-      const visSpecs = FEATURE_VISIBILITY_SPECS.filter((sp) => !sp.requiresAbstinenceAccess || hasAbst);
-      const visCount = visSpecs.filter((sp) => isFeaturePrefEnabled(sp.key)).length;
+      if (step.kind === 'toggle') {
+        const preview = step.preview ? buildDumpTutorialAiPreview(step.preview) : '';
+        return `${header}${preview}${buildDumpTutorialToggleActions(step)}`;
+      }
 
-      let html = '';
-      if (s === 1) {
-        html = `
-          <div class="space-y-1.5">
-            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">DUMPへようこそ</h2>
-            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
-              最初に、使う機能・使わない機能をON/OFFで選べます。ここで決めた内容はいつでも「設定 → 表示」や上部バーの「？」から変更できます（全端末同期）。
-            </p>
-          </div>
-          <div class="space-y-2.5 pt-1">
-            <button type="button" onclick="dumpTutorialApplyPreset('full')" class="dump-tut-preset-btn is-primary w-full rounded-2xl p-4 text-left space-y-1">
-              <div class="text-sm font-black">✨ フル装備（おすすめ）</div>
-              <div class="text-[11px] font-bold dump-tut-muted leading-relaxed">すべてのタブ・ホームツール・Gemini / Antigravity ボタンをONにします。</div>
-            </button>
-            <button type="button" onclick="dumpTutorialApplyPreset('minimal')" class="dump-tut-preset-btn w-full rounded-2xl p-4 text-left space-y-1">
-              <div class="text-sm font-black">📝 メモ集中（シンプル）</div>
-              <div class="text-[11px] font-bold dump-tut-muted leading-relaxed">メモ・AI音声記録・Gemini / Antigravity に絞り、家事・ヘルスケア・その他ツールを一旦OFFにします。</div>
-            </button>
-          </div>
-          <div class="dump-tut-row rounded-2xl px-3.5 py-2.5 text-[11px] font-extrabold flex items-center justify-between">
-            <span class="dump-tut-muted">現在の設定</span>
-            <span>タブ・ツール ${visCount}/${visSpecs.length} · AIボタン ${(gOn ? 1 : 0) + (aOn ? 1 : 0)}/2</span>
-          </div>
-        `;
-      } else if (s === 2) {
-        const previewG = gOn
-          ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-indigo-400/60 bg-indigo-950/60"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></span>`
-          : '';
-        const previewA = aOn
-          ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-blue-400/60 bg-slate-900/85"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></span>`
-          : '';
-        html = `
-          <div class="space-y-1.5">
-            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">AIアプリ起動ボタン</h2>
-            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
-              メモのコピーボタン横に表示するアイコンボタンです。ワンタップで本文をコピーして各アプリを起動します。
-            </p>
-          </div>
-          <div class="dump-tut-row rounded-2xl px-4 py-3 space-y-1.5">
-            <div class="text-[10px] font-extrabold dump-tut-muted">表示プレビュー</div>
-            <div class="flex items-center gap-1.5">
-              <span class="flex-1 h-9 px-3 rounded-lg bg-slate-800/70 border border-slate-600/60 text-slate-100 text-xs font-extrabold inline-flex items-center justify-center">📋 コピー</span>
-              ${previewG}
-              ${previewA}
-            </div>
-          </div>
-          <div class="space-y-2.5">
-            ${buildTutorialSwitchRow({
-              key: 'setting_show_gemini_btn',
-              checked: gOn,
-              icon: '<svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg>',
-              title: 'Gemini ボタン',
-              desc: 'コピーしたメモを Gemini へ移して開きます'
-            })}
-            ${buildTutorialSwitchRow({
-              key: 'setting_show_antigravity_btn',
-              checked: aOn,
-              icon: '<svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg>',
-              title: 'Antigravity ボタン',
-              desc: 'コピーしたメモを Antigravity へ移して開きます'
-            })}
-          </div>
-        `;
-      } else if (s === 3) {
-        html = `
-          <div class="space-y-1.5">
-            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">主要タブ（下部ナビ）</h2>
-            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
-              使わないタブはOFFにして下部ナビを広くスッキリ使えます。
-            </p>
-          </div>
-          <div class="space-y-2.5">
-            ${buildTutorialSwitchRow({
-              locked: true,
-              icon: '📝',
-              title: 'メモ',
-              desc: '入力・登録チェック・検索・ブロック'
-            })}
-            ${buildTutorialSwitchRow({
-              key: 'setting_show_tab_housework',
-              checked: isFeaturePrefEnabled('setting_show_tab_housework'),
-              icon: '✨',
-              title: '家事',
-              desc: 'タスク・収支管理'
-            })}
-            ${buildTutorialSwitchRow({
-              key: 'setting_show_tab_health',
-              checked: isFeaturePrefEnabled('setting_show_tab_health'),
-              icon: '💗',
-              title: 'ヘルスケア',
-              desc: '食事・サプリ・睡眠・筋トレ'
-            })}
-            ${buildTutorialSwitchRow({
-              locked: true,
-              icon: '🏠',
-              title: 'ホーム / ⚙️ 設定',
-              desc: '各ツールとアプリ設定への入口'
-            })}
-          </div>
-        `;
-      } else if (s === 4) {
-        const toolIcons = {
-          setting_show_tool_assistant: '🎙️',
-          setting_show_tool_qr: '▦',
-          setting_show_tool_metronome: '♪',
-          setting_show_tool_fortune: '🧭',
-          setting_show_tool_lap: '⏱️',
-          setting_show_tool_wuxing_face: '📷',
-          setting_show_tool_abstinence: '🛡️'
-        };
-        const rowsHtml = FEATURE_VISIBILITY_SPECS
-          .filter((sp) => sp.kind === 'tool' && (!sp.requiresAbstinenceAccess || hasAbst))
-          .map((sp) => buildTutorialSwitchRow({
-            key: sp.key,
-            checked: isFeaturePrefEnabled(sp.key),
-            icon: toolIcons[sp.key] || '•',
-            title: sp.title,
-            desc: sp.desc
-          }))
-          .join('');
-        html = `
-          <div class="flex items-start justify-between gap-2">
-            <div class="space-y-1">
-              <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">ホームツール</h2>
-              <p class="text-xs font-bold dump-tut-muted leading-relaxed">
-                ホーム画面に表示するツールを選んでください。
-              </p>
-            </div>
-            <div class="flex gap-1.5 shrink-0 pt-0.5">
-              <button type="button" onclick="dumpTutorialSetAllTools(true)" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold dump-tut-choice is-active">すべてON</button>
-              <button type="button" onclick="dumpTutorialSetAllTools(false)" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold dump-tut-choice">すべてOFF</button>
-            </div>
-          </div>
-          <div class="space-y-2">${rowsHtml}</div>
-        `;
-      } else {
+      if (step.kind === 'startup') {
         const startup = readLocalAppPref('setting_startup_tab');
+        return `${header}
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="setStartupTab('memo-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${startup !== 'home-mode' ? 'is-active' : ''}">📝 メモ</button>
+            <button type="button" onclick="setStartupTab('home-mode'); renderDumpTutorialStep();" class="dump-tut-choice dump-tut-onoff h-12 rounded-xl text-sm font-extrabold ${startup === 'home-mode' ? 'is-active' : ''}">🏠 ホーム</button>
+          </div>`;
+      }
+
+      if (step.kind === 'theme') {
         const curTheme = getColorTheme();
         const themeChoices = [
           { id: 'dark', label: 'ダーク' },
@@ -33018,43 +33174,36 @@
           { id: 'emerald', label: 'エメラルド' }
         ];
         const themeBtns = themeChoices.map((t) =>
-          `<button type="button" onclick="setColorTheme('${t.id}'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${curTheme === t.id ? 'is-active' : ''}">${t.label}</button>`
+          `<button type="button" onclick="setColorTheme('${t.id}'); renderDumpTutorialStep();" class="dump-tut-choice h-11 rounded-xl text-xs font-extrabold ${curTheme === t.id ? 'is-active' : ''}">${t.label}</button>`
         ).join('');
-        html = `
-          <div class="space-y-1.5">
-            <h2 id="dump-tutorial-title" class="text-lg font-black leading-snug">基本スタイル＆完了</h2>
-            <p class="text-xs font-bold dump-tut-muted leading-relaxed">
-              最後に基本の使い勝手を選べば準備完了です。いつでも「設定 → 表示」でさらに細かく調整できます。
-            </p>
-          </div>
-          <div class="dump-tut-row rounded-2xl p-3.5 space-y-2">
-            <div class="text-xs font-extrabold">最初に開くタブ</div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="setStartupTab('memo-mode'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${startup !== 'home-mode' ? 'is-active' : ''}">📝 メモ</button>
-              <button type="button" onclick="setStartupTab('home-mode'); renderDumpTutorialStep();" class="dump-tut-choice h-10 rounded-xl text-xs font-extrabold ${startup === 'home-mode' ? 'is-active' : ''}">🏠 ホーム</button>
-            </div>
-          </div>
-          <div class="dump-tut-row rounded-2xl p-3.5 space-y-2">
-            <div class="text-xs font-extrabold">カラーテーマ（クイック選択）</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${themeBtns}</div>
-          </div>
-          <div class="space-y-2">
-            ${buildTutorialSwitchRow({
-              key: 'setting_prevent_duplicates',
-              checked: readLocalAppPref('setting_prevent_duplicates') !== 'false',
-              title: '同じ内容は上書き保存',
-              desc: '重複したメモを新しい保存に置き換えます'
-            })}
-            ${buildTutorialSwitchRow({
-              key: 'setting_lightweight_mode',
-              checked: readLocalAppPref('setting_lightweight_mode') === 'true',
-              title: '軽量モード',
-              desc: 'アニメーションや装飾を減らして動作を軽くします'
-            })}
-          </div>
-        `;
+        return `${header}<div class="grid grid-cols-2 gap-2">${themeBtns}</div>`;
       }
-      body.innerHTML = html;
+
+      if (step.kind === 'done') {
+        return `${header}${buildDumpTutorialSummaryHtml()}`;
+      }
+
+      return header;
+    }
+
+    function renderDumpTutorialStep() {
+      const body = document.getElementById('dump-tutorial-body');
+      const label = document.getElementById('dump-tutorial-step-label');
+      const fill = document.getElementById('dump-tutorial-progress-fill');
+      const prevBtn = document.getElementById('dump-tutorial-prev-btn');
+      const nextBtn = document.getElementById('dump-tutorial-next-btn');
+      if (!body) return;
+
+      const steps = getDumpTutorialSteps();
+      const total = steps.length;
+      const s = Math.max(1, Math.min(total, dumpTutorialStep));
+      dumpTutorialStep = s;
+      if (label) label.textContent = `${s} / ${total}`;
+      if (fill) fill.style.width = `${Math.round((s / total) * 100)}%`;
+      if (prevBtn) prevBtn.disabled = s <= 1;
+      if (nextBtn) nextBtn.textContent = s >= total ? '完了してはじめる ✓' : '次へ →';
+
+      body.innerHTML = renderDumpTutorialStepHtml(steps[s - 1]);
       body.scrollTop = 0;
     }
 
@@ -33065,7 +33214,9 @@
         clearTimeout(dumpTutorialSplashPollTimer);
         dumpTutorialSplashPollTimer = null;
       }
-      dumpTutorialStep = (opts && Number(opts.step) >= 1) ? Number(opts.step) : 1;
+      const total = getDumpTutorialSteps().length;
+      const requested = (opts && Number(opts.step) >= 1) ? Number(opts.step) : 1;
+      dumpTutorialStep = Math.max(1, Math.min(total, requested));
       renderDumpTutorialStep();
       modal.classList.remove('hidden');
       modal.setAttribute('aria-hidden', 'false');
@@ -33088,7 +33239,8 @@
     }
 
     function dumpTutorialNextStep() {
-      if (dumpTutorialStep >= DUMP_TUTORIAL_TOTAL_STEPS) {
+      const total = getDumpTutorialSteps().length;
+      if (dumpTutorialStep >= total) {
         closeDumpTutorial({ markCompleted: true });
         return;
       }
@@ -33145,9 +33297,9 @@
     window.closeDumpTutorial = closeDumpTutorial;
     window.dumpTutorialNextStep = dumpTutorialNextStep;
     window.dumpTutorialPrevStep = dumpTutorialPrevStep;
-    window.dumpTutorialApplyPreset = dumpTutorialApplyPreset;
     window.dumpTutorialTogglePref = dumpTutorialTogglePref;
-    window.dumpTutorialSetAllTools = dumpTutorialSetAllTools;
+    window.dumpTutorialSetPref = dumpTutorialSetPref;
+    window.renderDumpTutorialStep = renderDumpTutorialStep;
     window.applyFeatureVisibilityPrefs = applyFeatureVisibilityPrefs;
     window.maybeAutoOpenDumpTutorial = maybeAutoOpenDumpTutorial;
 

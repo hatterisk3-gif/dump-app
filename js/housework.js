@@ -218,6 +218,51 @@
       + escapeHouseworkHtml(label) + '">' + escapeHouseworkHtml(label) + '</p>';
   }
 
+  function isoToLocalDateStr(iso) {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return formatDateStrFromObj(d);
+  }
+
+  function refreshHouseworkAlertDot() {
+    if (typeof updateAppTopbarNotifDot === 'function') {
+      try { updateAppTopbarNotifDot(); } catch (_) { }
+    }
+  }
+
+  function getOverdueHouseworkTasks(minDays) {
+    const threshold = Number(minDays) > 0 ? Math.round(Number(minDays)) : 3;
+    if (!hwLoaded) loadHouseworkFromLocal();
+    const today = getTodayDateStr(0);
+    const lastDoneMap = getHouseworkLastDoneMap();
+    const items = [];
+    hwTasks.forEach((task) => {
+      if (!task || !task.id) return;
+      const lastDate = lastDoneMap[task.id] || '';
+      let days = null;
+      let label = '未実施';
+      if (lastDate) {
+        days = diffHouseworkDays(lastDate, today);
+        if (days == null || days < threshold) return;
+        label = formatHouseworkLastDoneLabel(lastDate);
+      } else {
+        const createdDate = isoToLocalDateStr(task.createdAt);
+        days = createdDate ? diffHouseworkDays(createdDate, today) : threshold;
+        if (days == null || days < threshold) return;
+      }
+      items.push({
+        id: task.id,
+        name: task.name,
+        emoji: task.emoji,
+        lastDate: lastDate,
+        days: days,
+        label: label
+      });
+    });
+    items.sort((a, b) => (b.days - a.days) || String(a.name).localeCompare(String(b.name), 'ja'));
+    return items;
+  }
+
   function isValidChoreCategoryName(name) {
     return !!name && name.length <= HW_CHORE_CATEGORY_MAX_LENGTH && name !== '未分類' && name !== 'すべて';
   }
@@ -433,6 +478,7 @@
       markHwDirty();
     }
     if (queueCloud) queueHouseworkCloudSync();
+    refreshHouseworkAlertDot();
   }
 
   async function ensureHouseworkStore() {
@@ -3157,6 +3203,7 @@
   // Expose public handlers on window
   window.initHouseworkTab = initHouseworkTab;
   window.syncHouseworkData = syncHouseworkData;
+  window.getOverdueHouseworkTasks = getOverdueHouseworkTasks;
   window.renderHouseworkAll = renderHouseworkAll;
   window.renderHouseworkChart = renderHouseworkChart;
   window.setHouseworkSubTab = setHouseworkSubTab;

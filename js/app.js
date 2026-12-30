@@ -69346,8 +69346,26 @@
         && window.dumpAuth.hasPendingLegacyClaim());
     }
 
+    function getOverdueHouseworkAlertItems() {
+      if (typeof isFeaturePrefEnabled === 'function' && !isFeaturePrefEnabled('setting_show_tab_housework')) {
+        return [];
+      }
+      if (typeof window.getOverdueHouseworkTasks !== 'function') return [];
+      try {
+        const items = window.getOverdueHouseworkTasks(3);
+        return Array.isArray(items) ? items : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function hasOverdueHouseworkAlert() {
+      return getOverdueHouseworkAlertItems().length > 0;
+    }
+
     function hasUnreadAppNotification() {
-      return hasDumpApkUpdateAvailable() || hasPendingInboxWritesAlert() || hasPendingLegacyClaimAlert();
+      return hasDumpApkUpdateAvailable() || hasPendingInboxWritesAlert() || hasPendingLegacyClaimAlert()
+        || hasOverdueHouseworkAlert();
     }
 
     function updateAppTopbarNotifDot() {
@@ -69390,6 +69408,25 @@
           </button>
         `);
       }
+      const overdueHousework = getOverdueHouseworkAlertItems();
+      if (overdueHousework.length > 0) {
+        const preview = overdueHousework.slice(0, 6).map((item) => {
+          const name = escapeHtmlText((item && item.emoji ? item.emoji + ' ' : '') + ((item && item.name) || '家事'));
+          const label = escapeHtmlText((item && item.label) || '');
+          return `<li>${name}<span class="app-topbar-modal-muted"> · ${label}</span></li>`;
+        }).join('');
+        const extra = overdueHousework.length > 6
+          ? `<p class="app-topbar-modal-muted text-[11px] font-bold">ほか ${overdueHousework.length - 6}件</p>`
+          : '';
+        items.push(`
+          <div class="app-topbar-modal-subcard p-3 space-y-2">
+            <p class="text-xs font-extrabold leading-snug">3日以上やっていない家事が ${overdueHousework.length}件あります</p>
+            <ul class="space-y-1 text-[11px] font-bold leading-relaxed">${preview}</ul>
+            ${extra}
+            <button type="button" class="app-topbar-modal-btn is-primary" onclick="openOverdueHouseworkFromAlert()">家事タブで確認</button>
+          </div>
+        `);
+      }
       if (items.length === 0) {
         listEl.innerHTML = '<div class="app-topbar-modal-subcard px-3.5 py-3 text-xs font-bold app-topbar-modal-muted text-center">通知はありません</div>';
         return;
@@ -69423,6 +69460,12 @@
       if (window.dumpAuth && typeof window.dumpAuth.openLegacyClaimModal === 'function') {
         window.dumpAuth.openLegacyClaimModal();
       }
+    }
+
+    function openOverdueHouseworkFromAlert() {
+      closeAppAlertModal();
+      if (typeof switchTab === 'function') switchTab('housework-mode');
+      if (typeof setHouseworkSubTab === 'function') setHouseworkSubTab('chores');
     }
 
     function renderAppNotifList(notesInput, errorMsg) {
@@ -69556,6 +69599,7 @@
     window.closeAppAlertModal = closeAppAlertModal;
     window.retryPendingInboxWritesFromAlert = retryPendingInboxWritesFromAlert;
     window.openLegacyClaimFromAlert = openLegacyClaimFromAlert;
+    window.openOverdueHouseworkFromAlert = openOverdueHouseworkFromAlert;
     window.updateAppTopbarNotifDot = updateAppTopbarNotifDot;
     window.openAppAccountModal = openAppAccountModal;
     window.closeAppAccountModal = closeAppAccountModal;

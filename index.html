@@ -1194,7 +1194,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v743';
+    window.__DUMP_BUILD__ = 'v744';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -4700,8 +4700,37 @@
     }
 
     /* ===== メモ内Markdown表・表エディタ ===== */
-    .dump-auto-classify-btn {
+    .dump-compose-toolbar-actions {
       margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .dump-compose-ai-btn {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      border-width: 1px;
+      border-style: solid;
+      flex-shrink: 0;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .dump-compose-ai-btn .dump-gemini-icon,
+    .dump-compose-ai-btn .dump-antigravity-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .dump-compose-ai-btn.is-empty {
+      opacity: 0.68;
+    }
+
+    .dump-auto-classify-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -13791,6 +13820,33 @@
       opacity: 0.45;
     }
 
+    .wxf-autosave-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.85rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      cursor: pointer;
+    }
+
+    .wxf-autosave-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--t-text);
+      line-height: 1.35;
+    }
+
+    .wxf-autosave-check {
+      width: 1.15rem;
+      height: 1.15rem;
+      accent-color: #7c3aed;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
     .wxf-privacy-note {
       font-size: 11px;
       font-weight: 700;
@@ -13815,12 +13871,88 @@
     }
 
     .wxf-hero-thumb {
-      width: 3.4rem;
-      height: 3.4rem;
+      width: 3.8rem;
+      height: 3.8rem;
       border-radius: 0.9rem;
       object-fit: cover;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       flex-shrink: 0;
+      cursor: zoom-in;
+      transition: transform 0.14s ease;
+    }
+
+    .wxf-hero-thumb:active {
+      transform: scale(0.95);
+    }
+
+    .wxf-photo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      padding: 0.48rem 0.65rem;
+      border-radius: 0.8rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+    }
+
+    .wxf-photo-status {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      line-height: 1.35;
+    }
+
+    .wxf-photo-bar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .wxf-photo-mini-btn {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 0.24rem 0.55rem;
+      border-radius: 0.55rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      color: var(--t-text);
+      line-height: 1.25;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .wxf-photo-mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .wxf-photo-mini-btn:disabled {
+      opacity: 0.5;
+    }
+
+    .wxf-photo-mini-btn--primary {
+      border-color: rgba(167, 139, 250, 0.5);
+      background: rgba(124, 58, 237, 0.22);
+      color: #ede9fe;
+    }
+
+    html[data-theme-tone="light"] .wxf-photo-mini-btn--primary {
+      border-color: rgba(124, 58, 237, 0.34);
+      background: rgba(124, 58, 237, 0.12);
+      color: #6d28d9;
+    }
+
+    .wxf-photo-mini-btn--danger {
+      border-color: rgba(251, 113, 133, 0.42);
+      background: rgba(244, 63, 94, 0.14);
+      color: #fecdd3;
+    }
+
+    html[data-theme-tone="light"] .wxf-photo-mini-btn--danger {
+      border-color: rgba(225, 29, 72, 0.3);
+      background: rgba(225, 29, 72, 0.08);
+      color: #be123c;
     }
 
     .wxf-hero-emoji {
@@ -13947,6 +14079,153 @@
       line-height: 1.5;
     }
 
+    .wxf-advice-card {
+      border-radius: 1.15rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      box-shadow: var(--t-shadow);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .wxf-advice-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .wxf-advice-heading {
+      font-size: 0.86rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.3;
+    }
+
+    .wxf-advice-pill {
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wxf-advice-alert {
+      border-radius: 0.8rem;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-size: 0.76rem;
+      font-weight: 800;
+      line-height: 1.5;
+      padding: 0.55rem 0.7rem;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-alert {
+      border-color: rgba(217, 119, 6, 0.34);
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .wxf-advice-block {
+      border-radius: 0.9rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      padding: 0.7rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.38rem;
+    }
+
+    .wxf-advice-block--caution {
+      border-color: rgba(251, 113, 133, 0.32);
+      background: rgba(244, 63, 94, 0.08);
+    }
+
+    .wxf-advice-block--balance {
+      border-color: rgba(52, 211, 153, 0.3);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .wxf-advice-block--weak {
+      border-color: rgba(56, 189, 248, 0.28);
+      background: rgba(14, 165, 233, 0.08);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--caution {
+      border-color: rgba(225, 29, 72, 0.24);
+      background: rgba(225, 29, 72, 0.05);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--balance {
+      border-color: rgba(5, 150, 105, 0.24);
+      background: rgba(5, 150, 105, 0.05);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--weak {
+      border-color: rgba(2, 132, 199, 0.24);
+      background: rgba(2, 132, 199, 0.05);
+    }
+
+    .wxf-advice-label {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.3;
+    }
+
+    .wxf-advice-block--caution .wxf-advice-label {
+      color: #fda4af;
+    }
+
+    .wxf-advice-block--balance .wxf-advice-label {
+      color: #6ee7b7;
+    }
+
+    .wxf-advice-block--weak .wxf-advice-label {
+      color: #7dd3fc;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--caution .wxf-advice-label {
+      color: #be123c;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--balance .wxf-advice-label {
+      color: #047857;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--weak .wxf-advice-label {
+      color: #0369a1;
+    }
+
+    .wxf-advice-list {
+      margin: 0;
+      padding-left: 1.15rem;
+      list-style: disc;
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--t-text);
+      line-height: 1.5;
+    }
+
+    .wxf-advice-weak-text {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--t-text);
+      line-height: 1.5;
+    }
+
     .wxf-section-head {
       display: flex;
       align-items: center;
@@ -14066,18 +14345,96 @@
       gap: 0.45rem;
     }
 
+    .wxf-sync-status {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--t-text-subtle);
+    }
+
+    .wxf-history-head-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .wxf-history-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      width: 100%;
+    }
+
     .wxf-history-row {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-      width: 100%;
+      gap: 0.6rem;
+      flex: 1;
+      min-width: 0;
       text-align: left;
-      padding: 0.6rem 0.75rem;
+      padding: 0.55rem 0.7rem;
       border-radius: 0.85rem;
       border: 1px solid var(--t-border);
       background: var(--t-surface-2);
       color: var(--t-text);
       transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .wxf-history-thumb-wrap {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.6rem;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      color: var(--t-text-subtle);
+      cursor: zoom-in;
+    }
+
+    .wxf-history-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .wxf-history-del-btn {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.65rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      color: var(--t-text-subtle);
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .wxf-history-del-btn:hover {
+      color: #fb7185;
+      border-color: rgba(251, 113, 133, 0.42);
+      background: rgba(244, 63, 94, 0.12);
+    }
+
+    html[data-theme-tone="light"] .wxf-history-del-btn:hover {
+      color: #e11d48;
+      border-color: rgba(225, 29, 72, 0.3);
+      background: rgba(225, 29, 72, 0.08);
+    }
+
+    .wxf-history-del-btn:active {
+      transform: scale(0.92);
     }
 
     .wxf-history-row:active {
@@ -19675,7 +20032,7 @@
         <p class="text-sm font-bold leading-relaxed">
           このDUMPアプリは旧版のため、Googleログインを保持できません。最新版をダウンロードして上書きインストールしてください。
         </p>
-        <a href="/dump.apk?v=27"
+        <a href="/dump.apk?v=28"
           class="flex items-center justify-center min-h-[44px] rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-amber-100">
           最新版をダウンロード（APK）
         </a>
@@ -20765,6 +21122,7 @@
     <div
       class="mx-auto max-w-md rounded-2xl border border-indigo-500/50 bg-[#0b1021]/95 backdrop-blur-md px-4 py-3 space-y-2 shadow-[0_8px_32px_rgba(99,102,241,0.28)]">
       <p id="dump-gemini-toast-text" class="text-xs text-indigo-50 font-bold leading-relaxed"></p>
+      <div id="dump-gemini-toast-extras" class="hidden flex flex-wrap items-center gap-1.5"></div>
       <div class="flex gap-2">
         <a id="dump-gemini-toast-open" href="https://gemini.google.com/app" target="_blank" rel="noopener"
           class="hidden flex-1 text-center px-3 py-2 rounded-xl text-[11px] font-extrabold text-indigo-50 bg-indigo-700/85 hover:bg-indigo-600 border border-indigo-400/50 active:scale-95 transition">Geminiを開く</a>
@@ -20788,7 +21146,7 @@
         </div>
       </div>
       <div class="flex gap-2">
-        <a id="apk-update-banner-link" href="/dump.apk?v=27" onclick="onApkUpdateBannerDownloadClick()"
+        <a id="apk-update-banner-link" href="/dump.apk?v=28" onclick="onApkUpdateBannerDownloadClick()"
           class="flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-cyan-950 bg-cyan-300 hover:bg-cyan-200 flex items-center justify-center active:scale-95 transition">今すぐ更新（APK）</a>
         <button type="button" onclick="dismissApkUpdateBanner()"
           class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-extrabold text-slate-300 bg-black/40 border border-slate-700/60 hover:bg-slate-900/60 active:scale-95 transition">あとで</button>
@@ -21155,11 +21513,21 @@
                   <button type="button" id="dump-compose-table-edit-btn" class="dump-compose-image-add hidden"
                     onclick="openDumpTableEditorForExisting('compose')"
                     title="入力欄の表をセル画面で編集"><svg class="ni ni-inline ni-c-emerald" aria-hidden="true"><use href="#ni-table"></use></svg><span>表を編集</span></button>
-                  <button type="button" id="dump-auto-classify-btn"
-                    class="dump-auto-classify-btn is-empty"
-                    onclick="runDumpAutoClassify()"
-                    title="フォルダ名と直近メモからAIが自動で保存先を判定します"
-                    aria-label="AI自動振り分けで保存"><svg class="ni ni-inline ni-c-gold-bright" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span class="dump-auto-classify-label">自動振り分け</span></button>
+                  <div class="dump-compose-toolbar-actions">
+                    <button type="button" id="dump-compose-gemini-btn"
+                      class="dump-compose-ai-btn dump-gemini-btn is-empty"
+                      onclick="sendComposeInputToGemini(this)"
+                      title="入力中のメモをGeminiへ送る" aria-label="入力中のメモをGeminiへ送る"><svg class="dump-gemini-icon" aria-hidden="true"><use href="#dump-gemini-star"></use></svg></button>
+                    <button type="button" id="dump-compose-antigravity-btn"
+                      class="dump-compose-ai-btn dump-antigravity-btn is-empty"
+                      onclick="sendComposeInputToAntigravity(this)"
+                      title="入力中のメモをAntigravityへ送る" aria-label="入力中のメモをAntigravityへ送る"><svg class="dump-antigravity-icon" aria-hidden="true"><use href="#dump-antigravity-mark"></use></svg></button>
+                    <button type="button" id="dump-auto-classify-btn"
+                      class="dump-auto-classify-btn is-empty"
+                      onclick="runDumpAutoClassify()"
+                      title="フォルダ名と直近メモからAIが自動で保存先を判定します"
+                      aria-label="AI自動振り分けで保存"><svg class="ni ni-inline ni-c-gold-bright" aria-hidden="true"><use href="#ni-sparkles"></use></svg><span class="dump-auto-classify-label">自動振り分け</span></button>
+                  </div>
                   <input type="file" id="dump-compose-image-input" class="hidden" accept="image/*" multiple
                     onchange="onDumpComposeImageInputChange(this)">
                   <input type="file" id="dump-compose-json-input" class="hidden" accept="application/json,.json" multiple
@@ -23731,14 +24099,18 @@
             <input type="file" id="wxf-file-input" accept="image/*" capture="user" class="hidden" onchange="handleWuxingFaceFileInput(this)">
           </div>
 
-          <p class="wxf-privacy-note">🔒 顔写真は分析のみに使用し、サーバー・端末履歴には保存されません（スコアのみ記録）</p>
+          <label class="wxf-autosave-row" for="wxf-auto-save-toggle">
+            <span class="wxf-autosave-label">☁️ 分析後に顔写真をサーバー保存（本人のみ閲覧可）</span>
+            <input type="checkbox" id="wxf-auto-save-toggle" class="wxf-autosave-check" checked onchange="toggleWuxingFaceAutoSave(this.checked)">
+          </label>
+          <p id="wxf-privacy-note" class="wxf-privacy-note">🔒 顔写真は本人専用の保護領域に保存され、後から履歴で見返せます（削除でサーバーからも消去）</p>
         </section>
 
         <!-- 分析結果セクション -->
         <section id="wxf-result-section" class="hidden space-y-3" aria-label="五行分析結果">
           <div id="wxf-hero-card" class="wxf-hero-card">
             <div class="wxf-hero-row">
-              <img id="wxf-hero-thumb" class="wxf-hero-thumb hidden" alt="今回の表情">
+              <img id="wxf-hero-thumb" class="wxf-hero-thumb hidden" alt="今回の表情" role="button" tabindex="0" title="タップで写真を拡大" onclick="openWuxingFaceHeroPhoto()">
               <span id="wxf-hero-emoji" class="wxf-hero-emoji" aria-hidden="true">🌿</span>
               <div class="wxf-hero-info">
                 <div class="wxf-hero-title-row">
@@ -23749,6 +24121,34 @@
               </div>
             </div>
             <p id="wxf-hero-desc" class="wxf-hero-desc"></p>
+            <div id="wxf-photo-bar" class="wxf-photo-bar hidden">
+              <span id="wxf-photo-status" class="wxf-photo-status"></span>
+              <div class="wxf-photo-bar-actions">
+                <button type="button" id="wxf-photo-zoom-btn" class="wxf-photo-mini-btn hidden" onclick="openWuxingFaceHeroPhoto()">🔍 拡大</button>
+                <button type="button" id="wxf-photo-save-btn" class="wxf-photo-mini-btn wxf-photo-mini-btn--primary hidden" onclick="saveCurrentWuxingFacePhoto()">☁️ 写真を保存</button>
+                <button type="button" id="wxf-photo-delete-btn" class="wxf-photo-mini-btn wxf-photo-mini-btn--danger hidden" onclick="deleteCurrentWuxingFacePhoto()">写真削除</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="wxf-advice-card" class="wxf-advice-card" aria-label="優勢な気の注意点とバランス調整">
+            <div class="wxf-advice-head">
+              <span id="wxf-advice-heading" class="wxf-advice-heading">🧭 今の診断で見るべきポイント</span>
+              <span id="wxf-advice-pill" class="wxf-advice-pill">—</span>
+            </div>
+            <p id="wxf-advice-alert" class="wxf-advice-alert hidden"></p>
+            <div class="wxf-advice-block wxf-advice-block--caution">
+              <span id="wxf-advice-caution-label" class="wxf-advice-label">⚠️ 注意点</span>
+              <ul id="wxf-advice-caution-list" class="wxf-advice-list"></ul>
+            </div>
+            <div class="wxf-advice-block wxf-advice-block--balance">
+              <span id="wxf-advice-balance-label" class="wxf-advice-label">⚖️ バランスの取り方</span>
+              <ul id="wxf-advice-balance-list" class="wxf-advice-list"></ul>
+            </div>
+            <div id="wxf-advice-weak-block" class="wxf-advice-block wxf-advice-block--weak">
+              <span id="wxf-advice-weak-label" class="wxf-advice-label">💡 今回いちばん控えめな気</span>
+              <p id="wxf-advice-weak-text" class="wxf-advice-weak-text"></p>
+            </div>
           </div>
 
           <div id="wxf-reset-card" class="wxf-reset-card" data-state="balanced">
@@ -23786,7 +24186,10 @@
         <!-- 直近履歴 -->
         <section id="wxf-history-card" class="wxf-card" aria-label="直近の分析履歴">
           <div class="wxf-section-head">
-            <span class="wxf-section-title">直近の分析履歴</span>
+            <div class="wxf-history-head-left">
+              <span class="wxf-section-title">直近の分析履歴</span>
+              <span id="wxf-sync-status" class="wxf-sync-status"></span>
+            </div>
             <button type="button" id="wxf-history-clear-btn" class="wxf-clear-btn hidden" onclick="clearWuxingFaceHistory()">履歴削除</button>
           </div>
           <div id="wxf-history-list" class="wxf-history-list"></div>
@@ -24901,9 +25304,9 @@
           <p class="text-sm text-cyan-100 leading-relaxed">
             Android 10以上対応。写真フォルダ選択（送信済み非表示）、内蔵睡眠センサー（画面オフ自動検出・2時間おきバックグラウンド同期）、内蔵音声記録（アプリアイコン長押しショートカット・ACTION_ASSIST）、スマホの共有シート、アプリ内APK更新に対応しています。共有した画像・テキスト・住所はメモの入力欄に入ります。
           </p>
-          <a id="settings-android-apk-link" href="/dump.apk?v=27"
+          <a id="settings-android-apk-link" href="/dump.apk?v=28"
             class="flex items-center justify-center min-h-[44px] rounded-xl border border-cyan-500 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 text-sm font-extrabold focus-visible:ring-2 focus-visible:ring-cyan-300">
-            Android版 1.26 をダウンロード（APK）
+            Android版 1.27 をダウンロード（APK）
           </a>
           <p class="text-xs text-slate-300 leading-relaxed">
             APKを開き「インストール」または「更新」を選んでください。旧版の削除は不要です。v1.11以降はDUMPアプリ内からそのままAPKをダウンロード・更新できます（初回のみ提供元の許可が必要です）。旧「DUMP 睡眠センサー」別アプリは更新後にアンインストールして問題ありません。
@@ -29974,14 +30377,14 @@
 
             <!-- ブラウザ / 旧版向け案内 -->
             <div id="sleep-external-apk-guide" class="space-y-2.5">
-              <a href="/dump.apk?v=27"
+              <a href="/dump.apk?v=28"
                 class="h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                <span>⬇️</span><span>DUMP Android版 1.26 をダウンロード</span>
+                <span>⬇️</span><span>DUMP Android版 1.27 をダウンロード</span>
               </a>
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="font-black">📋 導入手順（別アプリ不要・常駐通知なし）</div>
                 <ol class="sleep-muted list-decimal list-inside space-y-1 font-medium">
-                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.26</span> をインストール</li>
+                  <li>上のリンクから <span class="font-bold">DUMP Android版 1.27</span> をインストール</li>
                   <li>DUMPにログイン（連携情報は自動で同期されます）</li>
                   <li>睡眠設定から「使用状況へのアクセス」を許可</li>
                 </ol>

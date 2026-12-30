@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
+import android.util.Base64;
 import android.widget.FrameLayout;
 import android.view.*;
 import android.webkit.*;
@@ -27,6 +28,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -327,26 +330,50 @@ public final class MainActivity extends Activity {
                 }
                 if ("DUMP:openGemini".equals(message)) {
                     String promptText = "";
+                    JSONArray images = null;
                     try {
                         if (value != null && !value.trim().isEmpty()) {
                             JSONObject json = new JSONObject(value);
                             promptText = json.optString("text", "");
+                            images = json.optJSONArray("images");
                         }
                     } catch (Exception ignored) {
                     }
-                    result.confirm(openGeminiWithPrompt(promptText).toString());
+                    if (images != null && images.length() > 0) {
+                        result.confirm(openAiTargetWithMedia(
+                                "gemini",
+                                "Gemini",
+                                new String[] { "com.google.android.apps.bard" },
+                                "https://gemini.google.com/app",
+                                promptText,
+                                images).toString());
+                    } else {
+                        result.confirm(openGeminiWithPrompt(promptText).toString());
+                    }
                     return true;
                 }
                 if ("DUMP:openAntigravity".equals(message)) {
                     String promptText = "";
+                    JSONArray images = null;
                     try {
                         if (value != null && !value.trim().isEmpty()) {
                             JSONObject json = new JSONObject(value);
                             promptText = json.optString("text", "");
+                            images = json.optJSONArray("images");
                         }
                     } catch (Exception ignored) {
                     }
-                    result.confirm(openAntigravityWithPrompt(promptText).toString());
+                    if (images != null && images.length() > 0) {
+                        result.confirm(openAiTargetWithMedia(
+                                "antigravity",
+                                "Antigravity",
+                                new String[] { "com.google.android.apps.antigravity", "com.google.antigravity" },
+                                "https://antigravity.google",
+                                promptText,
+                                images).toString());
+                    } else {
+                        result.confirm(openAntigravityWithPrompt(promptText).toString());
+                    }
                     return true;
                 }
                 if ("DUMP:clearNativeSession".equals(message)) {
@@ -842,6 +869,292 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         return out;
+    }
+
+    private JSONObject openAiTargetWithMedia(
+            final String target,
+            final String appName,
+            final String[] pkgs,
+            final String webUrl,
+            final String rawText,
+            final JSONArray rawImages) {
+        JSONObject out = new JSONObject();
+        final String trimmed = rawText == null ? "" : rawText.trim();
+        boolean copied = false;
+        if (!trimmed.isEmpty()) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("DUMP Prompt", trimmed));
+                    copied = true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        final boolean finalCopied = copied;
+        final List<JSONObject> imageSpecs = new ArrayList<>();
+        if (rawImages != null) {
+            for (int i = 0; i < rawImages.length() && imageSpecs.size() < SHARE_IMAGE_MAX; i++) {
+                JSONObject item = rawImages.optJSONObject(i);
+                if (item != null) imageSpecs.add(item);
+            }
+        }
+
+        nativeExecutor.execute(() -> {
+            ArrayList<Uri> uris = new ArrayList<>();
+            File dir = new File(getCacheDir(), DumpShareProvider.SUBDIR);
+            if (!dir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+            }
+            long now = System.currentTimeMillis();
+            File[] existing = dir.listFiles();
+            if (existing != null) {
+                long maxAgeMs = 10L * 60L * 1000L;
+                for (File f : existing) {
+                    if (f.isFile() && now - f.lastModified() > maxAgeMs) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            }
+
+            long batch = now;
+            for (int i = 0; i < imageSpecs.size(); i++) {
+                JSONObject spec = imageSpecs.get(i);
+                String dataUrl = spec.optString("dataUrl", "");
+                String url = spec.optString("url", "");
+                String mimeHint = spec.optString("mimeType", "");
+                File saved = saveOutboundAiImage(dir, batch, i, dataUrl, url, mimeHint);
+                if (saved != null && saved.isFile() && saved.length() > 0) {
+                    uris.add(DumpShareProvider.uriForFile(saved.getName()));
+                }
+            }
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (uris.isEmpty()) {
+                    if (!trimmed.isEmpty()) {
+                        JSONObject fallbackRes = "gemini".equals(target)
+                                ? openGeminiWithPrompt(trimmed)
+                                : openAntigravityWithPrompt(trimmed);
+                        boolean ok = fallbackRes.optBoolean("ok", false);
+                        String mode = fallbackRes.optString("mode", "none");
+                        boolean fbCopied = fallbackRes.optBoolean("copied", finalCopied);
+                        notifyNativeAiHandoffResult(target, ok, mode, fbCopied, 0, 0, true, true);
+                    } else {
+                        notifyNativeAiHandoffResult(target, false, "media_failed", finalCopied, 0, 0, false, true);
+                    }
+                    return;
+                }
+
+                String intentText = trimmed.length() > 100000 ? trimmed.substring(0, 100000) : trimmed;
+                PackageManager pm = getPackageManager();
+                boolean launched = false;
+                String mode = "none";
+                int sentCount = 0;
+
+                for (String pkg : pkgs) {
+                    if (launched) break;
+                    try {
+                        Intent sendIntent = buildMediaSendIntent(uris, intentText, pkg);
+                        if (sendIntent.resolveActivity(pm) != null) {
+                            startActivity(sendIntent);
+                            launched = true;
+                            mode = "send_media";
+                            sentCount = uris.size();
+                        }
+                    } catch (ActivityNotFoundException | SecurityException ignored) {
+                    }
+                }
+
+                if (!launched && uris.size() > 1) {
+                    ArrayList<Uri> single = new ArrayList<>();
+                    single.add(uris.get(0));
+                    for (String pkg : pkgs) {
+                        if (launched) break;
+                        try {
+                            Intent sendIntent = buildMediaSendIntent(single, intentText, pkg);
+                            if (sendIntent.resolveActivity(pm) != null) {
+                                startActivity(sendIntent);
+                                launched = true;
+                                mode = "send_media_single";
+                                sentCount = 1;
+                            }
+                        } catch (ActivityNotFoundException | SecurityException ignored) {
+                        }
+                    }
+                }
+
+                if (!launched) {
+                    try {
+                        Intent base = buildMediaSendIntent(uris, intentText, null);
+                        Intent chooser = Intent.createChooser(base, appName + "へ送る");
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                        launched = true;
+                        mode = "chooser_media";
+                        sentCount = uris.size();
+                    } catch (ActivityNotFoundException | SecurityException ignored) {
+                    }
+                }
+
+                notifyNativeAiHandoffResult(target, launched, mode, finalCopied, sentCount, uris.size(), !trimmed.isEmpty(), false);
+            });
+        });
+
+        try {
+            out.put("ok", true);
+            out.put("mode", "async_media");
+            out.put("copied", copied);
+            out.put("count", imageSpecs.size());
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private File saveOutboundAiImage(File dir, long batch, int index, String dataUrl, String remoteUrl, String mimeHint) {
+        if (dataUrl != null && dataUrl.startsWith("data:")) {
+            int marker = dataUrl.indexOf(";base64,");
+            if (marker > 5) {
+                String mime = dataUrl.substring(5, marker).trim().toLowerCase(Locale.US);
+                String b64 = dataUrl.substring(marker + 8);
+                try {
+                    byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                    if (bytes == null || bytes.length == 0 || bytes.length > SHARE_IMAGE_MAX_BYTES) return null;
+                    String ext = imageExtensionFromMime(mime.isEmpty() ? mimeHint : mime, "");
+                    File out = new File(dir, "ai-" + batch + "-" + index + "." + ext);
+                    try (FileOutputStream os = new FileOutputStream(out)) {
+                        os.write(bytes);
+                    }
+                    return out;
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+        }
+        if (remoteUrl != null && remoteUrl.startsWith("https://dump-media.hatterisk3.workers.dev/img/")) {
+            HttpURLConnection conn = null;
+            File out = null;
+            try {
+                conn = (HttpURLConnection) new URL(remoteUrl).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(15000);
+                conn.connect();
+                if (conn.getResponseCode() != 200) return null;
+                String contentType = conn.getContentType();
+                if (contentType != null) {
+                    int semi = contentType.indexOf(';');
+                    if (semi >= 0) contentType = contentType.substring(0, semi);
+                    contentType = contentType.trim().toLowerCase(Locale.US);
+                }
+                String ext = imageExtensionFromMime(
+                        (contentType != null && contentType.startsWith("image/")) ? contentType : mimeHint,
+                        remoteUrl);
+                out = new File(dir, "ai-" + batch + "-" + index + "." + ext);
+                try (InputStream in = conn.getInputStream();
+                     FileOutputStream os = new FileOutputStream(out)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    int total = 0;
+                    while ((n = in.read(buf)) >= 0) {
+                        total += n;
+                        if (total > SHARE_IMAGE_MAX_BYTES) {
+                            os.close();
+                            //noinspection ResultOfMethodCallIgnored
+                            out.delete();
+                            return null;
+                        }
+                        os.write(buf, 0, n);
+                    }
+                }
+                return out.length() > 0 ? out : null;
+            } catch (Exception ignored) {
+                if (out != null && out.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    out.delete();
+                }
+                return null;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return null;
+    }
+
+    private String imageExtensionFromMime(String mime, String url) {
+        String m = mime == null ? "" : mime.toLowerCase(Locale.US);
+        if (m.contains("png")) return "png";
+        if (m.contains("webp")) return "webp";
+        if (m.contains("gif")) return "gif";
+        if (m.contains("jpeg") || m.contains("jpg")) return "jpg";
+        String u = url == null ? "" : url.toLowerCase(Locale.US);
+        int q = u.indexOf('?');
+        if (q >= 0) u = u.substring(0, q);
+        if (u.endsWith(".png")) return "png";
+        if (u.endsWith(".webp")) return "webp";
+        if (u.endsWith(".gif")) return "gif";
+        return "jpg";
+    }
+
+    private Intent buildMediaSendIntent(ArrayList<Uri> sendUris, String text, String pkg) {
+        Intent intent;
+        if (sendUris.size() > 1) {
+            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            intent.setType("image/*");
+            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, sendUris);
+        } else {
+            intent = new Intent(Intent.ACTION_SEND);
+            intent.setType("image/*");
+            intent.putExtra(Intent.EXTRA_STREAM, sendUris.get(0));
+        }
+        if (text != null && !text.isEmpty()) {
+            intent.putExtra(Intent.EXTRA_TEXT, text);
+        }
+        ClipData clip = new ClipData("DUMP Images", new String[] { "image/*" }, new ClipData.Item(sendUris.get(0)));
+        for (int i = 1; i < sendUris.size(); i++) {
+            clip.addItem(new ClipData.Item(sendUris.get(i)));
+        }
+        intent.setClipData(clip);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (pkg != null) {
+            intent.setPackage(pkg);
+            for (Uri u : sendUris) {
+                try {
+                    grantUriPermission(pkg, u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return intent;
+    }
+
+    private void notifyNativeAiHandoffResult(
+            String target,
+            boolean ok,
+            String mode,
+            boolean copied,
+            int sentCount,
+            int totalImages,
+            boolean hasText,
+            boolean imageFailed) {
+        if (web == null || !trusted() || isFinishing() || isDestroyed()) return;
+        JSONObject res = new JSONObject();
+        try {
+            res.put("target", target);
+            res.put("ok", ok);
+            res.put("mode", mode);
+            res.put("copied", copied);
+            res.put("sentCount", sentCount);
+            res.put("totalImages", totalImages);
+            res.put("hasText", hasText);
+            res.put("imageFailed", imageFailed);
+        } catch (Exception ignored) {
+        }
+        String js = "if(window.__onDumpNativeAiHandoffResult){window.__onDumpNativeAiHandoffResult("
+                + JSONObject.quote(res.toString()) + ");}void 0";
+        web.evaluateJavascript(js, null);
     }
 
     private void openExternal(Uri uri) {

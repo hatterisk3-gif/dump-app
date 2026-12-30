@@ -3299,6 +3299,155 @@ async function handleWuxingFaceAnalyze(request, env) {
   }, 200);
 }
 
+const WUXING_PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+const WUXING_PHOTO_DELETE_MAX = 50;
+
+function isOwnedWuxingPhotoKey(key, userId) {
+  if (typeof key !== "string" || typeof userId !== "string") return false;
+  if (!key || key.length > 256 || key.includes("..")) return false;
+  if (!key.startsWith(`wuxing/${userId}/`)) return false;
+  return /^wuxing\/[0-9a-f-]{20,}\/[a-zA-Z0-9._-]+$/i.test(key);
+}
+
+async function handleWuxingPhotoUpload(request, env) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  let mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
+  let b64 = String(body?.data || "");
+  if (!b64) {
+    return jsonResponse({ ok: false, error: "empty" }, 400);
+  }
+
+  const m = b64.match(/^data:([^;]+);base64,(.+)$/i);
+  if (m) {
+    mimeType = (m[1] || mimeType).trim().toLowerCase();
+    b64 = m[2];
+  }
+  if (mimeType === "image/jpg") mimeType = "image/jpeg";
+  if (!DECISION_ALLOWED_IMAGE_MIMES.has(mimeType)) {
+    return jsonResponse({ ok: false, error: "unsupported_mime" }, 400);
+  }
+
+  b64 = String(b64 || "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  if (!b64) {
+    return jsonResponse({ ok: false, error: "empty" }, 400);
+  }
+
+  let bytes;
+  try {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_base64" }, 400);
+  }
+
+  if (!bytes.byteLength) {
+    return jsonResponse({ ok: false, error: "empty" }, 400);
+  }
+  if (bytes.byteLength > WUXING_PHOTO_MAX_BYTES) {
+    return jsonResponse({ ok: false, error: "too_large" }, 413);
+  }
+
+  const ext = EXT_BY_MIME[mimeType] || "jpg";
+  const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const rand = Math.random().toString(36).slice(2, 8);
+  const key = `wuxing/${user.id}/${ymd}-${Date.now()}-${rand}.${ext}`;
+
+  await env.MEDIA_BUCKET.put(key, bytes, {
+    httpMetadata: {
+      contentType: mimeType,
+      cacheControl: "private, max-age=31536000, immutable"
+    }
+  });
+
+  return jsonResponse({
+    ok: true,
+    photoKey: key,
+    size: bytes.byteLength,
+    mimeType
+  }, 200);
+}
+
+async function handleWuxingPhotoGet(request, url, env) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+
+  let key = "";
+  try {
+    key = decodeURIComponent(url.pathname.slice("/wuxing/photo/".length));
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_key" }, 400);
+  }
+
+  if (!isOwnedWuxingPhotoKey(key, user.id)) {
+    return jsonResponse({ ok: false, error: "forbidden" }, 403);
+  }
+
+  const obj = await env.MEDIA_BUCKET.get(key);
+  if (!obj) {
+    return jsonResponse({ ok: false, error: "not_found" }, 404);
+  }
+
+  const headers = {
+    ...CORS_HEADERS,
+    "Content-Type": obj.httpMetadata?.contentType || "image/jpeg",
+    "Cache-Control": "private, max-age=86400"
+  };
+  if (obj.httpEtag) headers["ETag"] = obj.httpEtag;
+  if (typeof obj.size === "number") headers["Content-Length"] = String(obj.size);
+
+  return new Response(obj.body, {
+    status: 200,
+    headers
+  });
+}
+
+async function handleWuxingPhotoDelete(request, env) {
+  const user = await verifySupabaseUser(request);
+  if (!user) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "bad_json" }, 400);
+  }
+
+  const rawList = Array.isArray(body?.keys)
+    ? body.keys
+    : (typeof body?.key === "string" ? [body.key] : []);
+  const uniqueKeys = Array.from(
+    new Set(rawList.map((k) => String(k || "").trim()).filter(Boolean))
+  ).slice(0, WUXING_PHOTO_DELETE_MAX);
+  const validKeys = uniqueKeys.filter((k) => isOwnedWuxingPhotoKey(k, user.id));
+
+  if (validKeys.length > 0) {
+    await env.MEDIA_BUCKET.delete(validKeys);
+  }
+
+  return jsonResponse({
+    ok: true,
+    deletedCount: validKeys.length
+  }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -3314,8 +3463,8 @@ export default {
       } catch (_) {
         return jsonResponse({ error: "bad_key" }, 400);
       }
-      if (!key || key.includes("..")) {
-        return jsonResponse({ error: "bad_key" }, 400);
+      if (!key || key.includes("..") || key.startsWith("wuxing/") || key.includes("/wuxing/")) {
+        return jsonResponse({ error: "not_found" }, 404);
       }
 
       const obj = request.method === "HEAD"
@@ -3406,6 +3555,18 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/wuxing/face-analyze") {
       return handleWuxingFaceAnalyze(request, env);
+    }
+
+    if (request.method === "POST" && url.pathname === "/wuxing/photo") {
+      return handleWuxingPhotoUpload(request, env);
+    }
+
+    if (request.method === "GET" && url.pathname.startsWith("/wuxing/photo/")) {
+      return handleWuxingPhotoGet(request, url, env);
+    }
+
+    if (request.method === "DELETE" && url.pathname === "/wuxing/photo") {
+      return handleWuxingPhotoDelete(request, env);
     }
 
     if (request.method === "POST" && (url.pathname === "/upload" || url.pathname === "/")) {

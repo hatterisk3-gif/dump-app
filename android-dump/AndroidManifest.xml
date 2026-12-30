@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.dumpapp.mobile" android:versionCode="27" android:versionName="1.26">
+    package="dev.dumpapp.mobile" android:versionCode="28" android:versionName="1.27">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -21,6 +21,14 @@
         <intent>
             <action android:name="android.intent.action.SEND"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND_MULTIPLE"/>
+            <data android:mimeType="image/*"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
@@ -95,5 +103,11 @@
         <service android:name=".SleepSyncJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false"/>
+
+        <provider
+            android:name=".DumpShareProvider"
+            android:authorities="dev.dumpapp.mobile.share"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
     </application>
 </manifest>

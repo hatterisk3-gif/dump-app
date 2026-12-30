@@ -2,7 +2,14 @@
   'use strict';
 
   const HISTORY_KEY = 'dump_wuxing_face_history_v1';
-  const HISTORY_LIMIT = 20;
+  const HISTORY_META_KEY = 'dump_wuxing_face_history_meta_v1';
+  const AUTO_SAVE_PHOTO_KEY = 'dump_wuxing_face_save_photo_v1';
+  const HISTORY_LIMIT = 50;
+  const DELETED_IDS_LIMIT = 200;
+  const LOCAL_PHOTO_CACHE_LIMIT = 5;
+  const PHOTO_RETRY_COOLDOWN_MS = 30000;
+  const WXF_CLOUD_FOLDER = '__SYSTEM__';
+  const WXF_CLOUD_FILE = 'wuxing_face_history';
   const MAX_IMAGE_SIDE = 768;
   const JPEG_QUALITY = 0.85;
   const DEFAULT_WORKER_URL = 'https://dump-media.hatterisk3.workers.dev';
@@ -29,7 +36,19 @@
       balanceBadge: '火を足す',
       resetTitle: '口角をふっと2mm上げて目尻を緩める',
       resetTip: '眉間の力を抜き、息を長く吐きながら口角を少し上げてみてください。前進の張り詰めがフッとほぐれます。',
-      balancedTip: '良い集中と前進の気が出ています。ときどき眉間と奥歯を緩めて、しなやかなペースを保ちましょう。'
+      balancedTip: '良い集中と前進の気が出ています。ときどき眉間と奥歯を緩めて、しなやかなペースを保ちましょう。',
+      cautions: [
+        '気合や集中が張り詰めすぎて、イライラや焦りが出やすい',
+        '自分のペースを譲れず、完璧主義で眉間・肩に力が入りやすい',
+        '予定を詰め込みすぎて、気づかないうちに消耗しやすい'
+      ],
+      balanceActions: [
+        '予定やタスクに意識して余白を作り、「まあいいか」と緩める時間を入れる',
+        '肩・奥歯・眉間の力を抜き、息を長く吐いて緊張をほどく',
+        '火（楽しさ・笑顔）や土（落ち着き）の要素を足して、しなやかさを取り戻す'
+      ],
+      excessAlert: '張り詰め・力みのサインが強めです。まずは判断や作業を一度止め、深呼吸で肩と眉間を緩めるのが最優先です。',
+      boostWhenLow: '前進・スタートの勢いが控えめ。小さな一歩を1つ決めて動き出す・背筋を伸ばすと巡りが上がります。'
     },
     fire: {
       key: 'fire',
@@ -49,7 +68,19 @@
       balanceBadge: '土で落ち着かせる',
       resetTitle: '一度真顔に戻して頬と口元の力をストンと抜く',
       resetTip: '人前に合わせる笑顔をいったん休み、頬の重みを感じながらゆっくり深呼吸して軸を戻しましょう。',
-      balancedTip: '自然な明るさと表現の気が巡っています。今の軽やかさをそのまま楽しみながら過ごせそうです。'
+      balancedTip: '自然な明るさと表現の気が巡っています。今の軽やかさをそのまま楽しみながら過ごせそうです。',
+      cautions: [
+        'テンションや勢いで空回りし、あとからどっと燃え尽きやすい',
+        '周囲に合わせる無理な愛想笑いや気遣いで、内側のエネルギーを消耗しやすい',
+        '感情の波が大きくなり、勢いのまま即決・言いすぎになりやすい'
+      ],
+      balanceActions: [
+        '返事や判断の前に一拍おき、クールダウンしてから動く',
+        '水分補給と十分な睡眠を優先し、昂ぶった熱を落ち着かせる',
+        '水（静けさ・冷静さ）や土（どっしりした軸）を意識し、1人で力を抜く時間を作る'
+      ],
+      excessAlert: '発散過多や無理な笑顔のサインが出ています。人前のテンションをいったん落とし、静かに休む時間を優先してください。',
+      boostWhenLow: '明るさ・発散が控えめ。軽く口角を上げる・好きな音楽や会話で少し気分を外に出すと巡りが良くなります。'
     },
     earth: {
       key: 'earth',
@@ -69,7 +100,19 @@
       balanceBadge: '火を足す',
       resetTitle: 'あえて少し口角を上げて表情筋を動かす',
       resetTip: '重い真顔や考え込みが続いているサイン。目尻を少し緩めて口角を上げるだけで、内側の気の巡りが軽やかに切り替わります。',
-      balancedTip: 'どっしりと落ち着いた安定モードです。煮詰まりを感じたら、少し表情を動かすだけで軽さが出ます。'
+      balancedTip: 'どっしりと落ち着いた安定モードです。煮詰まりを感じたら、少し表情を動かすだけで軽さが出ます。',
+      cautions: [
+        '同じことを頭の中で反芻し、考え込みすぎて動けなくなりやすい',
+        '受け止めようとしすぎて気疲れし、表情や体まで重くなりがち',
+        '変化を避けて現状維持に固まり、巡りが停滞しやすい'
+      ],
+      balanceActions: [
+        '頭の中のモヤモヤをメモに書き出し、考えるのをいったん外に逃がす',
+        '5分の散歩やストレッチなど、軽く体を動かして停滞をほどく',
+        '木（新しい刺激・小さな行動）や火（軽やかな笑顔）を足して、流れを軽くする'
+      ],
+      excessAlert: '思考の重さ・停滞サインが強めです。考え続ける前に、まず体を少し動かすか場所を変えて気分を切り替えましょう。',
+      boostWhenLow: '安定・グラウンディングが控えめ。温かい飲み物で一息つく・今やることを1つに絞ると軸が戻ります。'
     },
     metal: {
       key: 'metal',
@@ -89,7 +132,19 @@
       balanceBadge: '火の温かさを足す',
       resetTitle: '目尻を緩めて柔らかな微笑みをつくる',
       resetTip: 'クールに引き締まりすぎているときは、頬を少し持ち上げて目元に柔らかさを足すと心の余白が広がります。',
-      balancedTip: 'すっきりとした冷静さと客観視が活きています。必要なときに目尻を緩めるとバランスがさらに整います。'
+      balancedTip: 'すっきりとした冷静さと客観視が活きています。必要なときに目尻を緩めるとバランスがさらに整います。',
+      cautions: [
+        '冷静さや正論が強く出すぎて、自分にも相手にも厳しくなりやすい',
+        '感情を抑え込みすぎて、表情が硬直したりドライに見られやすい',
+        '完璧さや線引きに意識が向き、孤立感・寂しさを抱え込みやすい'
+      ],
+      balanceActions: [
+        '効率や正解から少し離れ、遊び心やちょっとした雑談・笑いを取り入れる',
+        '温かい飲み物や入浴で、体と表情のこわばりをほぐす',
+        '火（温かみ・感情表現）や水（柔らかさ）を足し、親しみやすさと余白を広げる'
+      ],
+      excessAlert: '引き締まりすぎ・硬直のサインが強めです。正しさより「ゆるさ・温かさ」を優先して力を抜いてみてください。',
+      boostWhenLow: '整理・割り切りが控えめ。不要な予定や迷いを1つ手放し、デスクや頭の中をスッキリさせると整います。'
     },
     water: {
       key: 'water',
@@ -109,7 +164,19 @@
       balanceBadge: '火の明るさを足す',
       resetTitle: '視線を水平より少し上げ、口元のこわばりをほどく',
       resetTip: '下向きの目線と口元の緊張をほどき、軽く口角を上げて温かい呼吸を入れると警戒モードが和らぎます。',
-      balancedTip: '静かな観察力と内省の知性が整っています。疲れを溜めないよう、ときどき視線を遠くへ逃がしましょう。'
+      balancedTip: '静かな観察力と内省の知性が整っています。疲れを溜めないよう、ときどき視線を遠くへ逃がしましょう。',
+      cautions: [
+        '先読みや警戒心が強まり、まだ起きていない不安に意識を奪われやすい',
+        '内側に向かいすぎて気分が沈みやすく、疲労感や冷えが出やすい',
+        '慎重になりすぎて、行動やアウトプットを先延ばしにしやすい'
+      ],
+      balanceActions: [
+        '体を温める（温かい飲み物・首元を温める・日光を浴びる）ことで巡りを上げる',
+        '不安を頭の中で膨らませず、今できる最小の行動を1つだけ試してみる',
+        '土（安心できる土台）や火（温かさ・外への発散）を足し、視線を上げて気分を開く'
+      ],
+      excessAlert: '警戒・疲労のサインが強めです。まずは休養と保温を優先し、無理に結論を出さず心身を回復させましょう。',
+      boostWhenLow: '内省・休息の余白が控えめ。スマホから少し離れて深呼吸し、静かに自分を整える時間を取りましょう。'
     }
   };
 
@@ -132,6 +199,16 @@
   let wxfCurrentResult = null;
   let wxfCurrentPreviewUrl = '';
   let wxfHistoryCache = null;
+  let wxfHistoryMetaCache = null;
+  let wxfStoreReady = false;
+  let wxfCloudSyncTimer = null;
+  let wxfSyncPromise = null;
+  let wxfHeroPhotoReqSeq = 0;
+  const wxfPhotoObjectUrlMap = new Map();
+  const wxfPhotoFetchInFlight = new Map();
+  const wxfPhotoFailedAt = new Map();
+  const wxfLocalPhotoDataByEntryId = new Map();
+  const wxfPhotoUploadState = new Map();
 
   function isLightTheme() {
     try {
@@ -229,6 +306,284 @@
     if (img) img.classList.remove('is-mirrored');
   }
 
+  function setSyncStatus(msg) {
+    const el = document.getElementById('wxf-sync-status');
+    if (el) el.textContent = msg || '';
+  }
+
+  function isAutoSavePhotoEnabled() {
+    try {
+      return localStorage.getItem(AUTO_SAVE_PHOTO_KEY) !== 'false';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function syncAutoSaveToggleUi() {
+    const enabled = isAutoSavePhotoEnabled();
+    const toggle = document.getElementById('wxf-auto-save-toggle');
+    if (toggle) toggle.checked = enabled;
+    const note = document.getElementById('wxf-privacy-note');
+    if (note) {
+      note.textContent = enabled
+        ? '🔒 顔写真は本人専用の保護領域に保存され、後から履歴で見返せます（削除でサーバーからも消去）'
+        : '🔒 自動保存OFF中：顔写真は分析のみに使用し、サーバーには保存されません（結果画面から手動保存も可）';
+    }
+  }
+
+  function toggleWuxingFaceAutoSave(checked) {
+    try {
+      localStorage.setItem(AUTO_SAVE_PHOTO_KEY, checked ? 'true' : 'false');
+    } catch (_) { }
+    syncAutoSaveToggleUi();
+  }
+
+  function encodePhotoKeyPath(photoKey) {
+    return String(photoKey || '').split('/').map(encodeURIComponent).join('/');
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/i);
+    if (!m) return null;
+    const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+    try {
+      const bin = atob(m[2]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function cacheLocalPhotoData(entryId, dataUrl) {
+    if (!entryId || !dataUrl) return;
+    if (wxfLocalPhotoDataByEntryId.has(entryId)) {
+      wxfLocalPhotoDataByEntryId.delete(entryId);
+    }
+    wxfLocalPhotoDataByEntryId.set(entryId, dataUrl);
+    while (wxfLocalPhotoDataByEntryId.size > LOCAL_PHOTO_CACHE_LIMIT) {
+      const oldestKey = wxfLocalPhotoDataByEntryId.keys().next().value;
+      if (oldestKey === undefined) break;
+      wxfLocalPhotoDataByEntryId.delete(oldestKey);
+    }
+  }
+
+  async function getAuthToken(forceRefresh) {
+    if (forceRefresh && window.dumpSupabase && window.dumpSupabase.auth && typeof window.dumpSupabase.auth.refreshSession === 'function') {
+      try {
+        const ref = await window.dumpSupabase.auth.refreshSession();
+        if (ref && ref.data && ref.data.session && ref.data.session.access_token) {
+          return ref.data.session.access_token;
+        }
+      } catch (_) { }
+    }
+    try {
+      if (window.dumpAuth && typeof window.dumpAuth.getAccessToken === 'function') {
+        return (await window.dumpAuth.getAccessToken()) || '';
+      }
+    } catch (_) { }
+    return '';
+  }
+
+  async function uploadWuxingPhotoToServer(dataUrl, retried) {
+    const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/i);
+    if (!m) throw new Error('invalid_image');
+    const mimeType = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+    const b64 = m[2];
+    const jwt = await getAuthToken(!!retried);
+    if (!jwt) throw new Error('unauthorized');
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => {
+      try { controller.abort(); } catch (_) { }
+    }, 20000) : null;
+
+    try {
+      const res = await fetch(getWorkerBaseUrl() + '/wuxing/photo', {
+        method: 'POST',
+        signal: controller ? controller.signal : undefined,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + jwt
+        },
+        body: JSON.stringify({ data: b64, mimeType })
+      });
+      if (res.status === 401 && !retried) {
+        return uploadWuxingPhotoToServer(dataUrl, true);
+      }
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = null; }
+      if (!res.ok || !data || !data.ok || !data.photoKey) {
+        throw new Error((data && data.error) || ('upload_http_' + res.status));
+      }
+      return { photoKey: String(data.photoKey) };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function fetchWuxingPhotoObjectUrlInternal(photoKey, retried) {
+    const jwt = await getAuthToken(!!retried);
+    if (!jwt) return '';
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => {
+      try { controller.abort(); } catch (_) { }
+    }, 15000) : null;
+
+    try {
+      const res = await fetch(getWorkerBaseUrl() + '/wuxing/photo/' + encodePhotoKeyPath(photoKey), {
+        method: 'GET',
+        signal: controller ? controller.signal : undefined,
+        headers: {
+          'Authorization': 'Bearer ' + jwt
+        }
+      });
+      if (res.status === 401 && !retried) {
+        return fetchWuxingPhotoObjectUrlInternal(photoKey, true);
+      }
+      if (!res.ok) {
+        wxfPhotoFailedAt.set(photoKey, Date.now());
+        return '';
+      }
+      const blob = await res.blob();
+      if (!blob || !blob.size) {
+        wxfPhotoFailedAt.set(photoKey, Date.now());
+        return '';
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const prev = wxfPhotoObjectUrlMap.get(photoKey);
+      if (prev && prev !== objUrl) {
+        try { URL.revokeObjectURL(prev); } catch (_) { }
+      }
+      wxfPhotoObjectUrlMap.set(photoKey, objUrl);
+      wxfPhotoFailedAt.delete(photoKey);
+      return objUrl;
+    } catch (_) {
+      wxfPhotoFailedAt.set(photoKey, Date.now());
+      return '';
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function loadWuxingPhotoObjectUrl(photoKey) {
+    const key = String(photoKey || '').trim();
+    if (!key) return '';
+    const cached = wxfPhotoObjectUrlMap.get(key);
+    if (cached) return cached;
+    const failedAt = wxfPhotoFailedAt.get(key) || 0;
+    if (failedAt && (Date.now() - failedAt) < PHOTO_RETRY_COOLDOWN_MS) return '';
+    const inflight = wxfPhotoFetchInFlight.get(key);
+    if (inflight) return inflight;
+    const p = fetchWuxingPhotoObjectUrlInternal(key, false).finally(() => {
+      wxfPhotoFetchInFlight.delete(key);
+    });
+    wxfPhotoFetchInFlight.set(key, p);
+    return p;
+  }
+
+  async function deleteWuxingPhotosFromServer(photoKeys, retried) {
+    const keys = Array.from(new Set((Array.isArray(photoKeys) ? photoKeys : []).map((k) => String(k || '').trim()).filter(Boolean)));
+    if (!keys.length) return;
+    keys.forEach((key) => {
+      const objUrl = wxfPhotoObjectUrlMap.get(key);
+      if (objUrl) {
+        try { URL.revokeObjectURL(objUrl); } catch (_) { }
+        wxfPhotoObjectUrlMap.delete(key);
+      }
+      wxfPhotoFailedAt.delete(key);
+    });
+    try {
+      const jwt = await getAuthToken(!!retried);
+      if (!jwt) return;
+      const res = await fetch(getWorkerBaseUrl() + '/wuxing/photo', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + jwt
+        },
+        body: JSON.stringify({ keys })
+      });
+      if (res.status === 401 && !retried) {
+        await deleteWuxingPhotosFromServer(keys, true);
+        return;
+      }
+      if (!res.ok) {
+        console.warn('wuxing photo delete failed:', res.status);
+      }
+    } catch (err) {
+      console.warn('wuxing photo delete error:', err);
+    }
+  }
+
+  function normalizeHistoryEntry(x) {
+    if (!x || typeof x !== 'object' || !x.dominant || !ELEMENT_META[x.dominant.key]) return null;
+    const entry = {
+      id: String(x.id || ('wxf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
+      analyzedAt: x.analyzedAt || new Date().toISOString(),
+      model: x.model ? String(x.model) : '',
+      fallbackUsed: !!x.fallbackUsed,
+      dominant: x.dominant,
+      elements: x.elements || {},
+      excess: x.excess || null,
+      cues: x.cues || {}
+    };
+    if (typeof x.photoKey === 'string' && x.photoKey.trim()) {
+      entry.photoKey = x.photoKey.trim();
+    }
+    if (typeof x.photoSavedAt === 'string' && x.photoSavedAt.trim()) {
+      entry.photoSavedAt = x.photoSavedAt.trim();
+    }
+    return entry;
+  }
+
+  function trimDeletedIds(deletedIds) {
+    const src = (deletedIds && typeof deletedIds === 'object') ? deletedIds : {};
+    const pairs = Object.entries(src)
+      .map(([id, ts]) => [String(id), Number(ts) || 0])
+      .filter(([id, ts]) => id && ts > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, DELETED_IDS_LIMIT);
+    const out = {};
+    for (const [id, ts] of pairs) out[id] = ts;
+    return out;
+  }
+
+  function loadHistoryMeta() {
+    if (wxfHistoryMetaCache && typeof wxfHistoryMetaCache === 'object') return wxfHistoryMetaCache;
+    try {
+      const raw = localStorage.getItem(HISTORY_META_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          wxfHistoryMetaCache = {
+            updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+            clearedAt: Number(parsed.clearedAt) || 0,
+            deletedIds: trimDeletedIds(parsed.deletedIds)
+          };
+          return wxfHistoryMetaCache;
+        }
+      }
+    } catch (_) { }
+    wxfHistoryMetaCache = { updatedAt: '', clearedAt: 0, deletedIds: {} };
+    return wxfHistoryMetaCache;
+  }
+
+  function saveHistoryMeta(meta) {
+    wxfHistoryMetaCache = {
+      updatedAt: (meta && typeof meta.updatedAt === 'string') ? meta.updatedAt : new Date().toISOString(),
+      clearedAt: Number(meta && meta.clearedAt) || 0,
+      deletedIds: trimDeletedIds(meta && meta.deletedIds)
+    };
+    try {
+      localStorage.setItem(HISTORY_META_KEY, JSON.stringify(wxfHistoryMetaCache));
+    } catch (_) { }
+    return wxfHistoryMetaCache;
+  }
+
   function loadHistory() {
     if (Array.isArray(wxfHistoryCache)) return wxfHistoryCache;
     try {
@@ -239,7 +594,7 @@
       }
       const parsed = JSON.parse(raw);
       wxfHistoryCache = Array.isArray(parsed)
-        ? parsed.filter((x) => x && typeof x === 'object' && x.dominant && ELEMENT_META[x.dominant.key]).slice(0, HISTORY_LIMIT)
+        ? parsed.map(normalizeHistoryEntry).filter(Boolean).slice(0, HISTORY_LIMIT)
         : [];
     } catch (_) {
       wxfHistoryCache = [];
@@ -247,16 +602,30 @@
     return wxfHistoryCache;
   }
 
-  function saveHistory(list) {
-    wxfHistoryCache = (Array.isArray(list) ? list : []).slice(0, HISTORY_LIMIT);
+  function saveHistory(list, metaPatch) {
+    const normalized = (Array.isArray(list) ? list : [])
+      .map(normalizeHistoryEntry)
+      .filter(Boolean)
+      .sort((a, b) => (Date.parse(b.analyzedAt) || 0) - (Date.parse(a.analyzedAt) || 0));
+    const kept = normalized.slice(0, HISTORY_LIMIT);
+    const evicted = normalized.slice(HISTORY_LIMIT);
+    wxfHistoryCache = kept;
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(wxfHistoryCache));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(kept));
     } catch (_) { }
+    if (metaPatch !== false) {
+      const curMeta = loadHistoryMeta();
+      saveHistoryMeta({
+        updatedAt: (metaPatch && metaPatch.updatedAt) || new Date().toISOString(),
+        clearedAt: (metaPatch && metaPatch.clearedAt != null) ? metaPatch.clearedAt : curMeta.clearedAt,
+        deletedIds: (metaPatch && metaPatch.deletedIds) ? metaPatch.deletedIds : curMeta.deletedIds
+      });
+    }
+    return evicted.map((x) => x.photoKey).filter(Boolean);
   }
 
   function pushHistory(result) {
-    // 顔画像は絶対に保存しない（スコア・優位五行・サイン・日時のみ）
-    const entry = {
+    const entry = normalizeHistoryEntry({
       id: 'wxf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       analyzedAt: result.analyzedAt || new Date().toISOString(),
       model: result.model || '',
@@ -264,11 +633,277 @@
       dominant: result.dominant,
       elements: result.elements,
       excess: result.excess,
-      cues: result.cues || {}
+      cues: result.cues || {},
+      photoKey: result.photoKey || '',
+      photoSavedAt: result.photoSavedAt || ''
+    });
+    const evictedPhotoKeys = saveHistory([entry, ...loadHistory()]);
+    return { entry, evictedPhotoKeys };
+  }
+
+  function mergeEntryPair(a, b) {
+    const ta = Date.parse(a.photoSavedAt || '') || 0;
+    const tb = Date.parse(b.photoSavedAt || '') || 0;
+    const base = { ...(ta >= tb ? b : a), ...(ta >= tb ? a : b) };
+    if (!base.photoKey) {
+      if (a.photoKey) {
+        base.photoKey = a.photoKey;
+        if (a.photoSavedAt) base.photoSavedAt = a.photoSavedAt;
+      } else if (b.photoKey) {
+        base.photoKey = b.photoKey;
+        if (b.photoSavedAt) base.photoSavedAt = b.photoSavedAt;
+      }
+    }
+    return normalizeHistoryEntry(base);
+  }
+
+  function mergeHistoryState(localList, localMeta, cloudList, cloudMeta) {
+    const clearedAt = Math.max(Number(localMeta && localMeta.clearedAt) || 0, Number(cloudMeta && cloudMeta.clearedAt) || 0);
+    const mergedDeleted = {};
+    const applyDel = (src) => {
+      Object.entries(src || {}).forEach(([id, ts]) => {
+        const n = Number(ts) || 0;
+        if (!id || n <= 0) return;
+        mergedDeleted[id] = Math.max(mergedDeleted[id] || 0, n);
+      });
     };
-    const next = [entry, ...loadHistory()].slice(0, HISTORY_LIMIT);
-    saveHistory(next);
-    return entry;
+    applyDel(localMeta && localMeta.deletedIds);
+    applyDel(cloudMeta && cloudMeta.deletedIds);
+    const deletedIds = trimDeletedIds(mergedDeleted);
+
+    const byId = new Map();
+    const ingest = (list) => {
+      (Array.isArray(list) ? list : []).forEach((raw) => {
+        const item = normalizeHistoryEntry(raw);
+        if (!item) return;
+        const ts = Date.parse(item.analyzedAt) || 0;
+        if (clearedAt && ts <= clearedAt) return;
+        if (deletedIds[item.id]) return;
+        const prev = byId.get(item.id);
+        byId.set(item.id, prev ? mergeEntryPair(prev, item) : item);
+      });
+    };
+    ingest(cloudList);
+    ingest(localList);
+
+    const allSorted = Array.from(byId.values())
+      .sort((a, b) => (Date.parse(b.analyzedAt) || 0) - (Date.parse(a.analyzedAt) || 0));
+    const entries = allSorted.slice(0, HISTORY_LIMIT);
+    const keptIds = new Set(entries.map((x) => x.id));
+    const evictedPhotoKeys = allSorted
+      .slice(HISTORY_LIMIT)
+      .filter((x) => x.photoKey)
+      .map((x) => x.photoKey);
+
+    // クラウドから消えた・ローカルにのみあった写真キーの誤削除を避けるため、
+    // ここで evictedPhotoKeys に入るのは上限50件を超えて押し出されたもののみ
+    const localIds = new Set((Array.isArray(localList) ? localList : []).map((x) => x && x.id).filter(Boolean));
+    const cloudById = new Map((Array.isArray(cloudList) ? cloudList : []).filter(Boolean).map((x) => [x.id, x]));
+    const localChanged = entries.length !== (Array.isArray(localList) ? localList.length : 0)
+      || entries.some((e, idx) => {
+        const l = localList && localList[idx];
+        return !l || l.id !== e.id || (l.photoKey || '') !== (e.photoKey || '');
+      })
+      || clearedAt !== (Number(localMeta && localMeta.clearedAt) || 0)
+      || Object.keys(deletedIds).length !== Object.keys((localMeta && localMeta.deletedIds) || {}).length;
+
+    const cloudChanged = entries.length !== (Array.isArray(cloudList) ? cloudList.length : 0)
+      || entries.some((e, idx) => {
+        const c = cloudList && cloudList[idx];
+        return !c || c.id !== e.id || (c.photoKey || '') !== (e.photoKey || '');
+      })
+      || clearedAt !== (Number(cloudMeta && cloudMeta.clearedAt) || 0)
+      || Object.keys(deletedIds).length !== Object.keys((cloudMeta && cloudMeta.deletedIds) || {}).length
+      || entries.some((e) => {
+        const c = cloudById.get(e.id);
+        return !c || (!!e.photoKey && !c.photoKey);
+      });
+
+    // ローカルのみにあり deleted/cleared により除外されたデータが存在するか確認
+    const localHadEvicted = Array.from(localIds).some((id) => !keptIds.has(id));
+
+    return {
+      entries,
+      meta: {
+        updatedAt: new Date().toISOString(),
+        clearedAt,
+        deletedIds
+      },
+      evictedPhotoKeys,
+      localChanged: localChanged || localHadEvicted,
+      cloudChanged
+    };
+  }
+
+  async function ensureWuxingCloudStore() {
+    if (wxfStoreReady || typeof callAPI !== 'function') return;
+    try {
+      await callAPI('addConfigRecord', {
+        folder: WXF_CLOUD_FOLDER,
+        file: WXF_CLOUD_FILE
+      }, { silent: true });
+      wxfStoreReady = true;
+    } catch (_) { }
+  }
+
+  function parseCloudHistorySnapshot(row) {
+    if (!row || row.content == null) return null;
+    try {
+      const payload = JSON.parse(row.content);
+      if (!payload || !Array.isArray(payload.entries)) return null;
+      const updatedAtMs = Date.parse(payload.updatedAt || '') || 0;
+      return {
+        cloudId: row.id != null ? String(row.id) : '',
+        entries: payload.entries.map(normalizeHistoryEntry).filter(Boolean),
+        meta: {
+          updatedAt: typeof payload.updatedAt === 'string' ? payload.updatedAt : '',
+          clearedAt: Number(payload.clearedAt) || 0,
+          deletedIds: trimDeletedIds(payload.deletedIds)
+        },
+        updatedAtMs
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function fetchCloudHistorySnapshot() {
+    if (typeof callAPI !== 'function') return null;
+    const items = await callAPI('getFolderFileItems', {
+      folder: WXF_CLOUD_FOLDER,
+      file: WXF_CLOUD_FILE
+    }, { silent: true });
+    if (!Array.isArray(items) || !items.length) return null;
+    const parsed = items.map(parseCloudHistorySnapshot).filter(Boolean)
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+    if (!parsed.length) return null;
+    parsed[0].extraIds = parsed.slice(1).map((p) => p.cloudId).filter(Boolean);
+    return parsed[0];
+  }
+
+  async function publishWuxingFaceHistory(prefetched) {
+    if (typeof callAPI !== 'function') return false;
+    setSyncStatus('同期中…');
+    await ensureWuxingCloudStore();
+    const existing = prefetched === undefined ? await fetchCloudHistorySnapshot() : prefetched;
+    const localList = loadHistory();
+    const localMeta = loadHistoryMeta();
+    const merged = mergeHistoryState(
+      localList,
+      localMeta,
+      existing ? existing.entries : [],
+      existing ? existing.meta : { updatedAt: '', clearedAt: 0, deletedIds: {} }
+    );
+    const updatedAt = new Date().toISOString();
+    const payload = JSON.stringify({
+      v: 1,
+      updatedAt,
+      clearedAt: merged.meta.clearedAt,
+      deletedIds: merged.meta.deletedIds,
+      entries: merged.entries
+    });
+
+    if (typeof upsertSystemSnapshotRecord === 'function') {
+      await upsertSystemSnapshotRecord({
+        cloudId: existing && existing.cloudId,
+        extraIds: existing && existing.extraIds,
+        folder: WXF_CLOUD_FOLDER,
+        file: WXF_CLOUD_FILE,
+        content: payload
+      });
+    } else {
+      const res = await callAPI('addDataRecord', {
+        folder: WXF_CLOUD_FOLDER,
+        file: WXF_CLOUD_FILE,
+        content: payload
+      }, { silent: true });
+      if (!res || !res.success) throw new Error('wxf_sync_failed');
+    }
+
+    saveHistory(merged.entries, {
+      updatedAt,
+      clearedAt: merged.meta.clearedAt,
+      deletedIds: merged.meta.deletedIds
+    });
+    if (merged.evictedPhotoKeys.length) {
+      deleteWuxingPhotosFromServer(merged.evictedPhotoKeys);
+    }
+    setSyncStatus('☁️ 同期済み');
+    return true;
+  }
+
+  function queueWuxingFaceHistorySync() {
+    if (wxfCloudSyncTimer) clearTimeout(wxfCloudSyncTimer);
+    setSyncStatus('同期待ち…');
+    wxfCloudSyncTimer = setTimeout(() => {
+      wxfCloudSyncTimer = null;
+      publishWuxingFaceHistory().catch(() => {
+        setSyncStatus('オフライン（端末保存）');
+      });
+    }, 350);
+  }
+
+  async function syncWuxingFaceHistory(options) {
+    options = options || {};
+    if (typeof callAPI !== 'function') return null;
+    const wantRender = options.render !== false;
+    if (wxfSyncPromise) {
+      try { await wxfSyncPromise; } catch (_) { }
+      if (wantRender) {
+        renderHistory();
+        updateHomeWuxingFaceBadge();
+      }
+      return null;
+    }
+
+    wxfSyncPromise = (async () => {
+      try {
+        const snap = await fetchCloudHistorySnapshot();
+        const localList = loadHistory();
+        const localMeta = loadHistoryMeta();
+        if (!snap) {
+          if (localList.length || localMeta.clearedAt || Object.keys(localMeta.deletedIds).length) {
+            await publishWuxingFaceHistory(null);
+          } else {
+            setSyncStatus('');
+          }
+          return;
+        }
+        const merged = mergeHistoryState(localList, localMeta, snap.entries, snap.meta);
+        if (merged.localChanged) {
+          saveHistory(merged.entries, {
+            updatedAt: snap.meta.updatedAt || new Date().toISOString(),
+            clearedAt: merged.meta.clearedAt,
+            deletedIds: merged.meta.deletedIds
+          });
+        }
+        if (merged.evictedPhotoKeys.length) {
+          deleteWuxingPhotosFromServer(merged.evictedPhotoKeys);
+        }
+        if (merged.cloudChanged) {
+          await publishWuxingFaceHistory(snap);
+        } else {
+          setSyncStatus('☁️ 同期済み');
+        }
+        if (wantRender) {
+          renderHistory();
+          updateHomeWuxingFaceBadge();
+          if (wxfCurrentResult && wxfCurrentResult.id) {
+            const refreshed = loadHistory().find((x) => x.id === wxfCurrentResult.id);
+            if (refreshed && (refreshed.photoKey || '') !== (wxfCurrentResult.photoKey || '')) {
+              wxfCurrentResult = refreshed;
+              updateResultPhotoUi(refreshed);
+            }
+          }
+        }
+      } catch (_) {
+        setSyncStatus('オフライン（端末保存）');
+      }
+    })().finally(() => {
+      wxfSyncPromise = null;
+    });
+
+    return wxfSyncPromise;
   }
 
   function formatShortTime(iso) {
@@ -310,6 +945,25 @@
       }
     }
     return best;
+  }
+
+  function getWeakestElement(result) {
+    if (!result || !result.elements || !result.dominant) return null;
+    const domKey = result.dominant.key;
+    let lowest = null;
+    for (const k of ELEMENT_ORDER) {
+      if (k === domKey) continue;
+      const item = result.elements[k];
+      if (!item) continue;
+      const rawPct = Number(item.score100);
+      const score100 = Number.isFinite(rawPct)
+        ? Math.round(rawPct)
+        : Math.round(((Number(item.score) || 0) / 4) * 100);
+      if (!lowest || score100 < lowest.score100) {
+        lowest = { key: k, score100 };
+      }
+    }
+    return lowest;
   }
 
   function updateHomeWuxingFaceBadge() {
@@ -450,13 +1104,7 @@
     }
     const heroThumb = document.getElementById('wxf-hero-thumb');
     if (heroThumb) {
-      if (wxfCurrentPreviewUrl && !opts.fromHistory) {
-        heroThumb.src = wxfCurrentPreviewUrl;
-        heroThumb.classList.remove('hidden');
-      } else {
-        heroThumb.removeAttribute('src');
-        heroThumb.classList.add('hidden');
-      }
+      updateResultPhotoUi(result);
     }
     const heroEmoji = document.getElementById('wxf-hero-emoji');
     if (heroEmoji) heroEmoji.textContent = domMeta.emoji;
@@ -483,6 +1131,64 @@
         parts.push(`（${domMeta.kanji}＋${sMeta.kanji}の複合傾向: ${sMeta.kanji} ${secondary.score100}%）`);
       }
       heroDesc.textContent = parts.join(' ');
+    }
+
+    // Dominant-element advice card
+    const adviceHeading = document.getElementById('wxf-advice-heading');
+    if (adviceHeading) {
+      adviceHeading.textContent = `🧭 ${domMeta.kanji}が優勢な時の見るべきポイント`;
+    }
+    const advicePill = document.getElementById('wxf-advice-pill');
+    if (advicePill) {
+      advicePill.textContent = `${domMeta.emoji} ${domMeta.kanji} ${domScore100}%`;
+      advicePill.style.color = domColor;
+      advicePill.style.borderColor = light ? domMeta.borderLight : domMeta.borderDark;
+      advicePill.style.background = light ? domMeta.softLight : domMeta.softDark;
+    }
+    const adviceAlert = document.getElementById('wxf-advice-alert');
+    if (adviceAlert) {
+      if (excess) {
+        adviceAlert.textContent = domMeta.excessAlert;
+        adviceAlert.classList.remove('hidden');
+      } else {
+        adviceAlert.textContent = '';
+        adviceAlert.classList.add('hidden');
+      }
+    }
+    const cautionLabel = document.getElementById('wxf-advice-caution-label');
+    if (cautionLabel) {
+      cautionLabel.textContent = `⚠️ ${domMeta.kanji}が優勢な時の注意点`;
+    }
+    const cautionList = document.getElementById('wxf-advice-caution-list');
+    if (cautionList) {
+      cautionList.innerHTML = (domMeta.cautions || []).map((item) => `<li>${esc(item)}</li>`).join('');
+    }
+    const balanceLabel = document.getElementById('wxf-advice-balance-label');
+    if (balanceLabel) {
+      balanceLabel.textContent = `⚖️ バランスの取り方（${domMeta.balanceBadge}）`;
+    }
+    const balanceList = document.getElementById('wxf-advice-balance-list');
+    if (balanceList) {
+      balanceList.innerHTML = (domMeta.balanceActions || []).map((item) => `<li>${esc(item)}</li>`).join('');
+    }
+    const weakLabel = document.getElementById('wxf-advice-weak-label');
+    const weakText = document.getElementById('wxf-advice-weak-text');
+    const weakest = getWeakestElement(result);
+    if (weakest && (domScore100 - weakest.score100) >= 12 && ELEMENT_META[weakest.key]) {
+      const weakMeta = ELEMENT_META[weakest.key];
+      if (weakLabel) {
+        weakLabel.textContent = `💡 今回いちばん控えめな気：${weakMeta.emoji} ${weakMeta.kanji}（${weakest.score100}%）`;
+      }
+      if (weakText) {
+        weakText.textContent = weakMeta.boostWhenLow;
+      }
+    } else {
+      if (weakLabel) {
+        weakLabel.textContent = '💡 全体のバランス傾向';
+      }
+      if (weakText) {
+        weakText.textContent = `5つの気の差が小さく比較的フラットです。優勢な「${domMeta.kanji}」の良さを活かしつつ、上の注意点だけ軽く意識しておくと安定します。`;
+      }
     }
 
     // Reverse expression balancing card
@@ -570,35 +1276,158 @@
     }
   }
 
+  function updateResultPhotoUi(result) {
+    const heroThumb = document.getElementById('wxf-hero-thumb');
+    const bar = document.getElementById('wxf-photo-bar');
+    const statusEl = document.getElementById('wxf-photo-status');
+    const zoomBtn = document.getElementById('wxf-photo-zoom-btn');
+    const saveBtn = document.getElementById('wxf-photo-save-btn');
+    const delBtn = document.getElementById('wxf-photo-delete-btn');
+    if (!result || !result.id) {
+      if (heroThumb) {
+        heroThumb.removeAttribute('src');
+        heroThumb.classList.add('hidden');
+      }
+      if (bar) bar.classList.add('hidden');
+      return;
+    }
+
+    const reqSeq = ++wxfHeroPhotoReqSeq;
+    const entryId = result.id;
+    const localData = wxfLocalPhotoDataByEntryId.get(entryId) || '';
+    const photoKey = result.photoKey || '';
+    const cachedRemote = photoKey ? (wxfPhotoObjectUrlMap.get(photoKey) || '') : '';
+    const uploadState = wxfPhotoUploadState.get(entryId) || '';
+    const immediateUrl = localData || cachedRemote;
+
+    const showThumb = (url) => {
+      if (!heroThumb) return;
+      if (url) {
+        heroThumb.src = url;
+        heroThumb.classList.remove('hidden');
+      } else {
+        heroThumb.removeAttribute('src');
+        heroThumb.classList.add('hidden');
+      }
+    };
+
+    const setBtns = ({ zoom, save, saveText, saveDisabled, del }) => {
+      if (zoomBtn) zoomBtn.classList.toggle('hidden', !zoom);
+      if (saveBtn) {
+        saveBtn.classList.toggle('hidden', !save);
+        if (saveText) saveBtn.textContent = saveText;
+        saveBtn.disabled = !!saveDisabled;
+      }
+      if (delBtn) delBtn.classList.toggle('hidden', !del);
+    };
+
+    if (uploadState === 'uploading') {
+      showThumb(immediateUrl);
+      if (bar) bar.classList.remove('hidden');
+      if (statusEl) statusEl.textContent = '☁️ 顔写真をサーバーに保存中…';
+      setBtns({ zoom: !!immediateUrl, save: false, del: false });
+      return;
+    }
+
+    if (photoKey) {
+      showThumb(immediateUrl);
+      if (bar) bar.classList.remove('hidden');
+      if (statusEl) {
+        statusEl.textContent = immediateUrl
+          ? '🔒 サーバー保存済み（タップで拡大）'
+          : '🔒 サーバー保存済み（読み込み中…）';
+      }
+      setBtns({ zoom: true, save: false, del: true });
+      if (!immediateUrl) {
+        loadWuxingPhotoObjectUrl(photoKey).then((objUrl) => {
+          if (reqSeq !== wxfHeroPhotoReqSeq) return;
+          if (!wxfCurrentResult || wxfCurrentResult.id !== entryId) return;
+          if (objUrl) {
+            showThumb(objUrl);
+            if (statusEl) statusEl.textContent = '🔒 サーバー保存済み（タップで拡大）';
+          } else {
+            if (statusEl) statusEl.textContent = '⚠️ 写真を読み込めませんでした';
+          }
+        });
+      }
+      return;
+    }
+
+    if (localData) {
+      showThumb(localData);
+      if (bar) bar.classList.remove('hidden');
+      if (uploadState === 'error') {
+        if (statusEl) statusEl.textContent = '⚠️ 写真のサーバー保存に失敗';
+        setBtns({ zoom: true, save: true, saveText: '↻ 再試行', saveDisabled: false, del: false });
+      } else {
+        if (statusEl) statusEl.textContent = '未保存（この画面を閉じると消えます）';
+        setBtns({ zoom: true, save: true, saveText: '☁️ 写真を保存', saveDisabled: false, del: false });
+      }
+      return;
+    }
+
+    showThumb('');
+    if (bar) bar.classList.add('hidden');
+  }
+
   function renderHistory() {
     const card = document.getElementById('wxf-history-card');
     const listEl = document.getElementById('wxf-history-list');
     if (!card || !listEl) return;
     const list = loadHistory();
+    const clearBtn = document.getElementById('wxf-history-clear-btn');
     if (!list.length) {
-      listEl.innerHTML = `<p class="wxf-history-empty">まだ分析履歴はありません（顔画像は保存されません）</p>`;
-      const clearBtn = document.getElementById('wxf-history-clear-btn');
+      listEl.innerHTML = `<p class="wxf-history-empty">まだ分析履歴はありません</p>`;
       if (clearBtn) clearBtn.classList.add('hidden');
       return;
     }
-    const clearBtn = document.getElementById('wxf-history-clear-btn');
     if (clearBtn) clearBtn.classList.remove('hidden');
 
+    const pendingThumbs = [];
     listEl.innerHTML = list.map((item) => {
       const meta = ELEMENT_META[item.dominant.key] || ELEMENT_META.earth;
       const col = elemColor(meta.key);
       const score100 = Math.round(Number(item.elements && item.elements[meta.key] && item.elements[meta.key].score100) || 0);
       const excess = isExcessState(item);
       const isSel = wxfCurrentResult && wxfCurrentResult.id && wxfCurrentResult.id === item.id;
-      return `<button type="button" class="wxf-history-row${isSel ? ' is-selected' : ''}" onclick="selectWuxingFaceHistoryItem('${esc(item.id)}')">
-        <span class="wxf-history-elem" style="color:${col}">${meta.emoji} ${meta.kanji}</span>
-        <span class="wxf-history-mid">
-          <span class="wxf-history-mode">${esc(meta.mode)}</span>
-          <span class="wxf-history-time">${esc(formatShortTime(item.analyzedAt))} · 強度${score100}%${excess ? ' · 滞り気味' : ''}</span>
-        </span>
-        <span class="wxf-history-arrow" aria-hidden="true">›</span>
-      </button>`;
+      const localUrl = wxfLocalPhotoDataByEntryId.get(item.id) || '';
+      const cachedUrl = item.photoKey ? (wxfPhotoObjectUrlMap.get(item.photoKey) || '') : '';
+      const thumbUrl = localUrl || cachedUrl;
+      let thumbHtml = '';
+      if (thumbUrl) {
+        thumbHtml = `<span class="wxf-history-thumb-wrap" role="button" tabindex="0" title="写真を拡大" onclick="openWuxingFacePhotoById('${esc(item.id)}', event)"><img class="wxf-history-thumb" src="${esc(thumbUrl)}" alt="表情サムネイル"></span>`;
+      } else if (item.photoKey) {
+        pendingThumbs.push({ id: item.id, photoKey: item.photoKey });
+        thumbHtml = `<span class="wxf-history-thumb-wrap" data-wxf-thumb-key="${esc(item.photoKey)}" role="button" tabindex="0" title="写真を拡大" onclick="openWuxingFacePhotoById('${esc(item.id)}', event)">📷</span>`;
+      }
+      return `<div class="wxf-history-item">
+        <button type="button" class="wxf-history-row${isSel ? ' is-selected' : ''}" onclick="selectWuxingFaceHistoryItem('${esc(item.id)}')">
+          ${thumbHtml}
+          <span class="wxf-history-elem" style="color:${col}">${meta.emoji} ${meta.kanji}</span>
+          <span class="wxf-history-mid">
+            <span class="wxf-history-mode">${esc(meta.mode)}</span>
+            <span class="wxf-history-time">${esc(formatShortTime(item.analyzedAt))} · 強度${score100}%${excess ? ' · 滞り気味' : ''}${item.photoKey ? ' · 📷' : ''}</span>
+          </span>
+          <span class="wxf-history-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="wxf-history-del-btn" aria-label="この履歴を削除" title="この履歴を削除" onclick="deleteWuxingFaceHistoryItem('${esc(item.id)}', event)">×</button>
+      </div>`;
     }).join('');
+
+    if (pendingThumbs.length) {
+      pendingThumbs.slice(0, 12).forEach(({ photoKey }) => {
+        loadWuxingPhotoObjectUrl(photoKey).then((objUrl) => {
+          if (!objUrl) return;
+          const nodes = listEl.querySelectorAll('.wxf-history-thumb-wrap[data-wxf-thumb-key]');
+          nodes.forEach((node) => {
+            if (node.getAttribute('data-wxf-thumb-key') === photoKey) {
+              node.removeAttribute('data-wxf-thumb-key');
+              node.innerHTML = `<img class="wxf-history-thumb" src="${esc(objUrl)}" alt="表情サムネイル">`;
+            }
+          });
+        });
+      });
+    }
   }
 
   function stopWuxingFaceCamera(opts) {
@@ -781,12 +1610,22 @@
         return;
       }
 
-      // 結果が出た後はバッテリー節約のためカメラ停止（プレビューはメモリ上にだけ保持）
+      // 結果が出た後はバッテリー節約のためカメラ停止
       stopWuxingFaceCamera({ silent: true, keepPreview: true });
-      const entry = pushHistory(data);
+      const { entry, evictedPhotoKeys } = pushHistory(data);
+      cacheLocalPhotoData(entry.id, dataUrl);
+      if (evictedPhotoKeys.length) {
+        deleteWuxingPhotosFromServer(evictedPhotoKeys);
+      }
       renderResult(entry, { fromHistory: false });
       renderHistory();
       updateHomeWuxingFaceBadge();
+
+      if (isAutoSavePhotoEnabled()) {
+        uploadAndAttachPhoto(entry.id, dataUrl);
+      } else {
+        queueWuxingFaceHistorySync();
+      }
     } catch (err) {
       if (err && err.name === 'AbortError') {
         setBanner('通信がタイムアウトしました。もう一度お試しください。', 'error');
@@ -869,12 +1708,168 @@
     if (wrap) wrap.scrollTop = 0;
   }
 
-  function clearWuxingFaceHistory() {
-    if (wxfBusy) return;
-    if (typeof confirm === 'function' && !confirm('表情・五行分析の履歴をすべて削除しますか？')) return;
-    saveHistory([]);
+  async function uploadAndAttachPhoto(entryId, dataUrl) {
+    if (!entryId || !dataUrl) return;
+    if (wxfPhotoUploadState.get(entryId) === 'uploading') return;
+    wxfPhotoUploadState.set(entryId, 'uploading');
+    if (wxfCurrentResult && wxfCurrentResult.id === entryId) {
+      updateResultPhotoUi(wxfCurrentResult);
+    }
+
+    try {
+      const { photoKey } = await uploadWuxingPhotoToServer(dataUrl, false);
+      const blob = dataUrlToBlob(dataUrl);
+      if (blob) {
+        const objUrl = URL.createObjectURL(blob);
+        const prev = wxfPhotoObjectUrlMap.get(photoKey);
+        if (prev && prev !== objUrl) {
+          try { URL.revokeObjectURL(prev); } catch (_) { }
+        }
+        wxfPhotoObjectUrlMap.set(photoKey, objUrl);
+      }
+
+      const photoSavedAt = new Date().toISOString();
+      const list = loadHistory();
+      const idx = list.findIndex((x) => x.id === entryId);
+      if (idx === -1) {
+        // アップロード中に履歴から削除された場合はサーバー側も即削除する
+        wxfPhotoUploadState.delete(entryId);
+        deleteWuxingPhotosFromServer([photoKey]);
+        return;
+      }
+      const updated = { ...list[idx], photoKey, photoSavedAt };
+      const next = list.slice();
+      next[idx] = updated;
+      saveHistory(next);
+      wxfPhotoUploadState.set(entryId, 'saved');
+      if (wxfCurrentResult && wxfCurrentResult.id === entryId) {
+        wxfCurrentResult = updated;
+        updateResultPhotoUi(updated);
+      }
+      renderHistory();
+      queueWuxingFaceHistorySync();
+    } catch (_) {
+      wxfPhotoUploadState.set(entryId, 'error');
+      if (wxfCurrentResult && wxfCurrentResult.id === entryId) {
+        updateResultPhotoUi(wxfCurrentResult);
+      }
+      queueWuxingFaceHistorySync();
+    }
+  }
+
+  async function saveCurrentWuxingFacePhoto() {
+    if (!wxfCurrentResult || !wxfCurrentResult.id) return;
+    const dataUrl = wxfLocalPhotoDataByEntryId.get(wxfCurrentResult.id) || '';
+    if (!dataUrl) {
+      setBanner('この結果の元画像がメモリにないため保存できません。', 'warn');
+      return;
+    }
+    setBanner('');
+    await uploadAndAttachPhoto(wxfCurrentResult.id, dataUrl);
+  }
+
+  async function openWuxingFacePhotoById(id, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const item = (wxfCurrentResult && wxfCurrentResult.id === id)
+      ? wxfCurrentResult
+      : loadHistory().find((x) => x.id === id);
+    if (!item) return;
+    let url = wxfLocalPhotoDataByEntryId.get(item.id) || '';
+    if (!url && item.photoKey) {
+      url = await loadWuxingPhotoObjectUrl(item.photoKey);
+    }
+    if (!url) {
+      setBanner('写真を読み込めませんでした。通信状態を確認してください。', 'warn');
+      return;
+    }
+    if (typeof window.openDumpImageModal === 'function') {
+      window.openDumpImageModal(url);
+    }
+  }
+
+  async function openWuxingFaceHeroPhoto() {
+    if (!wxfCurrentResult || !wxfCurrentResult.id) return;
+    await openWuxingFacePhotoById(wxfCurrentResult.id);
+  }
+
+  function deleteCurrentWuxingFacePhoto() {
+    if (!wxfCurrentResult || !wxfCurrentResult.id || !wxfCurrentResult.photoKey) return;
+    if (typeof confirm === 'function' && !confirm('この分析の顔写真のみをサーバーから削除しますか？（スコア履歴は残ります）')) return;
+    const entryId = wxfCurrentResult.id;
+    const photoKey = wxfCurrentResult.photoKey;
+    const list = loadHistory();
+    const idx = list.findIndex((x) => x.id === entryId);
+    if (idx !== -1) {
+      const updated = { ...list[idx] };
+      delete updated.photoKey;
+      delete updated.photoSavedAt;
+      const next = list.slice();
+      next[idx] = updated;
+      saveHistory(next);
+      wxfCurrentResult = updated;
+    }
+    wxfPhotoUploadState.delete(entryId);
+    wxfLocalPhotoDataByEntryId.delete(entryId);
+    deleteWuxingPhotosFromServer([photoKey]);
+    updateResultPhotoUi(wxfCurrentResult);
+    renderHistory();
+    queueWuxingFaceHistorySync();
+  }
+
+  function deleteWuxingFaceHistoryItem(id, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (wxfBusy || !id) return;
+    const list = loadHistory();
+    const target = list.find((x) => x.id === id);
+    if (!target) return;
+    const msg = target.photoKey
+      ? 'この分析履歴とサーバー保存された顔写真を削除しますか？'
+      : 'この分析履歴を削除しますか？';
+    if (typeof confirm === 'function' && !confirm(msg)) return;
+
+    const next = list.filter((x) => x.id !== id);
+    const meta = loadHistoryMeta();
+    const deletedIds = trimDeletedIds({ ...(meta.deletedIds || {}), [id]: Date.now() });
+    saveHistory(next, { updatedAt: new Date().toISOString(), clearedAt: meta.clearedAt, deletedIds });
+    wxfLocalPhotoDataByEntryId.delete(id);
+    wxfPhotoUploadState.delete(id);
+    if (target.photoKey) {
+      deleteWuxingPhotosFromServer([target.photoKey]);
+    }
+    if (wxfCurrentResult && wxfCurrentResult.id === id) {
+      wxfCurrentResult = null;
+      const resSection = document.getElementById('wxf-result-section');
+      const camSection = document.getElementById('wxf-camera-section');
+      if (resSection) resSection.classList.add('hidden');
+      if (camSection) camSection.classList.remove('hidden');
+      startWuxingFaceCamera();
+    }
     renderHistory();
     updateHomeWuxingFaceBadge();
+    queueWuxingFaceHistorySync();
+  }
+
+  function clearWuxingFaceHistory() {
+    if (wxfBusy) return;
+    if (typeof confirm === 'function' && !confirm('表情・五行分析の履歴を、サーバー保存された顔写真も含めすべて削除しますか？')) return;
+    const allKeys = loadHistory().map((x) => x.photoKey).filter(Boolean);
+    const clearedAt = Date.now();
+    saveHistory([], { updatedAt: new Date().toISOString(), clearedAt, deletedIds: {} });
+    wxfLocalPhotoDataByEntryId.clear();
+    wxfPhotoUploadState.clear();
+    if (allKeys.length) {
+      deleteWuxingPhotosFromServer(allKeys);
+    }
+    if (wxfCurrentResult) {
+      wxfCurrentResult = null;
+      const resSection = document.getElementById('wxf-result-section');
+      const camSection = document.getElementById('wxf-camera-section');
+      if (resSection) resSection.classList.add('hidden');
+      if (camSection) camSection.classList.remove('hidden');
+    }
+    renderHistory();
+    updateHomeWuxingFaceBadge();
+    queueWuxingFaceHistorySync();
   }
 
   function buildInboxMemoText(result) {
@@ -899,6 +1894,7 @@
       `バランス: ${scoreLine}`
     ];
     if (cues.length) lines.push(`サイン: ${cues.join('、')}`);
+    if (domMeta.cautions && domMeta.cautions[0]) lines.push(`注意点: ${domMeta.cautions[0]}`);
     lines.push(`整えるコツ: ${excess ? domMeta.resetTitle : domMeta.balancedTip}`);
     return lines.join('\n');
   }
@@ -970,6 +1966,7 @@
 
   function initWuxingFaceTab() {
     setBanner('');
+    syncAutoSaveToggleUi();
     renderHistory();
     updateHomeWuxingFaceBadge();
     const camSection = document.getElementById('wxf-camera-section');
@@ -978,6 +1975,7 @@
     if (camSection) camSection.classList.remove('hidden');
     setPreviewImage('');
     startWuxingFaceCamera();
+    syncWuxingFaceHistory({ render: true });
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -997,4 +1995,11 @@
   window.updateHomeWuxingFaceBadge = updateHomeWuxingFaceBadge;
   window.selectWuxingFaceHistoryItem = selectWuxingFaceHistoryItem;
   window.clearWuxingFaceHistory = clearWuxingFaceHistory;
+  window.toggleWuxingFaceAutoSave = toggleWuxingFaceAutoSave;
+  window.openWuxingFaceHeroPhoto = openWuxingFaceHeroPhoto;
+  window.openWuxingFacePhotoById = openWuxingFacePhotoById;
+  window.saveCurrentWuxingFacePhoto = saveCurrentWuxingFacePhoto;
+  window.deleteCurrentWuxingFacePhoto = deleteCurrentWuxingFacePhoto;
+  window.deleteWuxingFaceHistoryItem = deleteWuxingFaceHistoryItem;
+  window.syncWuxingFaceHistory = syncWuxingFaceHistory;
 })();

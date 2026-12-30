@@ -49647,6 +49647,15 @@
         if (labelEl) labelEl.textContent = '自動振り分け';
         else btn.textContent = '✨ 自動振り分け';
       }
+      const textarea = document.getElementById('input-content');
+      const hasPromptText = typeof extractPromptTextForGemini === 'function'
+        ? !!extractPromptTextForGemini(textarea ? textarea.value : '')
+        : !!(textarea && String(textarea.value || '').trim());
+      const hasPromptContent = hasPromptText || (Array.isArray(dumpComposeImages) && dumpComposeImages.length > 0);
+      const geminiBtn = document.getElementById('dump-compose-gemini-btn');
+      if (geminiBtn) geminiBtn.classList.toggle('is-empty', !hasPromptContent);
+      const agBtn = document.getElementById('dump-compose-antigravity-btn');
+      if (agBtn) agBtn.classList.toggle('is-empty', !hasPromptContent);
     }
 
     function dismissDumpAutoClassifyPicker() {
@@ -64542,6 +64551,189 @@
       return String(stripped || '').trim();
     }
 
+    function extractPromptPayloadForAi(rawText, extraImages) {
+      const s = rawText == null ? '' : String(rawText);
+      const text = extractPromptTextForGemini(s);
+      const maxImages = typeof DUMP_COMPOSE_IMAGE_MAX === 'number' ? DUMP_COMPOSE_IMAGE_MAX : 6;
+      const images = [];
+      const seen = new Set();
+      const pushImg = (candidate) => {
+        if (!candidate || images.length >= maxImages) return;
+        const url = String(candidate.url || candidate.remoteUrl || '').trim();
+        const dataUrl = String(candidate.dataUrl || '').trim();
+        if (!url && !dataUrl) return;
+        const key = url ? ('u:' + url) : ('d:' + dataUrl.slice(0, 64) + ':' + dataUrl.length);
+        if (seen.has(key)) return;
+        seen.add(key);
+        images.push({
+          url,
+          dataUrl,
+          blobUrl: String(candidate.blobUrl || '').trim(),
+          mimeType: String(candidate.mimeType || '').trim(),
+          fileName: String(candidate.fileName || '').trim()
+        });
+      };
+      if (Array.isArray(extraImages)) {
+        extraImages.forEach((img) => pushImg(img));
+      }
+      if (typeof listDumpImageUrls === 'function') {
+        listDumpImageUrls(s).forEach((url) => pushImg({ url }));
+      }
+      if (typeof listDumpImagePlaceholders === 'function' && typeof localPendingImagesMap !== 'undefined' && localPendingImagesMap) {
+        listDumpImagePlaceholders(s).forEach((pid) => {
+          const cached = localPendingImagesMap.get(pid);
+          if (cached) pushImg(cached);
+        });
+      }
+      return { text, images };
+    }
+
+    async function resolveAiPromptImageBlob(img) {
+      if (!img) return null;
+      const dataUrl = String(img.dataUrl || '');
+      if (dataUrl) {
+        const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/i);
+        if (m) {
+          try {
+            return base64ToBlob(m[2], m[1]);
+          } catch (_) {
+            return null;
+          }
+        }
+      }
+      if (img.url) {
+        try {
+          return await fetchDumpImageBlobByUrl(img.url);
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    async function resolveAiPromptImageFiles(images) {
+      const list = Array.isArray(images) ? images : [];
+      const resolved = await Promise.all(list.map(async (img, idx) => {
+        const blob = await resolveAiPromptImageBlob(img);
+        if (!blob) return null;
+        const mime = (blob.type && blob.type.startsWith('image/'))
+          ? blob.type
+          : ((img && img.mimeType && img.mimeType.startsWith('image/')) ? img.mimeType : 'image/jpeg');
+        const extRaw = (mime.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase();
+        const ext = extRaw === 'jpeg' ? 'jpg' : (extRaw || 'jpg');
+        const fileName = (img && img.fileName && /\.[A-Za-z0-9]{2,5}$/.test(img.fileName))
+          ? img.fileName
+          : ('dump-photo-' + (idx + 1) + '.' + ext);
+        try {
+          return new File([blob], fileName, { type: mime });
+        } catch (_) {
+          return null;
+        }
+      }));
+      return resolved.filter(Boolean);
+    }
+
+    function copySingleAiPromptImage(img, btn) {
+      if (!img || !(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) {
+        if (btn) flashCopyButton(btn, false);
+        return Promise.resolve(false);
+      }
+      const pngPromise = (async () => {
+        const blob = await resolveAiPromptImageBlob(img);
+        if (!blob) throw new Error('empty');
+        try {
+          const converted = await blobToPngBlob(blob);
+          return (converted && converted.type === 'image/png')
+            ? converted
+            : new Blob([converted || blob], { type: 'image/png' });
+        } catch (_) {
+          return new Blob([blob], { type: 'image/png' });
+        }
+      })();
+      return navigator.clipboard.write([new ClipboardItem({ 'image/png': pngPromise })])
+        .then(() => {
+          if (btn) {
+            const origHtml = btn.dataset.origHtml || btn.innerHTML;
+            btn.dataset.origHtml = origHtml;
+            btn.textContent = '✓ コピー済み';
+            setTimeout(() => { btn.innerHTML = origHtml; }, 1400);
+          }
+          return true;
+        })
+        .catch(() => {
+          if (btn) flashCopyButton(btn, false);
+          return false;
+        });
+    }
+
+    function copyAiPayloadToClipboard(payload) {
+      const text = payload && payload.text ? String(payload.text) : '';
+      const images = payload && Array.isArray(payload.images) ? payload.images : [];
+      if (!images.length) {
+        return copyPlainTextRobust(text).then((ok) => ({ copied: !!ok, hasImage: false, mode: 'text' }));
+      }
+      if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) {
+        if (text) {
+          return copyPlainTextRobust(text).then((ok) => ({ copied: !!ok, hasImage: false, mode: 'text_fallback' }));
+        }
+        return Promise.resolve({ copied: false, hasImage: false, mode: 'unsupported' });
+      }
+      const maxImages = typeof DUMP_COMPOSE_IMAGE_MAX === 'number' ? DUMP_COMPOSE_IMAGE_MAX : 6;
+      const assetsP = (async () => {
+        const dataUrls = [];
+        let firstPng = null;
+        for (let i = 0; i < images.length && i < maxImages; i++) {
+          const blob = await resolveAiPromptImageBlob(images[i]);
+          if (!blob) continue;
+          if (text) {
+            try { dataUrls.push(await blobToDataUrl(blob)); } catch (_) { }
+          }
+          if (!firstPng) {
+            try {
+              const converted = await blobToPngBlob(blob);
+              firstPng = (converted && converted.type === 'image/png')
+                ? converted
+                : new Blob([converted || blob], { type: 'image/png' });
+            } catch (_) {
+              firstPng = new Blob([blob], { type: 'image/png' });
+            }
+          }
+        }
+        if (!firstPng) throw new Error('no image');
+        return { dataUrls, firstPng };
+      })();
+      const writeWith = (itemData) => navigator.clipboard.write([new ClipboardItem(itemData)]);
+      const pngPromise = assetsP.then((a) => a.firstPng);
+
+      if (!text) {
+        return writeWith({ 'image/png': pngPromise })
+          .then(() => ({ copied: true, hasImage: true, mode: 'image' }))
+          .catch(() => ({ copied: false, hasImage: false, mode: 'failed' }));
+      }
+
+      const plainBlob = new Blob([text], { type: 'text/plain' });
+      const textPlain = Promise.resolve(plainBlob);
+      const htmlPromise = assetsP.then((a) => {
+        const imgs = (a.dataUrls || []).map((src) => '<img src="' + src + '" alt="">').join('');
+        return new Blob([buildDumpCopyHtml(text) + imgs], { type: 'text/html' });
+      });
+
+      return writeWith({
+        'text/plain': textPlain,
+        'text/html': htmlPromise,
+        'image/png': pngPromise
+      })
+        .then(() => ({ copied: true, hasImage: true, mode: 'both' }))
+        .catch(() => writeWith({
+          'text/plain': textPlain,
+          'image/png': pngPromise
+        }).then(() => ({ copied: true, hasImage: true, mode: 'both' })))
+        .catch(() => writeWith({ 'image/png': pngPromise })
+          .then(() => ({ copied: true, hasImage: true, mode: 'image_only' })))
+        .catch(() => copyPlainTextRobust(text)
+          .then((ok) => ({ copied: !!ok, hasImage: false, mode: ok ? 'text_fallback' : 'failed' })));
+    }
+
     function hideDumpGeminiToast() {
       const el = document.getElementById('dump-gemini-toast');
       if (el) el.classList.add('hidden');
@@ -64551,10 +64743,16 @@
       }
     }
 
+    function resetDumpGeminiToastTimer(ms) {
+      if (dumpGeminiToastTimer) clearTimeout(dumpGeminiToastTimer);
+      dumpGeminiToastTimer = setTimeout(() => hideDumpGeminiToast(), ms);
+    }
+
     function showDumpGeminiToast(message, opts = {}) {
       const el = document.getElementById('dump-gemini-toast');
       const text = document.getElementById('dump-gemini-toast-text');
       const openLink = document.getElementById('dump-gemini-toast-open');
+      const extrasEl = document.getElementById('dump-gemini-toast-extras');
       if (!el || !text) return;
       text.textContent = message;
       const showOpen = !!(opts && opts.showOpenButton);
@@ -64563,62 +64761,342 @@
         openLink.textContent = (opts && opts.openLabel) ? String(opts.openLabel) : 'Geminiを開く';
         openLink.classList.toggle('hidden', !showOpen);
       }
+      let hasExtras = false;
+      if (extrasEl) {
+        extrasEl.innerHTML = '';
+        extrasEl.classList.add('hidden');
+        if (opts && typeof opts.shareAction === 'function') {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = '📤 写真＋文章を共有';
+          shareBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-cyan-50 bg-cyan-700/80 hover:bg-cyan-600 border border-cyan-400/50 active:scale-95 transition';
+          shareBtn.onclick = () => {
+            resetDumpGeminiToastTimer(15000);
+            try {
+              const p = opts.shareAction();
+              if (p && typeof p.catch === 'function') p.catch(() => { });
+            } catch (_) { }
+          };
+          extrasEl.appendChild(shareBtn);
+          hasExtras = true;
+        }
+        const payload = opts && opts.payload;
+        const payloadImages = payload && Array.isArray(payload.images) ? payload.images : [];
+        if (payloadImages.length > 0) {
+          if (payload.text) {
+            const textBtn = document.createElement('button');
+            textBtn.type = 'button';
+            textBtn.textContent = '📝 文章だけコピー';
+            textBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-indigo-50 bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-400/40 active:scale-95 transition';
+            textBtn.onclick = () => {
+              resetDumpGeminiToastTimer(15000);
+              void copyPlainTextRobust(payload.text).then((ok) => {
+                if (!ok) return;
+                textBtn.textContent = '✓ コピー済み';
+                setTimeout(() => { textBtn.textContent = '📝 文章だけコピー'; }, 1400);
+              });
+            };
+            extrasEl.appendChild(textBtn);
+          }
+          payloadImages.forEach((img, i) => {
+            const imgBtn = document.createElement('button');
+            imgBtn.type = 'button';
+            imgBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-indigo-50 bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-400/40 active:scale-95 transition';
+            let thumbSrc = img.blobUrl || img.dataUrl || '';
+            if (!thumbSrc && img.url) {
+              const fileId = typeof extractDriveFileIdFromUrl === 'function' ? extractDriveFileIdFromUrl(img.url) : '';
+              thumbSrc = fileId && typeof driveImageThumbUrl === 'function'
+                ? driveImageThumbUrl(fileId)
+                : (/^https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\//i.test(img.url) ? img.url : '');
+            }
+            if (thumbSrc) {
+              const thumb = document.createElement('img');
+              thumb.src = thumbSrc;
+              thumb.alt = '';
+              thumb.className = 'w-[18px] h-[18px] rounded object-cover border border-indigo-300/40 shrink-0 bg-black';
+              imgBtn.appendChild(thumb);
+            }
+            const lbl = document.createElement('span');
+            lbl.textContent = payloadImages.length === 1 ? '🖼 写真だけコピー' : ('🖼 写真' + (i + 1));
+            imgBtn.appendChild(lbl);
+            imgBtn.onclick = () => {
+              resetDumpGeminiToastTimer(15000);
+              void copySingleAiPromptImage(img, imgBtn);
+            };
+            extrasEl.appendChild(imgBtn);
+          });
+          hasExtras = true;
+        }
+        if (hasExtras) extrasEl.classList.remove('hidden');
+      }
       el.classList.remove('hidden');
-      if (dumpGeminiToastTimer) clearTimeout(dumpGeminiToastTimer);
-      dumpGeminiToastTimer = setTimeout(() => hideDumpGeminiToast(), showOpen ? 8000 : 4500);
+      const timeoutMs = (opts && opts.durationMs) || (hasExtras ? 15000 : (showOpen ? 8000 : 4500));
+      resetDumpGeminiToastTimer(timeoutMs);
     }
 
-    async function sendPromptToGemini(rawText, btn) {
-      const promptText = extractPromptTextForGemini(rawText);
-      if (!promptText) {
-        showDumpGeminiToast('Geminiへ送るテキストがありません');
+    window.__onDumpNativeAiHandoffResult = function (raw) {
+      let info = null;
+      try {
+        info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (_) {
+        return;
+      }
+      if (!info) return;
+      const isGemini = info.target !== 'antigravity';
+      const label = isGemini ? 'Gemini' : 'Antigravity';
+      const webUrl = isGemini ? GEMINI_APP_URL : ANTIGRAVITY_WEB_URL;
+      const sentCount = Number(info.sentCount) || 0;
+      const hasText = !!info.hasText;
+      const copied = !!info.copied;
+      const mode = String(info.mode || '');
+
+      if (info.imageFailed) {
+        if (info.ok && hasText) {
+          showDumpGeminiToast('写真の取得に失敗したため、文章のみ' + label + 'へ送りました');
+        } else {
+          showDumpGeminiToast('写真の取得に失敗したため' + label + 'へ送れませんでした', {
+            showOpenButton: true,
+            href: webUrl,
+            openLabel: label + 'を開く'
+          });
+        }
+        return;
+      }
+      if (!info.ok) {
+        showDumpGeminiToast(label + 'への送信に失敗しました', {
+          showOpenButton: true,
+          href: webUrl,
+          openLabel: label + 'を開く'
+        });
+        return;
+      }
+      if (mode === 'chooser_media') {
+        showDumpGeminiToast(
+          (hasText
+            ? '共有メニューで' + label + 'を選択してください（写真' + sentCount + '枚' + (copied ? '・文章はコピー済み' : '') + '）'
+            : '共有メニューで' + label + 'を選択してください（写真' + sentCount + '枚）'),
+          { showOpenButton: true, href: webUrl, openLabel: label + 'を開く' }
+        );
+        return;
+      }
+      if (mode === 'send_media_single') {
+        showDumpGeminiToast(
+          hasText
+            ? '写真1枚と文章を' + label + 'アプリへ送りました（複数枚非対応のため1枚目のみ・文章はコピー済み）'
+            : '写真1枚を' + label + 'アプリへ送りました（複数枚非対応のため1枚目のみ）'
+        );
+        return;
+      }
+      if (hasText) {
+        showDumpGeminiToast(
+          '写真（' + sentCount + '枚）と文章を' + label + 'アプリへ送りました' + (copied ? '（文章はコピー済み）' : '')
+        );
+      } else {
+        showDumpGeminiToast('写真（' + sentCount + '枚）を' + label + 'アプリへ送りました');
+      }
+    };
+
+    async function sendPromptToAiTarget(target, rawText, btn, extraImages) {
+      const isGemini = target === 'gemini';
+      const label = isGemini ? 'Gemini' : 'Antigravity';
+      const targetWebUrl = isGemini ? GEMINI_APP_URL : ANTIGRAVITY_WEB_URL;
+      const openLabel = isGemini ? 'Geminiを開く' : 'Antigravityを開く';
+      const desktopOpenLabel = isGemini ? 'Geminiを開く' : 'Web版Antigravityを開く';
+      const bridgeCmd = isGemini ? 'DUMP:openGemini' : 'DUMP:openAntigravity';
+      const minTextCode = isGemini ? 25 : 26;
+      const minMediaCode = 28;
+
+      const payload = extractPromptPayloadForAi(rawText, extraImages);
+      const hasText = !!payload.text;
+      const hasImages = payload.images.length > 0;
+      const imageCount = payload.images.length;
+      if (!hasText && !hasImages) {
+        showDumpGeminiToast(label + 'へ送るテキスト・写真がありません');
         return false;
       }
       if (btn) flashCopyButton(btn, true);
 
       const apkInfo = typeof getInstalledDumpApkInfo === 'function' ? getInstalledDumpApkInfo() : null;
       const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-      const canUseNativeBridge = !!(apkInfo && apkInfo.versionCode >= 25 && ua.includes('DumpNative/'));
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || ua.includes('DumpAndroid/');
 
-      if (canUseNativeBridge) {
-        try {
-          const raw = window.prompt('DUMP:openGemini', JSON.stringify({ text: promptText }));
-          const parsed = raw ? JSON.parse(raw) : null;
-          if (parsed && parsed.ok) {
-            const msg = (parsed.mode === 'send' || parsed.mode === 'process_text')
-              ? 'Geminiアプリへプロンプトを送りました（コピー済み）'
-              : 'プロンプトをコピーしてGeminiを開きました';
-            showDumpGeminiToast(msg);
-            return true;
+      if (ua.includes('DumpNative/') && apkInfo) {
+        if (!hasImages && apkInfo.versionCode >= minTextCode) {
+          try {
+            const raw = window.prompt(bridgeCmd, JSON.stringify({ text: payload.text }));
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && parsed.ok) {
+              const msg = (parsed.mode === 'send' || parsed.mode === 'process_text')
+                ? label + 'アプリへプロンプトを送りました（コピー済み）'
+                : 'プロンプトをコピーして' + label + 'を開きました';
+              showDumpGeminiToast(msg);
+              return true;
+            }
+          } catch (err) {
+            console.warn(bridgeCmd + ' failed, fallback to web', err);
           }
-        } catch (err) {
-          console.warn('DUMP:openGemini failed, fallback to web', err);
+        } else if (hasImages && apkInfo.versionCode >= minMediaCode) {
+          try {
+            const nativeImages = [];
+            for (let i = 0; i < payload.images.length; i++) {
+              const img = payload.images[i];
+              if (img.dataUrl) {
+                nativeImages.push({ dataUrl: img.dataUrl, mimeType: img.mimeType || '', name: img.fileName || '' });
+              } else if (/^https:\/\/dump-media\.hatterisk3\.workers\.dev\/img\//i.test(img.url)) {
+                nativeImages.push({ url: img.url, mimeType: img.mimeType || '', name: img.fileName || '' });
+              } else if (img.url) {
+                const blob = await resolveAiPromptImageBlob(img);
+                if (blob) {
+                  const dataUrl = await blobToDataUrl(blob);
+                  nativeImages.push({ dataUrl, mimeType: blob.type || img.mimeType || '', name: img.fileName || '' });
+                }
+              }
+            }
+            if (nativeImages.length > 0) {
+              const raw = window.prompt(bridgeCmd, JSON.stringify({ text: payload.text, images: nativeImages }));
+              const parsed = raw ? JSON.parse(raw) : null;
+              if (parsed && parsed.ok) {
+                showDumpGeminiToast('写真付きで' + label + 'を開いています…');
+                return true;
+              }
+            }
+          } catch (err) {
+            console.warn(bridgeCmd + ' media failed, fallback', err);
+          }
+        } else if (hasImages && apkInfo.versionCode < minMediaCode) {
+          if (hasText && apkInfo.versionCode >= minTextCode) {
+            try {
+              const raw = window.prompt(bridgeCmd, JSON.stringify({ text: payload.text }));
+              const parsed = raw ? JSON.parse(raw) : null;
+              if (parsed && parsed.ok) {
+                showDumpGeminiToast('文字を' + label + 'へ送りました（写真も一緒に送るにはAndroid版1.27へ更新してください）', { durationMs: 8000 });
+                return true;
+              }
+            } catch (err) {
+              console.warn(bridgeCmd + ' text fallback failed', err);
+            }
+          } else if (!hasText) {
+            showDumpGeminiToast('写真の送信にはAndroid版1.27への更新が必要です', { durationMs: 8000 });
+            return false;
+          }
         }
       }
 
-      const copied = await copyPlainTextRobust(promptText);
-      let win = null;
-      try {
-        win = window.open(GEMINI_APP_URL, '_blank', 'noopener');
-      } catch (_) {
-        win = null;
+      if (isMobile && hasImages && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+        try {
+          const files = await resolveAiPromptImageFiles(payload.images);
+          if (files.length > 0) {
+            const shareData = hasText ? { text: payload.text, files } : { files };
+            if (navigator.canShare(shareData)) {
+              try {
+                await navigator.share(shareData);
+                showDumpGeminiToast(
+                  (hasText ? '文章と写真（' + files.length + '枚）' : '写真（' + files.length + '枚）')
+                  + 'を共有しました（' + label + 'を選択してください）'
+                );
+                return true;
+              } catch (shareErr) {
+                if (shareErr && shareErr.name === 'AbortError') {
+                  showDumpGeminiToast(
+                    '共有をキャンセルしました。下のボタンからコピーして開くこともできます',
+                    { showOpenButton: true, href: targetWebUrl, openLabel, payload }
+                  );
+                  return false;
+                }
+                if (shareErr && shareErr.name === 'NotAllowedError') {
+                  showDumpGeminiToast(
+                    '下の「写真＋文章を共有」ボタンを押すと' + label + 'へまとめて送れます',
+                    {
+                      showOpenButton: true,
+                      href: targetWebUrl,
+                      openLabel,
+                      payload,
+                      shareAction: () => navigator.share(shareData)
+                    }
+                  );
+                  return true;
+                }
+                console.warn('navigator.share failed, fallback to clipboard', shareErr);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('prepare share files failed', err);
+        }
       }
-      if (win) {
-        showDumpGeminiToast(
-          copied
-            ? 'プロンプトをコピーしてGeminiを開きました（貼り付けて送信してください）'
-            : 'Geminiを開きました（コピーに失敗したため手動で貼り付けてください）',
-          { showOpenButton: false }
-        );
+
+      // クリック同一ターンでクリップボード書き込みを開始してから外部遷移する
+      const copyRes = await copyAiPayloadToClipboard(payload);
+      const copied = !!copyRes.copied;
+      const openHrefOpts = {
+        href: targetWebUrl,
+        openLabel: (!isGemini && !isMobile) ? desktopOpenLabel : openLabel,
+        payload: (hasImages && (hasText || imageCount > 1)) ? payload : null
+      };
+
+      let msg = '';
+      if (!hasImages) {
+        msg = copied
+          ? 'プロンプトをコピーして' + label + 'を開きました（貼り付けて送信してください）'
+          : label + 'を開きました（コピーに失敗したため手動で貼り付けてください）';
+      } else if (!hasText) {
+        if (copied) {
+          msg = imageCount === 1
+            ? '写真をコピーして' + label + 'を開きました（貼り付けて送信してください）'
+            : '写真1枚目をコピーして' + label + 'を開きました（他の写真は下から個別にコピーできます）';
+        } else {
+          msg = label + 'を開きました（写真のコピーに失敗しました。下から再試行できます）';
+        }
+      } else if (copyRes.mode === 'both') {
+        msg = imageCount === 1
+          ? '文章と写真をコピーして' + label + 'を開きました（片方だけ貼られた場合は下から個別にコピーできます）'
+          : '文章と写真1枚目をコピーして' + label + 'を開きました（他の写真・文章は下から個別にコピーできます）';
+      } else if (copyRes.mode === 'image_only') {
+        msg = '写真1枚目をコピーして' + label + 'を開きました（文章は下のボタンからコピーできます）';
+      } else if (copied) {
+        msg = '文章をコピーして' + label + 'を開きました（写真は下のボタンからコピーできます）';
       } else {
-        showDumpGeminiToast(
-          copied
-            ? 'プロンプトをコピーしました。下のボタンからGeminiを開いて貼り付けてください'
-            : '下のボタンからGeminiを開いてください',
-          { showOpenButton: true }
-        );
+        msg = label + 'を開きました（コピーに失敗しました。下から個別にコピーできます）';
+      }
+
+      if (isGemini || isMobile) {
+        let win = null;
+        try {
+          win = window.open(targetWebUrl, '_blank', 'noopener');
+        } catch (_) {
+          win = null;
+        }
+        if (win) {
+          showDumpGeminiToast(msg, Object.assign({ showOpenButton: false }, openHrefOpts));
+        } else {
+          const fallbackMsg = !hasImages
+            ? (copied
+              ? 'プロンプトをコピーしました。下のボタンから' + label + 'を開いて貼り付けてください'
+              : '下のボタンから' + label + 'を開いてください')
+            : msg.replace('を開きました', 'を開く準備ができました（下のボタンから開いてください）');
+          showDumpGeminiToast(fallbackMsg, Object.assign({ showOpenButton: true }, openHrefOpts));
+        }
+      } else {
+        try {
+          const a = document.createElement('a');
+          a.href = ANTIGRAVITY_APP_URI;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch (_) { }
+        const desktopMsg = !hasImages
+          ? (copied
+            ? 'プロンプトをコピーしてAntigravityを起動しました（貼り付けて送信してください）'
+            : 'Antigravityを起動しました（手動で貼り付けてください）')
+          : msg.replace('を開きました', 'を起動しました');
+        showDumpGeminiToast(desktopMsg, Object.assign({ showOpenButton: true }, openHrefOpts));
       }
       return true;
+    }
+
+    async function sendPromptToGemini(rawText, btn, extraImages) {
+      return sendPromptToAiTarget('gemini', rawText, btn, extraImages);
     }
 
     function createGeminiButton(getText, className) {
@@ -64640,7 +65118,8 @@
       const editor = document.getElementById('check-blocks-editor');
       const btn = document.getElementById('check-blocks-expand-gemini');
       const text = editor ? editor.value : '';
-      void sendPromptToGemini(text, btn);
+      const images = typeof checkBlockImages !== 'undefined' ? checkBlockImages : [];
+      void sendPromptToGemini(text, btn, images);
     }
 
     function sendReviewDetailToGemini(btn) {
@@ -64651,75 +65130,18 @@
       void sendPromptToGemini(text, btn);
     }
 
-    async function sendPromptToAntigravity(rawText, btn) {
-      const promptText = extractPromptTextForGemini(rawText);
-      if (!promptText) {
-        showDumpGeminiToast('Antigravityへ送るテキストがありません');
-        return false;
+    async function sendComposeInputToGemini(btn) {
+      if (typeof inputContentComposing !== 'undefined' && inputContentComposing && typeof commitInputCompositionAsync === 'function') {
+        await commitInputCompositionAsync();
       }
-      if (btn) flashCopyButton(btn, true);
+      const textarea = document.getElementById('input-content');
+      const text = textarea ? textarea.value : '';
+      const images = typeof dumpComposeImages !== 'undefined' ? dumpComposeImages : [];
+      return sendPromptToGemini(text, btn || document.getElementById('dump-compose-gemini-btn'), images);
+    }
 
-      const apkInfo = typeof getInstalledDumpApkInfo === 'function' ? getInstalledDumpApkInfo() : null;
-      const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-      const canUseNativeBridge = !!(apkInfo && apkInfo.versionCode >= 26 && ua.includes('DumpNative/'));
-
-      if (canUseNativeBridge) {
-        try {
-          const raw = window.prompt('DUMP:openAntigravity', JSON.stringify({ text: promptText }));
-          const parsed = raw ? JSON.parse(raw) : null;
-          if (parsed && parsed.ok) {
-            const msg = (parsed.mode === 'send' || parsed.mode === 'process_text')
-              ? 'Antigravityアプリへプロンプトを送りました（コピー済み）'
-              : 'プロンプトをコピーしてAntigravityを開きました';
-            showDumpGeminiToast(msg);
-            return true;
-          }
-        } catch (err) {
-          console.warn('DUMP:openAntigravity failed, fallback to web', err);
-        }
-      }
-
-      const copied = await copyPlainTextRobust(promptText);
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || ua.includes('DumpAndroid/');
-      if (isMobile) {
-        let win = null;
-        try {
-          win = window.open(ANTIGRAVITY_WEB_URL, '_blank', 'noopener');
-        } catch (_) {
-          win = null;
-        }
-        if (win) {
-          showDumpGeminiToast(
-            copied
-              ? 'プロンプトをコピーしてAntigravityを開きました（貼り付けて送信してください）'
-              : 'Antigravityを開きました（コピーに失敗したため手動で貼り付けてください）',
-            { showOpenButton: false, href: ANTIGRAVITY_WEB_URL, openLabel: 'Antigravityを開く' }
-          );
-        } else {
-          showDumpGeminiToast(
-            copied
-              ? 'プロンプトをコピーしました。下のボタンからAntigravityを開いて貼り付けてください'
-              : '下のボタンからAntigravityを開いてください',
-            { showOpenButton: true, href: ANTIGRAVITY_WEB_URL, openLabel: 'Antigravityを開く' }
-          );
-        }
-      } else {
-        try {
-          const a = document.createElement('a');
-          a.href = ANTIGRAVITY_APP_URI;
-          a.style.display = 'none';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-        } catch (_) { }
-        showDumpGeminiToast(
-          copied
-            ? 'プロンプトをコピーしてAntigravityを起動しました（貼り付けて送信してください）'
-            : 'Antigravityを起動しました（手動で貼り付けてください）',
-          { showOpenButton: true, href: ANTIGRAVITY_WEB_URL, openLabel: 'Web版Antigravityを開く' }
-        );
-      }
-      return true;
+    async function sendPromptToAntigravity(rawText, btn, extraImages) {
+      return sendPromptToAiTarget('antigravity', rawText, btn, extraImages);
     }
 
     function createAntigravityButton(getText, className) {
@@ -64741,7 +65163,8 @@
       const editor = document.getElementById('check-blocks-editor');
       const btn = document.getElementById('check-blocks-expand-antigravity');
       const text = editor ? editor.value : '';
-      void sendPromptToAntigravity(text, btn);
+      const images = typeof checkBlockImages !== 'undefined' ? checkBlockImages : [];
+      void sendPromptToAntigravity(text, btn, images);
     }
 
     function sendReviewDetailToAntigravity(btn) {
@@ -64752,10 +65175,22 @@
       void sendPromptToAntigravity(text, btn);
     }
 
+    async function sendComposeInputToAntigravity(btn) {
+      if (typeof inputContentComposing !== 'undefined' && inputContentComposing && typeof commitInputCompositionAsync === 'function') {
+        await commitInputCompositionAsync();
+      }
+      const textarea = document.getElementById('input-content');
+      const text = textarea ? textarea.value : '';
+      const images = typeof dumpComposeImages !== 'undefined' ? dumpComposeImages : [];
+      return sendPromptToAntigravity(text, btn || document.getElementById('dump-compose-antigravity-btn'), images);
+    }
+
     window.sendPromptToGemini = sendPromptToGemini;
+    window.sendComposeInputToGemini = sendComposeInputToGemini;
     window.sendCheckBlockExpandToGemini = sendCheckBlockExpandToGemini;
     window.sendReviewDetailToGemini = sendReviewDetailToGemini;
     window.sendPromptToAntigravity = sendPromptToAntigravity;
+    window.sendComposeInputToAntigravity = sendComposeInputToAntigravity;
     window.sendCheckBlockExpandToAntigravity = sendCheckBlockExpandToAntigravity;
     window.sendReviewDetailToAntigravity = sendReviewDetailToAntigravity;
     window.hideDumpGeminiToast = hideDumpGeminiToast;
@@ -69694,7 +70129,7 @@
         const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
           ? `Android版 ${apkUpdateLatest.versionName} があります`
           : 'Android版の最新版があります';
-        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=27';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=28';
         items.push(`
           <div class="app-topbar-modal-subcard p-3 space-y-2.5">
             <p class="text-base font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>

@@ -24,6 +24,7 @@
     engine: '',
     fallbackReason: null,
     busy: false,
+    saving: false,
     listening: false,
     listeningWanted: false,
     recognition: null,
@@ -111,11 +112,18 @@
     renderPreviewList();
   }
 
-  function setStatus(text, tone = 'normal') {
+  function setStatus(text, tone = 'normal', opts = {}) {
     const el = document.getElementById('dump-assistant-status');
     if (!el) return;
-    el.textContent = tr(text || '');
-    el.className = 'text-[11px] font-bold min-h-[16px] '
+    const busy = !!(opts && opts.busy);
+    const spinner = document.getElementById('dump-assistant-status-spinner');
+    const textEl = document.getElementById('dump-assistant-status-text');
+    const label = tr(text || '');
+    if (textEl) textEl.textContent = label;
+    else el.textContent = label;
+    if (spinner) spinner.classList.toggle('hidden', !busy);
+    el.setAttribute('aria-busy', busy ? 'true' : 'false');
+    el.className = 'text-[11px] font-bold min-h-[16px] flex items-center gap-1.5 '
       + (tone === 'error'
         ? 'text-rose-400'
         : tone === 'ok'
@@ -179,12 +187,25 @@
     }
   }
 
+  function updateParseButtonUI(parsing) {
+    const btn = document.getElementById('dump-assistant-parse-btn');
+    if (!btn) return;
+    const isParsing = parsing === true || (parsing == null && state.busy && !state.saving);
+    btn.disabled = !!isParsing;
+    if (isParsing) {
+      btn.innerHTML = '<span class="dump-assistant-spinner dump-assistant-spinner--on-btn" aria-hidden="true"></span><span>'
+        + esc(tr('解析中…')) + '</span>';
+    } else {
+      btn.textContent = tr('✨ 解析する');
+    }
+  }
+
   function updateCommitButtonUI() {
     const btn = document.getElementById('dump-assistant-commit-btn');
     if (!btn) return;
     const selectedCount = state.actions.filter((a) => a && a.selected !== false).length;
     btn.disabled = state.busy || selectedCount === 0;
-    btn.textContent = state.busy
+    btn.textContent = state.saving
       ? tr('保存中…')
       : selectedCount > 0
         ? ((window.dumpI18n && typeof window.dumpI18n.t === 'function' && window.dumpI18n.getLang() !== 'ja')
@@ -652,7 +673,6 @@
     if (state.busy) return;
     if (state.listening || state.listeningWanted) stopMic();
     const inputEl = document.getElementById('dump-assistant-input');
-    const parseBtn = document.getElementById('dump-assistant-parse-btn');
     const text = inputEl ? String(inputEl.value || '').trim() : '';
     if (!text) {
       setStatus('話しかけるか、記録したい内容を入力してください。', 'error');
@@ -664,9 +684,9 @@
       return;
     }
     state.busy = true;
-    if (parseBtn) parseBtn.disabled = true;
+    updateParseButtonUI(true);
     updateCommitButtonUI();
-    setStatus('✨ 記録内容を解析しています…', 'active');
+    setStatus('記録内容を解析しています…', 'active', { busy: true });
 
     try {
       const res = await fetch(`${getWorkerBaseUrl()}/assistant/parse`, {
@@ -701,7 +721,7 @@
       setStatus('✕ 通信に失敗しました。接続を確認してください。', 'error');
     } finally {
       state.busy = false;
-      if (parseBtn) parseBtn.disabled = false;
+      updateParseButtonUI(false);
       updateCommitButtonUI();
     }
   }
@@ -754,8 +774,9 @@
     }
 
     state.busy = true;
+    state.saving = true;
     updateCommitButtonUI();
-    setStatus('💾 DUMPへ保存しています…', 'active');
+    setStatus('DUMPへ保存しています…', 'active', { busy: true });
 
     try {
       const res = await fetch(`${getWorkerBaseUrl()}/assistant/commit`, {
@@ -787,6 +808,7 @@
       setStatus('✕ 保存通信に失敗しました。', 'error');
     } finally {
       state.busy = false;
+      state.saving = false;
       updateCommitButtonUI();
     }
   }
@@ -810,6 +832,7 @@
       inputEl.value = opts.initialText;
     }
     updateMicButtonUI();
+    updateParseButtonUI(false);
     updateCommitButtonUI();
     setStatus('例: 「プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加」', 'normal');
 
@@ -1064,6 +1087,7 @@
 
   window.addEventListener('dump:language-changed', () => {
     updateMicButtonUI();
+    updateParseButtonUI();
     updateCommitButtonUI();
     updateAssistantTodayUI();
     if (state.engine) setEngineBadge(state.engine, state.fallbackReason);

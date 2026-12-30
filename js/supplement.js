@@ -6462,7 +6462,6 @@ function deleteCurrentEditingMeal() {
 // Gemini Decision 栄養バランス推測
 // ==========================================
 const SUPPLE_NUTRITION_CACHE_KEY = 'dump_supple_nutrition_eval_v1';
-const SUPPLE_NUTRITION_STALE_MS = 3 * 60 * 60 * 1000;
 
 const SUPPLE_NUTRITION_AXES = [
   { key: 'protein', label: 'たんぱく質', shortLabel: 'たんぱく', emoji: '🥩', mode: 'adequacy' },
@@ -6571,17 +6570,16 @@ function saveSuppleNutritionCache() {
 }
 
 var suppleNutritionWindowDays = 3;
-var suppleNutritionIncludeSupples = true;
 var suppleNutritionBusy = false;
 var suppleNutritionRadarInstance = null;
 var suppleNutritionError = '';
 var suppleNutritionCache = loadSuppleNutritionCache();
 
-function getSuppleNutritionCacheKey(windowDays = suppleNutritionWindowDays, includeSupples = suppleNutritionIncludeSupples) {
-  return String(windowDays) + '_' + (includeSupples ? '1' : '0');
+function getSuppleNutritionCacheKey(windowDays = suppleNutritionWindowDays) {
+  return String(windowDays) + '_1';
 }
 
-function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays, includeSupples = suppleNutritionIncludeSupples) {
+function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
   const nowMs = Date.now();
   const maxAllowedMs = nowMs + 5 * 60 * 1000;
   const fetchCutoffMs = nowMs - Math.max(7, windowDays) * 24 * 3600 * 1000;
@@ -6631,29 +6629,27 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays, i
 
   const intakes = [];
   let windowIntakeCount = 0;
-  if (includeSupples) {
-    (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((it) => {
-      if (!it || !it.date) return;
-      const t = intakeTimeOf(it) || '12:00';
-      const ms = parseSuppleEventTimestampMs(it.date, t);
-      if (!Number.isFinite(ms) || ms < fetchCutoffMs || ms > maxAllowedMs) return;
-      if (ms >= windowCutoffMs) windowIntakeCount++;
-      const master = masterById.get(String(it.suppleId || ''));
-      const name = (master && master.name) ? String(master.name) : String(it.name || '').trim();
-      if (!name) return;
-      intakes.push({
-        ms,
-        date: String(it.date),
-        time: intakeTimeOf(it) || '',
-        name,
-        category: master ? String(master.category || '') : '',
-        dose: master ? String(master.dose || '') : '',
-        qty: (typeof intakeQtyOf === 'function' ? intakeQtyOf(it) : Number(it.qty)) || 1,
-        note: String(it.note || '').trim()
-      });
+  (Array.isArray(suppleIntakes) ? suppleIntakes : []).forEach((it) => {
+    if (!it || !it.date) return;
+    const t = intakeTimeOf(it) || '12:00';
+    const ms = parseSuppleEventTimestampMs(it.date, t);
+    if (!Number.isFinite(ms) || ms < fetchCutoffMs || ms > maxAllowedMs) return;
+    if (ms >= windowCutoffMs) windowIntakeCount++;
+    const master = masterById.get(String(it.suppleId || ''));
+    const name = (master && master.name) ? String(master.name) : String(it.name || '').trim();
+    if (!name) return;
+    intakes.push({
+      ms,
+      date: String(it.date),
+      time: intakeTimeOf(it) || '',
+      name,
+      category: master ? String(master.category || '') : '',
+      dose: master ? String(master.dose || '') : '',
+      qty: (typeof intakeQtyOf === 'function' ? intakeQtyOf(it) : Number(it.qty)) || 1,
+      note: String(it.note || '').trim()
     });
-    intakes.sort((a, b) => b.ms - a.ms);
-  }
+  });
+  intakes.sort((a, b) => b.ms - a.ms);
   const trimmedIntakes = intakes.slice(0, 120).map((it) => ({
     date: it.date,
     time: it.time,
@@ -6672,7 +6668,7 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays, i
     .join('|');
   const fingerprint = [
     'w' + windowDays,
-    's' + (includeSupples ? '1' : '0'),
+    's1',
     'm' + trimmedMeals.length + ':' + mealDigest.length,
     'i' + trimmedIntakes.length + ':' + intakeDigest.length,
     (trimmedMeals[0] ? (trimmedMeals[0].date + '_' + trimmedMeals[0].time) : ''),
@@ -6683,7 +6679,7 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays, i
 
   return {
     windowDays,
-    includeSupplements: includeSupples,
+    includeSupplements: true,
     meals: trimmedMeals,
     intakes: trimmedIntakes,
     windowMealCount,
@@ -6700,10 +6696,35 @@ function setSuppleNutritionWindow(days) {
   renderSuppleNutritionSection();
 }
 
-function toggleSuppleNutritionIncludeSupples() {
-  suppleNutritionIncludeSupples = !suppleNutritionIncludeSupples;
-  suppleNutritionError = '';
-  renderSuppleNutritionSection();
+function formatSuppleNutritionMeasuredLabel(cached, resultData) {
+  const raw = (resultData && resultData.evaluatedAt) || (cached && cached.savedAt);
+  if (!raw) return '';
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return '';
+  const measuredStr = formatSuppleDateYmd(dt);
+  const todayStr = getSuppleTodayStr(0);
+  if (measuredStr === todayStr) return '計測日 本日';
+  const todayParts = String(todayStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const measuredParts = String(measuredStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!todayParts || !measuredParts) return '計測日 ' + measuredStr;
+  const todayMs = new Date(parseInt(todayParts[1], 10), parseInt(todayParts[2], 10) - 1, parseInt(todayParts[3], 10)).getTime();
+  const measuredMs = new Date(parseInt(measuredParts[1], 10), parseInt(measuredParts[2], 10) - 1, parseInt(measuredParts[3], 10)).getTime();
+  const days = Math.round((todayMs - measuredMs) / 86400000);
+  if (!Number.isFinite(days) || days <= 0) return '計測日 本日';
+  return '計測日 ' + days + '日前';
+}
+
+function syncSuppleNutritionMeasuredAt(cached, resultData) {
+  const el = document.getElementById('supple-nutri-measured-at');
+  if (!el) return;
+  const label = resultData ? formatSuppleNutritionMeasuredLabel(cached, resultData) : '';
+  if (label) {
+    el.textContent = label;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
 }
 
 function syncSuppleNutritionControls() {
@@ -6714,12 +6735,6 @@ function syncSuppleNutritionControls() {
     btn.className = 'supple-nutri-pill px-2.5 py-1 rounded-lg transition-all ' + (on ? 'is-active' : 'border-transparent');
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  const supBtn = document.getElementById('supple-nutri-supple-toggle');
-  if (supBtn) {
-    supBtn.className = 'supple-nutri-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold active:scale-95 transition '
-      + (suppleNutritionIncludeSupples ? 'is-active' : '');
-    supBtn.setAttribute('aria-pressed', suppleNutritionIncludeSupples ? 'true' : 'false');
-  }
   const runBtn = document.getElementById('supple-nutri-run-btn');
   const runIcon = document.getElementById('supple-nutri-run-icon');
   const runLabel = document.getElementById('supple-nutri-run-label');
@@ -6971,24 +6986,15 @@ function renderSuppleNutritionSection() {
     }
   }
 
-  // Banner (error or stale cache)
+  syncSuppleNutritionMeasuredAt(cached, resultData);
+
+  // Banner (error only)
   if (bannerEl) {
-    const stale = !!(cached && (
-      cached.fingerprint !== payload.fingerprint
-      || (Date.now() - (Number(cached.savedAt) || 0) > SUPPLE_NUTRITION_STALE_MS)
-    ));
     if (suppleNutritionError) {
       bannerEl.className = isLight
         ? 'rounded-2xl px-3 py-2 text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200'
         : 'rounded-2xl px-3 py-2 text-[11px] font-bold bg-rose-950/60 text-rose-200 border border-rose-500/40';
       bannerEl.textContent = suppleNutritionError;
-      bannerEl.classList.remove('hidden');
-    } else if (stale && !suppleNutritionBusy) {
-      bannerEl.className = isLight
-        ? 'rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200'
-        : 'rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold bg-amber-950/50 text-amber-200 border border-amber-500/40';
-      bannerEl.innerHTML = '<span>履歴が更新されたか時間が経過しています</span>'
-        + '<button type="button" onclick="evaluateSuppleNutrition(true)" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black transition">再推測</button>';
       bannerEl.classList.remove('hidden');
     } else {
       bannerEl.classList.add('hidden');
@@ -7012,8 +7018,7 @@ function renderSuppleNutritionSection() {
       if (payload.totalCount === 0) {
         emptySummaryEl.textContent = '直近7日間の食事・サプリ記録がありません。記録を追加すると、Gemini Decision で今の体の栄養状態を推測できます。';
       } else {
-        const parts = ['食事 ' + payload.windowMealCount + '件'];
-        if (suppleNutritionIncludeSupples) parts.push('サプリ ' + payload.windowIntakeCount + '件');
+        const parts = ['食事 ' + payload.windowMealCount + '件', 'サプリ ' + payload.windowIntakeCount + '件'];
         emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）＋蓄積参考データから、今の体の栄養状態を推測します。';
       }
     }
@@ -7157,8 +7162,7 @@ function renderSuppleNutritionSection() {
         timeStr = dt.toLocaleTimeString((window.dumpI18n && window.dumpI18n.getBcp47()) || 'ja-JP', { hour: '2-digit', minute: '2-digit' });
       }
     } catch (_) { }
-    const countBits = ['食事' + (resultData.mealCount || 0) + '件'];
-    if (resultData.includeSupplements) countBits.push('サプリ' + (resultData.intakeCount || 0) + '件');
+    const countBits = ['食事' + (resultData.mealCount || 0) + '件', 'サプリ' + (resultData.intakeCount || 0) + '件'];
     if (Number(resultData.photoCount) > 0) countBits.push('写真' + resultData.photoCount + '枚');
     metaEl.innerHTML = '<span>' + escapeHtml((timeStr ? timeStr + ' 推測 / ' : '') + countBits.join('・')) + '</span>'
       + '<span class="opacity-80">※履歴からのAI推測目安です</span>';

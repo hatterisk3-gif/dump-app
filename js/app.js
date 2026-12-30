@@ -44078,17 +44078,72 @@
       return null;
     }
 
+    let systemHistoryIdCache = { ids: null, fetchedAt: 0 };
+
+    function isHistoryRecordId(id) {
+      const s = String(id || '');
+      if (!s) return false;
+      try {
+        const hist = typeof getLocalInputHistory === 'function' ? getLocalInputHistory() : [];
+        if ((hist || []).some((e) => e && e.id != null && String(e.id) === s)) return true;
+      } catch (e) { }
+      return !!(systemHistoryIdCache.ids && systemHistoryIdCache.ids.has(s));
+    }
+
+    async function loadSystemHistoryIds() {
+      const now = Date.now();
+      if (systemHistoryIdCache.ids && (now - systemHistoryIdCache.fetchedAt) < 30000) {
+        return systemHistoryIdCache.ids;
+      }
+      const ids = new Set();
+      try {
+        const items = await callAPI('getFolderFileItems', {
+          folder: '__SYSTEM__',
+          file: 'input_history'
+        }, { silent: true });
+        if (Array.isArray(items)) {
+          items.forEach((row) => {
+            if (row && row.id != null && row.id !== '') ids.add(String(row.id));
+          });
+        }
+      } catch (e) { }
+      systemHistoryIdCache = { ids, fetchedAt: Date.now() };
+      return ids;
+    }
+
+    function isNonDumpRecordId(id) {
+      const s = String(id || '');
+      if (!s) return true;
+      if (typeof isTempId === 'function' && isTempId(s)) return true;
+      if (typeof isFavoriteSyntheticId === 'function' && isFavoriteSyntheticId(s)) return true;
+      if (typeof isLocalOnlyHistoryId === 'function' && isLocalOnlyHistoryId(s)) return true;
+      if (isHistoryRecordId(s)) return true;
+      return false;
+    }
+
     async function updateDumpByKnownId(dumpId, newContent, preferInbox) {
       if (!dumpId || isTempId(dumpId) || !String(newContent || '').trim()) {
         return { success: false, error: 'invalid' };
       }
       const id = String(dumpId);
+      if (isNonDumpRecordId(id)) {
+        return { success: false, error: 'invalid', id };
+      }
       const inboxFirst = preferInbox !== false;
       const order = inboxFirst
         ? ['updateInbox', 'updateDataRecord']
         : ['updateDataRecord', 'updateInbox'];
       let last = null;
       for (const action of order) {
+        if (action === 'updateDataRecord') {
+          try {
+            const historyIds = await loadSystemHistoryIds();
+            if (historyIds && historyIds.has(id)) {
+              last = { success: false, error: 'invalid' };
+              continue;
+            }
+          } catch (e) { }
+        }
         const res = action === 'updateInbox'
           ? await callAPI('updateInbox', { id, content: newContent }, { silent: true })
           : await callAPI('updateDataRecord', { id, content: newContent }, { silent: true });
@@ -60325,12 +60380,44 @@
         if (typeof isTempId === 'function' && isTempId(s)) return;
         if (isFavoriteSyntheticId(s)) return;
         if (typeof isLocalOnlyHistoryId === 'function' && isLocalOnlyHistoryId(s)) return;
+        if (typeof isHistoryRecordId === 'function' && isHistoryRecordId(s)) return;
         if (!ids.includes(s)) ids.push(s);
       };
       if (!favOrItem) return ids;
       push(favOrItem.id);
       if (Array.isArray(favOrItem.ids)) favOrItem.ids.forEach(push);
       return ids;
+    }
+
+    function cachedDumpRowsForOverwrite() {
+      try {
+        if (typeof mergePendingDumpsInto === 'function') {
+          return mergePendingDumpsInto((storedItemsCache && storedItemsCache.items) || []) || [];
+        }
+      } catch (e) { }
+      return (storedItemsCache && Array.isArray(storedItemsCache.items)) ? storedItemsCache.items : [];
+    }
+
+    function findCachedDumpHitsByContent(content) {
+      const text = String(content || '');
+      if (!text.trim()) return [];
+      return cachedDumpRowsForOverwrite().filter((row) => {
+        if (!row || row.id == null || isTempId(row.id) || isNonUserDumpItem(row)) return false;
+        if (typeof isNonDumpRecordId === 'function' && isNonDumpRecordId(row.id)) return false;
+        return dumpContentEquals(row.content, text);
+      }).map((row) => toDumpMatch({
+        ...row,
+        folder: (row.isInbox || historyDestIsInbox(row.folder)) ? 'INBOX' : (row.folder || ''),
+        file: (row.isInbox || historyDestIsInbox(row.folder)) ? '未整理' : (row.file || '未整理'),
+        isInbox: !!(row.isInbox || historyDestIsInbox(row.folder))
+      }));
+    }
+
+    function findCachedDumpById(id) {
+      const target = String(id || '');
+      if (!target || (typeof isNonDumpRecordId === 'function' && isNonDumpRecordId(target))) return null;
+      const hit = cachedDumpRowsForOverwrite().find((row) => row && String(row.id) === target && !isNonUserDumpItem(row));
+      return hit ? toDumpMatch(hit) : null;
     }
 
     function favoriteUsableDumpId(favOrItem) {
@@ -60386,6 +60473,7 @@
       const seen = new Set();
       const push = (row, isInbox) => {
         if (!row || row.id == null || isTempId(row.id) || isNonUserDumpItem(row)) return;
+        if (typeof isNonDumpRecordId === 'function' && isNonDumpRecordId(row.id)) return;
         if (!dumpContentEquals(row.content, text)) return;
         const id = String(row.id);
         if (seen.has(id)) return;
@@ -60397,10 +60485,11 @@
           isInbox: !!isInbox
         }));
       };
+      findCachedDumpHitsByContent(text).forEach((row) => push(row, !!(row && row.isInbox)));
       const data = await callAPI('getOrganizerData', { fresh: true }, { silent: true });
       if (!data || data.error || !Array.isArray(data.inbox)) throw new Error('favorite_lookup_failed');
       data.inbox.forEach((row) => push(row, true));
-      if (!writeInbox && folder && file) {
+      if (folder && file && !historyDestIsInbox(folder)) {
         const items = await callAPI('getFolderFileItems', { folder, file }, { silent: true });
         if (!Array.isArray(items)) throw new Error('favorite_lookup_failed');
         items.forEach((row) => push(row, false));
@@ -60410,6 +60499,16 @@
         const results = await callAPI('searchData', { keyword }, { silent: true });
         if (!Array.isArray(results)) throw new Error('favorite_lookup_failed');
         results.forEach((row) => push(row, !!(row && (row.isInbox || historyDestIsInbox(row.folder)))));
+      }
+      if (!hits.length) {
+        try {
+          const grouped = await callAPI('getAllDataGrouped', { includeSystem: false, includeTrash: false }, { silent: true });
+          if (grouped && Array.isArray(grouped.items)) {
+            grouped.items.forEach((row) => push(row, false));
+          }
+        } catch (e) {
+          throw new Error('favorite_lookup_failed');
+        }
       }
       return hits;
     }
@@ -60458,9 +60557,14 @@
         if (!session.candidateIds.includes(id)) session.candidateIds.push(id);
       });
       for (let i = 0; i < ids.length; i++) {
+        const cached = findCachedDumpById(ids[i]);
+        if (cached && cached.id && !isTempId(cached.id)) {
+          applyPinnedFavoriteDump(cached);
+          return;
+        }
         try {
           const fresh = await resolveDumpByIdFresh(ids[i], null);
-          if (fresh && fresh.id && !isTempId(fresh.id)) {
+          if (fresh && fresh.id && !isTempId(fresh.id) && !isNonUserDumpItem(fresh)) {
             applyPinnedFavoriteDump(fresh);
             return;
           }
@@ -60468,6 +60572,11 @@
       }
       const origin = session.originContent || (item && item.content) || '';
       if (!origin) return;
+      const cachedHits = findCachedDumpHitsByContent(origin);
+      if (cachedHits && cachedHits[0]) {
+        applyPinnedFavoriteDump(cachedHits[0]);
+        return;
+      }
       try {
         const hits = await lookupDumpHitsForOverwrite(
           origin,
@@ -60477,6 +60586,68 @@
         );
         if (hits && hits[0]) applyPinnedFavoriteDump(hits[0]);
       } catch (e) { }
+    }
+
+    function leftoverOverwriteContents(oldContent, newContent, session) {
+      const contents = [];
+      const pushContent = (value) => {
+        const text = String(value || '').trim();
+        if (!text || dumpContentEquals(text, newContent)) return;
+        if (contents.some((existing) => dumpContentEquals(existing, text))) return;
+        contents.push(text);
+      };
+      pushContent(oldContent);
+      if (session) {
+        pushContent(session.lastWrittenContent);
+        pushContent(session.originContent);
+      }
+      return contents;
+    }
+
+    async function trashFavoriteOverwriteLeftovers(opts) {
+      opts = opts || {};
+      const keptId = opts.keptId != null ? String(opts.keptId) : '';
+      const contents = leftoverOverwriteContents(opts.oldContent, opts.newContent, opts.session);
+      if (!contents.length) return;
+      const hits = [];
+      const seen = new Set();
+      const pushHit = (hit) => {
+        if (!hit || hit.id == null || isTempId(hit.id)) return;
+        const id = String(hit.id);
+        if (keptId && id === keptId) return;
+        if (seen.has(id)) return;
+        seen.add(id);
+        hits.push(hit);
+      };
+      contents.forEach((text) => {
+        findCachedDumpHitsByContent(text).forEach(pushHit);
+      });
+      for (let i = 0; i < contents.length; i++) {
+        try {
+          const found = await lookupDumpHitsForOverwrite(contents[i], opts.folder, opts.file, true);
+          (found || []).forEach(pushHit);
+        } catch (e) { }
+      }
+      if (hits.length) await trashExactDumpHits(hits, keptId);
+    }
+
+    async function originalDumpStillExistsForOverwrite(ids, contents, folder, file, writeInbox) {
+      for (let i = 0; i < (ids || []).length; i++) {
+        const id = ids[i];
+        if (!id || isNonDumpRecordId(id)) continue;
+        if (findCachedDumpById(id)) return true;
+        try {
+          const fresh = await resolveDumpByIdFresh(id, null);
+          if (fresh && fresh.id && !isTempId(fresh.id) && !isNonUserDumpItem(fresh)) return true;
+        } catch (e) { }
+      }
+      for (let i = 0; i < (contents || []).length; i++) {
+        const cached = findCachedDumpHitsByContent(contents[i]);
+        if (cached && cached.length) return true;
+        const hits = await lookupDumpHitsForOverwrite(contents[i], folder, file, writeInbox);
+        if (hits && hits.length) return true;
+      }
+      return false;
     }
 
     async function overwriteReviewEditDump(opts) {
@@ -60489,12 +60660,24 @@
       let writeInbox = !!opts.writeInbox;
       if (!newContent) throw new Error('write');
 
+      if (session && !session.latchedConfirmed && !session.createdId && reviewFavEditSession === session) {
+        try {
+          await pinOpenFavoriteDump({
+            id: session.latchedId,
+            ids: session.candidateIds,
+            content: session.originContent,
+            folder: session.folder,
+            file: session.file,
+            isInbox: session.isInbox
+          });
+        } catch (e) { }
+      }
+
       const ids = [];
       const pushId = (v) => {
         if (v == null || v === '') return;
         const s = String(v);
-        if (!s || isTempId(s) || isFavoriteSyntheticId(s)) return;
-        if (typeof isLocalOnlyHistoryId === 'function' && isLocalOnlyHistoryId(s)) return;
+        if (!s || isNonDumpRecordId(s)) return;
         if (!ids.includes(s)) ids.push(s);
       };
       if (session) {
@@ -60521,6 +60704,21 @@
         };
       };
 
+      const finishUpdated = async (id, isInbox, created, nextFolder, nextFile) => {
+        try {
+          await trashFavoriteOverwriteLeftovers({
+            keptId: id,
+            oldContent,
+            newContent,
+            session,
+            folder: nextFolder || folder,
+            file: nextFile || file,
+            writeInbox: !!isInbox
+          });
+        } catch (e) { }
+        return finish(id, isInbox, created, nextFolder, nextFile);
+      };
+
       let transientFailure = false;
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i];
@@ -60530,7 +60728,7 @@
         const upd = await updateDumpByKnownId(id, newContent, preferInbox);
         if (upd && upd.success) {
           const inbox = upd.isInbox != null ? !!upd.isInbox : !!preferInbox;
-          return finish(upd.id || id, inbox, false, inbox ? 'INBOX' : folder, inbox ? '未整理' : file);
+          return finishUpdated(upd.id || id, inbox, false, inbox ? 'INBOX' : folder, inbox ? '未整理' : file);
         }
         const err = upd && upd.error;
         if (err && err !== 'not_found' && err !== 'invalid') transientFailure = true;
@@ -60567,7 +60765,7 @@
           const upd = await updateDumpByKnownId(hit.id, newContent, !!hit.isInbox);
           if (upd && upd.success) {
             const inbox = upd.isInbox != null ? !!upd.isInbox : !!hit.isInbox;
-            return finish(
+            return finishUpdated(
               upd.id || hit.id,
               inbox,
               false,
@@ -60582,6 +60780,21 @@
       if (lookupFailed || transientFailure) throw new Error('favorite_overwrite_failed');
       if (session && session.createdId) throw new Error('favorite_overwrite_failed');
 
+      const leftoverContents = leftoverOverwriteContents(oldContent, newContent, session);
+      let originalExists = false;
+      try {
+        originalExists = await originalDumpStillExistsForOverwrite(
+          ids,
+          leftoverContents.length ? leftoverContents : [oldContent].filter(Boolean),
+          folder,
+          file,
+          writeInbox
+        );
+      } catch (e) {
+        throw new Error('favorite_overwrite_failed');
+      }
+      if (originalExists) throw new Error('favorite_overwrite_failed');
+
       const destInbox = writeInbox || !folder || historyDestIsInbox(folder);
       const destFolder = destInbox ? 'INBOX' : folder;
       const destFile = destInbox ? '未整理' : (file || '未整理');
@@ -60589,13 +60802,7 @@
       const newId = written && written.id ? String(written.id) : '';
       if (!newId) throw new Error('write');
       const inbox = written.isInbox != null ? !!written.isInbox : destInbox;
-      if (!written.alreadyExisted && oldContent && !dumpContentEquals(oldContent, newContent)) {
-        try {
-          const oldHits = await lookupDumpHitsForOverwrite(oldContent, folder, file, true);
-          await trashExactDumpHits(oldHits, newId);
-        } catch (e) { }
-      }
-      return finish(newId, inbox, !written.alreadyExisted, destFolder, destFile);
+      return finishUpdated(newId, inbox, !written.alreadyExisted, destFolder, destFile);
     }
 
     async function resolveReviewEditWriteTarget(item, oldContent, fromInbox, folder, file) {
@@ -60706,9 +60913,9 @@
       if (favSession && favSession.latchedId) {
         if (!favSession.candidateIds.includes(favSession.latchedId)) favSession.candidateIds.unshift(favSession.latchedId);
       }
-      const writeIdHint = (favSession && favSession.latchedId)
+      const writeIdHint = (favSession && favSession.latchedId && !isNonDumpRecordId(favSession.latchedId) ? favSession.latchedId : '')
         || resolvedHint
-        || (!isFavoriteSyntheticId(priorId) ? priorId : '');
+        || (!isNonDumpRecordId(priorId) ? priorId : '');
       if (writeIdHint && writeIdHint !== priorId) {
         currentItem.id = writeIdHint;
         reviewItems[idx] = { ...currentItem, id: writeIdHint, isInbox: favSession ? !!favSession.isInbox : currentItem.isInbox };
@@ -60797,6 +61004,18 @@
 
       runInBackground(async () => {
         // 同じメモは上書きする。同期のたびに新規追加しない
+        if (favSession) {
+          try {
+            await pinOpenFavoriteDump({
+              id: (favSession.latchedId || writeIdHint || priorId),
+              ids: (favSession.candidateIds || []).concat(currentItem.ids || []),
+              content: favSession.originContent || oldContent,
+              folder: favSession.folder || folder,
+              file: favSession.file || file,
+              isInbox: !!favSession.isInbox
+            });
+          } catch (e) { }
+        }
         const written = await overwriteReviewEditDump({
           session: favSession,
           newContent,
@@ -64088,7 +64307,8 @@
         || btn.classList.contains('dump-antigravity-btn');
       const iconOnly = isHandoffIconBtn
         || (btn.classList.contains('input-tab-history-icon-btn')
-          && !btn.classList.contains('is-wide'));
+          && !btn.classList.contains('is-wide'))
+        || btn.classList.contains('favorites-icon-btn');
       btn.textContent = ok
         ? (iconOnly ? '✓' : '✓ 済')
         : (btn.dataset.label || '📋');
@@ -65057,6 +65277,7 @@
           localRemoved,
           cloud && cloud.removed
         );
+        merged.list = collapseFavoriteDuplicates(merged.list);
         const localSig = favoritesSignature(local, localRemoved);
         const mergedSig = favoritesSignature(merged.list, merged.removed);
         const cloudSig = favoritesSignature(cloud && cloud.favorites, cloud && cloud.removed);
@@ -65246,6 +65467,62 @@
       return true;
     }
 
+    function favoriteDumpIdsForMerge(fav) {
+      if (typeof collectFavoriteDumpIds === 'function') return collectFavoriteDumpIds(fav);
+      const ids = [];
+      const push = (v) => {
+        if (v == null || v === '') return;
+        const s = String(v);
+        if (!ids.includes(s)) ids.push(s);
+      };
+      if (!fav) return ids;
+      push(fav.id);
+      if (Array.isArray(fav.ids)) fav.ids.forEach(push);
+      return ids;
+    }
+
+    function collapseFavoriteDuplicates(list) {
+      const src = (list || []).map(normalizeFavorite).filter(Boolean);
+      const kept = [];
+      src.forEach((f) => {
+        const ids = favoriteDumpIdsForMerge(f);
+        const idx = kept.findIndex((other) => {
+          if (!other) return false;
+          if (other.favKey === f.favKey) return true;
+          const otherIds = favoriteDumpIdsForMerge(other);
+          return ids.length > 0 && otherIds.some((id) => ids.includes(id));
+        });
+        if (idx < 0) {
+          kept.push(f);
+          return;
+        }
+        const old = kept[idx];
+        const mergedIds = [];
+        const pushId = (v) => {
+          if (v == null || v === '') return;
+          const s = String(v);
+          if (!mergedIds.includes(s)) mergedIds.push(s);
+        };
+        (old.ids || []).forEach(pushId);
+        (f.ids || []).forEach(pushId);
+        pushId(old.id);
+        pushId(f.id);
+        const contentSource = pickFavoriteContent(old, f);
+        const newer = favoriteRevisionMs(f) >= favoriteRevisionMs(old) ? f : old;
+        kept[idx] = {
+          ...old,
+          ...newer,
+          favKey: old.favKey,
+          ids: mergedIds,
+          id: newer.id || old.id || f.id,
+          content: contentSource.content || old.content || f.content,
+          favoritedAt: old.favoritedAt || f.favoritedAt,
+          editedAt: contentSource.editedAt || old.editedAt || f.editedAt || ''
+        };
+      });
+      return kept;
+    }
+
     /** 編集で dump ID／本文が変わってもお気に入りを引き継ぐ。他のお気に入りは消さない。 */
     function syncFavoriteAfterEdit(opts) {
       opts = opts || {};
@@ -65256,10 +65533,14 @@
       if (!oldId && !newId && !oldContent && !newContent) return false;
       const list = getFavorites();
       if (!list.length) return false;
-      const realNewId = newId && !(typeof isTempId === 'function' && isTempId(newId)) ? newId : '';
+      const realNewId = newId && !(typeof isTempId === 'function' && isTempId(newId)) && !isNonDumpRecordId(newId) ? newId : '';
+      const realOldId = oldId && !isNonDumpRecordId(oldId) ? oldId : oldId;
       let matched = list.filter((f) => (oldId && favoriteHasId(f, oldId)) || (realNewId && favoriteHasId(f, realNewId)));
       if (!matched.length && oldContent) {
         matched = list.filter((f) => dumpContentEquals(f.content, oldContent));
+      }
+      if (!matched.length && newContent) {
+        matched = list.filter((f) => dumpContentEquals(f.content, newContent));
       }
       if (!matched.length) return false;
       const matchedKeys = new Set(matched.map((f) => f.favKey));
@@ -65275,12 +65556,13 @@
         pushId(oldId);
         pushId(realNewId);
         const takenByOther = !!(realNewId && list.some((o) => o && o.favKey !== f.favKey && !matchedKeys.has(o.favKey) && favoriteHasId(o, realNewId)));
-        const keepId = (!takenByOther && realNewId) ? realNewId : (f.id || oldId);
+        const keepId = (!takenByOther && realNewId) ? realNewId : (f.id || realOldId || oldId);
         const isInbox = opts.isInbox != null
           ? !!opts.isInbox
           : !!(f.isInbox || historyDestIsInbox(f.folder));
         return {
           ...f,
+          favKey: f.favKey,
           id: keepId,
           ids,
           content: newContent || f.content,
@@ -65298,7 +65580,8 @@
             : (f.editedAt || '')
         };
       });
-      saveFavorites(next);
+      const collapsed = collapseFavoriteDuplicates(next);
+      saveFavorites(collapsed, { replace: collapsed.length !== next.length });
       if (!opts.skipUi) scheduleFavoritesRender();
       return true;
     }
@@ -65395,7 +65678,14 @@
       const listEl = document.getElementById('favorites-list');
       const countEl = document.getElementById('favorites-count');
       if (!listEl) return;
-      const favorites = getFavorites();
+      let favorites = getFavorites();
+      const collapsedFavorites = collapseFavoriteDuplicates(favorites);
+      if (collapsedFavorites.length !== favorites.length) {
+        saveFavorites(collapsedFavorites, { replace: true });
+        favorites = collapsedFavorites;
+      } else {
+        favorites = collapsedFavorites;
+      }
       if (countEl) countEl.textContent = `${favorites.length}件`;
       listEl.innerHTML = '';
       if (!favorites.length) {
@@ -65416,29 +65706,32 @@
       const frag = document.createDocumentFragment();
       favorites.forEach((fav) => {
         const liveContent = liveDumpContentForFavorite(fav, liveById);
-        const shown = liveContent || fav.content || '';
-        if (liveContent && liveContent !== String(fav.content || '')) {
+        const editedLocally = !!(fav && fav.editedAt);
+        const liveDiffers = !!(liveContent && liveContent !== String(fav.content || ''));
+        const shown = (liveContent && !(editedLocally && liveDiffers))
+          ? liveContent
+          : (fav.content || '');
+        if (liveDiffers && !(editedLocally && liveDiffers)) {
           liveUpdates.push({ fav, liveContent });
         }
         const card = document.createElement('div');
-        card.className = 'px-1.5 py-2 sm:p-4 border border-amber-900/40 sm:border-2 bg-black/40 rounded-xl sm:rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
+        card.className = 'favorites-card px-1.5 py-1.5 sm:px-3 sm:py-3 border border-amber-900/40 sm:border-2 bg-black/40 rounded-xl sm:rounded-2xl text-sm shadow-[inset_0_0_15px_rgba(0,0,0,0.5)]';
         const header = document.createElement('div');
-        header.className = 'flex justify-between items-center mb-1.5 sm:mb-2 gap-1.5 sm:gap-2';
-        const badges = document.createElement('div');
-        badges.className = 'flex flex-wrap gap-1.5 min-w-0';
+        header.className = 'favorites-card-header';
+        const meta = document.createElement('div');
+        meta.className = 'favorites-card-meta';
         const folderBadge = document.createElement('span');
         folderBadge.className = 'px-2.5 py-1 bg-cyan-950 text-cyan-300 font-extrabold rounded-lg text-xs border border-cyan-800/50';
         folderBadge.textContent = fav.folder || (fav.isInbox ? 'INBOX' : '—');
         const fileBadge = document.createElement('span');
         fileBadge.className = 'px-2.5 py-1 bg-indigo-950 text-indigo-300 font-extrabold rounded-lg text-xs border border-indigo-800/50';
         fileBadge.textContent = fav.file || (fav.isInbox ? '未整理' : '—');
-        badges.appendChild(folderBadge);
-        badges.appendChild(fileBadge);
         const time = document.createElement('span');
-        time.className = 'text-[10px] text-amber-500/70 font-mono flex-shrink-0';
+        time.className = 'favorites-card-time text-[10px] text-amber-500/70 font-mono flex-shrink-0 whitespace-nowrap';
         time.textContent = fav.timestamp || '';
-        header.appendChild(badges);
-        header.appendChild(time);
+        meta.appendChild(folderBadge);
+        meta.appendChild(fileBadge);
+        meta.appendChild(time);
         const content = document.createElement('div');
         content.className = 'whitespace-pre-wrap dump-memo-font mt-1 bg-[#02040a]/60 px-1.5 py-1.5 sm:p-3 border border-amber-900/40 hover:border-cyan-600/60 rounded-lg sm:rounded-xl shadow-inner text-base text-cyan-100 leading-relaxed cursor-pointer transition active:scale-[0.99]';
         if (typeof setDumpContentDisplay === 'function') setDumpContentDisplay(content, shown);
@@ -65495,15 +65788,21 @@
           }, { fromFavorites: true });
         };
         const actions = document.createElement('div');
-        actions.className = 'flex items-center gap-1.5 sm:gap-2 mt-2 sm:mt-3';
-        const copyBtn = createCopyButton(() => shown || '', 'flex-1 min-w-0 bg-slate-800/60 text-slate-200 border-2 border-slate-600/60 hover:bg-slate-700/70 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm');
-        const geminiBtn = createGeminiButton(() => shown || '', 'w-11 shrink-0 border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
-        const agBtn = createAntigravityButton(() => shown || '', 'w-11 shrink-0 border-2 font-extrabold h-11 rounded-xl transition active:scale-95');
+        actions.className = 'favorites-card-actions';
+        const copyBtn = createCopyButton(() => shown || '', 'favorites-icon-btn bg-slate-800/60 text-slate-200 border border-slate-600/60 hover:bg-slate-700/70 font-extrabold rounded-xl transition active:scale-95');
+        copyBtn.textContent = '📋';
+        copyBtn.title = 'コピー';
+        copyBtn.setAttribute('aria-label', 'コピー');
+        const geminiBtn = createGeminiButton(() => shown || '', 'favorites-icon-btn border font-extrabold rounded-xl transition active:scale-95');
+        const agBtn = createAntigravityButton(() => shown || '', 'favorites-icon-btn border font-extrabold rounded-xl transition active:scale-95');
         const unfavBtn = document.createElement('button');
         unfavBtn.type = 'button';
-        unfavBtn.className = 'flex-1 min-w-0 border-2 border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold h-11 rounded-xl transition active:scale-95 text-sm';
-        unfavBtn.textContent = '★ 解除';
-        unfavBtn.onclick = () => {
+        unfavBtn.className = 'favorites-icon-btn border border-amber-700/50 text-amber-300 bg-amber-950/40 hover:bg-amber-900/50 font-extrabold rounded-xl transition active:scale-95';
+        unfavBtn.textContent = '★';
+        unfavBtn.title = 'お気に入り解除';
+        unfavBtn.setAttribute('aria-label', 'お気に入り解除');
+        unfavBtn.onclick = (e) => {
+          e.stopPropagation();
           saveFavorites(getFavorites().filter((f) => f.favKey !== fav.favKey), { replace: true });
           renderFavoritesList();
           if (typeof renderReviewItemsList === 'function' && document.getElementById('confirm-mode')?.classList.contains('active')) {
@@ -65517,9 +65816,10 @@
         actions.appendChild(geminiBtn);
         actions.appendChild(agBtn);
         actions.appendChild(unfavBtn);
+        header.appendChild(meta);
+        header.appendChild(actions);
         card.appendChild(header);
         card.appendChild(content);
-        card.appendChild(actions);
         frag.appendChild(card);
       });
       listEl.appendChild(frag);
@@ -65552,6 +65852,9 @@
       (fav.ids || []).forEach((id) => { if (id != null && id !== '' && !ids.includes(String(id))) ids.push(String(id)); });
       if (!ids.length) return '';
       if (byId) {
+        const primary = fav.id != null && fav.id !== '' ? String(fav.id) : '';
+        if (primary && byId.has(primary)) return byId.get(primary);
+        if (fav.editedAt) return '';
         for (let i = 0; i < ids.length; i++) {
           const hit = byId.get(ids[i]);
           if (hit) return hit;
@@ -68959,7 +69262,7 @@
       if (typeof updateAppTopbarNotifDot === 'function') updateAppTopbarNotifDot();
       if (typeof renderAppNotifList === 'function') {
         const notifModal = document.getElementById('app-notif-modal');
-        if (notifModal && !notifModal.classList.contains('hidden')) renderAppNotifList(list);
+        if (notifModal && notifModal.classList.contains('is-open')) renderAppNotifList(list);
       }
 
       if (listEl) {
@@ -69294,11 +69597,16 @@
     // ===== 常駐上部バー（情報・ロゴ・通知・アカウント） =====
     const APP_TOPBAR_MODAL_IDS = ['app-notif-modal', 'app-alert-modal', 'app-account-modal'];
 
+    function isAppTopbarModalOpen(el) {
+      return !!(el && el.classList.contains('is-open'));
+    }
+
     function setAppTopbarModalOpen(id, open) {
       const el = document.getElementById(id);
       if (!el) return false;
       const shouldOpen = !!open;
-      el.classList.toggle('hidden', !shouldOpen);
+      el.classList.remove('hidden');
+      el.classList.toggle('is-open', shouldOpen);
       el.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
       if (shouldOpen) el.removeAttribute('inert');
       else el.setAttribute('inert', '');
@@ -69309,7 +69617,7 @@
       let closedAny = false;
       APP_TOPBAR_MODAL_IDS.forEach((id) => {
         const el = document.getElementById(id);
-        if (el && !el.classList.contains('hidden')) {
+        if (isAppTopbarModalOpen(el)) {
           setAppTopbarModalOpen(id, false);
           closedAny = true;
         }
@@ -69368,27 +69676,29 @@
         || hasOverdueHouseworkAlert();
     }
 
+    let appAlertListRendered = false;
+
     function updateAppTopbarNotifDot() {
       const hasUnread = hasUnreadAppNotification();
       const dot = document.getElementById('app-topbar-notif-dot');
       if (dot) dot.classList.toggle('hidden', !hasUnread);
-      const alertModal = document.getElementById('app-alert-modal');
-      if (alertModal && !alertModal.classList.contains('hidden')) renderAppAlertList();
+      renderAppAlertList();
     }
 
     function renderAppAlertList() {
       const listEl = document.getElementById('app-alert-list');
       if (!listEl) return;
+      appAlertListRendered = true;
       const items = [];
       if (hasDumpApkUpdateAvailable()) {
         const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
           ? `Android版 ${apkUpdateLatest.versionName} があります`
           : 'Android版の最新版があります';
-        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=26';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=27';
         items.push(`
-          <div class="app-topbar-modal-subcard p-3 space-y-2">
-            <p class="text-xs font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>
-            <p class="app-topbar-modal-muted text-[11px] font-bold leading-relaxed">新しいAndroid版が公開されています。タップして更新できます。</p>
+          <div class="app-topbar-modal-subcard p-3 space-y-2.5">
+            <p class="text-base font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>
+            <p class="app-topbar-modal-muted text-sm font-bold leading-relaxed">新しいAndroid版が公開されています。タップして更新できます。</p>
             <a href="${escapeHtmlText(href)}" class="app-topbar-modal-btn is-primary" onclick="onApkUpdateBannerDownloadClick()">今すぐ更新（APK）</a>
           </div>
         `);
@@ -69416,19 +69726,19 @@
           return `<li>${name}<span class="app-topbar-modal-muted"> · ${label}</span></li>`;
         }).join('');
         const extra = overdueHousework.length > 6
-          ? `<p class="app-topbar-modal-muted text-[11px] font-bold">ほか ${overdueHousework.length - 6}件</p>`
+          ? `<p class="app-topbar-modal-muted text-sm font-bold">ほか ${overdueHousework.length - 6}件</p>`
           : '';
         items.push(`
-          <div class="app-topbar-modal-subcard p-3 space-y-2">
-            <p class="text-xs font-extrabold leading-snug">3日以上やっていない家事が ${overdueHousework.length}件あります</p>
-            <ul class="space-y-1 text-[11px] font-bold leading-relaxed">${preview}</ul>
+          <div class="app-topbar-modal-subcard p-3 space-y-2.5">
+            <p class="text-base font-extrabold leading-snug">3日以上やっていない家事が ${overdueHousework.length}件あります</p>
+            <ul class="space-y-1.5 text-sm font-bold leading-relaxed">${preview}</ul>
             ${extra}
             <button type="button" class="app-topbar-modal-btn is-primary" onclick="openOverdueHouseworkFromAlert()">家事タブで確認</button>
           </div>
         `);
       }
       if (items.length === 0) {
-        listEl.innerHTML = '<div class="app-topbar-modal-subcard px-3.5 py-3 text-xs font-bold app-topbar-modal-muted text-center">通知はありません</div>';
+        listEl.innerHTML = '<div class="app-topbar-modal-subcard px-3.5 py-3 text-sm font-bold app-topbar-modal-muted text-center">通知はありません</div>';
         return;
       }
       listEl.innerHTML = items.join('');
@@ -69436,9 +69746,11 @@
 
     function openAppAlertModal() {
       closeAppTopbarModals();
-      renderAppAlertList();
       setAppTopbarModalOpen('app-alert-modal', true);
-      updateAppTopbarNotifDot();
+      if (!appAlertListRendered) renderAppAlertList();
+      const hasUnread = hasUnreadAppNotification();
+      const dot = document.getElementById('app-topbar-notif-dot');
+      if (dot) dot.classList.toggle('hidden', !hasUnread);
     }
 
     function closeAppAlertModal() {

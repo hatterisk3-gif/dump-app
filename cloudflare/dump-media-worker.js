@@ -2204,6 +2204,124 @@ const NUTRITION_FLAG_SPECS = [
   }
 ];
 
+const NUTRITION_DISEASE_RISK_SPECS = [
+  {
+    key: "diabetes",
+    instructions: "直近の食事・飲料・デザート履歴から、糖尿病・血糖異常のリスクを高める食習慣（精製糖質・甘い飲料・デザートの過多、食物繊維不足）に当てはまりますか？",
+    criteria: {
+      true_description: "白米・麺・パン・菓子・甘い飲料など糖質や血糖負荷が重なりやすく、食物繊維も少なめである",
+      false_description: "糖質量は適正で、食物繊維やたんぱく質とのバランスも保たれている"
+    }
+  },
+  {
+    key: "dental_caries",
+    instructions: "直近の食事・飲料・デザート履歴から、虫歯（う蝕）のリスクが高まりやすい傾向（甘い飲料・お菓子・デザート・間食の頻度、精製糖質の多さ、水分補給の少なさ）がありますか？",
+    criteria: {
+      true_description: "甘い飲料・スイーツ・お菓子・精製糖質や間食が多く、口腔内に糖が残りやすい傾向がある",
+      false_description: "甘味や間食は少なく、水分補給や食事内容の面で虫歯リスクの偏りは小さい"
+    }
+  },
+  {
+    key: "hypertension",
+    instructions: "直近の食事・飲料履歴から、高血圧リスクを高める傾向（塩分過多・ラーメン・外食・加工食品・濃い味付け・アルコール、野菜やカリウム不足）がありますか？",
+    criteria: {
+      true_description: "麺類・外食・加工食品・濃い味付けやアルコールが多く、野菜・海藻・果物が少ない",
+      false_description: "塩分が控えめ、または野菜・果物等が摂れており高血圧リスクの偏りは小さい"
+    }
+  },
+  {
+    key: "dyslipidemia",
+    instructions: "直近の食事・デザート履歴から、脂質異常症・動脈硬化リスクを高める傾向（揚げ物・脂身の多い肉・ファストフード・洋菓子/スナック過多、魚・食物繊維不足）がありますか？",
+    criteria: {
+      true_description: "揚げ物・脂っこい外食・加工肉・洋菓子・スナックが続き、青魚や食物繊維が少ない",
+      false_description: "脂質の質・量が適正で、魚や野菜・食物繊維も適度に取り入れている"
+    }
+  },
+  {
+    key: "anemia",
+    instructions: "直近の食事・サプリ履歴から、貧血（鉄・栄養不足）のリスクにつながる傾向（赤身肉・魚・卵・大豆製品・緑黄色野菜・鉄やビタミンB群サプリの不足、または全体的な摂取量低下）がありますか？",
+    criteria: {
+      true_description: "鉄分源となる肉・魚・卵・豆類・葉物野菜や関連サプリが乏しい、または食事量が少ない",
+      false_description: "たんぱく質源・野菜・鉄分やビタミンB群系サプリ等で十分に補えている"
+    }
+  },
+  {
+    key: "fatty_liver",
+    instructions: "直近の食事・飲料・デザート履歴から、肥満・脂肪肝リスクを高める傾向（糖質と脂質の同時過多、果糖・甘い飲料、デザート、アルコール、遅い時間の重い食事）がありますか？",
+    criteria: {
+      true_description: "糖質・脂質の両方が多め、または甘い飲料・デザート・アルコール・夜間の重い食事が重なっている",
+      false_description: "エネルギー・糖質・脂質のバランスが落ち着いており、過食傾向は小さい"
+    }
+  },
+  {
+    key: "gout_uric_acid",
+    instructions: "直近の食事・飲料履歴から、高尿酸血症・痛風リスクを高める傾向（アルコール/ビール、肉類・プリン体食品の偏重、甘い果糖飲料、水分不足）がありますか？",
+    criteria: {
+      true_description: "アルコールや肉類・魚卵/内臓系・果糖を含む甘い飲料が目立ち、水分補給も少なめである",
+      false_description: "アルコールや果糖飲料・肉類偏重は少なく、水分もしっかり摂れている"
+    }
+  }
+];
+
+const NUTRITION_SYMPTOM_SPECS = [
+  {
+    key: "canker_sore",
+    instructions: "直近の食事・サプリ履歴から、口内炎・口角炎が発生しやすい栄養状態（ビタミンB2/B6/C・鉄・亜鉛不足、野菜・果物・卵・肉・大豆やマルチビタミン/B群サプリの不足、糖質・脂質の偏り）ですか？",
+    criteria: {
+      true_description: "ビタミンB群・Cやミネラル源（野菜・果物・卵・肉・大豆・関連サプリ）が乏しく、糖質や脂質に偏っている",
+      false_description: "ビタミンB群・Cや亜鉛・鉄を食事やサプリで十分に補えており粘膜状態のリスクは低い"
+    }
+  },
+  {
+    key: "acne_skin",
+    instructions: "直近の食事・飲料・デザート・サプリ履歴から、ニキビ・肌荒れが発生しやすい栄養状態（脂質・揚げ物・糖質・スイーツ・スナックの過多、ビタミンB群/C・亜鉛・たんぱく質・水分の不足）ですか？",
+    criteria: {
+      true_description: "甘い菓子・飲料や揚げ物・高脂質食が多く、ビタミンB群/C・亜鉛・水分が不足気味である",
+      false_description: "糖質・脂質の偏りが少なく、肌に関わる栄養素と水分がバランスよく摂れている"
+    }
+  },
+  {
+    key: "fatigue",
+    instructions: "直近の食事・サプリ履歴と経過時間から、だるさ・疲労感が出やすい栄養状態（エネルギー・たんぱく質・ビタミンB1/B群・鉄・マグネシウムの不足、食事間隔の空きすぎ、糖質中心の偏り）ですか？",
+    criteria: {
+      true_description: "食事量・たんぱく質・ビタミンB群・鉄分が不足しているか、食事間隔が空いてエネルギー切れしやすい",
+      false_description: "エネルギー・たんぱく質・ビタミン・ミネラルが安定して補給されている"
+    }
+  },
+  {
+    key: "sleepiness_focus",
+    instructions: "直近の食事・飲料・デザート履歴から、食後の眠気や集中力低下が起きやすい状態（単体糖質・甘い飲料・デザートによる血糖値スパイク、または長時間の空腹・エネルギー低下）ですか？",
+    criteria: {
+      true_description: "主食単体・甘い飲み物・デザート等の集中による血糖値スパイク、または強いエネルギー不足が疑われる",
+      false_description: "血糖値が急変動しにくいバランス食で、適度なエネルギーが保たれている"
+    }
+  },
+  {
+    key: "constipation",
+    instructions: "直近の食事・飲料・サプリ履歴から、便秘やお腹の不調が起きやすい栄養状態（野菜・海藻・きのこ・豆類・発酵食品の不足と水分不足）ですか？",
+    criteria: {
+      true_description: "食物繊維源（野菜・海藻・きのこ・豆）や発酵食品が少なく、水分も不足気味である",
+      false_description: "食物繊維と水分が適度に摂れており、腸内環境への負担は小さい"
+    }
+  },
+  {
+    key: "headache_dehydration",
+    instructions: "直近の飲料・食事履歴と経過時間から、頭痛・むくみ・めまいが起きやすい状態（水分不足、長時間の無補給、塩分過多、カフェイン・アルコールの過剰）ですか？",
+    criteria: {
+      true_description: "水分記録が少ない/無補給時間が長い、または塩分過多・カフェインやアルコールの影響が強い",
+      false_description: "水分補給がこまめに行われ、塩分やカフェイン・アルコールの偏りも少ない"
+    }
+  },
+  {
+    key: "stomach_heaviness",
+    instructions: "直近の食事・飲料・デザート履歴から、胃もたれ・消化不良が起きやすい状態（揚げ物・高脂質食の連続、濃い味付け、アルコール、重いデザートの集中）ですか？",
+    criteria: {
+      true_description: "脂っこい食事・揚げ物・濃い味付け・アルコール・重いスイーツが続き胃腸に負担がかかっている",
+      false_description: "消化に負担の大きい食事の偏りは少なく、胃腸への影響は小さい"
+    }
+  }
+];
+
 function uint8ArrayToBase64(bytes) {
   let binary = "";
   const chunkSize = 8192;
@@ -2422,6 +2540,20 @@ function buildNutritionQuestions() {
       criteria: flag.criteria
     };
   }
+  for (const risk of NUTRITION_DISEASE_RISK_SPECS) {
+    questions[`d_${risk.key}`] = {
+      type: "noul",
+      instructions: risk.instructions,
+      criteria: risk.criteria
+    };
+  }
+  for (const sym of NUTRITION_SYMPTOM_SPECS) {
+    questions[`s_${sym.key}`] = {
+      type: "noul",
+      instructions: sym.instructions,
+      criteria: sym.criteria
+    };
+  }
   return questions;
 }
 
@@ -2460,7 +2592,7 @@ async function evaluateNutritionWithGeminiDecision(inputBlocks, env) {
   for (let idx = 0; idx < models.length; idx++) {
     const model = models[idx];
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
       const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
         method: "POST",
@@ -2578,6 +2710,27 @@ async function evaluateNutritionWithGeminiDecision(inputBlocks, env) {
         };
       }
 
+      const parseNoulGroup = (specs, prefix) => {
+        const out = {};
+        for (const spec of specs) {
+          const ans = answers[`${prefix}${spec.key}`];
+          if (!ans || ans.type !== "noul") continue;
+          const rawNoul = Number(ans.noul);
+          if (!Number.isFinite(rawNoul)) continue;
+          const prob = Math.max(0, Math.min(1, rawNoul));
+          const rawConf = Number(ans.confidence);
+          const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+          out[spec.key] = {
+            probability: Math.round(prob * 1000) / 1000,
+            confidence: Math.round(conf * 1000) / 1000
+          };
+        }
+        return out;
+      };
+
+      const diseaseRisks = parseNoulGroup(NUTRITION_DISEASE_RISK_SPECS, "d_");
+      const symptoms = parseNoulGroup(NUTRITION_SYMPTOM_SPECS, "s_");
+
       return {
         ok: true,
         model,
@@ -2587,7 +2740,9 @@ async function evaluateNutritionWithGeminiDecision(inputBlocks, env) {
         nutrients,
         bodyCondition,
         priorityNext,
-        flags
+        flags,
+        diseaseRisks,
+        symptoms
       };
     } catch (err) {
       attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);

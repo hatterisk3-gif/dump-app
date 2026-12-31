@@ -1194,7 +1194,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v744';
+    window.__DUMP_BUILD__ = 'v746';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -12686,10 +12686,15 @@
       border-color: transparent;
     }
 
-    /* ===== 栄養バランス推測カード（全テーマ対応） ===== */
+    /* ===== 栄養バランス分析カード（全テーマ対応） ===== */
     .supple-nutri-subcard {
       background: rgba(2, 6, 23, 0.42);
       border: 1px solid rgba(14, 116, 144, 0.28);
+    }
+
+    .supple-nutri-risk-item {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(51, 65, 85, 0.55);
     }
 
     .supple-nutri-bar-track {
@@ -12761,6 +12766,19 @@
 
     html[data-theme-tone="light"] #supple-nutri-measured-at {
       color: #64748b !important;
+    }
+
+    html[data-theme-tone="light"] #supple-nutri-health-title {
+      color: #0f172a !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-health-subhead {
+      color: #334155 !important;
+    }
+
+    html[data-theme-tone="light"] .supple-nutri-risk-item {
+      background: rgba(255, 255, 255, 0.78) !important;
+      border-color: rgba(15, 23, 42, 0.1) !important;
     }
 
     .supple-laser {
@@ -23448,25 +23466,25 @@
             </section>
           </div>
 
-          <!-- 栄養バランス推測（Gemini Decision） -->
+          <!-- 栄養バランス分析（Gemini Decision） -->
           <div id="supple-nutri-section" class="space-y-2">
             <div class="flex items-center justify-between gap-2 px-1">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="text-sm">🧬</span>
-                <h3 id="supple-nutri-heading" class="font-extrabold text-cyan-50 text-xs sm:text-sm truncate">今の栄養バランス推測</h3>
+                <h3 id="supple-nutri-heading" class="font-extrabold text-cyan-50 text-xs sm:text-sm truncate">栄養バランス分析</h3>
                 <span id="supple-nutri-model-badge"
                   class="hidden shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-cyan-950/70 text-cyan-300 border border-cyan-700/40">Decision 2</span>
               </div>
               <button type="button" id="supple-nutri-run-btn" onclick="evaluateSuppleNutrition(true)"
                 class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-600/85 hover:bg-cyan-500 disabled:opacity-50 text-white text-[11px] font-extrabold shadow-xs active:scale-95 transition">
-                <span id="supple-nutri-run-icon">✨</span><span id="supple-nutri-run-label">推測する</span>
+                <span id="supple-nutri-run-icon">✨</span><span id="supple-nutri-run-label">分析する</span>
               </button>
             </div>
             <section id="supple-nutri-card"
               class="bg-[#0b1021]/90 rounded-3xl p-4 sm:p-5 border border-cyan-900/50 shadow-[0_0_25px_rgba(6,182,212,0.06)] space-y-3.5">
               <!-- 操作バー -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold shrink-0" role="group" aria-label="推測対象期間">
+                <div class="flex bg-slate-900/80 p-0.5 rounded-xl border border-cyan-950 text-[11px] font-bold shrink-0" role="group" aria-label="分析対象期間">
                   <button type="button" id="supple-nutri-window-1" onclick="setSuppleNutritionWindow(1)"
                     class="supple-nutri-pill px-2.5 py-1 rounded-lg border-transparent transition-all">24h</button>
                   <button type="button" id="supple-nutri-window-3" onclick="setSuppleNutritionWindow(3)"
@@ -23483,18 +23501,18 @@
               <!-- 初期状態 -->
               <div id="supple-nutri-empty" class="supple-nutri-subcard rounded-2xl p-4 text-center space-y-2.5">
                 <p id="supple-nutri-empty-summary" class="text-[11px] font-bold text-slate-300 leading-relaxed">
-                  直近の食事・飲料・サプリ履歴から、今の体の栄養状態を Gemini Decision で推測します。
+                  直近の食事・飲料・サプリ履歴から、今の体の栄養バランスや注意したい病気・発生しやすい症状を Gemini Decision で分析します。
                 </p>
                 <button type="button" id="supple-nutri-empty-btn" onclick="evaluateSuppleNutrition(true)"
                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 disabled:opacity-45 text-white text-xs font-black shadow-md shadow-cyan-500/20 active:scale-95 transition">
-                  <span>✨</span><span>今の体の栄養状態を推測する</span>
+                  <span>✨</span><span>栄養バランスを分析する</span>
                 </button>
               </div>
 
               <!-- 読み込み中 -->
               <div id="supple-nutri-loading" class="hidden supple-nutri-subcard rounded-2xl p-5 flex items-center justify-center gap-2.5 text-cyan-300">
                 <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                <span class="text-xs font-extrabold">Gemini Decision で履歴から栄養状態を推測中…</span>
+                <span class="text-xs font-extrabold">Gemini Decision で履歴から栄養バランスを分析中…</span>
               </div>
 
               <!-- 結果エリア -->
@@ -23508,7 +23526,7 @@
                   </div>
                   <div class="sm:col-span-8 supple-nutri-subcard rounded-2xl p-3 flex flex-col justify-center gap-1">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[10px] font-bold text-slate-400">推測される今の状態</span>
+                      <span class="text-[10px] font-bold text-slate-400">分析された今の状態</span>
                       <span id="supple-nutri-cond-conf" class="text-[10px] font-bold text-slate-400"></span>
                     </div>
                     <p id="supple-nutri-cond-title" class="text-sm font-black text-cyan-100 leading-snug">—</p>
@@ -23546,6 +23564,30 @@
 
                 <!-- 偏り・リスクシグナル -->
                 <div id="supple-nutri-flags" class="flex flex-wrap gap-1.5"></div>
+
+                <!-- 注意したい病気・発生しやすい症状 -->
+                <div id="supple-nutri-health-panel" class="space-y-2 pt-1">
+                  <div class="flex items-center justify-between gap-2 flex-wrap px-0.5">
+                    <p id="supple-nutri-health-title" class="text-[11px] font-extrabold text-cyan-100">🩺 栄養傾向から注意したい病気・症状</p>
+                    <span id="supple-nutri-health-note" class="hidden text-[9px] font-bold text-slate-400"></span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="supple-nutri-subcard rounded-2xl p-3 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <p class="supple-nutri-health-subhead text-[11px] font-extrabold text-slate-200">🏥 注意したい病気・リスク</p>
+                        <span id="supple-nutri-diseases-count" class="text-[10px] font-bold text-slate-400"></span>
+                      </div>
+                      <div id="supple-nutri-diseases" class="space-y-1.5"></div>
+                    </div>
+                    <div class="supple-nutri-subcard rounded-2xl p-3 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <p class="supple-nutri-health-subhead text-[11px] font-extrabold text-slate-200">⚠️ 発生しやすい症状</p>
+                        <span id="supple-nutri-symptoms-count" class="text-[10px] font-bold text-slate-400"></span>
+                      </div>
+                      <div id="supple-nutri-symptoms" class="space-y-1.5"></div>
+                    </div>
+                  </div>
+                </div>
 
                 <!-- メタ情報 -->
                 <div id="supple-nutri-meta" class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-cyan-900/30 text-[10px] font-semibold text-slate-400"></div>
@@ -29860,6 +29902,24 @@
           <div id="abstinence-reset-summary-total" class="text-sm font-black text-sky-100 font-mono mt-0.5">—</div>
           <div id="abstinence-reset-summary-next-sub" class="text-[10px] font-bold text-slate-500 mt-0.5"></div>
         </div>
+      </div>
+      <div id="abstinence-reset-summary-age-card"
+        class="mb-3 rounded-xl border border-indigo-700/40 bg-indigo-950/20 px-3.5 py-2.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="text-[10px] font-black tracking-wider text-indigo-300">
+            年齢に応じた適正頻度<span id="abstinence-reset-summary-age-label" class="ml-1 text-indigo-100"></span>
+          </div>
+          <span id="abstinence-reset-summary-age-status"
+            class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border border-indigo-500/40 bg-indigo-950/60 text-indigo-200">—</span>
+        </div>
+        <div id="abstinence-reset-summary-age-main" class="text-sm font-black text-indigo-100 leading-snug">—</div>
+        <div id="abstinence-reset-summary-age-sub" class="text-[10px] font-bold text-slate-400 leading-relaxed"></div>
+        <p id="abstinence-reset-summary-age-note" class="text-[11px] font-bold text-slate-200 leading-relaxed"></p>
+        <button type="button" id="abstinence-reset-summary-age-setup-btn"
+          onclick="openAbstinenceBirthDateSetting()"
+          class="hidden mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-950/50 text-[11px] font-extrabold text-cyan-200 hover:bg-cyan-900/60 transition">
+          生年月日を登録する
+        </button>
       </div>
       <div id="abstinence-reset-summary-box"
         class="rounded-xl border border-cyan-800/40 bg-cyan-950/20 px-3.5 py-3 space-y-2">

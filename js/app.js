@@ -24184,6 +24184,7 @@
           syncAuthProfileToBirthProfile(window.dumpAuth.getUserProfile(), { touch: false });
         }
       } catch (_) { }
+      try { if (typeof refreshAbstinenceAgeDependentViews === 'function') refreshAbstinenceAgeDependentViews(); } catch (_) { }
       try { scheduleDumpTutorialAutoCheck(2500); } catch (_) { }
     });
 
@@ -24197,6 +24198,7 @@
           loadProfileBirthInput();
         }
       } catch (_) { }
+      try { if (typeof refreshAbstinenceAgeDependentViews === 'function') refreshAbstinenceAgeDependentViews(); } catch (_) { }
     });
 
     function initMainTabLayout() {
@@ -28080,6 +28082,174 @@
       };
     }
 
+    function calcAgeFromBirthDateStr(birthDateStr, refDate = new Date()) {
+      const s = String(birthDateStr || '').trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      const y = parseInt(m[1], 10);
+      const mon = parseInt(m[2], 10);
+      const d = parseInt(m[3], 10);
+      if (mon < 1 || mon > 12 || d < 1 || d > 31) return null;
+      const dt = new Date(y, mon - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== mon - 1 || dt.getDate() !== d) return null;
+      const ref = (refDate instanceof Date && !isNaN(refDate.getTime())) ? refDate : new Date();
+      let age = ref.getFullYear() - y;
+      const dm = (ref.getMonth() + 1) - mon;
+      if (dm < 0 || (dm === 0 && ref.getDate() < d)) age -= 1;
+      return (age >= 0 && age <= 120) ? age : null;
+    }
+
+    function getRegisteredUserBirthDateInfo(refDate = new Date()) {
+      try {
+        if (window.dumpAuth && typeof window.dumpAuth.getUserProfile === 'function') {
+          const prof = window.dumpAuth.getUserProfile();
+          const authBirth = prof && prof.birthDate ? String(prof.birthDate).trim() : '';
+          const authAge = calcAgeFromBirthDateStr(authBirth, refDate);
+          if (authAge !== null) {
+            return { birthDate: authBirth, age: authAge, source: 'account' };
+          }
+        }
+      } catch (_) { }
+      try {
+        if (typeof getProfileBirth === 'function') {
+          const p = getProfileBirth();
+          const profBirth = p && p.date ? String(p.date).trim() : '';
+          const profAge = calcAgeFromBirthDateStr(profBirth, refDate);
+          if (profAge !== null) {
+            return { birthDate: profBirth, age: profAge, source: 'profile' };
+          }
+        }
+      } catch (_) { }
+      return { birthDate: '', age: null, source: '' };
+    }
+
+    function getAbstinenceAgeFrequencyGuide(age, resetsLast30d) {
+      if (age == null || !Number.isFinite(age) || age < 0) return null;
+      let tier;
+      if (age < 20) {
+        tier = {
+          decadeLabel: '10代',
+          shortLabel: '週3〜5回',
+          mainLabel: '週3〜5回目安（30日で12〜20回）',
+          intervalLabel: '1.5〜2日に1回',
+          monthlyRangeLabel: '約12〜20回',
+          ruleNote: '成長期は体調・睡眠優先（9の法則対象外）',
+          lowMax: 11,
+          max30: 20
+        };
+      } else if (age < 30) {
+        tier = {
+          decadeLabel: '20代',
+          shortLabel: '10日に8回',
+          mainLabel: '週4〜5回目安（10日に8回）',
+          intervalLabel: '1.3〜2日に1回',
+          monthlyRangeLabel: '約12〜24回',
+          ruleNote: '9の法則: 2×9=18（10日に8回）',
+          lowMax: 11,
+          max30: 24
+        };
+      } else if (age < 40) {
+        tier = {
+          decadeLabel: '30代',
+          shortLabel: '週2〜3回',
+          mainLabel: '週2〜3回目安（20日に7回）',
+          intervalLabel: '約3日に1回',
+          monthlyRangeLabel: '約7〜12回',
+          ruleNote: '9の法則: 3×9=27（20日に7回）',
+          lowMax: 6,
+          max30: 12
+        };
+      } else if (age < 50) {
+        tier = {
+          decadeLabel: '40代',
+          shortLabel: '週1〜2回',
+          mainLabel: '週1〜2回目安（30日に6回）',
+          intervalLabel: '約5日に1回',
+          monthlyRangeLabel: '約4〜7回',
+          ruleNote: '9の法則: 4×9=36（30日に6回）',
+          lowMax: 3,
+          max30: 7
+        };
+      } else if (age < 60) {
+        tier = {
+          decadeLabel: '50代',
+          shortLabel: '週1回弱',
+          mainLabel: '週1回弱目安（40日に5回）',
+          intervalLabel: '約8日に1回',
+          monthlyRangeLabel: '約3〜5回',
+          ruleNote: '9の法則: 5×9=45（40日に5回）',
+          lowMax: 2,
+          max30: 5
+        };
+      } else if (age < 70) {
+        tier = {
+          decadeLabel: '60代',
+          shortLabel: '月2〜3回',
+          mainLabel: '月2〜3回目安（50日に4回）',
+          intervalLabel: '約12〜13日に1回',
+          monthlyRangeLabel: '約2〜3回',
+          ruleNote: '9の法則: 6×9=54（50日に4回）',
+          lowMax: 1,
+          max30: 3
+        };
+      } else if (age < 80) {
+        tier = {
+          decadeLabel: '70代',
+          shortLabel: '月1〜2回',
+          mainLabel: '月1〜2回目安（60日に3回）',
+          intervalLabel: '約20日に1回',
+          monthlyRangeLabel: '約1〜2回',
+          ruleNote: '9の法則: 7×9=63（60日に3回）',
+          lowMax: 0,
+          max30: 2
+        };
+      } else {
+        tier = {
+          decadeLabel: '80代〜',
+          shortLabel: '月1回弱',
+          mainLabel: '月1回弱目安（70日に2回）',
+          intervalLabel: '約35日に1回',
+          monthlyRangeLabel: '約1回',
+          ruleNote: '9の法則: 8×9=72（70日に2回）',
+          lowMax: 0,
+          max30: 1
+        };
+      }
+
+      const count30 = Math.max(0, Math.round(Number(resetsLast30d) || 0));
+      let statusKey;
+      let statusLabel;
+      let statusTone;
+      let comparisonNote;
+      if (count30 <= tier.lowMax) {
+        statusKey = 'good';
+        statusLabel = '鍛錬ペース良好';
+        statusTone = 'emerald';
+        comparisonNote = `直近30日は ${count30}回。${age}歳の一般的な適正目安（30日あたり${tier.monthlyRangeLabel}）より十分に抑えられており、鍛錬ペースは良好です。※9の法則をもとにした一般目安であり個人差があります。`;
+      } else if (count30 <= tier.max30) {
+        statusKey = 'normal';
+        statusLabel = '年齢適正の目安内';
+        statusTone = 'cyan';
+        comparisonNote = `直近30日は ${count30}回。${age}歳の一般的な適正目安（30日あたり${tier.monthlyRangeLabel}）の範囲内です。過度な自己否定はせず、まずは「${tier.intervalLabel}」以上を安定して空けるところから整えましょう。※一般目安であり個人差があります。`;
+      } else {
+        statusKey = 'high';
+        statusLabel = '年齢目安より多め';
+        statusTone = 'amber';
+        comparisonNote = `直近30日は ${count30}回で、${age}歳の一般的な適正目安（30日あたり${tier.monthlyRangeLabel}）を上回るペースです。まずは「${tier.intervalLabel}」のペースまで落とすことを目安に立て直しましょう。※一般目安であり個人差があります。`;
+      }
+
+      return {
+        age,
+        ...tier,
+        count30,
+        subLine: `目安間隔: ${tier.intervalLabel} · 30日換算: ${tier.monthlyRangeLabel}（${tier.ruleNote}）`,
+        statusKey,
+        statusLabel,
+        statusTone,
+        comparisonNote
+      };
+    }
+
     const ABSTINENCE_RESET_SUMMARY_TONES = {
       emerald: {
         badgeClass: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-emerald-500/45 bg-emerald-950/60 text-emerald-200',
@@ -28324,6 +28494,9 @@
           : (currentDays < 14 ? 14
             : (currentDays < 30 ? 30 : Math.max(bestDays + 1, currentDays + 7))));
 
+      const birthInfo = getRegisteredUserBirthDateInfo();
+      const ageGuide = birthInfo.age != null ? getAbstinenceAgeFrequencyGuide(birthInfo.age, resetsLast30d) : null;
+
       return {
         tone,
         badge,
@@ -28350,7 +28523,11 @@
         viewSlipCount,
         residualCarryDays,
         nextTargetDays,
-        resetAt: target.resetAt
+        resetAt: target.resetAt,
+        birthDate: birthInfo.birthDate,
+        birthDateSource: birthInfo.source,
+        currentAge: birthInfo.age,
+        ageGuide
       };
     }
 
@@ -28377,19 +28554,38 @@
         bodyEl.textContent = firstParagraph;
       }
       if (metaEl) {
-        metaEl.textContent = `直近7日 ${summary.resetsLast7d}回 · 直近30日 ${summary.resetsLast30d}回 · 累計 ${summary.totalDays}日`;
+        const ageMeta = summary.ageGuide
+          ? ` · ${summary.ageGuide.age}歳目安 ${summary.ageGuide.shortLabel}`
+          : '';
+        metaEl.textContent = `直近7日 ${summary.resetsLast7d}回 · 直近30日 ${summary.resetsLast30d}回 · 累計 ${summary.totalDays}日${ageMeta}`;
       }
     }
 
     let abstinenceResetSummaryReturnFocus = null;
+    let lastAbstinenceResetSummaryMeta = null;
 
-    function openAbstinenceResetSummaryModal(summary) {
-      const data = summary || buildAbstinenceResetSummary();
-      const modal = document.getElementById('abstinence-reset-summary-modal');
+    const ABSTINENCE_AGE_CARD_TONES = {
+      emerald: {
+        card: 'mb-3 rounded-xl border border-emerald-700/45 bg-emerald-950/20 px-3.5 py-2.5 space-y-1.5',
+        pill: 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border border-emerald-500/45 bg-emerald-950/60 text-emerald-200'
+      },
+      cyan: {
+        card: 'mb-3 rounded-xl border border-cyan-700/45 bg-cyan-950/20 px-3.5 py-2.5 space-y-1.5',
+        pill: 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border border-cyan-500/45 bg-cyan-950/60 text-cyan-200'
+      },
+      amber: {
+        card: 'mb-3 rounded-xl border border-amber-700/45 bg-amber-950/20 px-3.5 py-2.5 space-y-1.5',
+        pill: 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border border-amber-500/45 bg-amber-950/60 text-amber-200'
+      },
+      muted: {
+        card: 'mb-3 rounded-xl border border-indigo-700/40 bg-indigo-950/20 px-3.5 py-2.5 space-y-1.5',
+        pill: 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border border-slate-600/50 bg-slate-900/70 text-slate-300'
+      }
+    };
+
+    function populateAbstinenceResetSummaryModal(data) {
+      if (!data) return;
       const dialog = document.getElementById('abstinence-reset-summary-dialog');
-      if (!data || !modal) return;
-      abstinenceResetSummaryReturnFocus = document.activeElement;
-
       const toneCfg = ABSTINENCE_RESET_SUMMARY_TONES[data.tone] || ABSTINENCE_RESET_SUMMARY_TONES.cyan;
       if (dialog) {
         dialog.className = `bg-[#0b1021] border ${toneCfg.dialogBorderClass} w-11/12 max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl p-6 shadow-[0_0_40px_rgba(34,211,238,0.16)]`;
@@ -28410,6 +28606,14 @@
       const carryEl = document.getElementById('abstinence-reset-summary-carry');
       const memoWrapEl = document.getElementById('abstinence-reset-summary-memo-wrap');
       const memoEl = document.getElementById('abstinence-reset-summary-memo');
+
+      const ageCardEl = document.getElementById('abstinence-reset-summary-age-card');
+      const ageLabelEl = document.getElementById('abstinence-reset-summary-age-label');
+      const ageStatusEl = document.getElementById('abstinence-reset-summary-age-status');
+      const ageMainEl = document.getElementById('abstinence-reset-summary-age-main');
+      const ageSubEl = document.getElementById('abstinence-reset-summary-age-sub');
+      const ageNoteEl = document.getElementById('abstinence-reset-summary-age-note');
+      const ageSetupBtnEl = document.getElementById('abstinence-reset-summary-age-setup-btn');
 
       if (badgeEl) {
         badgeEl.className = toneCfg.badgeClass;
@@ -28437,6 +28641,40 @@
       if (countSubEl) countSubEl.textContent = `通算 ${data.resetCount}回リセット`;
       if (totalEl) totalEl.textContent = `${data.totalDays}日`;
       if (nextSubEl) nextSubEl.textContent = `次の目標: ${data.nextTargetDays}日`;
+
+      if (data.ageGuide) {
+        const g = data.ageGuide;
+        const ageTone = ABSTINENCE_AGE_CARD_TONES[g.statusTone] || ABSTINENCE_AGE_CARD_TONES.cyan;
+        if (ageCardEl) ageCardEl.className = ageTone.card;
+        if (ageLabelEl) ageLabelEl.textContent = `（現在 ${g.age}歳・${g.decadeLabel}）`;
+        if (ageStatusEl) {
+          ageStatusEl.className = ageTone.pill;
+          ageStatusEl.textContent = g.statusLabel;
+        }
+        if (ageMainEl) ageMainEl.textContent = g.mainLabel;
+        if (ageSubEl) ageSubEl.textContent = g.subLine;
+        if (ageNoteEl) {
+          ageNoteEl.textContent = g.comparisonNote;
+          ageNoteEl.classList.remove('hidden');
+        }
+        if (ageSetupBtnEl) ageSetupBtnEl.classList.add('hidden');
+      } else {
+        const mutedTone = ABSTINENCE_AGE_CARD_TONES.muted;
+        if (ageCardEl) ageCardEl.className = mutedTone.card;
+        if (ageLabelEl) ageLabelEl.textContent = '';
+        if (ageStatusEl) {
+          ageStatusEl.className = mutedTone.pill;
+          ageStatusEl.textContent = '生年月日 未登録';
+        }
+        if (ageMainEl) ageMainEl.textContent = '生年月日を登録すると自動算出';
+        if (ageSubEl) ageSubEl.textContent = '登録時の生年月日から現在の年齢を計算し、年齢に応じた適正頻度の目安を表示します。';
+        if (ageNoteEl) {
+          ageNoteEl.textContent = '';
+          ageNoteEl.classList.add('hidden');
+        }
+        if (ageSetupBtnEl) ageSetupBtnEl.classList.remove('hidden');
+      }
+
       if (boxEl) boxEl.className = toneCfg.boxClass;
       if (bodyEl) bodyEl.textContent = data.body;
       if (adviceEl) adviceEl.textContent = data.advice;
@@ -28458,6 +28696,48 @@
           memoWrapEl.classList.add('hidden');
         }
       }
+    }
+
+    function openAbstinenceBirthDateSetting() {
+      if (typeof openAppAccountModal === 'function') openAppAccountModal();
+      setTimeout(() => {
+        const el = document.getElementById('settings-account-birth-date');
+        if (el && typeof el.focus === 'function') el.focus();
+      }, 80);
+    }
+
+    function refreshAbstinenceAgeDependentViews() {
+      try {
+        renderAbstinenceResetSummaryCard(buildAbstinenceResetSummary());
+      } catch (_) { }
+      try {
+        const modal = document.getElementById('abstinence-reset-summary-modal');
+        if (modal && modal.getAttribute('aria-hidden') === 'false') {
+          const refreshed = buildAbstinenceResetSummary(lastAbstinenceResetSummaryMeta || {});
+          if (refreshed) populateAbstinenceResetSummaryModal(refreshed);
+        }
+      } catch (_) { }
+      try {
+        if (typeof renderAbstinenceTimer === 'function' && document.getElementById('abstinence-counter-days')) {
+          renderAbstinenceTimer();
+        }
+      } catch (_) { }
+    }
+
+    function openAbstinenceResetSummaryModal(summary) {
+      const data = summary || buildAbstinenceResetSummary();
+      const modal = document.getElementById('abstinence-reset-summary-modal');
+      const dialog = document.getElementById('abstinence-reset-summary-dialog');
+      if (!data || !modal) return;
+      abstinenceResetSummaryReturnFocus = document.activeElement;
+      lastAbstinenceResetSummaryMeta = {
+        resetAt: data.resetAt,
+        streakDays: data.currentDays,
+        viewSlipCount: data.viewSlipCount,
+        comment: data.comment
+      };
+
+      populateAbstinenceResetSummaryModal(data);
 
       modal.removeAttribute('inert');
       modal.setAttribute('aria-hidden', 'false');
@@ -28473,6 +28753,8 @@
         });
         document.addEventListener('keydown', (event) => {
           if (event.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') {
+            const acctModal = document.getElementById('app-account-modal');
+            if (acctModal && acctModal.classList.contains('is-open')) return;
             event.preventDefault();
             closeAbstinenceResetSummaryModal();
           }
@@ -31452,15 +31734,8 @@
 
     function getActiveProfileAgeYears() {
       try {
-        const p = typeof getProfileBirth === 'function' ? getProfileBirth() : null;
-        if (!p || !p.date) return null;
-        const birth = new Date(p.date);
-        if (isNaN(birth.getTime())) return null;
-        const now = new Date();
-        let age = now.getFullYear() - birth.getFullYear();
-        const m = now.getMonth() - birth.getMonth();
-        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age -= 1;
-        return age >= 8 && age <= 120 ? age : null;
+        const info = getRegisteredUserBirthDateInfo();
+        return info.age != null && info.age >= 8 && info.age <= 120 ? info.age : null;
       } catch (e) {
         return null;
       }

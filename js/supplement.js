@@ -6477,70 +6477,70 @@ const SUPPLE_NUTRITION_CONDITIONS = {
   well_balanced: {
     emoji: '🟢',
     label: 'バランス良好',
-    desc: '三大栄養素・ビタミン・ミネラル・水分がおおむね整った状態です。'
+    desc: '全体がバランスよく整っています'
   },
   energy_low: {
     emoji: '🔋',
     label: 'エネルギー不足気味',
-    desc: '食事間隔が長い、または主食・たんぱく質が控えめでエネルギー切れに寄りやすい傾向です。'
+    desc: '主食・たんぱく質や食事回数が控えめ'
   },
   carb_sugar_heavy: {
     emoji: '📈',
-    label: '糖質・甘味がやや重め',
-    desc: '主食の重なりや甘い飲料・デザート等で糖質・血糖負荷が高めの傾向です。'
+    label: '糖質・甘味やや多め',
+    desc: '主食の重なりや甘い飲料・間食が多め'
   },
   fat_salt_heavy: {
     emoji: '🧈',
-    label: '脂質・塩分がやや重め',
-    desc: '揚げ物・外食・濃い味付け等の影響で脂質・塩分が多めの傾向です。'
+    label: '脂質・塩分やや多め',
+    desc: '揚げ物・外食・濃い味付けが多め'
   },
   micronutrient_low: {
     emoji: '🥗',
-    label: '微量栄養素が不足気味',
-    desc: '食物繊維・ビタミン・ミネラルの補給が少なく、主食中心に寄っている可能性があります。'
+    label: '微量栄養素不足気味',
+    desc: '野菜・ビタミン・ミネラルが少なめ'
   },
   dehydrated_tendency: {
     emoji: '💧',
     label: '水分不足傾向',
-    desc: '水・お茶などの記録が少なめ、またはカフェイン・アルコールの影響が疑われます。'
+    desc: '水分少なめ・カフェイン/酒が多め'
   }
 };
 
 const SUPPLE_NUTRITION_PRIORITIES = {
   add_protein: {
     emoji: '🥚',
-    label: 'たんぱく質を優先補給',
-    tip: '卵・鶏肉・魚・大豆製品・ヨーグルト・プロテインなどで補うのがおすすめです。'
+    label: 'たんぱく質を補給',
+    tip: '卵・鶏肉・魚・大豆・プロテイン'
   },
   add_veggies_fiber: {
     emoji: '🥦',
     label: '野菜・食物繊維をプラス',
-    tip: '野菜・海藻・きのこ・豆類・果物を1〜2品足して整えましょう。'
+    tip: '野菜・海藻・きのこ・豆類・果物'
   },
   hydrate_water: {
     emoji: '💧',
     label: 'こまめに水分補給',
-    tip: '水・白湯・麦茶などのノンカフェイン飲料を少しずつ取りましょう。'
+    tip: '水・白湯・麦茶（ノンカフェイン）'
   },
   add_balanced_energy: {
     emoji: '🍱',
-    label: 'バランスの良いエネルギー補給',
-    tip: '主食＋主菜＋副菜が揃った食事でエネルギー切れを防ぎましょう。'
+    label: '主食＋おかずで補給',
+    tip: '主食・主菜・副菜を揃えて'
   },
   lighten_fat_salt: {
     emoji: '🍵',
-    label: '次は脂質・塩分を軽めに',
-    tip: '蒸し物・汁物控えめの和食など、あっさりしたメニューを選ぶと整いやすいです。'
+    label: '次は脂質・塩分軽めに',
+    tip: '蒸し物・汁物控えめの和食など'
   },
   cut_sugar: {
     emoji: '🚫',
-    label: '甘い飲料・糖質を少し控えめに',
-    tip: '精製糖質やデザートを減らし、たんぱく質・食物繊維中心にシフトしましょう。'
+    label: '糖質・甘味を控えめに',
+    tip: '甘い飲料・菓子を減らし野菜中心に'
   },
   keep_current: {
     emoji: '✨',
-    label: '今の良いペースを維持',
-    tip: 'このまま規則的な食事と水分補給を続けましょう。'
+    label: '今のペースを維持',
+    tip: '規則的な食事と水分補給を継続'
   }
 };
 
@@ -6553,93 +6553,23 @@ const SUPPLE_NUTRITION_FLAGS = {
 };
 
 const SUPPLE_NUTRITION_DISEASE_RISKS = {
-  diabetes: {
-    emoji: '🩸',
-    label: '糖尿病・血糖異常',
-    cause: '糖質・甘味の過多や食物繊維不足による血糖負荷',
-    tip: '甘い飲料・精製糖質を控え、野菜やたんぱく質から先に食べる工夫を'
-  },
-  dental_caries: {
-    emoji: '🦷',
-    label: '虫歯（う蝕）リスク',
-    cause: '甘い飲料・間食・糖質の多さや水分不足',
-    tip: '甘い飲料やだらだら食べを控え、食後のうがい・歯みがきを意識しましょう'
-  },
-  hypertension: {
-    emoji: '💓',
-    label: '高血圧リスク',
-    cause: '塩分過多・濃い味付け・野菜（カリウム）不足',
-    tip: '麺のスープを残す・減塩や野菜・海藻の追加を意識しましょう'
-  },
-  dyslipidemia: {
-    emoji: '🫀',
-    label: '脂質異常症・動脈硬化',
-    cause: '揚げ物・飽和脂肪酸の摂りすぎ・食物繊維不足',
-    tip: '揚げ物を控え、青魚・大豆製品・食物繊維を取り入れましょう'
-  },
-  anemia: {
-    emoji: '🩹',
-    label: '貧血（鉄・栄養不足）',
-    cause: '鉄分・たんぱく質・ビタミンB群/葉酸の不足',
-    tip: '赤身肉・魚・卵・納豆・ほうれん草とビタミンCを一緒に摂ると吸収率UP'
-  },
-  fatty_liver: {
-    emoji: '🫧',
-    label: '肥満・脂肪肝リスク',
-    cause: '糖質・脂質の同時過多や甘い飲料・アルコール',
-    tip: '間食・甘い飲料・アルコールを控えめにして全体のバランスを整えましょう'
-  },
-  gout_uric_acid: {
-    emoji: '🦶',
-    label: '高尿酸血症・痛風',
-    cause: 'アルコール・肉類偏重・果糖飲料・水分不足',
-    tip: 'こまめな水分補給と野菜・海藻の摂取、節酒を心がけましょう'
-  }
+  diabetes: { emoji: '🩸', label: '糖尿病・血糖', note: '糖質過多｜甘味控えめ・野菜から' },
+  dental_caries: { emoji: '🦷', label: '虫歯', note: '甘味・間食多め｜食後のケアを意識' },
+  hypertension: { emoji: '💓', label: '高血圧', note: '塩分過多｜減塩・野菜や海藻を追加' },
+  dyslipidemia: { emoji: '🫀', label: '脂質異常症', note: '脂質過多｜揚げ物控えめ・魚や繊維' },
+  anemia: { emoji: '🩹', label: '貧血', note: '鉄・たんぱく不足｜赤身肉・卵・葉物' },
+  fatty_liver: { emoji: '🫧', label: '脂肪肝・肥満', note: '糖質＋脂質/酒多め｜間食・酒控えめ' },
+  gout_uric_acid: { emoji: '🦶', label: '痛風・高尿酸', note: '酒・肉偏重/水分不足｜水分と野菜' }
 };
 
 const SUPPLE_NUTRITION_SYMPTOMS = {
-  canker_sore: {
-    emoji: '👄',
-    label: '口内炎・口角炎',
-    cause: 'ビタミンB2・B6・C・亜鉛の不足や糖質・脂質の偏り',
-    tip: '豚肉・卵・納豆・緑黄色野菜・ビタミンB群/Cの補給が効果的です'
-  },
-  acne_skin: {
-    emoji: '🧴',
-    label: 'ニキビ・肌荒れ',
-    cause: '糖質・脂質の摂りすぎやビタミンB群/C・亜鉛・水分不足',
-    tip: '甘いお菓子や揚げ物を控え、ビタミンB群/Cと水分をしっかり補いましょう'
-  },
-  fatigue: {
-    emoji: '😮‍💨',
-    label: 'だるさ・疲労感',
-    cause: 'エネルギー・ビタミンB群・鉄・たんぱく質の不足',
-    tip: '主食とたんぱく質・ビタミンB1（豚肉・大豆・玄米など）を補給しましょう'
-  },
-  sleepiness_focus: {
-    emoji: '🥱',
-    label: '食後の眠気・集中力低下',
-    cause: '糖質スパイク（血糖値の急上下）やエネルギー切れ',
-    tip: '単体糖質を避け、食物繊維・たんぱく質と一緒に摂ると安定します'
-  },
-  constipation: {
-    emoji: '🌀',
-    label: '便秘・お腹の不調',
-    cause: '食物繊維・水分・発酵食品の不足',
-    tip: '海藻・きのこ・野菜・ヨーグルトとこまめな水分補給を意識しましょう'
-  },
-  headache_dehydration: {
-    emoji: '🤕',
-    label: '頭痛・むくみ・めまい',
-    cause: '水分不足・塩分過多・カフェイン/アルコールの影響',
-    tip: 'ノンカフェインの水分をこまめに補給し、塩分を控えめにしましょう'
-  },
-  stomach_heaviness: {
-    emoji: '🫃',
-    label: '胃もたれ・消化不良',
-    cause: '高脂質食・揚げ物・濃い味付け・アルコールによる胃腸負担',
-    tip: '消化の良いうどん・おかゆ・豆腐・蒸し料理など軽めの食事で胃腸を休めましょう'
-  }
+  canker_sore: { emoji: '👄', label: '口内炎', note: 'ビタミンB/C不足｜豚肉・卵・野菜' },
+  acne_skin: { emoji: '🧴', label: 'ニキビ・肌荒れ', note: '糖質・脂質過多｜ビタミンB/Cと水分' },
+  fatigue: { emoji: '😮‍💨', label: '疲労感・だるさ', note: 'エネルギー/B群不足｜主食＋主菜' },
+  sleepiness_focus: { emoji: '🥱', label: '眠気・集中低下', note: '血糖急変動｜食物繊維・主菜と一緒に' },
+  constipation: { emoji: '🌀', label: '便秘・腸不調', note: '繊維・水分不足｜海藻・きのこ・水' },
+  headache_dehydration: { emoji: '🤕', label: '頭痛・むくみ', note: '水分不足/塩分過多｜こまめに水補給' },
+  stomach_heaviness: { emoji: '🫃', label: '胃もたれ', note: '高脂質・酒多め｜消化の良い軽食に' }
 };
 
 function deriveSuppleNutritionHealthFallback(resultData) {
@@ -6701,7 +6631,6 @@ function deriveSuppleNutritionHealthFallback(resultData) {
 }
 
 function renderSuppleNutritionHealthList(containerEl, countEl, rawMap, metaMap, emptyText, isLight) {
-  if (!containerEl) return;
   const active = Object.keys(metaMap)
     .map((key) => {
       const meta = metaMap[key];
@@ -6711,6 +6640,8 @@ function renderSuppleNutritionHealthList(containerEl, countEl, rawMap, metaMap, 
     .filter((x) => x.prob >= 0.45)
     .sort((a, b) => b.prob - a.prob)
     .slice(0, 4);
+
+  if (!containerEl) return active;
 
   if (countEl) {
     countEl.textContent = active.length ? (active.length + '件') : '0件';
@@ -6723,13 +6654,12 @@ function renderSuppleNutritionHealthList(containerEl, countEl, rawMap, metaMap, 
     const okCls = isLight
       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
       : 'bg-emerald-950/45 text-emerald-200 border-emerald-500/35';
-    containerEl.innerHTML = '<div class="rounded-xl px-2.5 py-2 border text-[10px] font-extrabold ' + okCls + '">✨ ' + escapeHtml(emptyText) + '</div>';
-    return;
+    containerEl.innerHTML = '<div class="rounded-xl px-2.5 py-1.5 border text-[10px] font-extrabold ' + okCls + '">✨ ' + escapeHtml(emptyText) + '</div>';
+    return active;
   }
 
   const labelColor = isLight ? '#0f172a' : '#f1f5f9';
-  const causeColor = isLight ? '#475569' : '#cbd5e1';
-  const tipColor = isLight ? '#0369a1' : '#7dd3fc';
+  const noteColor = isLight ? '#475569' : '#cbd5e1';
 
   containerEl.innerHTML = active.map((x) => {
     const pct = Math.round(x.prob * 100);
@@ -6748,15 +6678,15 @@ function renderSuppleNutritionHealthList(containerEl, countEl, rawMap, metaMap, 
         ? 'bg-amber-50 text-amber-800 border-amber-200'
         : 'bg-amber-950/55 text-amber-200 border-amber-500/40';
     }
-    return '<div class="supple-nutri-risk-item rounded-xl px-2.5 py-2 space-y-1">'
+    return '<div class="supple-nutri-risk-item rounded-xl px-2.5 py-1.5 space-y-0.5">'
       + '<div class="flex items-center justify-between gap-2">'
       + '<span class="text-[11px] font-extrabold truncate" style="color:' + labelColor + '">' + x.meta.emoji + ' ' + escapeHtml(x.meta.label) + '</span>'
       + '<span class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[9px] font-black ' + badgeCls + '">' + levelText + ' ' + pct + '%</span>'
       + '</div>'
-      + '<p class="text-[10px] font-medium leading-snug" style="color:' + causeColor + '">要因: ' + escapeHtml(x.meta.cause) + '</p>'
-      + '<p class="text-[10px] font-semibold leading-snug" style="color:' + tipColor + '">💡 ' + escapeHtml(x.meta.tip) + '</p>'
+      + '<p class="text-[10px] font-medium leading-snug" style="color:' + noteColor + '">' + escapeHtml(x.meta.note) + '</p>'
       + '</div>';
   }).join('');
+  return active;
 }
 
 function loadSuppleNutritionCache() {
@@ -6780,7 +6710,24 @@ var suppleNutritionWindowDays = 3;
 var suppleNutritionBusy = false;
 var suppleNutritionRadarInstance = null;
 var suppleNutritionError = '';
+var suppleNutritionHealthOpen = false;
 var suppleNutritionCache = loadSuppleNutritionCache();
+
+function syncSuppleNutritionHealthToggle() {
+  const detailEl = document.getElementById('supple-nutri-health-detail');
+  const btnEl = document.getElementById('supple-nutri-health-toggle-btn');
+  const labelEl = document.getElementById('supple-nutri-health-toggle-label');
+  const arrowEl = document.getElementById('supple-nutri-health-toggle-arrow');
+  if (detailEl) detailEl.classList.toggle('hidden', !suppleNutritionHealthOpen);
+  if (btnEl) btnEl.setAttribute('aria-expanded', suppleNutritionHealthOpen ? 'true' : 'false');
+  if (labelEl) labelEl.textContent = suppleNutritionHealthOpen ? '閉じる' : '詳細';
+  if (arrowEl) arrowEl.textContent = suppleNutritionHealthOpen ? '▴' : '▾';
+}
+
+function toggleSuppleNutritionHealthDetail() {
+  suppleNutritionHealthOpen = !suppleNutritionHealthOpen;
+  syncSuppleNutritionHealthToggle();
+}
 
 function getSuppleNutritionCacheKey(windowDays = suppleNutritionWindowDays) {
   return String(windowDays) + '_1';
@@ -7223,10 +7170,10 @@ function renderSuppleNutritionSection() {
     if (emptyEl) emptyEl.classList.remove('hidden');
     if (emptySummaryEl) {
       if (payload.totalCount === 0) {
-        emptySummaryEl.textContent = '直近7日間の食事・サプリ記録がありません。記録を追加すると、Gemini Decision で今の体の栄養バランスや注意したい病気・症状を分析できます。';
+        emptySummaryEl.textContent = '直近7日の食事・サプリ記録がありません。';
       } else {
         const parts = ['食事 ' + payload.windowMealCount + '件', 'サプリ ' + payload.windowIntakeCount + '件'];
-        emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）＋蓄積参考データから、栄養バランスと注意したい病気・症状を分析します。';
+        emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）から分析します。';
       }
     }
     if (emptyBtn) emptyBtn.disabled = suppleNutritionBusy || payload.totalCount === 0;
@@ -7318,7 +7265,7 @@ function renderSuppleNutritionSection() {
           + '</div>';
       }
 
-      return '<div class="supple-nutri-subcard rounded-2xl px-3 py-2 space-y-1.5"' + confTitle + '>'
+      return '<div class="supple-nutri-subcard rounded-2xl px-2.5 py-1.5 space-y-1"' + confTitle + '>'
         + '<div class="flex items-center justify-between gap-2 text-[11px]">'
         + '<span class="font-extrabold truncate" style="color:' + nameColor + '">' + axis.emoji + ' ' + escapeHtml(axis.label) + '</span>'
         + '<span class="font-black shrink-0" style="color:' + st.color + '">' + escapeHtml(st.text) + '</span>'
@@ -7359,8 +7306,9 @@ function renderSuppleNutritionSection() {
     }
   }
 
-  // Disease risks & likely symptoms
+  // Disease risks & likely symptoms (collapsible via 詳細 button)
   const healthNoteEl = document.getElementById('supple-nutri-health-note');
+  const healthPreviewEl = document.getElementById('supple-nutri-health-preview');
   const diseasesEl = document.getElementById('supple-nutri-diseases');
   const diseasesCountEl = document.getElementById('supple-nutri-diseases-count');
   const symptomsEl = document.getElementById('supple-nutri-symptoms');
@@ -7379,22 +7327,39 @@ function renderSuppleNutritionSection() {
       healthNoteEl.classList.add('hidden');
     }
   }
-  renderSuppleNutritionHealthList(
+  const activeDiseases = renderSuppleNutritionHealthList(
     diseasesEl,
     diseasesCountEl,
     hasServerDiseases ? resultData.diseaseRisks : healthFallback.diseaseRisks,
     SUPPLE_NUTRITION_DISEASE_RISKS,
-    '現時点で目立つ疾患リスクの偏りなし',
+    '目立つ疾患リスクなし',
     isLight
   );
-  renderSuppleNutritionHealthList(
+  const activeSymptoms = renderSuppleNutritionHealthList(
     symptomsEl,
     symptomsCountEl,
     hasServerSymptoms ? resultData.symptoms : healthFallback.symptoms,
     SUPPLE_NUTRITION_SYMPTOMS,
-    '現時点で目立つ不調シグナルなし',
+    '目立つ不調シグナルなし',
     isLight
   );
+  if (healthPreviewEl) {
+    const merged = [...activeDiseases, ...activeSymptoms].sort((a, b) => b.prob - a.prob);
+    if (!merged.length) {
+      healthPreviewEl.textContent = '目立つリスクなし';
+      healthPreviewEl.style.color = isLight ? '#059669' : '#6ee7b7';
+    } else {
+      const topLabels = merged.slice(0, 3).map((x) => x.meta.label).join('・');
+      healthPreviewEl.textContent = merged.length > 3
+        ? (topLabels + ' など ' + merged.length + '件')
+        : (topLabels + '（' + merged.length + '件）');
+      const hasHigh = merged.some((x) => x.prob >= 0.72);
+      healthPreviewEl.style.color = hasHigh
+        ? (isLight ? '#dc2626' : '#fda4af')
+        : (isLight ? '#b45309' : '#fcd34d');
+    }
+  }
+  syncSuppleNutritionHealthToggle();
 
   // Meta footer
   const metaEl = document.getElementById('supple-nutri-meta');
@@ -7409,7 +7374,7 @@ function renderSuppleNutritionSection() {
     const countBits = ['食事' + (resultData.mealCount || 0) + '件', 'サプリ' + (resultData.intakeCount || 0) + '件'];
     if (Number(resultData.photoCount) > 0) countBits.push('写真' + resultData.photoCount + '枚');
     metaEl.innerHTML = '<span>' + escapeHtml((timeStr ? timeStr + ' 分析 / ' : '') + countBits.join('・')) + '</span>'
-      + '<span class="opacity-80">※履歴からのAI分析目安（医療診断ではありません）</span>';
+      + '<span class="opacity-80">※AI目安（医療診断ではありません）</span>';
   }
 
   renderSuppleNutritionChart(resultData);

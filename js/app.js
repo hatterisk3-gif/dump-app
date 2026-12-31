@@ -32932,7 +32932,7 @@
       { key: 'setting_show_tab_health', checkboxId: 'setting-show-tab-health', hideClass: 'hide-tab-health', domIds: ['tab-health-mode'], modes: ['health-mode', 'supplement-mode', 'sleep-mode', 'workout-mode'], kind: 'tab', title: 'ヘルスケア', desc: '食事・サプリ・睡眠・筋トレ' },
       { key: 'setting_show_tool_assistant', checkboxId: 'setting-show-tool-assistant', hideClass: 'hide-tool-assistant', domIds: ['home-section-assistant'], modes: [], kind: 'tool', title: 'AIでまとめて記録', desc: '音声・自然言語で一括登録' },
       { key: 'setting_show_tool_qr', checkboxId: 'setting-show-tool-qr', hideClass: 'hide-tool-qr', domIds: ['home-btn-qr'], modes: ['qr-mode'], kind: 'tool', title: 'QRリーダー', desc: '読み取り・コピー・保存' },
-      { key: 'setting_show_tool_metronome', checkboxId: 'setting-show-tool-metronome', hideClass: 'hide-tool-metronome', domIds: ['home-btn-metronome'], modes: ['metronome-mode'], kind: 'tool', title: 'メトロノーム', desc: '4拍子フラッシュとBPM' },
+      { key: 'setting_show_tool_metronome', checkboxId: 'setting-show-tool-metronome', hideClass: 'hide-tool-metronome', domIds: ['home-btn-metronome'], modes: ['metronome-mode'], kind: 'tool', title: 'メトロノーム', desc: '4拍子フラッシュとタップBPM' },
       { key: 'setting_show_tool_fortune', checkboxId: 'setting-show-tool-fortune', hideClass: 'hide-tool-fortune', domIds: ['home-btn-fortune', 'home-fortune-card'], modes: ['fortune-mode'], kind: 'tool', title: '道標（干支・命式）', desc: '今日の干支カード・鑑定' },
       { key: 'setting_show_tool_lap', checkboxId: 'setting-show-tool-lap', hideClass: 'hide-tool-lap', domIds: ['home-btn-lap'], modes: ['lap-mode'], kind: 'tool', title: 'ラップ計測', desc: 'タップで記録・平均時間' },
       { key: 'setting_show_tool_wuxing_face', checkboxId: 'setting-show-tool-wuxing-face', hideClass: 'hide-tool-wuxing-face', domIds: ['home-btn-wuxing-face'], modes: ['wuxing-face-mode'], kind: 'tool', title: '表情・五行', desc: 'カメラで五行バランス分析' },
@@ -33197,7 +33197,7 @@
           icon: '♪',
           key: 'setting_show_tool_metronome',
           body: [
-            'テンポ（BPM）を合わせて、4拍子のフラッシュでリズムを取れます。',
+            'テンポ（BPM）を合わせて、4拍子のフラッシュでリズムを取れます。自分のリズムでタップしてBPMを計測し、そのまま自動で刻み続けることもできます。',
             'ホーム画面のツール一覧に「メトロノーム」として表示されます。',
             '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
           ]
@@ -40797,6 +40797,12 @@
     const METRONOME_SCHEDULE_AHEAD_S = 0.2;
     const METRONOME_FLASH_MS = 90;
     const METRONOME_CLOCK_WAIT_MS = 500;
+    const METRONOME_TAP_RESET_MS = 2200;
+    const METRONOME_TAP_MIN_INTERVAL_MS = 180;
+    const METRONOME_TAP_MAX_TAPS = 6;
+    const METRONOME_TAP_JUMP_RATIO = 0.35;
+    const METRONOME_TAP_LATE_GUARD_MAX_MS = 200;
+    const METRONOME_TAP_PULSE_MS = 120;
 
     let metronomeBpm = METRONOME_BPM_DEFAULT;
     let metronomeRunning = false;
@@ -40806,6 +40812,7 @@
     let metronomeNextNoteTime = 0;
     let metronomeBeatIndex = 0;
     let metronomeSchedulerTimer = null;
+    let metronomeScheduledClicks = [];
     let metronomeFlashQueue = [];
     let metronomeFlashRaf = 0;
     let metronomeFlashOffTimer = null;
@@ -40813,6 +40820,11 @@
     let metronomeWakeLock = null;
     let metronomeFallbackNextAt = 0;
     let metronomeReduceMotion = false;
+    let metronomeTapTimestamps = [];
+    let metronomeTapResetTimer = null;
+    let metronomeTapPulseTimer = null;
+    let metronomeTapBound = false;
+    let metronomeLastPointerTapAt = 0;
 
     function clampMetronomeBpm(value) {
       const n = Math.round(Number(value));
@@ -40843,7 +40855,46 @@
       return metronomeAudioCtx;
     }
 
-    function playMetronomeClick(time, accent) {
+    function pruneMetronomeScheduledClicks(nowClock, isAudioClock) {
+      const maxAge = isAudioClock ? 2.0 : 2000;
+      metronomeScheduledClicks = metronomeScheduledClicks.filter((entry) => entry && (nowClock - entry.time) <= maxAge);
+    }
+
+    function cancelScheduledMetronomeClicks(afterTime) {
+      const cutoff = Number.isFinite(afterTime) ? afterTime : 0;
+      let earliestBeatIndex = null;
+      const kept = [];
+      for (let i = 0; i < metronomeScheduledClicks.length; i += 1) {
+        const entry = metronomeScheduledClicks[i];
+        if (!entry) continue;
+        if (entry.time >= cutoff) {
+          if (Number.isFinite(entry.beatIndex) && (earliestBeatIndex === null || entry.beatIndex < earliestBeatIndex)) {
+            earliestBeatIndex = entry.beatIndex;
+          }
+          if (entry.gain) {
+            try {
+              entry.gain.gain.cancelScheduledValues(0);
+              entry.gain.gain.setValueAtTime(0, 0);
+            } catch (_) { }
+          }
+          if (entry.osc) {
+            try { entry.osc.stop(0); } catch (_) { }
+            try { entry.osc.disconnect(); } catch (_) { }
+          }
+          if (entry.gain) {
+            try { entry.gain.disconnect(); } catch (_) { }
+          }
+          entry.osc = null;
+          entry.gain = null;
+        } else {
+          kept.push(entry);
+        }
+      }
+      metronomeScheduledClicks = kept;
+      return earliestBeatIndex;
+    }
+
+    function playMetronomeClick(time, accent, beatIndex, beatNumber) {
       const ctx = metronomeAudioCtx;
       if (!ctx) return;
       try {
@@ -40856,8 +40907,15 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.07);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        const entry = { osc, gain, time, beatIndex, beatNumber };
+        metronomeScheduledClicks.push(entry);
+        osc.onended = () => {
+          entry.osc = null;
+          entry.gain = null;
+        };
         osc.start(time);
         osc.stop(time + 0.08);
+        pruneMetronomeScheduledClicks(ctx.currentTime, true);
       } catch (_) { }
     }
 
@@ -40920,7 +40978,7 @@
           flash.style.opacity = '';
           flash.classList.remove('is-on');
           requestAnimationFrame(() => {
-            if (!metronomeRunning) return;
+            if (!metronomeRunning && !metronomeTapTimestamps.length) return;
             flash.classList.add('is-on', 'is-css-pulse');
           });
         }
@@ -40976,7 +41034,7 @@
       if (ctx) {
         while (metronomeNextNoteTime < ctx.currentTime + METRONOME_SCHEDULE_AHEAD_S) {
           const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
-          playMetronomeClick(metronomeNextNoteTime, beatNumber === 4);
+          playMetronomeClick(metronomeNextNoteTime, beatNumber === 4, metronomeBeatIndex, beatNumber);
           enqueueMetronomeFlash(beatNumber, metronomeNextNoteTime);
           metronomeNextNoteTime += secondsPerBeat;
           metronomeBeatIndex += 1;
@@ -40986,6 +41044,8 @@
       const now = performance.now();
       while (metronomeFallbackNextAt <= now + (METRONOME_SCHEDULE_AHEAD_S * 1000)) {
         const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
+        metronomeScheduledClicks.push({ osc: null, gain: null, time: metronomeFallbackNextAt, beatIndex: metronomeBeatIndex, beatNumber });
+        pruneMetronomeScheduledClicks(now, false);
         enqueueMetronomeFlash(beatNumber, metronomeFallbackNextAt);
         metronomeFallbackNextAt += secondsPerBeat * 1000;
         metronomeBeatIndex += 1;
@@ -41046,17 +41106,282 @@
       const startBtn = document.getElementById('metronome-start-btn');
       const stopBtn = document.getElementById('metronome-stop-btn');
       const status = document.getElementById('metronome-status');
+      const tapPad = document.getElementById('metronome-tap-pad');
+      const tapSub = document.getElementById('metronome-tap-sub');
+      const isMeasuringFirstTap = metronomeTapTimestamps.length === 1 && !metronomeRunning && !metronomeStarting;
+      const isTappingWhileRunning = metronomeTapTimestamps.length >= 2 && (metronomeRunning || metronomeStarting);
+      const isActive = !!(metronomeRunning || metronomeStarting);
       if (bpmEl) bpmEl.textContent = String(metronomeBpm);
       if (slider && Number(slider.value) !== metronomeBpm) slider.value = String(metronomeBpm);
-      if (startBtn) startBtn.disabled = !!(metronomeRunning || metronomeStarting);
-      if (stopBtn) stopBtn.disabled = !(metronomeRunning || metronomeStarting);
+      if (startBtn) startBtn.disabled = isActive;
+      if (stopBtn) stopBtn.disabled = !(isActive || metronomeTapTimestamps.length > 0);
+      if (tapPad) {
+        tapPad.classList.toggle('is-measuring', isMeasuringFirstTap);
+        tapPad.classList.toggle('is-running', metronomeRunning);
+      }
+      if (tapSub) {
+        if (isMeasuringFirstTap) {
+          tapSub.textContent = 'もう1回タップで開始';
+        } else if (isTappingWhileRunning) {
+          tapSub.textContent = '続けてタップで微調整';
+        } else if (metronomeRunning) {
+          tapSub.textContent = 'タップでテンポ変更';
+        } else {
+          tapSub.textContent = 'リズムに合わせてタップ';
+        }
+      }
       if (status) {
-        status.textContent = '停止中';
-        status.classList.toggle('is-hidden', !!(metronomeRunning || metronomeStarting));
+        if (isMeasuringFirstTap) {
+          status.textContent = 'タップ計測中（1拍目）— 続けてタップ';
+          status.classList.remove('is-hidden');
+        } else if (isTappingWhileRunning) {
+          status.textContent = `BPM ${metronomeBpm} を計測・このまま継続中`;
+          status.classList.remove('is-hidden');
+        } else if (isActive) {
+          status.classList.add('is-hidden');
+        } else {
+          status.textContent = '停止中';
+          status.classList.remove('is-hidden');
+        }
       }
     }
 
+    function triggerMetronomeTapPulse() {
+      const pad = document.getElementById('metronome-tap-pad');
+      if (!pad) return;
+      pad.classList.add('is-tapped');
+      if (metronomeTapPulseTimer) clearTimeout(metronomeTapPulseTimer);
+      metronomeTapPulseTimer = setTimeout(() => {
+        metronomeTapPulseTimer = null;
+        const currentPad = document.getElementById('metronome-tap-pad');
+        if (currentPad) currentPad.classList.remove('is-tapped');
+      }, METRONOME_TAP_PULSE_MS);
+    }
+
+    function clearMetronomeTapResetTimer() {
+      if (metronomeTapResetTimer) {
+        clearTimeout(metronomeTapResetTimer);
+        metronomeTapResetTimer = null;
+      }
+    }
+
+    function resetMetronomeTapState() {
+      clearMetronomeTapResetTimer();
+      metronomeTapTimestamps = [];
+    }
+
+    function scheduleMetronomeTapReset() {
+      clearMetronomeTapResetTimer();
+      metronomeTapResetTimer = setTimeout(() => {
+        metronomeTapResetTimer = null;
+        metronomeTapTimestamps = [];
+        renderMetronomeUi();
+      }, METRONOME_TAP_RESET_MS);
+    }
+
+    function stopMetronomePlaybackOnly() {
+      metronomeStartToken += 1;
+      metronomeStarting = false;
+      metronomeRunning = false;
+      if (metronomeSchedulerTimer) {
+        clearInterval(metronomeSchedulerTimer);
+        metronomeSchedulerTimer = null;
+      }
+      cancelScheduledMetronomeClicks(0);
+      metronomeScheduledClicks = [];
+      clearMetronomeFlashTimers();
+      resetMetronomeFlashUi();
+      releaseMetronomeWakeLock();
+    }
+
+    function unlockMetronomeAudioOnGesture() {
+      const ctx = getMetronomeAudioCtx();
+      if (!ctx) return null;
+      if (ctx.state === 'suspended') {
+        try {
+          const p = ctx.resume();
+          if (p && typeof p.catch === 'function') p.catch(() => { });
+        } catch (_) { }
+      }
+      warmMetronomeAudioCtx(ctx);
+      return ctx;
+    }
+
+    function startMetronomeFromTapSync(ctx, nowClock, nowPerf, nextBeatIndex, secondsPerBeat) {
+      metronomeReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      metronomeRunning = true;
+      metronomeStarting = false;
+      metronomeBeatIndex = nextBeatIndex;
+      metronomeFlashQueue = [];
+      metronomeNextNoteTime = ctx ? (nowClock + secondsPerBeat) : 0;
+      metronomeFallbackNextAt = nowPerf + (secondsPerBeat * 1000);
+      if (metronomeSchedulerTimer) clearInterval(metronomeSchedulerTimer);
+      metronomeScheduler();
+      metronomeSchedulerTimer = setInterval(metronomeScheduler, METRONOME_LOOKAHEAD_MS);
+      startMetronomeFlashLoop();
+      requestMetronomeWakeLock();
+    }
+
+    async function startMetronomeFromTapAsync(tapPerfTime, nextBeatIndex) {
+      metronomeStarting = true;
+      const startToken = ++metronomeStartToken;
+      renderMetronomeUi();
+      try {
+        const ctx = getMetronomeAudioCtx();
+        if (ctx && ctx.state === 'suspended') {
+          try { await ctx.resume(); } catch (_) { }
+        }
+        if (startToken !== metronomeStartToken) return;
+        if (ctx) {
+          warmMetronomeAudioCtx(ctx);
+          await waitForMetronomeAudioClock(ctx);
+        }
+        if (startToken !== metronomeStartToken) return;
+        if (!ctx || ctx.state === 'closed') return;
+        metronomeReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const elapsedS = (performance.now() - tapPerfTime) / 1000;
+        const secondsPerBeat = 60 / metronomeBpm;
+        metronomeRunning = true;
+        metronomeStarting = false;
+        metronomeBeatIndex = nextBeatIndex;
+        metronomeFlashQueue = [];
+        metronomeNextNoteTime = ctx.currentTime + Math.max(0.02, secondsPerBeat - elapsedS);
+        if (metronomeSchedulerTimer) clearInterval(metronomeSchedulerTimer);
+        metronomeScheduler();
+        metronomeSchedulerTimer = setInterval(metronomeScheduler, METRONOME_LOOKAHEAD_MS);
+        startMetronomeFlashLoop();
+        renderMetronomeUi();
+        requestMetronomeWakeLock();
+      } finally {
+        if (startToken === metronomeStartToken && !metronomeRunning) {
+          metronomeStarting = false;
+          renderMetronomeUi();
+        }
+      }
+    }
+
+    function handleMetronomeTap() {
+      const nowPerf = performance.now();
+      triggerMetronomeTapPulse();
+      const lastTap = metronomeTapTimestamps.length ? metronomeTapTimestamps[metronomeTapTimestamps.length - 1] : null;
+      const isNewSequence = lastTap == null || (nowPerf - lastTap) > METRONOME_TAP_RESET_MS;
+      if (!isNewSequence && (nowPerf - lastTap) < METRONOME_TAP_MIN_INTERVAL_MS) return;
+
+      if (isNewSequence) {
+        stopMetronomePlaybackOnly();
+        const ctx = unlockMetronomeAudioOnGesture();
+        metronomeReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        metronomeTapTimestamps = [nowPerf];
+        metronomeBeatIndex = 1;
+        if (ctx) {
+          playMetronomeClick(ctx.currentTime + 0.005, false, 0, 1);
+        }
+        flashMetronomeBeat(1);
+        scheduleMetronomeTapReset();
+        renderMetronomeUi();
+        return;
+      }
+
+      const latestInterval = nowPerf - lastTap;
+      if (metronomeTapTimestamps.length >= 2) {
+        const prevAvg = (lastTap - metronomeTapTimestamps[0]) / (metronomeTapTimestamps.length - 1);
+        if (prevAvg > 0 && Math.abs(latestInterval - prevAvg) / prevAvg > METRONOME_TAP_JUMP_RATIO) {
+          metronomeTapTimestamps = [lastTap, nowPerf];
+        } else {
+          metronomeTapTimestamps.push(nowPerf);
+          while (metronomeTapTimestamps.length > METRONOME_TAP_MAX_TAPS) {
+            metronomeTapTimestamps.shift();
+          }
+        }
+      } else {
+        metronomeTapTimestamps.push(nowPerf);
+      }
+
+      const avgIntervalMs = (metronomeTapTimestamps[metronomeTapTimestamps.length - 1] - metronomeTapTimestamps[0]) / (metronomeTapTimestamps.length - 1);
+      metronomeBpm = clampMetronomeBpm(60000 / avgIntervalMs);
+      saveMetronomeBpm(metronomeBpm);
+      const secondsPerBeat = 60 / metronomeBpm;
+      const ctx = unlockMetronomeAudioOnGesture();
+
+      if (ctx && (ctx.state !== 'running' || ctx.currentTime === 0)) {
+        metronomeStartToken += 1;
+        const beatNumber = (metronomeBeatIndex % METRONOME_BEATS) + 1;
+        flashMetronomeBeat(beatNumber);
+        scheduleMetronomeTapReset();
+        renderMetronomeUi();
+        startMetronomeFromTapAsync(nowPerf, metronomeBeatIndex + 1);
+        return;
+      }
+
+      const nowClock = ctx ? ctx.currentTime : nowPerf;
+      const eps = ctx ? 0.005 : 5;
+      pruneMetronomeScheduledClicks(nowClock, !!ctx);
+      let lastPlayed = null;
+      for (let i = 0; i < metronomeScheduledClicks.length; i += 1) {
+        const entry = metronomeScheduledClicks[i];
+        if (!entry || entry.time >= nowClock + eps) continue;
+        if (!lastPlayed || entry.time > lastPlayed.time) {
+          lastPlayed = entry;
+        }
+      }
+      const earliestCancelledBeatIndex = cancelScheduledMetronomeClicks(nowClock + eps);
+      metronomeFlashQueue = metronomeFlashQueue.filter((item) => item && item.time < nowClock + eps);
+
+      const timeSinceLastPlayedMs = lastPlayed
+        ? (ctx ? (nowClock - lastPlayed.time) * 1000 : (nowClock - lastPlayed.time))
+        : Infinity;
+      const lateThresholdMs = Math.min(METRONOME_TAP_LATE_GUARD_MAX_MS, (secondsPerBeat * 1000) * 0.4);
+
+      if (metronomeRunning && timeSinceLastPlayedMs >= 0 && timeSinceLastPlayedMs <= lateThresholdMs) {
+        const nextBeatIndex = Number.isFinite(lastPlayed.beatIndex) ? (lastPlayed.beatIndex + 1) : (metronomeBeatIndex + 1);
+        metronomeBeatIndex = nextBeatIndex;
+        metronomeNextNoteTime = ctx ? (nowClock + secondsPerBeat) : 0;
+        metronomeFallbackNextAt = nowPerf + (secondsPerBeat * 1000);
+        metronomeScheduler();
+      } else {
+        const tapBeatIndex = Number.isFinite(earliestCancelledBeatIndex) ? earliestCancelledBeatIndex : metronomeBeatIndex;
+        const beatNumber = (tapBeatIndex % METRONOME_BEATS) + 1;
+        if (ctx) {
+          playMetronomeClick(nowClock + 0.005, beatNumber === 4, tapBeatIndex, beatNumber);
+        } else {
+          metronomeScheduledClicks.push({ osc: null, gain: null, time: nowPerf, beatIndex: tapBeatIndex, beatNumber });
+        }
+        flashMetronomeBeat(beatNumber);
+        const nextBeatIndex = tapBeatIndex + 1;
+        if (metronomeRunning) {
+          metronomeBeatIndex = nextBeatIndex;
+          metronomeNextNoteTime = ctx ? (nowClock + secondsPerBeat) : 0;
+          metronomeFallbackNextAt = nowPerf + (secondsPerBeat * 1000);
+          metronomeScheduler();
+        } else {
+          startMetronomeFromTapSync(ctx, nowClock, nowPerf, nextBeatIndex, secondsPerBeat);
+        }
+      }
+
+      scheduleMetronomeTapReset();
+      renderMetronomeUi();
+    }
+
+    function bindMetronomeTapPad() {
+      if (metronomeTapBound) return;
+      const pad = document.getElementById('metronome-tap-pad');
+      if (!pad) return;
+      metronomeTapBound = true;
+      pad.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        metronomeLastPointerTapAt = performance.now();
+        handleMetronomeTap();
+      });
+      pad.addEventListener('click', (e) => {
+        unlockMetronomeAudioOnGesture();
+        if (e.detail === 0 || (performance.now() - metronomeLastPointerTapAt) > 600) {
+          handleMetronomeTap();
+        }
+      });
+    }
+
     function setMetronomeBpm(value) {
+      resetMetronomeTapState();
       metronomeBpm = clampMetronomeBpm(value);
       saveMetronomeBpm(metronomeBpm);
       renderMetronomeUi();
@@ -41067,12 +41392,15 @@
     }
 
     function initMetronomeTab() {
+      bindMetronomeTapPad();
       metronomeBpm = loadMetronomeBpm();
       renderMetronomeUi();
     }
 
     async function startMetronome() {
       if (metronomeRunning || metronomeStarting) return;
+      resetMetronomeTapState();
+      cancelScheduledMetronomeClicks(0);
       metronomeStarting = true;
       const startToken = ++metronomeStartToken;
       renderMetronomeUi();
@@ -41109,16 +41437,8 @@
     }
 
     function stopMetronome() {
-      metronomeStartToken += 1;
-      metronomeStarting = false;
-      metronomeRunning = false;
-      if (metronomeSchedulerTimer) {
-        clearInterval(metronomeSchedulerTimer);
-        metronomeSchedulerTimer = null;
-      }
-      clearMetronomeFlashTimers();
-      resetMetronomeFlashUi();
-      releaseMetronomeWakeLock();
+      resetMetronomeTapState();
+      stopMetronomePlaybackOnly();
       renderMetronomeUi();
     }
 

@@ -198,6 +198,7 @@
   let wxfBusy = false;
   let wxfCurrentResult = null;
   let wxfCurrentPreviewUrl = '';
+  let wxfAdviceOpen = false;
   let wxfHistoryCache = null;
   let wxfHistoryMetaCache = null;
   let wxfStoreReady = false;
@@ -304,6 +305,22 @@
     if (video) video.classList.toggle('is-mirrored', wxfFacingMode === 'user');
     const img = document.getElementById('wxf-preview-img');
     if (img) img.classList.remove('is-mirrored');
+  }
+
+  function syncWuxingFaceAdviceToggle() {
+    const body = document.getElementById('wxf-advice-body');
+    const btn = document.getElementById('wxf-advice-toggle-btn');
+    const label = document.getElementById('wxf-advice-toggle-label');
+    const arrow = document.getElementById('wxf-advice-toggle-arrow');
+    if (body) body.classList.toggle('hidden', !wxfAdviceOpen);
+    if (btn) btn.setAttribute('aria-expanded', wxfAdviceOpen ? 'true' : 'false');
+    if (label) label.textContent = wxfAdviceOpen ? '閉じる' : '詳細';
+    if (arrow) arrow.textContent = wxfAdviceOpen ? '▴' : '▾';
+  }
+
+  function toggleWuxingFaceAdvice(forceOpen) {
+    wxfAdviceOpen = typeof forceOpen === 'boolean' ? forceOpen : !wxfAdviceOpen;
+    syncWuxingFaceAdviceToggle();
   }
 
   function setSyncStatus(msg) {
@@ -1133,7 +1150,8 @@
       heroDesc.textContent = parts.join(' ');
     }
 
-    // Dominant-element advice card
+    // Dominant-element advice card (always reset to collapsed for each rendered result)
+    toggleWuxingFaceAdvice(false);
     const adviceHeading = document.getElementById('wxf-advice-heading');
     if (adviceHeading) {
       adviceHeading.textContent = `🧭 ${domMeta.kanji}が優勢な時の見るべきポイント`;
@@ -2002,4 +2020,5 @@
   window.deleteCurrentWuxingFacePhoto = deleteCurrentWuxingFacePhoto;
   window.deleteWuxingFaceHistoryItem = deleteWuxingFaceHistoryItem;
   window.syncWuxingFaceHistory = syncWuxingFaceHistory;
+  window.toggleWuxingFaceAdvice = toggleWuxingFaceAdvice;
 })();

@@ -1194,7 +1194,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v747';
+    window.__DUMP_BUILD__ = 'v748';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -14122,18 +14122,78 @@
       border: 1px solid var(--t-border-strong);
       background: var(--t-surface);
       box-shadow: var(--t-shadow);
-      padding: 0.95rem;
+      overflow: hidden;
+    }
+
+    .wxf-advice-toggle-btn {
+      width: 100%;
+      padding: 0.85rem 0.95rem;
       display: flex;
-      flex-direction: column;
-      gap: 0.7rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      color: var(--t-text);
+      transition: background 0.15s ease;
+    }
+
+    .wxf-advice-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .wxf-advice-toggle-btn:active {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-toggle-btn:hover {
+      background: rgba(15, 23, 42, 0.03);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-toggle-btn:active {
+      background: rgba(15, 23, 42, 0.06);
     }
 
     .wxf-advice-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
+      gap: 0.45rem;
       flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .wxf-advice-toggle-chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.28rem 0.62rem;
+      border-radius: 0.75rem;
+      font-size: 0.7rem;
+      font-weight: 900;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .wxf-advice-toggle-arrow {
+      font-size: 0.65rem;
+      line-height: 1;
+    }
+
+    .wxf-advice-body {
+      padding: 0.75rem 0.95rem 0.95rem;
+      border-top: 1px solid var(--t-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .wxf-advice-body.hidden {
+      display: none;
     }
 
     .wxf-advice-heading {
@@ -24207,26 +24267,6 @@
             </div>
           </div>
 
-          <div id="wxf-advice-card" class="wxf-advice-card" aria-label="優勢な気の注意点とバランス調整">
-            <div class="wxf-advice-head">
-              <span id="wxf-advice-heading" class="wxf-advice-heading">🧭 今の診断で見るべきポイント</span>
-              <span id="wxf-advice-pill" class="wxf-advice-pill">—</span>
-            </div>
-            <p id="wxf-advice-alert" class="wxf-advice-alert hidden"></p>
-            <div class="wxf-advice-block wxf-advice-block--caution">
-              <span id="wxf-advice-caution-label" class="wxf-advice-label">⚠️ 注意点</span>
-              <ul id="wxf-advice-caution-list" class="wxf-advice-list"></ul>
-            </div>
-            <div class="wxf-advice-block wxf-advice-block--balance">
-              <span id="wxf-advice-balance-label" class="wxf-advice-label">⚖️ バランスの取り方</span>
-              <ul id="wxf-advice-balance-list" class="wxf-advice-list"></ul>
-            </div>
-            <div id="wxf-advice-weak-block" class="wxf-advice-block wxf-advice-block--weak">
-              <span id="wxf-advice-weak-label" class="wxf-advice-label">💡 今回いちばん控えめな気</span>
-              <p id="wxf-advice-weak-text" class="wxf-advice-weak-text"></p>
-            </div>
-          </div>
-
           <div id="wxf-reset-card" class="wxf-reset-card" data-state="balanced">
             <span id="wxf-reset-badge" class="wxf-reset-badge">表情から五行を整える</span>
             <p id="wxf-reset-title" class="wxf-reset-title">—</p>
@@ -24251,6 +24291,34 @@
               <span class="wxf-section-title">検出された表情サイン</span>
             </div>
             <div id="wxf-cues" class="wxf-cue-chips"></div>
+          </div>
+
+          <div id="wxf-advice-card" class="wxf-advice-card" aria-label="優勢な気の注意点とバランス調整">
+            <button type="button" id="wxf-advice-toggle-btn" class="wxf-advice-toggle-btn" onclick="toggleWuxingFaceAdvice()" aria-expanded="false" aria-controls="wxf-advice-body">
+              <div class="wxf-advice-head">
+                <span id="wxf-advice-heading" class="wxf-advice-heading">🧭 今の診断で見るべきポイント</span>
+                <span id="wxf-advice-pill" class="wxf-advice-pill">—</span>
+              </div>
+              <span class="wxf-advice-toggle-chip">
+                <span id="wxf-advice-toggle-label">詳細</span>
+                <span id="wxf-advice-toggle-arrow" class="wxf-advice-toggle-arrow" aria-hidden="true">▾</span>
+              </span>
+            </button>
+            <div id="wxf-advice-body" class="wxf-advice-body hidden">
+              <p id="wxf-advice-alert" class="wxf-advice-alert hidden"></p>
+              <div class="wxf-advice-block wxf-advice-block--caution">
+                <span id="wxf-advice-caution-label" class="wxf-advice-label">⚠️ 注意点</span>
+                <ul id="wxf-advice-caution-list" class="wxf-advice-list"></ul>
+              </div>
+              <div class="wxf-advice-block wxf-advice-block--balance">
+                <span id="wxf-advice-balance-label" class="wxf-advice-label">⚖️ バランスの取り方</span>
+                <ul id="wxf-advice-balance-list" class="wxf-advice-list"></ul>
+              </div>
+              <div id="wxf-advice-weak-block" class="wxf-advice-block wxf-advice-block--weak">
+                <span id="wxf-advice-weak-label" class="wxf-advice-label">💡 今回いちばん控えめな気</span>
+                <p id="wxf-advice-weak-text" class="wxf-advice-weak-text"></p>
+              </div>
+            </div>
           </div>
 
           <div class="wxf-result-actions">

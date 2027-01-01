@@ -26501,7 +26501,6 @@
       setting_show_tab_health: 'true',
       setting_show_tool_assistant: 'true',
       setting_show_tool_weather: 'true',
-      setting_weather_location: '',
       setting_show_tool_qr: 'true',
       setting_show_tool_abstinence: 'true',
       setting_show_tool_metronome: 'true',
@@ -26554,26 +26553,6 @@
       }
       if (key === 'dump_boot_mission_goal' || key === 'dump_boot_mission_issue' || key === 'dump_boot_mission_constraint') {
         return value.replace(/\r\n?/g, '\n').trim().slice(0, 160);
-      }
-      if (key === 'setting_weather_location') {
-        const trimmed = value.trim();
-        if (!trimmed) return '';
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (!parsed || typeof parsed !== 'object') return '';
-          const name = String(parsed.name || '').trim().slice(0, 40);
-          const lat = Number(parsed.lat);
-          const lon = Number(parsed.lon);
-          if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return '';
-          if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return '';
-          return JSON.stringify({
-            name,
-            lat: Math.round(lat * 10000) / 10000,
-            lon: Math.round(lon * 10000) / 10000
-          });
-        } catch (_) {
-          return '';
-        }
       }
       if (key === 'dump_boot_mission_deadline') {
         return isValidBootMissionDate(value) ? value.trim() : '';

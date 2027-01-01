@@ -1895,18 +1895,16 @@
           const pendingCount = data.pendingLogs
             .filter((l) => l.taskId === t.id)
             .reduce((acc, l) => acc + (Number(l.count) || 1), 0);
-          return '<div class="hw-quick-task-card housework-subcard rounded-2xl flex items-stretch overflow-hidden hover:border-emerald-500/50 transition">'
+          return '<div class="hw-quick-task-card housework-subcard rounded-2xl flex flex-col overflow-hidden hover:border-emerald-500/50 transition'
+            + (pendingCount > 0 ? ' border-amber-500/35' : '') + '">'
             + '<button type="button" data-hw-quick-btn-id="' + safeId + '" onclick="completeHouseworkTask(this.dataset.hwQuickBtnId, this, event)" '
-            + 'class="hw-quick-task-btn flex-1 min-w-0 p-2.5 text-left flex items-center gap-2 active:scale-[0.98] transition">'
+            + 'class="hw-quick-task-btn w-full p-2.5 text-left flex items-center gap-2 active:scale-[0.98] transition">'
             + '<span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base shrink-0">'
             + escapeHouseworkHtml(t.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
             + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(t.name) + '</p>'
             + '<div class="flex items-center gap-1">'
             + '<p class="text-[11px] font-black hw-amount-pos tabular-nums">+' + formatYen(t.unitPrice) + '</p>'
-            + (pendingCount > 0
-              ? '<span class="px-1 py-0.2 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[9px] leading-tight font-black tabular-nums">⏳' + pendingCount + '</span>'
-              : '')
             + '</div>'
             + formatHouseworkLastDoneHtml(t.id, lastDoneMap)
             + '</div>'
@@ -1915,8 +1913,8 @@
             + (pendingCount > 0
               ? '<button type="button" data-hw-quick-cancel-id="' + safeId + '" onclick="cancelHouseworkTaskCompletion(this.dataset.hwQuickCancelId)" '
                 + 'title="直前の完了を取り消す" aria-label="直前の完了を取り消す" '
-                + 'class="hw-quick-cancel-btn shrink-0 px-2 border-l text-[11px] font-black flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">'
-                + '<span>↺</span><span class="text-[9px] leading-none">取消</span></button>'
+                + 'class="hw-quick-cancel-btn w-full px-2.5 py-1 border-t text-[10px] font-black flex items-center justify-between gap-1 active:scale-[0.99] transition">'
+                + '<span>⏳ 未承認 ' + pendingCount + '回</span><span class="whitespace-nowrap">↺ 取消</span></button>'
               : '')
             + '</div>';
         };
@@ -1981,17 +1979,14 @@
           const handler = isLog
             ? ('openHouseworkLogModal(\'' + safeId + '\')')
             : ('openHouseworkExpenseModal(\'' + safeId + '\')');
-          const statusPill = isLog
-            ? (isPending
-              ? '<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[9px] font-black">未承認</span>'
-              : '<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[9px] font-black">承認済</span>')
+          const statusPill = isLog && !isPending
+            ? '<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[9px] font-black whitespace-nowrap">承認済</span>'
             : '';
           const iconBoxCls = isLog
             ? (isPending ? 'bg-amber-500/15 border border-amber-500/35' : 'bg-emerald-500/15 border border-emerald-500/30')
             : 'bg-rose-500/15 border border-rose-500/30';
           const amtCls = isLog ? (isPending ? 'hw-amount-pending' : 'hw-amount-pos') : 'hw-amount-neg';
-          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">'
-            + '<button type="button" onclick="' + handler + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
+          const mainBtn = '<button type="button" onclick="' + handler + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
             + '<span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 ' + iconBoxCls + '">'
             + escapeHouseworkHtml(item.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
@@ -2004,17 +1999,30 @@
             + (item.memo ? (' · ' + escapeHouseworkHtml(item.memo)) : '')
             + '</p>'
             + '</div>'
-            + '</button>'
+            + '</button>';
+          if (isPending) {
+            return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 border-amber-500/35">'
+              + '<div class="flex items-center justify-between gap-2">'
+              + mainBtn
+              + '<span class="text-xs sm:text-sm font-black tabular-nums shrink-0 ' + amtCls + '">+' + formatYen(item.amount) + '</span>'
+              + '</div>'
+              + '<div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-2">'
+              + '<span class="hw-pending-pill inline-flex items-center px-2 py-0.5 rounded-full text-[10px] leading-tight font-black whitespace-nowrap">⏳ 未承認</span>'
+              + '<div class="flex items-center gap-1.5 shrink-0">'
+              + '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
+              + 'class="hw-cancel-btn h-7 px-2.5 rounded-lg text-[11px] font-black active:scale-95 transition whitespace-nowrap">↺ 取消</button>'
+              + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+              + 'class="h-7 px-2.5 rounded-lg bg-emerald-500/20 border border-emerald-500/45 text-emerald-400 text-[11px] font-black active:scale-95 transition whitespace-nowrap">✓ 承認</button>'
+              + '</div>'
+              + '</div>'
+              + '</div>';
+          }
+          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">'
+            + mainBtn
             + '<div class="flex items-center gap-1.5 shrink-0">'
             + '<span class="text-xs sm:text-sm font-black tabular-nums ' + amtCls + '">'
             + (isLog ? '+' : '-') + formatYen(item.amount)
             + '</span>'
-            + (isPending
-              ? '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
-                + 'class="hw-cancel-btn h-7 px-2 rounded-lg text-[10px] font-black active:scale-95 transition">取消</button>'
-                + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
-                + 'class="h-7 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/45 text-emerald-400 text-[10px] font-black active:scale-95 transition">✓ 承認</button>'
-              : '')
             + '</div>'
             + '</div>';
         }).join('');
@@ -2042,16 +2050,7 @@
         + '</div>'
         + items.map((l) => {
           const safeId = safeAttr(l.id);
-          const actionBtn = isPending
-            ? '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
-              + 'class="hw-cancel-btn h-8 px-2 rounded-xl text-[11px] font-black active:scale-95 transition shrink-0">取消</button>'
-              + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
-              + 'class="h-8 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition shrink-0">✓ 承認</button>'
-            : '<button type="button" onclick="unapproveHouseworkLog(\'' + safeId + '\')" title="未承認へ戻す" aria-label="未承認へ戻す" '
-              + 'class="housework-card h-7 px-2 rounded-lg text-[10px] font-bold housework-muted active:scale-95 transition shrink-0">戻す</button>';
-          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 '
-            + (isPending ? 'border-amber-500/35' : '') + '">'
-            + '<button type="button" onclick="openHouseworkLogModal(\'' + safeId + '\')" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
+          const mainBtn = '<button type="button" onclick="openHouseworkLogModal(\'' + safeId + '\')" class="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.99] transition">'
             + '<span class="text-base shrink-0">' + escapeHouseworkHtml(l.emoji) + '</span>'
             + '<div class="min-w-0 flex-1">'
             + '<p class="text-xs font-black truncate">' + escapeHouseworkHtml(l.taskName) + (l.count > 1 ? (' ×' + l.count) : '') + '</p>'
@@ -2059,10 +2058,27 @@
             + formatYen(l.unitPrice) + ' × ' + l.count + '回' + (l.memo ? (' · ' + escapeHouseworkHtml(l.memo)) : '')
             + '</p>'
             + '</div>'
-            + '</button>'
+            + '</button>';
+          if (isPending) {
+            return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 border-amber-500/35">'
+              + '<div class="flex items-center justify-between gap-2">'
+              + mainBtn
+              + '<span class="text-xs sm:text-sm font-black tabular-nums hw-amount-pending shrink-0">+' + formatYen(l.amount) + '</span>'
+              + '</div>'
+              + '<div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center justify-end gap-1.5">'
+              + '<button type="button" onclick="cancelHouseworkLog(\'' + safeId + '\')" title="完了を取り消す" aria-label="完了を取り消す" '
+              + 'class="hw-cancel-btn h-7 px-2.5 rounded-lg text-[11px] font-black active:scale-95 transition whitespace-nowrap shrink-0">↺ 取消</button>'
+              + '<button type="button" onclick="approveHouseworkLog(\'' + safeId + '\')" '
+              + 'class="h-7 px-3 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-black shadow-xs active:scale-95 transition whitespace-nowrap shrink-0">✓ 承認</button>'
+              + '</div>'
+              + '</div>';
+          }
+          return '<div class="w-full housework-subcard rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">'
+            + mainBtn
             + '<div class="flex items-center gap-1.5 shrink-0">'
-            + '<span class="text-xs font-black tabular-nums ' + (isPending ? 'hw-amount-pending' : 'hw-amount-pos') + '">+' + formatYen(l.amount) + '</span>'
-            + actionBtn
+            + '<span class="text-xs font-black tabular-nums hw-amount-pos">+' + formatYen(l.amount) + '</span>'
+            + '<button type="button" onclick="unapproveHouseworkLog(\'' + safeId + '\')" title="未承認へ戻す" aria-label="未承認へ戻す" '
+            + 'class="housework-card h-7 px-2 rounded-lg text-[10px] font-bold housework-muted active:scale-95 transition whitespace-nowrap shrink-0">戻す</button>'
             + '</div>'
             + '</div>';
         }).join('')
@@ -2134,36 +2150,38 @@
         const safeId = safeAttr(t.id);
         const pendingTaskLogs = data.pendingLogs.filter((l) => l.taskId === t.id);
         const pendingCount = pendingTaskLogs.reduce((acc, l) => acc + (Number(l.count) || 1), 0);
-        return '<div class="housework-subcard rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">'
-          + '<div class="flex items-center gap-2 min-w-0 flex-1">'
+        return '<div class="housework-subcard rounded-2xl px-3 py-2.5' + (pendingCount > 0 ? ' border-amber-500/35' : '') + '">'
+          + '<div class="flex items-center justify-between gap-2.5">'
+          + '<div class="flex items-center gap-2.5 min-w-0 flex-1">'
           + '<span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg shrink-0">'
           + escapeHouseworkHtml(t.emoji) + '</span>'
           + '<div class="min-w-0 flex-1">'
           + '<div class="flex items-center gap-1.5 flex-wrap">'
-          + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border ' + meta.badge + '">'
+          + '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-black border whitespace-nowrap shrink-0 ' + meta.badge + '">'
           + escapeHouseworkHtml(meta.name) + '</span>'
-          + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums">' + formatYen(t.unitPrice) + ' / 回</span>'
-          + (pendingCount > 0
-            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] leading-none font-black tabular-nums">⏳ 未承認 ' + pendingCount + '回</span>'
-            : '')
+          + '<span class="text-[11px] leading-none font-black hw-amount-pos tabular-nums whitespace-nowrap shrink-0">' + formatYen(t.unitPrice) + ' / 回</span>'
           + '</div>'
-          + '<h4 class="text-xs sm:text-sm font-black leading-tight mt-0.5 truncate">' + escapeHouseworkHtml(t.name) + '</h4>'
+          + '<h4 class="text-[13px] sm:text-sm font-black leading-snug mt-1 break-words line-clamp-2">' + escapeHouseworkHtml(t.name) + '</h4>'
           + formatHouseworkLastDoneHtml(t.id, lastDoneMap)
           + (t.memo ? '<p class="text-[10px] housework-muted font-bold leading-tight truncate">' + escapeHouseworkHtml(t.memo) + '</p>' : '')
           + '</div>'
           + '</div>'
           + '<div class="flex items-center gap-1.5 shrink-0">'
-          + (pendingCount > 0
-            ? '<button type="button" data-hw-cancel-task-id="' + safeId + '" onclick="cancelHouseworkTaskCompletion(this.dataset.hwCancelTaskId)" '
-              + 'title="直前の未承認完了を取り消す" aria-label="直前の完了を取り消す" '
-              + 'class="hw-cancel-btn h-8 px-2 rounded-xl text-[11px] font-black active:scale-95 transition flex items-center gap-0.5 whitespace-nowrap">↺ 取消</button>'
-            : '')
           + '<button type="button" data-hw-chore-btn-id="' + safeId + '" onclick="completeHouseworkTask(\'' + safeId + '\', this, event)" '
           + 'class="hw-chore-complete-btn h-8 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-[11px] sm:text-xs font-black shadow-sm active:scale-95 transition flex items-center gap-1 whitespace-nowrap">'
           + '<span>✓ 完了</span><span class="hidden sm:inline tabular-nums">(+' + formatYen(t.unitPrice) + ')</span></button>'
           + '<button type="button" onclick="openHouseworkTaskModal(\'' + safeId + '\')" title="編集" aria-label="編集" '
-          + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition">✏️</button>'
+          + 'class="housework-card w-8 h-8 rounded-xl text-xs font-black flex items-center justify-center active:scale-95 transition shrink-0">✏️</button>'
           + '</div>'
+          + '</div>'
+          + (pendingCount > 0
+            ? '<div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-2">'
+              + '<span class="hw-pending-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] leading-tight font-black tabular-nums whitespace-nowrap">⏳ 未承認 ' + pendingCount + '回</span>'
+              + '<button type="button" data-hw-cancel-task-id="' + safeId + '" onclick="cancelHouseworkTaskCompletion(this.dataset.hwCancelTaskId)" '
+              + 'title="直前の未承認完了を取り消す" aria-label="直前の完了を取り消す" '
+              + 'class="hw-cancel-btn h-7 px-2.5 rounded-lg text-[11px] font-black active:scale-95 transition inline-flex items-center gap-1 whitespace-nowrap shrink-0">↺ 取消</button>'
+              + '</div>'
+            : '')
           + '</div>';
       };
 

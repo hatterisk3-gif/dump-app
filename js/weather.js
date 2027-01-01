@@ -1,68 +1,12 @@
 (function () {
   'use strict';
 
-  const LOCATION_PREF_KEY = 'setting_weather_location';
+  const GEO_CACHE_KEY = 'dump_weather_geo_v1';
   const CACHE_KEY = 'dump_weather_cache_v1';
   const CACHE_TTL_MS = 30 * 60 * 1000;
+  const GEO_CACHE_TTL_MS = 60 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 10000;
   const GEO_TIMEOUT_MS = 8000;
-
-  const DEFAULT_LOCATION = { name: '東京', lat: 35.6762, lon: 139.6503 };
-
-  const PREFECTURE_PRESETS = [
-    { name: '北海道（札幌）', shortName: '札幌', lat: 43.0618, lon: 141.3545 },
-    { name: '青森県（青森）', shortName: '青森', lat: 40.8244, lon: 140.74 },
-    { name: '岩手県（盛岡）', shortName: '盛岡', lat: 39.7036, lon: 141.1527 },
-    { name: '宮城県（仙台）', shortName: '仙台', lat: 38.2682, lon: 140.8694 },
-    { name: '秋田県（秋田）', shortName: '秋田', lat: 39.7186, lon: 140.1024 },
-    { name: '山形県（山形）', shortName: '山形', lat: 38.2404, lon: 140.3633 },
-    { name: '福島県（福島）', shortName: '福島', lat: 37.75, lon: 140.4676 },
-    { name: '茨城県（水戸）', shortName: '水戸', lat: 36.3418, lon: 140.4468 },
-    { name: '栃木県（宇都宮）', shortName: '宇都宮', lat: 36.5658, lon: 139.8836 },
-    { name: '群馬県（前橋）', shortName: '前橋', lat: 36.3911, lon: 139.0608 },
-    { name: '埼玉県（さいたま）', shortName: 'さいたま', lat: 35.8617, lon: 139.6455 },
-    { name: '千葉県（千葉）', shortName: '千葉', lat: 35.6074, lon: 140.1065 },
-    { name: '東京都（東京）', shortName: '東京', lat: 35.6762, lon: 139.6503 },
-    { name: '神奈川県（横浜）', shortName: '横浜', lat: 35.4437, lon: 139.638 },
-    { name: '新潟県（新潟）', shortName: '新潟', lat: 37.9162, lon: 139.0364 },
-    { name: '富山県（富山）', shortName: '富山', lat: 36.6953, lon: 137.2113 },
-    { name: '石川県（金沢）', shortName: '金沢', lat: 36.5947, lon: 136.6256 },
-    { name: '福井県（福井）', shortName: '福井', lat: 36.0652, lon: 136.2216 },
-    { name: '山梨県（甲府）', shortName: '甲府', lat: 35.6642, lon: 138.5684 },
-    { name: '長野県（長野）', shortName: '長野', lat: 36.6513, lon: 138.181 },
-    { name: '岐阜県（岐阜）', shortName: '岐阜', lat: 35.3912, lon: 136.7223 },
-    { name: '静岡県（静岡）', shortName: '静岡', lat: 34.9756, lon: 138.3828 },
-    { name: '愛知県（名古屋）', shortName: '名古屋', lat: 35.1815, lon: 136.9066 },
-    { name: '三重県（津）', shortName: '津', lat: 34.7303, lon: 136.5086 },
-    { name: '滋賀県（大津）', shortName: '大津', lat: 35.0045, lon: 135.8686 },
-    { name: '京都府（京都）', shortName: '京都', lat: 35.0116, lon: 135.7681 },
-    { name: '大阪府（大阪）', shortName: '大阪', lat: 34.6937, lon: 135.5023 },
-    { name: '兵庫県（神戸）', shortName: '神戸', lat: 34.6901, lon: 135.1955 },
-    { name: '奈良県（奈良）', shortName: '奈良', lat: 34.6851, lon: 135.8048 },
-    { name: '和歌山県（和歌山）', shortName: '和歌山', lat: 34.226, lon: 135.1675 },
-    { name: '鳥取県（鳥取）', shortName: '鳥取', lat: 35.5039, lon: 134.2383 },
-    { name: '島根県（松江）', shortName: '松江', lat: 35.4723, lon: 133.0505 },
-    { name: '岡山県（岡山）', shortName: '岡山', lat: 34.6618, lon: 133.9344 },
-    { name: '広島県（広島）', shortName: '広島', lat: 34.3853, lon: 132.4553 },
-    { name: '山口県（山口）', shortName: '山口', lat: 34.1859, lon: 131.4714 },
-    { name: '徳島県（徳島）', shortName: '徳島', lat: 34.0658, lon: 134.5593 },
-    { name: '香川県（高松）', shortName: '高松', lat: 34.3401, lon: 134.0434 },
-    { name: '愛媛県（松山）', shortName: '松山', lat: 33.8416, lon: 132.7657 },
-    { name: '高知県（高知）', shortName: '高知', lat: 33.5597, lon: 133.5311 },
-    { name: '福岡県（福岡）', shortName: '福岡', lat: 33.5902, lon: 130.4017 },
-    { name: '佐賀県（佐賀）', shortName: '佐賀', lat: 33.2494, lon: 130.2988 },
-    { name: '長崎県（長崎）', shortName: '長崎', lat: 32.7503, lon: 129.8777 },
-    { name: '熊本県（熊本）', shortName: '熊本', lat: 32.8031, lon: 130.7079 },
-    { name: '大分県（大分）', shortName: '大分', lat: 33.2382, lon: 131.6126 },
-    { name: '宮崎県（宮崎）', shortName: '宮崎', lat: 31.9077, lon: 131.4202 },
-    { name: '鹿児島県（鹿児島）', shortName: '鹿児島', lat: 31.5966, lon: 130.5571 },
-    { name: '沖縄県（那覇）', shortName: '那覇', lat: 26.2124, lon: 127.6809 }
-  ];
-
-  const MAJOR_CITY_NAMES = [
-    '札幌', '仙台', '東京', '横浜', '新潟', '金沢', '名古屋',
-    '京都', '大阪', '神戸', '広島', '高松', '福岡', '鹿児島', '那覇'
-  ];
 
   const HOURLY_STRIP_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
@@ -75,15 +19,15 @@
 
   const state = {
     inFlight: false,
+    geoInFlight: false,
+    autoGeoTried: false,
     abortCtrl: null,
     selectedHour: null,
     chartMeta: null,
     lastData: null,
-    lastLocation: null,
+    lastCoords: null,
     lastFetchedAt: 0,
     offline: false,
-    modalInitialized: false,
-    searchAbortCtrl: null,
     chartBound: false,
     dragging: false,
     lastError: ''
@@ -129,53 +73,40 @@
     return n < 10 ? n.toFixed(1) : String(Math.round(n));
   }
 
-  function coordKey(loc) {
-    return `${Number(loc.lat).toFixed(2)},${Number(loc.lon).toFixed(2)}`;
-  }
-
-  function normalizeLocation(raw) {
-    if (!raw) return null;
-    let obj = raw;
-    if (typeof raw === 'string') {
-      const trimmed = raw.trim();
-      if (!trimmed) return null;
-      try {
-        obj = JSON.parse(trimmed);
-      } catch (_) {
-        return null;
-      }
-    }
-    if (!obj || typeof obj !== 'object') return null;
-    const name = String(obj.name || '').trim().slice(0, 40);
-    const lat = Number(obj.lat);
-    const lon = Number(obj.lon);
-    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  function normalizeCoords(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const lat = Number(raw.lat);
+    const lon = Number(raw.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    const updatedAt = Number(raw.updatedAt);
     return {
-      name,
       lat: Math.round(lat * 10000) / 10000,
-      lon: Math.round(lon * 10000) / 10000
+      lon: Math.round(lon * 10000) / 10000,
+      updatedAt: Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : 0
     };
   }
 
-  function getSavedLocation() {
-    try {
-      const raw = localStorage.getItem(LOCATION_PREF_KEY);
-      const parsed = normalizeLocation(raw);
-      if (parsed) return parsed;
-    } catch (_) { }
-    return { ...DEFAULT_LOCATION };
+  function coordKey(coords) {
+    return `${Number(coords.lat).toFixed(2)},${Number(coords.lon).toFixed(2)}`;
   }
 
-  function saveLocation(loc) {
-    const norm = normalizeLocation(loc);
+  function readGeoCache() {
+    try {
+      const raw = localStorage.getItem(GEO_CACHE_KEY);
+      if (!raw) return null;
+      return normalizeCoords(JSON.parse(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeGeoCache(coords) {
+    const norm = normalizeCoords({ lat: coords.lat, lon: coords.lon, updatedAt: Date.now() });
     if (!norm) return null;
     try {
-      localStorage.setItem(LOCATION_PREF_KEY, JSON.stringify(norm));
+      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(norm));
     } catch (_) { }
-    if (typeof window.touchAppPrefKey === 'function') {
-      try { window.touchAppPrefKey(LOCATION_PREF_KEY); } catch (_) { }
-    }
     return norm;
   }
 
@@ -221,10 +152,10 @@
     return { label: '晴れ', icon: night ? '🌙' : '🌤️' };
   }
 
-  function buildForecastUrl(loc) {
+  function buildForecastUrl(coords) {
     const params = new URLSearchParams({
-      latitude: String(loc.lat),
-      longitude: String(loc.lon),
+      latitude: String(coords.lat),
+      longitude: String(coords.lon),
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day',
       hourly: 'temperature_2m,precipitation,precipitation_probability,weather_code',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max',
@@ -300,8 +231,7 @@
     if (!validTemps.length) return null;
 
     // 欠損気温を直近値で補間
-    const firstValidTemp = validTemps[0];
-    let carry = firstValidTemp;
+    let carry = validTemps[0];
     hours = hours.map((h) => {
       if (Number.isFinite(h.temp)) {
         carry = h.temp;
@@ -696,26 +626,19 @@
     }
   }
 
-  function renderHeader(loc, fetchedAt, isOffline) {
-    const locBtn = document.getElementById('home-weather-loc-btn');
-    if (locBtn) {
-      const nameSpan = locBtn.querySelector('.home-wx-loc-name');
-      if (nameSpan) nameSpan.textContent = loc ? loc.name : DEFAULT_LOCATION.name;
-      else locBtn.textContent = `📍 ${loc ? loc.name : DEFAULT_LOCATION.name} ▾`;
-    }
+  function renderHeader(fetchedAt, isOffline) {
     const updatedEl = document.getElementById('home-weather-updated');
-    if (updatedEl) {
-      const t = formatTimeHHMM(fetchedAt);
-      if (isOffline && t) {
-        updatedEl.textContent = `オフライン (${t})`;
-        updatedEl.classList.add('is-offline');
-      } else if (t) {
-        updatedEl.textContent = `${t}更新`;
-        updatedEl.classList.remove('is-offline');
-      } else {
-        updatedEl.textContent = '';
-        updatedEl.classList.remove('is-offline');
-      }
+    if (!updatedEl) return;
+    const t = formatTimeHHMM(fetchedAt);
+    if (isOffline && t) {
+      updatedEl.textContent = `オフライン (${t})`;
+      updatedEl.classList.add('is-offline');
+    } else if (t) {
+      updatedEl.textContent = `${t}更新`;
+      updatedEl.classList.remove('is-offline');
+    } else {
+      updatedEl.textContent = '';
+      updatedEl.classList.remove('is-offline');
     }
   }
 
@@ -761,8 +684,9 @@
       return;
     }
     statusEl.classList.remove('hidden');
+    const btnLabel = options.retryLabel || '再試行';
     const retryBtn = options.retry
-      ? '<button type="button" class="home-wx-retry-btn" id="home-weather-retry-btn">再試行</button>'
+      ? `<button type="button" class="home-wx-retry-btn" id="home-weather-retry-btn">${escHtml(btnLabel)}</button>`
       : '';
     statusEl.innerHTML = `<span class="home-wx-status-msg">${escHtml(msg)}</span>${retryBtn}`;
     if (options.retry) {
@@ -771,15 +695,15 @@
     }
   }
 
-  function paintForecast(loc, model, fetchedAt, isOffline) {
+  function paintForecast(coords, model, fetchedAt, isOffline) {
     state.lastData = model;
-    state.lastLocation = loc;
+    state.lastCoords = coords;
     state.lastFetchedAt = fetchedAt;
     state.offline = !!isOffline;
     if (state.selectedHour == null || state.selectedHour < 0 || state.selectedHour > 23) {
       state.selectedHour = null;
     }
-    renderHeader(loc, fetchedAt, isOffline);
+    renderHeader(fetchedAt, isOffline);
     renderSummary(model);
     updateInspector(model);
     renderChartOnly(model);
@@ -796,7 +720,52 @@
     return false;
   }
 
-  async function fetchWeather(loc, opts) {
+  function getCurrentPositionPromise() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        const err = new Error('unsupported');
+        err.code = 0;
+        reject(err);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos && pos.coords ? pos.coords.latitude : NaN;
+          const lon = pos && pos.coords ? pos.coords.longitude : NaN;
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            const err = new Error('invalid coords');
+            err.code = 2;
+            reject(err);
+            return;
+          }
+          resolve({ lat, lon });
+        },
+        (err) => reject(err),
+        { enableHighAccuracy: false, timeout: GEO_TIMEOUT_MS, maximumAge: 300000 }
+      );
+    });
+  }
+
+  function geoErrorMessage(err) {
+    const code = err && typeof err.code === 'number' ? err.code : -1;
+    if (code === 0) {
+      return { msg: 'この環境では現在地を取得できません。', retry: false };
+    }
+    if (code === 1) {
+      return {
+        msg: '位置情報の利用が許可されていません。端末・ブラウザの設定で位置情報を許可してください。',
+        retry: true,
+        retryLabel: '📍 現在地を取得'
+      };
+    }
+    return {
+      msg: '現在地を取得できませんでした。通信やGPSの状態を確認して再試行してください。',
+      retry: true,
+      retryLabel: '📍 再試行'
+    };
+  }
+
+  async function fetchWeather(coords, opts) {
     const options = opts || {};
     if (state.inFlight && !options.abortPrevious) return;
     if (state.abortCtrl) {
@@ -814,9 +783,9 @@
       }, FETCH_TIMEOUT_MS);
     }
 
-    const reqKey = coordKey(loc);
+    const reqKey = coordKey(coords);
     try {
-      const url = buildForecastUrl(loc);
+      const url = buildForecastUrl(coords);
       const res = await fetch(url, {
         cache: 'no-store',
         signal: ctrl ? ctrl.signal : undefined
@@ -832,30 +801,23 @@
         key: reqKey,
         dateStr: model.dateStr,
         fetchedAt: nowTs,
-        location: loc,
         payload: raw
       });
 
-      // リクエスト中に地域が変わっていなければ描画
-      const currentKey = coordKey(getSavedLocation());
-      if (currentKey === reqKey) {
-        paintForecast(loc, model, nowTs, false);
-      }
+      paintForecast(coords, model, nowTs, false);
     } catch (err) {
       if (err && err.name === 'AbortError' && options.silentAbort) return;
       state.lastError = err ? String(err.message || err) : 'fetch error';
-      const currentKey = coordKey(getSavedLocation());
-      if (currentKey !== reqKey) return;
-
       const cache = readCache();
       const cacheModel = cache && cache.key === reqKey ? extractTodayForecast(cache.payload) : null;
       if (cacheModel) {
-        paintForecast(loc, cacheModel, cache.fetchedAt, true);
+        paintForecast(coords, cacheModel, cache.fetchedAt, true);
       } else {
-        renderHeader(loc, 0, true);
+        renderHeader(0, true);
         showWeatherStatus('天気情報を取得できませんでした。通信環境をご確認ください。', {
           hideContent: true,
-          retry: true
+          retry: true,
+          retryLabel: '再試行'
         });
       }
     } finally {
@@ -868,282 +830,111 @@
     }
   }
 
+  async function resolveGeoAndFetch(opts) {
+    const options = opts || {};
+    if (state.geoInFlight) return;
+    state.geoInFlight = true;
+    setRefreshingUi(true);
+
+    const fallbackGeo = options.fallbackGeo || null;
+    if (!fallbackGeo && !state.lastData) {
+      renderHeader(0, false);
+      showWeatherStatus('現在地を取得中…', { hideContent: true });
+    }
+
+    try {
+      const pos = await getCurrentPositionPromise();
+      const savedGeo = writeGeoCache(pos);
+      state.geoInFlight = false;
+      if (!savedGeo) throw new Error('invalid geo');
+      await fetchWeather(savedGeo, { abortPrevious: true });
+    } catch (err) {
+      state.geoInFlight = false;
+      setRefreshingUi(false);
+      state.lastError = err ? String(err.message || err) : 'geo error';
+      if (fallbackGeo) {
+        // 直近の現在地があればその座標で天気取得を試みる（キャッシュがあればオフライン表示）
+        await fetchWeather(fallbackGeo, { abortPrevious: !!options.force });
+      } else {
+        const info = geoErrorMessage(err);
+        renderHeader(0, false);
+        showWeatherStatus(info.msg, {
+          hideContent: true,
+          retry: info.retry,
+          retryLabel: info.retryLabel
+        });
+      }
+    }
+  }
+
   function renderHomeWeatherWidget(opts) {
     const options = opts || {};
     const card = document.getElementById('home-weather-card');
     if (!card || isWidgetHidden()) return;
 
-    const loc = getSavedLocation();
-    const locKey = coordKey(loc);
+    const geo = readGeoCache();
     const todayStr = getTodayLocalDateStr();
     const cache = readCache();
-    const hasMatchingCache = !!(cache && cache.key === locKey && cache.payload);
+    const hasMatchingCache = !!(geo && cache && cache.key === coordKey(geo) && cache.payload);
     const cachedModel = hasMatchingCache ? extractTodayForecast(cache.payload) : null;
-    const isFresh = hasMatchingCache
+    const isWeatherFresh = hasMatchingCache
       && cache.dateStr === todayStr
       && (Date.now() - Number(cache.fetchedAt || 0)) < CACHE_TTL_MS;
+    const isGeoFresh = !!(geo && geo.updatedAt > 0 && (Date.now() - geo.updatedAt) < GEO_CACHE_TTL_MS);
 
     if (options.force) {
       state.selectedHour = null;
-      if (cachedModel) paintForecast(loc, cachedModel, cache.fetchedAt, false);
-      else renderHeader(loc, 0, false);
-      fetchWeather(loc, { abortPrevious: true });
+      if (cachedModel) paintForecast(geo, cachedModel, cache.fetchedAt, false);
+      resolveGeoAndFetch({ force: true, fallbackGeo: geo });
       return;
     }
 
-    if (cachedModel) {
-      if (options.fromSync && state.lastLocation && coordKey(state.lastLocation) !== locKey) {
-        state.selectedHour = null;
-      }
-      paintForecast(loc, cachedModel, cache.fetchedAt, false);
-      if (!isFresh) {
-        fetchWeather(loc);
+    if (geo && cachedModel) {
+      paintForecast(geo, cachedModel, cache.fetchedAt, false);
+      if (!isWeatherFresh) {
+        if (isGeoFresh) {
+          fetchWeather(geo);
+        } else {
+          resolveGeoAndFetch({ fallbackGeo: geo });
+        }
       }
       return;
     }
 
-    renderHeader(loc, 0, false);
-    showWeatherStatus('天気データを取得中…', { hideContent: true });
-    fetchWeather(loc, { abortPrevious: !!options.fromSync });
+    if (geo) {
+      renderHeader(0, false);
+      showWeatherStatus('天気データを取得中…', { hideContent: true });
+      if (isGeoFresh) {
+        fetchWeather(geo);
+      } else {
+        resolveGeoAndFetch({ fallbackGeo: geo });
+      }
+      return;
+    }
+
+    // 初回（現在地キャッシュなし）：同一セッションで自動試行は1回のみ
+    if (!state.autoGeoTried) {
+      state.autoGeoTried = true;
+      resolveGeoAndFetch({ fallbackGeo: null });
+    } else if (!state.geoInFlight && !state.inFlight && !state.lastData) {
+      showWeatherStatus('現在地の天気・気温・降水量を表示します。', {
+        hideContent: true,
+        retry: true,
+        retryLabel: '📍 現在地を取得'
+      });
+    }
   }
 
   function refreshHomeWeatherWidget() {
     renderHomeWeatherWidget({ force: true });
   }
 
-  function haversineKm(lat1, lon1, lat2, lon2) {
-    const toRad = (deg) => (deg * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-      + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function findNearestPrefecture(lat, lon) {
-    let best = PREFECTURE_PRESETS[12]; // 東京
-    let bestDist = Infinity;
-    for (let i = 0; i < PREFECTURE_PRESETS.length; i++) {
-      const p = PREFECTURE_PRESETS[i];
-      const d = haversineKm(lat, lon, p.lat, p.lon);
-      if (d < bestDist) {
-        bestDist = d;
-        best = p;
-      }
-    }
-    return best;
-  }
-
-  function applyLocationChoice(loc) {
-    const saved = saveLocation(loc);
-    if (!saved) return;
-    state.selectedHour = null;
-    closeWeatherLocationModal();
-    renderHomeWeatherWidget({ force: true });
-  }
-
-  function setModalMsg(msg, isError) {
-    const el = document.getElementById('home-weather-loc-msg');
-    if (!el) return;
-    if (!msg) {
-      el.classList.add('hidden');
-      el.textContent = '';
-      el.classList.remove('is-error');
-      return;
-    }
-    el.classList.remove('hidden');
-    el.textContent = msg;
-    el.classList.toggle('is-error', !!isError);
-  }
-
-  function initLocationModalOnce() {
-    if (state.modalInitialized) return;
-    state.modalInitialized = true;
-
-    const citiesWrap = document.getElementById('home-weather-quick-cities');
-    if (citiesWrap) {
-      const cities = MAJOR_CITY_NAMES
-        .map((name) => PREFECTURE_PRESETS.find((p) => p.shortName === name))
-        .filter(Boolean);
-      citiesWrap.innerHTML = cities.map((c) => (
-        `<button type="button" class="home-wx-city-chip" data-lat="${c.lat}" data-lon="${c.lon}" data-name="${escHtml(c.shortName)}">${escHtml(c.shortName)}</button>`
-      )).join('');
-      citiesWrap.querySelectorAll('.home-wx-city-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          applyLocationChoice({
-            name: btn.getAttribute('data-name'),
-            lat: Number(btn.getAttribute('data-lat')),
-            lon: Number(btn.getAttribute('data-lon'))
-          });
-        });
-      });
-    }
-
-    const prefSelect = document.getElementById('home-weather-pref-select');
-    if (prefSelect) {
-      prefSelect.innerHTML = '<option value="">都道府県から選択…</option>'
-        + PREFECTURE_PRESETS.map((p, idx) => `<option value="${idx}">${escHtml(p.name)}</option>`).join('');
-      prefSelect.addEventListener('change', () => {
-        const idx = parseInt(prefSelect.value, 10);
-        if (!Number.isFinite(idx) || !PREFECTURE_PRESETS[idx]) return;
-        const p = PREFECTURE_PRESETS[idx];
-        prefSelect.value = '';
-        applyLocationChoice({ name: p.shortName, lat: p.lat, lon: p.lon });
-      });
-    }
-
-    const geoBtn = document.getElementById('home-weather-geo-btn');
-    if (geoBtn) {
-      geoBtn.addEventListener('click', () => {
-        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-          setModalMsg('この環境では現在地取得に対応していません。地名検索または一覧からお選びください。', true);
-          return;
-        }
-        geoBtn.disabled = true;
-        setModalMsg('現在地を取得中…', false);
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            geoBtn.disabled = false;
-            const lat = pos && pos.coords ? pos.coords.latitude : NaN;
-            const lon = pos && pos.coords ? pos.coords.longitude : NaN;
-            if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-              setModalMsg('位置情報を読み取れませんでした。地名検索または一覧からお選びください。', true);
-              return;
-            }
-            const nearest = findNearestPrefecture(lat, lon);
-            applyLocationChoice({
-              name: `現在地（${nearest.shortName}付近）`,
-              lat,
-              lon
-            });
-          },
-          (err) => {
-            geoBtn.disabled = false;
-            if (err && err.code === 1) {
-              setModalMsg('位置情報の利用が許可されていません。地名検索または一覧からお選びください。', true);
-            } else if (err && err.code === 3) {
-              setModalMsg('現在地取得がタイムアウトしました。地名検索または一覧からお選びください。', true);
-            } else {
-              setModalMsg('現在地を取得できませんでした。地名検索または一覧からお選びください。', true);
-            }
-          },
-          { enableHighAccuracy: false, timeout: GEO_TIMEOUT_MS, maximumAge: 300000 }
-        );
-      });
-    }
-
-    const searchForm = document.getElementById('home-weather-search-form');
-    const searchInput = document.getElementById('home-weather-search-input');
-    const resultsWrap = document.getElementById('home-weather-search-results');
-    if (searchForm && searchInput && resultsWrap) {
-      searchForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const q = String(searchInput.value || '').trim();
-        if (!q) {
-          setModalMsg('都市名や市区町村名を入力してください。', true);
-          return;
-        }
-        if (state.searchAbortCtrl) {
-          try { state.searchAbortCtrl.abort(); } catch (_) { }
-        }
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        state.searchAbortCtrl = ctrl;
-        setModalMsg('検索中…', false);
-        resultsWrap.innerHTML = '';
-        resultsWrap.classList.add('hidden');
-        try {
-          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=ja&format=json`;
-          const res = await fetch(url, {
-            cache: 'no-store',
-            signal: ctrl ? ctrl.signal : undefined
-          });
-          if (!res || !res.ok) throw new Error('search failed');
-          const data = await res.json();
-          const list = Array.isArray(data && data.results) ? data.results : [];
-          if (!list.length) {
-            setModalMsg(`「${q}」に一致する地域が見つかりませんでした。`, true);
-            return;
-          }
-          setModalMsg('', false);
-          resultsWrap.classList.remove('hidden');
-          resultsWrap.innerHTML = list.map((item, i) => {
-            const name = String(item.name || '');
-            const sub = [item.admin1, item.country].filter(Boolean).join(' · ');
-            return `<button type="button" class="home-wx-search-item" data-idx="${i}">`
-              + `<span class="home-wx-search-name">${escHtml(name)}</span>`
-              + (sub ? `<span class="home-wx-search-sub">${escHtml(sub)}</span>` : '')
-              + `</button>`;
-          }).join('');
-          resultsWrap.querySelectorAll('.home-wx-search-item').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const item = list[parseInt(btn.getAttribute('data-idx'), 10)];
-              if (!item) return;
-              applyLocationChoice({
-                name: String(item.name || '').slice(0, 40),
-                lat: Number(item.latitude),
-                lon: Number(item.longitude)
-              });
-            });
-          });
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-          setModalMsg('地域検索に失敗しました。通信環境をご確認ください。', true);
-        } finally {
-          if (state.searchAbortCtrl === ctrl) state.searchAbortCtrl = null;
-        }
-      });
-    }
-  }
-
-  function highlightActiveQuickCity() {
-    const loc = getSavedLocation();
-    const citiesWrap = document.getElementById('home-weather-quick-cities');
-    if (!citiesWrap) return;
-    citiesWrap.querySelectorAll('.home-wx-city-chip').forEach((btn) => {
-      const lat = Number(btn.getAttribute('data-lat'));
-      const lon = Number(btn.getAttribute('data-lon'));
-      const same = Math.abs(lat - loc.lat) < 0.05 && Math.abs(lon - loc.lon) < 0.05;
-      btn.classList.toggle('is-active', same);
-    });
-  }
-
-  function openWeatherLocationModal() {
-    const modal = document.getElementById('home-weather-location-modal');
-    if (!modal) return;
-    initLocationModalOnce();
-    setModalMsg('', false);
-    const curEl = document.getElementById('home-weather-loc-current');
-    if (curEl) curEl.textContent = getSavedLocation().name;
-    highlightActiveQuickCity();
-    const resultsWrap = document.getElementById('home-weather-search-results');
-    if (resultsWrap) {
-      resultsWrap.innerHTML = '';
-      resultsWrap.classList.add('hidden');
-    }
-    const searchInput = document.getElementById('home-weather-search-input');
-    if (searchInput) searchInput.value = '';
-    modal.classList.remove('hidden');
-    modal.setAttribute('aria-hidden', 'false');
-  }
-
-  function closeWeatherLocationModal() {
-    const modal = document.getElementById('home-weather-location-modal');
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.setAttribute('aria-hidden', 'true');
-  }
-
   window.renderHomeWeatherWidget = renderHomeWeatherWidget;
   window.refreshHomeWeatherWidget = refreshHomeWeatherWidget;
-  window.openWeatherLocationModal = openWeatherLocationModal;
-  window.closeWeatherLocationModal = closeWeatherLocationModal;
   window.dumpWeather = {
     getWeatherInfo,
     extractTodayForecast,
     buildComboChartSvg,
-    normalizeLocation,
-    findNearestPrefecture,
-    PREFECTURE_PRESETS,
-    DEFAULT_LOCATION
+    normalizeCoords
   };
 })();

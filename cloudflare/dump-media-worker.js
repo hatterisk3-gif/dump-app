@@ -1025,55 +1025,67 @@ function parseGeminiJsonText(rawText) {
 }
 
 function compactAssistantContext(context) {
-  const suppleMasters = (Array.isArray(context?.suppleMasters) ? context.suppleMasters : [])
-    .slice(0, 60)
-    .map((m) => ({ id: String(m?.id || ""), name: String(m?.name || "") }))
-    .filter((m) => m.name);
+  const toTrimmedNames = (arr, field, maxCount, maxLen = 50) => {
+    const out = [];
+    const list = Array.isArray(arr) ? arr : [];
+    for (const item of list) {
+      const val = String(item?.[field] || "").trim().slice(0, maxLen);
+      if (val) out.push(val);
+      if (out.length >= maxCount) break;
+    }
+    return out;
+  };
 
-  const recentRaw = (Array.isArray(context?.recentMealItems) ? context.recentMealItems : []).slice(0, 40);
+  const supple = toTrimmedNames(context?.suppleMasters, "name", 60, 50);
+
+  const recentRaw = Array.isArray(context?.recentMealItems) ? context.recentMealItems : [];
   const food = [];
   const drink = [];
   for (const it of recentRaw) {
-    const name = String(it?.name || "").trim();
+    const name = String(it?.name || "").trim().slice(0, 40);
     if (!name) continue;
-    if (it?.kind === "drink") drink.push(name);
-    else food.push(name);
+    if (it?.kind === "drink") {
+      if (drink.length < 15) drink.push(name);
+    } else if (food.length < 20) {
+      food.push(name);
+    }
+    if (food.length >= 20 && drink.length >= 15) break;
   }
 
-  const checklists = (Array.isArray(context?.checklists) ? context.checklists : [])
-    .slice(0, 25)
-    .map((l) => ({ id: String(l?.id || ""), title: String(l?.title || "") }))
-    .filter((l) => l.title);
+  const lists = toTrimmedNames(context?.checklists, "title", 25, 50);
+  const workouts = toTrimmedNames(context?.workoutExercises, "name", 35, 50);
 
-  const workoutExercises = (Array.isArray(context?.workoutExercises) ? context.workoutExercises : [])
-    .slice(0, 35)
-    .map((e) => ({ id: String(e?.id || ""), name: String(e?.name || ""), unit: String(e?.unit || "回") }))
-    .filter((e) => e.name);
-
-  return { suppleMasters, recentMealItems: { food, drink }, checklists, workoutExercises };
+  const compact = {};
+  if (supple.length) compact.supple = supple;
+  if (food.length) compact.food = food;
+  if (drink.length) compact.drink = drink;
+  if (lists.length) compact.lists = lists;
+  if (workouts.length) compact.workouts = workouts;
+  return compact;
 }
 
 async function parseWithGemini(text, context, jstNow, env, lang) {
   const apiKey = String(env?.GEMINI_API_KEY || "").trim();
-  if (!apiKey) return { ok: false, reason: "no_api_key" };
+  if (!apiKey) return { ok: false, reason: "no_api_key", geminiMs: 0 };
   const models = getAssistantGeminiModelChain(env);
   const userLang = String(lang || "ja").trim() || "ja";
   const compactCtx = compactAssistantContext(context);
+  const geminiStartedAt = Date.now();
 
   const systemPrompt = [
     "個人記録アプリ「DUMP」の多言語・自然言語パーサー。",
     `入力テキスト(UI言語:${userLang}、多言語対応)を分割解析し、JSON {"actions":[...]} のみ返す。`,
-    "テキスト値(name,foodItems,drinkItems,dessertItems,content,listTitle,items,exerciseName,memo,note)は入力言語・表記を維持。",
-    "列挙値(type,timing,lane,op,category,unit,mode)は必ず下記仕様の正規値のみ使用。",
+    "テキスト値は入力言語・表記を維持。列挙値(type,timing,lane,op,category,unit,mode)は正規値のみ使用。",
+    "空文字・空配列・null・省略可能なデフォルト値・IDフィールドは出力しない。",
     `現在時刻(JST): ${jstNow.date} ${jstNow.time} (+09:00)`,
     `コンテキスト: ${JSON.stringify(compactCtx)}`,
-    "actions仕様:",
-    '1. supple: {"type":"supple","suppleId":"","name":"","qty":1,"date":"YYYY-MM-DD","time":"HH:MM","timing":"朝|昼|夕|就寝前|随時","note":""} (プロテイン/ビタミン/ミネラル/アミノ酸/整腸剤等はsupple)',
-    '2. meal: {"type":"meal","date":"YYYY-MM-DD","time":"HH:MM","mealType":"食事|飲料|デザート|食事・飲料","foodItems":[],"drinkItems":[],"dessertItems":[],"note":""} (食/飲/デザートを分離、時刻で判別)',
-    '3. inbox: {"type":"inbox","lane":"inbox|todo|log","content":""} (やること/TODO/タスク=todo, ログ/日記=log, 他=inbox)',
-    '4. checklist: {"type":"checklist","op":"add|check","listId":"","listTitle":"","items":[]}',
-    '5. workout: {"type":"workout","exerciseId":"","exerciseName":"","category":"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他","date":"YYYY-MM-DD","time":"HH:MM","reps":10,"unit":"回|秒|分|m","sets":1,"weight":null,"memo":""}',
-    '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":null,"memo":""}'
+    "actions仕様(必須以外は該当時のみ出力):",
+    '1. supple: {"type":"supple","name":"","qty":1以外,"date":今日以外,"time":現在以外,"timing":"朝|昼|夕|就寝前|随時","note":""} (プロテイン/ビタミン/ミネラル/アミノ酸/整腸剤等。nameは可能な限りsuppleと一致)',
+    '2. meal: {"type":"meal","foodItems":[],"drinkItems":[],"dessertItems":[],"date":今日以外,"time":現在以外,"note":""} (foodItems/drinkItems/dessertItemsは該当のみ。mealType不要)',
+    '3. inbox: {"type":"inbox","content":"","lane":"todo|log"} (todo=やること/タスク, log=ログ/日記。inboxはlane省略)',
+    '4. checklist: {"type":"checklist","items":[],"listTitle":"","op":"check"} (addはop省略。listTitleは可能な限りlistsと一致)',
+    '5. workout: {"type":"workout","exerciseName":"","reps":10以外,"unit":"秒|分|m","sets":1以外,"weight":正数,"category":"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他","date":今日以外,"time":現在以外,"memo":""} (exerciseNameは可能な限りworkoutsと一致、unit回は省略)',
+    '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":1-5,"memo":""} (recordのみstartAt/endAt必須)'
   ].join("\n");
 
   const attempts = [];
@@ -1108,14 +1120,18 @@ async function parseWithGemini(text, context, jstNow, env, lang) {
         attempts.push(`${model}:empty_actions`);
         continue;
       }
-      return { ok: true, actions, model };
+      return { ok: true, actions, model, geminiMs: Date.now() - geminiStartedAt };
     } catch (err) {
       attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, reason: attempts.length ? attempts.join(" -> ") : "gemini_failed" };
+  return {
+    ok: false,
+    reason: attempts.length ? attempts.join(" -> ") : "gemini_failed",
+    geminiMs: Date.now() - geminiStartedAt
+  };
 }
 
 function extractAssistantAuth(request, url, body) {
@@ -1174,12 +1190,139 @@ async function callSupabaseAssistantRpc(rpcName, rpcBody, auth) {
   return { ok: Boolean(data && data.ok === true), status, data };
 }
 
+const ASSISTANT_CONTEXT_CACHE = new Map();
+const ASSISTANT_CONTEXT_CACHE_TTL_MS = 5 * 60 * 1000;
+const ASSISTANT_CONTEXT_CACHE_MAX_ENTRIES = 200;
+
+function getJwtExpiryMs(jwt) {
+  try {
+    const parts = String(jwt || "").split(".");
+    if (parts.length !== 3) return null;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const decoded = JSON.parse(atob(padded));
+    const exp = Number(decoded?.exp);
+    return Number.isFinite(exp) && exp > 0 ? exp * 1000 : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function getAssistantAuthCacheKey(auth) {
+  const raw = auth?.jwt ? `jwt:${auth.jwt}` : (auth?.webhookToken ? `tok:${auth.webhookToken}` : "");
+  if (!raw) return "";
+  return sha256Hex(raw);
+}
+
+function getCachedAssistantContext(cacheKey) {
+  if (!cacheKey) return null;
+  const entry = ASSISTANT_CONTEXT_CACHE.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    ASSISTANT_CONTEXT_CACHE.delete(cacheKey);
+    return null;
+  }
+  return entry.context;
+}
+
+function setCachedAssistantContext(cacheKey, context, auth) {
+  if (!cacheKey || !context || typeof context !== "object") return;
+  const expMs = auth?.jwt ? getJwtExpiryMs(auth.jwt) : null;
+  const expiresAt = Math.min(
+    Date.now() + ASSISTANT_CONTEXT_CACHE_TTL_MS,
+    expMs ? expMs - 10000 : Infinity
+  );
+  if (expiresAt <= Date.now()) return;
+  if (ASSISTANT_CONTEXT_CACHE.size >= ASSISTANT_CONTEXT_CACHE_MAX_ENTRIES && !ASSISTANT_CONTEXT_CACHE.has(cacheKey)) {
+    const oldestKey = ASSISTANT_CONTEXT_CACHE.keys().next().value;
+    if (oldestKey !== undefined) ASSISTANT_CONTEXT_CACHE.delete(oldestKey);
+  }
+  ASSISTANT_CONTEXT_CACHE.set(cacheKey, { context, expiresAt });
+}
+
+function invalidateAssistantContextCache(cacheKey) {
+  if (cacheKey) ASSISTANT_CONTEXT_CACHE.delete(cacheKey);
+}
+
+function sanitizeClientAssistantContext(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const hasKnownArray = Array.isArray(raw.suppleMasters)
+    || Array.isArray(raw.recentMealItems)
+    || Array.isArray(raw.checklists)
+    || Array.isArray(raw.workoutExercises);
+  if (!hasKnownArray) return null;
+  const clip = (v) => String(v || "").trim().slice(0, 80);
+  const suppleMasters = (Array.isArray(raw.suppleMasters) ? raw.suppleMasters : [])
+    .slice(0, 80)
+    .map((m) => ({
+      id: clip(m?.id),
+      name: clip(m?.name),
+      category: clip(m?.category || "その他"),
+      dose: clip(m?.dose),
+      dailyDose: m?.dailyDose ?? null
+    }))
+    .filter((m) => m.name);
+  const recentMealItems = (Array.isArray(raw.recentMealItems) ? raw.recentMealItems : [])
+    .slice(0, 60)
+    .map((it) => ({
+      name: clip(it?.name),
+      kind: it?.kind === "drink" ? "drink" : "food"
+    }))
+    .filter((it) => it.name);
+  const checklists = (Array.isArray(raw.checklists) ? raw.checklists : [])
+    .slice(0, 40)
+    .map((l) => ({
+      id: clip(l?.id),
+      title: clip(l?.title),
+      genre: clip(l?.genre || "その他"),
+      itemCount: Number.isFinite(Number(l?.itemCount)) ? Math.max(0, Math.floor(Number(l.itemCount))) : 0
+    }))
+    .filter((l) => l.title);
+  const workoutExercises = (Array.isArray(raw.workoutExercises) ? raw.workoutExercises : [])
+    .slice(0, 50)
+    .map((ex) => ({
+      id: clip(ex?.id),
+      name: clip(ex?.name),
+      category: clip(ex?.category || "その他"),
+      unit: clip(ex?.unit || "回"),
+      targetReps: ex?.targetReps ?? null,
+      targetSets: ex?.targetSets ?? null,
+      weight: ex?.weight ?? null
+    }))
+    .filter((ex) => ex.name);
+  return { suppleMasters, recentMealItems, checklists, workoutExercises };
+}
+
+async function handleAssistantContext(request, url) {
+  const auth = extractAssistantAuth(request, url, null);
+  if (!auth.jwt && !auth.webhookToken) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+  const cacheKey = await getAssistantAuthCacheKey(auth);
+  const forceRefresh = url.searchParams.get("refresh") === "1";
+  if (!forceRefresh) {
+    const cached = getCachedAssistantContext(cacheKey);
+    if (cached) {
+      return jsonResponse({ ok: true, cached: true, context: cached });
+    }
+  }
+  const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
+  if (!ctxRes.ok) {
+    return jsonResponse(ctxRes.data, ctxRes.status);
+  }
+  const context = ctxRes.data.context || {};
+  setCachedAssistantContext(cacheKey, context, auth);
+  return jsonResponse({ ok: true, cached: false, context });
+}
+
 async function handleAssistantStatus(request, url, env) {
   const auth = extractAssistantAuth(request, url, null);
   const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
   if (!ctxRes.ok) {
     return jsonResponse(ctxRes.data, ctxRes.status);
   }
+  const cacheKey = await getAssistantAuthCacheKey(auth);
+  setCachedAssistantContext(cacheKey, ctxRes.data.context || {}, auth);
   const chain = getAssistantGeminiModelChain(env);
   return jsonResponse({
     ok: true,
@@ -1198,6 +1341,9 @@ async function handleAssistantParse(request, url, env) {
     return jsonResponse({ ok: false, error: "bad_json" }, 400);
   }
   const auth = extractAssistantAuth(request, url, body);
+  if (!auth.jwt && !auth.webhookToken) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
   const text = String(body?.text || "").trim();
   if (!text) {
     return jsonResponse({ ok: false, error: "empty_text" }, 400);
@@ -1206,21 +1352,44 @@ async function handleAssistantParse(request, url, env) {
     return jsonResponse({ ok: false, error: "text_too_long" }, 400);
   }
 
-  const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
-  if (!ctxRes.ok) {
-    return jsonResponse(ctxRes.data, ctxRes.status);
-  }
+  const contextStartedAt = Date.now();
+  const cacheKey = await getAssistantAuthCacheKey(auth);
+  let context = getCachedAssistantContext(cacheKey);
+  let contextSource = "worker_cache";
 
-  const context = ctxRes.data.context || {};
+  if (!context) {
+    const clientCtx = auth.jwt ? sanitizeClientAssistantContext(body?.context) : null;
+    if (clientCtx) {
+      const user = await verifySupabaseUser(request);
+      if (!user) {
+        return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+      }
+      context = clientCtx;
+      contextSource = "client_prefetched";
+      setCachedAssistantContext(cacheKey, context, auth);
+    } else {
+      const ctxRes = await callSupabaseAssistantRpc("assistant_get_context", {}, auth);
+      if (!ctxRes.ok) {
+        return jsonResponse(ctxRes.data, ctxRes.status);
+      }
+      context = ctxRes.data.context || {};
+      contextSource = "supabase_rpc";
+      setCachedAssistantContext(cacheKey, context, auth);
+    }
+  }
+  const contextMs = Date.now() - contextStartedAt;
+
   const jstNow = getJstNowParts(body?.nowIso);
   const reqLang = String(body?.lang || "ja").trim() || "ja";
   let engine = "rules";
   let usedModel = null;
   let fallbackReason = null;
+  let geminiMs = 0;
   let rawActions = [];
 
   if (env?.GEMINI_API_KEY) {
     const gem = await parseWithGemini(text, context, jstNow, env, reqLang);
+    geminiMs = Number(gem.geminiMs) || 0;
     if (gem.ok && Array.isArray(gem.actions) && gem.actions.length) {
       rawActions = gem.actions;
       engine = "gemini";
@@ -1247,12 +1416,19 @@ async function handleAssistantParse(request, url, env) {
     }
   }
 
+  const totalMs = Date.now() - startedAt;
   return jsonResponse({
     ok: true,
     engine,
     model: usedModel,
     fallbackReason,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs: totalMs,
+    timings: {
+      contextMs,
+      geminiMs,
+      totalMs,
+      contextSource
+    },
     text,
     actions,
     context
@@ -1442,6 +1618,9 @@ async function handleAssistantCommit(request, url) {
     return jsonResponse({ ok: false, error: "invalid_actions" }, 400);
   }
   const rpcRes = await callSupabaseAssistantRpc("assistant_commit_actions", { p_actions: actions }, auth);
+  if (rpcRes.ok) {
+    invalidateAssistantContextCache(await getAssistantAuthCacheKey(auth));
+  }
   return jsonResponse(rpcRes.data, rpcRes.status);
 }
 
@@ -3171,13 +3350,250 @@ const WUXING_CUE_SPECS = [
   }
 ];
 
+const WUXING_PHYS_FACE_TYPE_CRITERIA = {
+  wood: "木形顔：面長・細面・すっきりした輪郭、高めの額や通った鼻筋など、縦に伸びやかで知的な骨格バランス。",
+  fire: "火形顔：逆三角形やシャープな顎ライン、印象的で目力のある目元・華やかなパーツ配置など、鋭さと華のある顔立ち。",
+  earth: "土形顔：丸顔〜ベース型で肉付きの良い頬や安定した顎・どっしりした鼻など、包容力と安定感のある顔立ち。",
+  metal: "金形顔：卵型〜四角寄りで左右の均整が取れ、引き締まった頬や整った鼻筋・凛とした輪郭を持つ顔立ち。",
+  water: "水形顔：丸みと柔らかさのある輪郭、潤いを感じる目元、ふっくらした頬や柔らかな口元など、しなやかで親しみやすい顔立ち。"
+};
+
+const WUXING_SANTEI_CRITERIA = {
+  upper: "上停優勢：生え際〜眉の額ゾーンが広くすっきりしており、知性・思考力・先見性が際立つバランス。",
+  middle: "中停優勢：眉〜鼻先の目・鼻・頬ゾーンが印象的で、行動力・意志力・社会的推進力が際立つバランス。",
+  lower: "下停優勢：鼻先〜顎先の口元・顎ゾーンに安定感・ハリがあり、実行力・持続力・生活基盤の強さが際立つバランス。",
+  balanced: "三停均等：上停・中停・下停の比率が均整よく整った安定バランス。"
+};
+
+const WUXING_PHYS_ELEMENT_SPECS = [
+  {
+    key: "wood",
+    instructions: "この顔の骨格・顔型・パーツ配置（静的な人相）に、五行の「木形」の特徴（面長・細面・すっきりした輪郭、高めの額や縦に伸びやかな骨格バランス）がどの程度備わっていますか？",
+    criteria: [
+      "ほとんど見られない。丸みや横幅の安定感が中心で、縦長の伸びやかさは薄い。",
+      "わずかに感じる。やや縦のラインはあるが、他の顔型の要素が優勢。",
+      "中程度に備わっている。すっきりした輪郭や通った縦ラインが適度に見える。",
+      "強く備わっている。面長・細面や伸びやかな額・鼻筋など木形の調和が明確。",
+      "非常に際立つ。縦にスッと通った知的な骨格・輪郭バランスがとても印象的。"
+    ]
+  },
+  {
+    key: "fire",
+    instructions: "この顔の骨格・顔型・パーツ配置（静的な人相）に、五行の「火形」の特徴（逆三角形やシャープな顎ライン、印象的な目元・華やかなパーツ配置）がどの程度備わっていますか？",
+    criteria: [
+      "ほとんど見られない。落ち着いた丸みや均一な幅が中心で、鋭さや華やかさは薄い。",
+      "わずかに感じる。一部のパーツに印象深さはあるが、他の顔型の要素が優勢。",
+      "中程度に備わっている。顎先の引き締まりや華やかな目元バランスが適度に見える。",
+      "強く備わっている。シャープな顎ラインや印象的な目元など火形の特徴が明確。",
+      "非常に際立つ。逆三角形寄りの輪郭と華やかで引きつけるパーツ配置がとても印象的。"
+    ]
+  },
+  {
+    key: "earth",
+    instructions: "この顔の骨格・顔型・パーツ配置（静的な人相）に、五行の「土形」の特徴（丸顔〜ベース型、肉付きの良い頬、安定した顎やどっしりした鼻の骨格バランス）がどの程度備わっていますか？",
+    criteria: [
+      "ほとんど見られない。細面やシャープな顎が中心で、横幅や安定感は薄い。",
+      "わずかに感じる。部分的に穏やかな丸みはあるが、他の顔型の要素が優勢。",
+      "中程度に備わっている。安定した顎やふっくらした頬・鼻の土台が適度に見える。",
+      "強く備わっている。丸〜ベース型の包容力ある輪郭や安定感のあるパーツ配置が明確。",
+      "非常に際立つ。どっしりした安心感・包容力を感じる豊かな骨格バランスがとても印象的。"
+    ]
+  },
+  {
+    key: "metal",
+    instructions: "この顔の骨格・顔型・パーツ配置（静的な人相）に、五行の「金形」の特徴（卵型〜四角寄りで左右の均整が取れ、引き締まった頬・整った鼻筋・凛とした輪郭）がどの程度備わっていますか？",
+    criteria: [
+      "ほとんど見られない。柔らかさや丸みが中心で、直線的・均整的な引き締まりは薄い。",
+      "わずかに感じる。一部に整ったラインはあるが、他の顔型の要素が優勢。",
+      "中程度に備わっている。左右の均整や引き締まった輪郭・鼻筋が適度に見える。",
+      "強く備わっている。卵型〜四角寄りの凛とした骨格と整った五官バランスが明確。",
+      "非常に際立つ。均整の取れたクリアな輪郭と凛としたパーツ配置がとても印象的。"
+    ]
+  },
+  {
+    key: "water",
+    instructions: "この顔の骨格・顔型・パーツ配置（静的な人相）に、五行の「水形」の特徴（丸みと柔らかさのある輪郭、潤いを感じる目元、ふっくらした頬や柔らかな口元）がどの程度備わっていますか？",
+    criteria: [
+      "ほとんど見られない。シャープさや直線的な輪郭が中心で、柔らかな丸みは薄い。",
+      "わずかに感じる。目元や口元に少し柔らかさがあるが、他の顔型の要素が優勢。",
+      "中程度に備わっている。丸みのある輪郭や親しみやすい目元・口元の柔らかさが適度に見える。",
+      "強く備わっている。しなやかな曲線輪郭と潤い・柔らかさのある五官が明確。",
+      "非常に際立つ。全体を包む柔らかな曲線美としなやかで親しみやすい印象がとても際立つ。"
+    ]
+  }
+];
+
+const WUXING_PHYS_CUE_SPECS = [
+  {
+    key: "phys_broad_forehead",
+    instructions: "額（上停）が広くすっきり張っており、知性や視野の広さを感じる顔立ちですか？",
+    trueDesc: "生え際から眉までの額が程よく広く、丸みや張りが整っている。",
+    falseDesc: "額は狭め・前髪等で隠れ気味、または中停・下停の方が際立っている。"
+  },
+  {
+    key: "phys_defined_brows",
+    instructions: "眉がはっきり整っており、凛々しさや芯の強さを感じますか？",
+    trueDesc: "眉のライン・濃さ・形が明確で、目元の骨格を支える芯の強さがある。",
+    falseDesc: "眉が薄め・柔らかめ、または前髪等で一部が見えにくい。"
+  },
+  {
+    key: "phys_bright_eyes",
+    instructions: "瞳・目元に澄んだ輝き・潤い・張りのある生命力を感じますか？",
+    trueDesc: "黒目や目元にクリアな光・潤い・澄んだ印象がある。",
+    falseDesc: "照明や角度の影響もあり、輝きや潤いは控えめ・落ち着いた印象。"
+  },
+  {
+    key: "phys_strong_nose",
+    instructions: "鼻筋が通っている、または小鼻にしっかりした安定感がありますか？",
+    trueDesc: "鼻根〜鼻先のラインが整っているか、小鼻の土台に安定感がある。",
+    falseDesc: "鼻は小ぶり・丸く控えめなバランスで、他のパーツの方が印象的。"
+  },
+  {
+    key: "phys_full_cheeks",
+    instructions: "頬に適度なハリやふっくら感があり、包容力や健康的な土台を感じますか？",
+    trueDesc: "頬骨まわり〜中顔面に柔らかなハリ・ふっくら感がある。",
+    falseDesc: "頬はすっきり細身で、シャープな骨格ラインが際立っている。"
+  },
+  {
+    key: "phys_balanced_mouth",
+    instructions: "口元・唇にハリや引き締まりがあり、口角ラインがバランスよく整っていますか？",
+    trueDesc: "唇の輪郭・厚み・口角の左右バランスが良く整って見える。",
+    falseDesc: "口角の傾きが非対称寄り、または力み・控えめな印象が勝る。"
+  },
+  {
+    key: "phys_solid_jaw",
+    instructions: "顎やフェイスラインに安定感・芯の強さ（または整った収まり）がありますか？",
+    trueDesc: "顎先からフェイスラインにかけてブレない安定感や綺麗な収まりがある。",
+    falseDesc: "顎先が極めて華奢、または角度・陰影で輪郭が見えにくい。"
+  },
+  {
+    key: "phys_clear_complexion",
+    instructions: "顔色・肌ツヤ（気色）に明るさや巡りの良さを感じますか？",
+    trueDesc: "肌全体に自然な明るさやツヤ・血色の良さが感じられる。",
+    falseDesc: "照明の暗さ・影、またはくすみや疲れ気味の落ち着いた印象。"
+  }
+];
+
+const WUXING_FASHION_ELEMENT_CRITERIA = {
+  wood: "木の装い：グリーン・オリーブ・ボタニカル系や自然素材・シャツ・爽やかで動きやすい縦ラインの装い。",
+  fire: "火の装い：赤・ピンク・オレンジ・暖色や鮮やかな差し色・華やかな柄・存在感のあるアクセや眼鏡・明るい印象の装い。",
+  earth: "土の装い：ベージュ・ブラウン・イエロー・アースカラー・柔らかなニットや安定した落ち着いたシルエットの装い。",
+  metal: "金の装い：白・グレー・シルバー・モノトーン・端正な襟元やジャケット・メタル系眼鏡・すっきり整った髪と清潔感のある装い。",
+  water: "水の装い：黒・ネイビー・ブルー・深いダークトーン・ミニマルで落ち感のある静かで知的な装い。"
+};
+
+const WUXING_FASHION_STYLE_CRITERIA = {
+  clean: "きれいめ・清潔感：シャツ・襟付き・端正でまとまりのある装い。",
+  casual: "ナチュラル・カジュアル：Tシャツ・パーカー・自然体で親しみやすい装い。",
+  warm: "穏やか・やわらか：ニット・暖色やアースカラー・優しい雰囲気の装い。",
+  chic: "クール・シック：黒・ネイビー・モノトーン・洗練されたシャープな装い。",
+  expressive: "華やか・個性的：明るい差し色・柄・存在感のある眼鏡や小物・帽子・個性あるヘア。"
+};
+
+const WUXING_FASHION_ELEMENT_SPECS = [
+  {
+    key: "wood",
+    instructions: "顔周辺のファッション（服の色・襟元・髪型・眼鏡・小物）に、五行の「木」の要素（グリーン・オリーブ系、自然素材、爽やかなシャツや縦ライン）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。緑系や自然・爽やかなラインの要素はほぼない。",
+      "わずかに感じる。少し軽やかさや自然なニュアンスがある。",
+      "中程度に表れている。爽やかなシャツ感やナチュラルな色・ラインが見える。",
+      "強く表れている。グリーン系や伸びやかでフレッシュな印象が明確。",
+      "非常に際立つ。顔まわりの装い全体が爽やかな木の調和でまとまっている。"
+    ]
+  },
+  {
+    key: "fire",
+    instructions: "顔周辺のファッション（服の色・襟元・髪型・眼鏡・小物）に、五行の「火」の要素（赤・ピンク・オレンジ等の暖色、鮮やかな差し色、華やかな柄・アクセ・眼鏡）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。暖色や華やかな差し色・目立つアクセントはほぼない。",
+      "わずかに感じる。控えめな明るさやワンポイントがある。",
+      "中程度に表れている。顔色を明るく見せる暖色や程よい華やかさがある。",
+      "強く表れている。鮮やかな暖色や存在感のある小物・華やかな柄が明確。",
+      "非常に際立つ。顔まわりの装い全体が華やかでエネルギッシュな印象。"
+    ]
+  },
+  {
+    key: "earth",
+    instructions: "顔周辺のファッション（服の色・襟元・髪型・眼鏡・小物）に、五行の「土」の要素（ベージュ・ブラウン・イエロー等のアースカラー、柔らかなニット、落ち着いた安定感）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。アースカラーや柔らかな素材・温もりのある質感はほぼない。",
+      "わずかに感じる。少し落ち着いた柔らかさや中間色がある。",
+      "中程度に表れている。ベージュ・ブラウン系や親しみやすい落ち着いた雰囲気がある。",
+      "強く表れている。アースカラーや柔らかなニット等の包容力ある装いが明確。",
+      "非常に際立つ。顔まわりの装い全体が穏やかで安定した土の調和でまとまっている。"
+    ]
+  },
+  {
+    key: "metal",
+    instructions: "顔周辺のファッション（服の色・襟元・髪型・眼鏡・小物）に、五行の「金」の要素（白・グレー・シルバー・モノトーン、端正な襟元、メタル系眼鏡、すっきり整った清潔感）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。白・グレー系や端正・シャープな清潔感の要素はほぼない。",
+      "わずかに感じる。部分的にすっきりした色や整いがある。",
+      "中程度に表れている。清潔感のある白・グレーや整った襟元・髪型が見える。",
+      "強く表れている。端正なモノトーンやシャープな眼鏡・凛とした清潔感が明確。",
+      "非常に際立つ。顔まわりの装い全体が洗練された金の均整でまとまっている。"
+    ]
+  },
+  {
+    key: "water",
+    instructions: "顔周辺のファッション（服の色・襟元・髪型・眼鏡・小物）に、五行の「水」の要素（黒・ネイビー・ブルー等のダークトーン、ミニマルで落ち感のある静かで知的な印象）がどの程度表れていますか？",
+    criteria: [
+      "ほとんど見られない。黒・ネイビー・ブルー系や静かなミニマル感はほぼない。",
+      "わずかに感じる。一部に濃い色や落ち着いたトーンが入っている。",
+      "中程度に表れている。ネイビーや黒の引き締めや静かな知性を感じる。",
+      "強く表れている。深いダークトーンや落ち感ある洗練された装いが明確。",
+      "非常に際立つ。顔まわりの装い全体が静謐で知的な水の調和でまとまっている。"
+    ]
+  }
+];
+
+const WUXING_FASHION_CUE_SPECS = [
+  {
+    key: "fashion_bright_color",
+    instructions: "顔まわりに白・暖色・明るいトーンなど、顔色を明るく見せる色使いがありますか？",
+    trueDesc: "トップスや襟元・小物に明るい色や白・暖色トーンが見られる。",
+    falseDesc: "暗い色・落ち着いた中間色が中心、または服がほとんど写っていない。"
+  },
+  {
+    key: "fashion_dark_tone",
+    instructions: "顔まわりの服や小物は、黒・ネイビー・ダークグレーなど引き締め・落ち着きのダークトーンが中心ですか？",
+    trueDesc: "トップスや帽子・眼鏡等に濃いダークトーンが主に使われている。",
+    falseDesc: "明るい色や柔らかい中間色が中心、または服がほとんど写っていない。"
+  },
+  {
+    key: "fashion_earth_natural",
+    instructions: "顔まわりにベージュ・ブラウン・カーキ・グリーンなど自然で柔らかなアース／ナチュラルカラーがありますか？",
+    trueDesc: "自然味のある中間色やグリーン・ブラウン系の色使いが見える。",
+    falseDesc: "モノトーンや原色系が中心、または服がほとんど写っていない。"
+  },
+  {
+    key: "fashion_eyewear",
+    instructions: "メガネやサングラスなどのアイウェアを着用していますか？",
+    trueDesc: "顔にメガネ・サングラスをかけていることがはっきり確認できる。",
+    falseDesc: "アイウェアは着用していない。"
+  },
+  {
+    key: "fashion_accessory_hat",
+    instructions: "ピアス・イヤリング・ネックレス・帽子・ヘアアクセ・スカーフなど、顔まわりの小物やアクセントがありますか？",
+    trueDesc: "耳・首元・頭まわりにファッション小物やアクセサリーが確認できる。",
+    falseDesc: "目立つ小物・アクセサリー・帽子は写っていない。"
+  },
+  {
+    key: "fashion_neat_hair",
+    instructions: "髪型・前髪・襟元がすっきり整っており、清潔感やまとまりがありますか？",
+    trueDesc: "顔まわりの髪や襟元が整えられ、すっきり清潔感のある印象。",
+    falseDesc: "髪が乱れ気味・寝癖寄り、または画角で頭・襟元がほとんど見えない。"
+  }
+];
+
 function buildWuxingFaceQuestions() {
   const questions = {
     face_visible: {
       type: "noul",
-      instructions: "この画像に人の顔と表情がはっきり写っており、目元・眉間・口元の表情を読み取れる状態ですか？",
+      instructions: "この画像に人の顔全体がはっきり写っており、表情と顔立ち（人相）を読み取れる状態ですか？",
       criteria: {
-        true_description: "人の顔全体（目・眉・口）が十分明るく鮮明に写っており、表情の特徴を判断できる。",
+        true_description: "人の顔全体（額・眉・目・鼻・口・顎）が十分明るく鮮明に写っており、表情と骨格・パーツの特徴を判断できる。",
         false_description: "顔が写っていない、暗すぎる・ぼやけている、マスクや手・スタンプ等で顔の大半が隠れている、またはイラスト・風景など実写の人の顔ではない。"
       }
     },
@@ -3194,6 +3610,44 @@ function buildWuxingFaceQuestions() {
         "概ね調和しているが、わずかに片寄りの癖が出始めている。",
         "やや強すぎ・滞り気味。力み・重さ・硬さ・無理・疲労のいずれかが感じられる。",
         "はっきり強すぎ・滞り状態。強い緊張・硬直・重さ・愛想笑い・疲労感が目立つ。"
+      ]
+    },
+    phys_face_type: {
+      type: "choice",
+      instructions: "表情の動きとは切り離した、この人の静的な顔型・骨格・パーツ配置（人相）に最も近い五行顔型を1つ選んでください。",
+      criteria: WUXING_PHYS_FACE_TYPE_CRITERIA
+    },
+    phys_santei: {
+      type: "choice",
+      instructions: "顔の縦の三分割（上停：生え際〜眉、中停：眉〜鼻先、下停：鼻先〜顎先）の比率バランスとして最も近いものを1つ選んでください。",
+      criteria: WUXING_SANTEI_CRITERIA
+    },
+    fashion_visible: {
+      type: "noul",
+      instructions: "この画像に顔周辺のファッション・装い（トップスの色・襟元・髪型・メガネ・帽子・アクセサリー等）を読み取れる程度に写っていますか？",
+      criteria: {
+        true_description: "髪型や首元・肩・服の一部、またはメガネ・帽子・アクセ等の顔まわりの装いが確認でき、雰囲気を判断できる。",
+        false_description: "顔の中央だけの極端なドアップや暗所等で、服・髪・小物などの装い情報がほとんど写っていない。"
+      }
+    },
+    fashion_element: {
+      type: "choice",
+      instructions: "顔周辺のファッション・装い（服の色・襟元・髪型・眼鏡・小物）から最も強く感じる五行の気を1つ選んでください。",
+      criteria: WUXING_FASHION_ELEMENT_CRITERIA
+    },
+    fashion_style: {
+      type: "choice",
+      instructions: "顔周辺のファッション・装いのテイストに最も近い印象を1つ選んでください。",
+      criteria: WUXING_FASHION_STYLE_CRITERIA
+    },
+    fashion_harmony: {
+      type: "score",
+      instructions: "顔周辺の装い（色・質感・髪型・小物）は、この人の顔立ち・肌色・表情とどの程度調和して魅力を引き立てていますか？",
+      criteria: [
+        "装い情報があまり見えない、または顔立ち・表情との噛み合わせが控えめ。",
+        "自然で馴染んでいる。可もなく不可もなく日常的に落ち着いた印象。",
+        "よく調和している。色・髪型・小物が顔立ちや表情をすっきり引き立てている。",
+        "非常に調和している。顔まわりの装いが本人の雰囲気と魅力を強く高めている。"
       ]
     }
   };
@@ -3217,6 +3671,44 @@ function buildWuxingFaceQuestions() {
     };
   }
 
+  for (const spec of WUXING_PHYS_ELEMENT_SPECS) {
+    questions[`phys_elem_${spec.key}`] = {
+      type: "score",
+      instructions: spec.instructions,
+      criteria: spec.criteria
+    };
+  }
+
+  for (const cue of WUXING_PHYS_CUE_SPECS) {
+    questions[cue.key] = {
+      type: "noul",
+      instructions: cue.instructions,
+      criteria: {
+        true_description: cue.trueDesc,
+        false_description: cue.falseDesc
+      }
+    };
+  }
+
+  for (const spec of WUXING_FASHION_ELEMENT_SPECS) {
+    questions[`fashion_elem_${spec.key}`] = {
+      type: "score",
+      instructions: spec.instructions,
+      criteria: spec.criteria
+    };
+  }
+
+  for (const cue of WUXING_FASHION_CUE_SPECS) {
+    questions[cue.key] = {
+      type: "noul",
+      instructions: cue.instructions,
+      criteria: {
+        true_description: cue.trueDesc,
+        false_description: cue.falseDesc
+      }
+    };
+  }
+
   return questions;
 }
 
@@ -3227,7 +3719,7 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
   const inputBlocks = [
     {
       type: "text",
-      text: "人物の顔写真から、五行（木・火・土・金・水）に対応する表情のサインを客観的に読み取ってください。背景・服装・性別・年齢・画質ではなく、眉間・目元・視線・頬・口元の緊張や動きのみに注目して評価してください。"
+      text: "人物の顔写真から、①今の表情（動相）の五行サイン、②顔の人相（静相：五行顔型・骨格・三停バランス・五官・気色）の特徴、③顔周辺のファッション（外相：服の色・襟元・髪型・眼鏡・小物と顔立ちとの調和）の3つを、客観的かつ前向きな視点で読み取ってください。背景・画質・性別・年齢の優劣評価は行わず、表情の緊張や動き、顔の各ゾーンのバランス、および顔まわりの装いの特徴と調和のみに注目してください。"
     },
     {
       type: "image",
@@ -3244,7 +3736,7 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
   for (let idx = 0; idx < models.length; idx++) {
     const model = models[idx];
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), 25000);
     try {
       const res = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
         method: "POST",
@@ -3288,22 +3780,22 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
         };
       }
 
-      // Dominant element choice probabilities
+      // Expression dominant element choice probabilities
       const domAns = answers.dominant_element;
-      const shareByKey = {};
-      const ranked = [];
+      const exprShareByKey = {};
+      const exprRanked = [];
       if (domAns && domAns.type === "choice" && domAns.probabilities && typeof domAns.probabilities === "object") {
         for (const spec of WUXING_ELEMENT_SPECS) {
           const rawP = Number(domAns.probabilities[spec.key]);
           const p = Number.isFinite(rawP) ? Math.max(0, Math.min(1, rawP)) : 0;
-          shareByKey[spec.key] = Math.round(p * 1000) / 1000;
-          ranked.push({ key: spec.key, probability: Math.round(p * 1000) / 1000 });
+          exprShareByKey[spec.key] = Math.round(p * 1000) / 1000;
+          exprRanked.push({ key: spec.key, probability: Math.round(p * 1000) / 1000 });
         }
-        ranked.sort((a, b) => b.probability - a.probability);
+        exprRanked.sort((a, b) => b.probability - a.probability);
       }
 
-      // 5 element intensity rubrics
-      const elements = {};
+      // 5 expression element intensity rubrics
+      const expressionElements = {};
       let validElemCount = 0;
       for (const spec of WUXING_ELEMENT_SPECS) {
         const ans = answers[`elem_${spec.key}`];
@@ -3314,10 +3806,10 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
         const { probs, topProb } = normalizeScoreProbabilities(ans.probabilities);
         const rawConf = Number(ans.confidence);
         const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
-        elements[spec.key] = {
+        expressionElements[spec.key] = {
           score: Math.round(score * 100) / 100,
           score100: Math.round((score / 4) * 100),
-          share: shareByKey[spec.key] ?? 0,
+          share: exprShareByKey[spec.key] ?? 0,
           confidence: Math.round(confidence * 1000) / 1000,
           topProbability: Math.round(topProb * 1000) / 1000,
           probabilities: probs
@@ -3330,21 +3822,21 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
         continue;
       }
 
-      if (!ranked.length) {
+      if (!exprRanked.length) {
         for (const spec of WUXING_ELEMENT_SPECS) {
-          ranked.push({ key: spec.key, probability: elements[spec.key].score100 / 100 });
+          exprRanked.push({ key: spec.key, probability: expressionElements[spec.key].score100 / 100 });
         }
-        ranked.sort((a, b) => b.probability - a.probability);
+        exprRanked.sort((a, b) => b.probability - a.probability);
       }
 
-      const domKey = (ranked[0] && ranked[0].key) || (domAns?.choice && elements[domAns.choice] ? domAns.choice : "earth");
-      const domProb = ranked[0] ? ranked[0].probability : 0;
+      const exprDomKey = (exprRanked[0] && exprRanked[0].key) || (domAns?.choice && expressionElements[domAns.choice] ? domAns.choice : "earth");
+      const exprDomProb = exprRanked[0] ? exprRanked[0].probability : 0;
       const domRawConf = Number(domAns?.confidence);
-      const dominant = {
-        key: domKey,
-        probability: domProb,
-        confidence: Math.round((Number.isFinite(domRawConf) ? Math.max(0, Math.min(1, domRawConf)) : domProb) * 1000) / 1000,
-        ranked
+      const expressionDominant = {
+        key: exprDomKey,
+        probability: exprDomProb,
+        confidence: Math.round((Number.isFinite(domRawConf) ? Math.max(0, Math.min(1, domRawConf)) : exprDomProb) * 1000) / 1000,
+        ranked: exprRanked
       };
 
       // Excess / stagnation rubric
@@ -3363,7 +3855,7 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
         };
       }
 
-      // 8 facial cues
+      // 8 facial expression cues
       const cues = {};
       for (const spec of WUXING_CUE_SPECS) {
         const ans = answers[spec.key];
@@ -3379,16 +3871,323 @@ async function analyzeWuxingFaceWithGeminiDecision(image, env) {
         };
       }
 
+      // Physiognomy (static face reading) answers — defensive parsing
+      const ftAns = answers.phys_face_type;
+      const physShareByKey = {};
+      const physRanked = [];
+      if (ftAns && ftAns.type === "choice" && ftAns.probabilities && typeof ftAns.probabilities === "object") {
+        for (const spec of WUXING_PHYS_ELEMENT_SPECS) {
+          const rawP = Number(ftAns.probabilities[spec.key]);
+          const p = Number.isFinite(rawP) ? Math.max(0, Math.min(1, rawP)) : 0;
+          physShareByKey[spec.key] = Math.round(p * 1000) / 1000;
+          physRanked.push({ key: spec.key, probability: Math.round(p * 1000) / 1000 });
+        }
+        physRanked.sort((a, b) => b.probability - a.probability);
+      }
+
+      const physElements = {};
+      let validPhysCount = 0;
+      for (const spec of WUXING_PHYS_ELEMENT_SPECS) {
+        const ans = answers[`phys_elem_${spec.key}`];
+        if (!ans || ans.type !== "score") continue;
+        const rawScore = Number(ans.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const score = Math.max(0, Math.min(4, rawScore));
+        const { probs, topProb } = normalizeScoreProbabilities(ans.probabilities);
+        const rawConf = Number(ans.confidence);
+        const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        physElements[spec.key] = {
+          score: Math.round(score * 100) / 100,
+          score100: Math.round((score / 4) * 100),
+          share: physShareByKey[spec.key] ?? 0,
+          confidence: Math.round(confidence * 1000) / 1000,
+          topProbability: Math.round(topProb * 1000) / 1000,
+          probabilities: probs
+        };
+        validPhysCount++;
+      }
+
+      const santeiKeys = ["upper", "middle", "lower", "balanced"];
+      const stAns = answers.phys_santei;
+      let santei = {
+        key: "balanced",
+        probability: 0.25,
+        confidence: 0.5,
+        probabilities: { upper: 0.25, middle: 0.25, lower: 0.25, balanced: 0.25 }
+      };
+      if (stAns && stAns.type === "choice") {
+        const stProbs = {};
+        for (const k of santeiKeys) {
+          const rawP = Number(stAns.probabilities && stAns.probabilities[k]);
+          stProbs[k] = Number.isFinite(rawP) ? Math.round(Math.max(0, Math.min(1, rawP)) * 1000) / 1000 : 0;
+        }
+        const stRanked = santeiKeys
+          .map((k) => ({ key: k, probability: stProbs[k] }))
+          .sort((a, b) => b.probability - a.probability);
+        const stKey = santeiKeys.includes(stAns.choice)
+          ? stAns.choice
+          : (stRanked[0] ? stRanked[0].key : "balanced");
+        const stProb = stProbs[stKey] ?? (stRanked[0] ? stRanked[0].probability : 0);
+        const stRawConf = Number(stAns.confidence);
+        santei = {
+          key: stKey,
+          probability: stProb,
+          confidence: Math.round((Number.isFinite(stRawConf) ? Math.max(0, Math.min(1, stRawConf)) : stProb) * 1000) / 1000,
+          probabilities: stProbs
+        };
+      }
+
+      const physFeatures = {};
+      for (const spec of WUXING_PHYS_CUE_SPECS) {
+        const ans = answers[spec.key];
+        if (!ans || ans.type !== "noul") continue;
+        const rawNoul = Number(ans.noul);
+        if (!Number.isFinite(rawNoul)) continue;
+        const prob = Math.max(0, Math.min(1, rawNoul));
+        const rawConf = Number(ans.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        physFeatures[spec.key] = {
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      // Face-area fashion (outer appearance) answers — defensive parsing
+      const fVisAns = answers.fashion_visible;
+      let fashionVisible = { visible: true, probability: 0.5, confidence: 0.5 };
+      if (fVisAns && fVisAns.type === "noul" && Number.isFinite(Number(fVisAns.noul))) {
+        const prob = Math.max(0, Math.min(1, Number(fVisAns.noul)));
+        const rawConf = Number(fVisAns.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        fashionVisible = {
+          visible: prob >= 0.35,
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      const fElemChoiceAns = answers.fashion_element;
+      const fashionShareByKey = {};
+      const fashionRanked = [];
+      if (fElemChoiceAns && fElemChoiceAns.type === "choice" && fElemChoiceAns.probabilities && typeof fElemChoiceAns.probabilities === "object") {
+        for (const spec of WUXING_FASHION_ELEMENT_SPECS) {
+          const rawP = Number(fElemChoiceAns.probabilities[spec.key]);
+          const p = Number.isFinite(rawP) ? Math.max(0, Math.min(1, rawP)) : 0;
+          fashionShareByKey[spec.key] = Math.round(p * 1000) / 1000;
+          fashionRanked.push({ key: spec.key, probability: Math.round(p * 1000) / 1000 });
+        }
+        fashionRanked.sort((a, b) => b.probability - a.probability);
+      }
+
+      const fashionElements = {};
+      let validFashionCount = 0;
+      for (const spec of WUXING_FASHION_ELEMENT_SPECS) {
+        const ans = answers[`fashion_elem_${spec.key}`];
+        if (!ans || ans.type !== "score") continue;
+        const rawScore = Number(ans.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const score = Math.max(0, Math.min(4, rawScore));
+        const { probs, topProb } = normalizeScoreProbabilities(ans.probabilities);
+        const rawConf = Number(ans.confidence);
+        const confidence = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        fashionElements[spec.key] = {
+          score: Math.round(score * 100) / 100,
+          score100: Math.round((score / 4) * 100),
+          share: fashionShareByKey[spec.key] ?? 0,
+          confidence: Math.round(confidence * 1000) / 1000,
+          topProbability: Math.round(topProb * 1000) / 1000,
+          probabilities: probs
+        };
+        validFashionCount++;
+      }
+
+      const fStyleKeys = ["clean", "casual", "warm", "chic", "expressive"];
+      const fStyleAns = answers.fashion_style;
+      let fashionStyle = { key: "casual", probability: 0.2, confidence: 0.5 };
+      if (fStyleAns && fStyleAns.type === "choice") {
+        const fsRanked = fStyleKeys
+          .map((k) => {
+            const rawP = Number(fStyleAns.probabilities && fStyleAns.probabilities[k]);
+            return { key: k, probability: Number.isFinite(rawP) ? Math.round(Math.max(0, Math.min(1, rawP)) * 1000) / 1000 : 0 };
+          })
+          .sort((a, b) => b.probability - a.probability);
+        const fsKey = fStyleKeys.includes(fStyleAns.choice)
+          ? fStyleAns.choice
+          : (fsRanked[0] ? fsRanked[0].key : "casual");
+        const fsFound = fsRanked.find((x) => x.key === fsKey);
+        const fsProb = fsFound ? fsFound.probability : 0;
+        const fsRawConf = Number(fStyleAns.confidence);
+        fashionStyle = {
+          key: fsKey,
+          probability: fsProb,
+          confidence: Math.round((Number.isFinite(fsRawConf) ? Math.max(0, Math.min(1, fsRawConf)) : fsProb) * 1000) / 1000
+        };
+      }
+
+      const fHarmAns = answers.fashion_harmony;
+      let fashionHarmony = { score: 1.5, score100: 50, confidence: 0.5 };
+      if (fHarmAns && fHarmAns.type === "score" && Number.isFinite(Number(fHarmAns.score))) {
+        const hScore = Math.max(0, Math.min(3, Number(fHarmAns.score)));
+        const { topProb } = normalizeScoreProbabilities(fHarmAns.probabilities);
+        const rawConf = Number(fHarmAns.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : topProb;
+        fashionHarmony = {
+          score: Math.round(hScore * 100) / 100,
+          score100: Math.round((hScore / 3) * 100),
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      const fashionCues = {};
+      for (const spec of WUXING_FASHION_CUE_SPECS) {
+        const ans = answers[spec.key];
+        if (!ans || ans.type !== "noul") continue;
+        const rawNoul = Number(ans.noul);
+        if (!Number.isFinite(rawNoul)) continue;
+        const prob = Math.max(0, Math.min(1, rawNoul));
+        const rawConf = Number(ans.confidence);
+        const conf = Number.isFinite(rawConf) ? Math.max(0, Math.min(1, rawConf)) : Math.max(prob, 1 - prob);
+        fashionCues[spec.key] = {
+          probability: Math.round(prob * 1000) / 1000,
+          confidence: Math.round(conf * 1000) / 1000
+        };
+      }
+
+      const hasFashion = fashionVisible.visible && validFashionCount === 5;
+      let fashionResult = null;
+      if (hasFashion) {
+        if (!fashionRanked.length) {
+          for (const spec of WUXING_FASHION_ELEMENT_SPECS) {
+            fashionRanked.push({ key: spec.key, probability: Math.round((fashionElements[spec.key].score100 / 100) * 1000) / 1000 });
+          }
+          fashionRanked.sort((a, b) => b.probability - a.probability);
+        }
+        const fDomKey = (fashionRanked[0] && fashionRanked[0].key) || (fElemChoiceAns?.choice && fashionElements[fElemChoiceAns.choice] ? fElemChoiceAns.choice : "earth");
+        const fDomProb = fashionRanked[0] ? fashionRanked[0].probability : 0;
+        const fRawConf = Number(fElemChoiceAns?.confidence);
+        fashionResult = {
+          visible: true,
+          visibility: fashionVisible,
+          dominant: {
+            key: fDomKey,
+            probability: fDomProb,
+            confidence: Math.round((Number.isFinite(fRawConf) ? Math.max(0, Math.min(1, fRawConf)) : fDomProb) * 1000) / 1000,
+            ranked: fashionRanked
+          },
+          style: fashionStyle,
+          harmony: fashionHarmony,
+          elements: fashionElements,
+          cues: fashionCues
+        };
+      } else {
+        fashionResult = {
+          visible: false,
+          visibility: fashionVisible,
+          cues: fashionCues
+        };
+      }
+
+      // Combined scoring:
+      // - Expression (50%) + Physiognomy (30%) + Fashion (20%) when both are available
+      // - Expression (60%) + Physiognomy (40%) when fashion is not visible
+      if (validPhysCount === 5) {
+        if (!physRanked.length) {
+          for (const spec of WUXING_PHYS_ELEMENT_SPECS) {
+            physRanked.push({ key: spec.key, probability: Math.round((physElements[spec.key].score100 / 100) * 1000) / 1000 });
+          }
+          physRanked.sort((a, b) => b.probability - a.probability);
+        }
+        const faceTypeKey = (physRanked[0] && physRanked[0].key) || (ftAns?.choice && physElements[ftAns.choice] ? ftAns.choice : "earth");
+        const faceTypeProb = physRanked[0] ? physRanked[0].probability : 0;
+        const ftRawConf = Number(ftAns?.confidence);
+        const faceType = {
+          key: faceTypeKey,
+          probability: faceTypeProb,
+          confidence: Math.round((Number.isFinite(ftRawConf) ? Math.max(0, Math.min(1, ftRawConf)) : faceTypeProb) * 1000) / 1000,
+          ranked: physRanked
+        };
+
+        const EXPR_W = hasFashion ? 0.5 : 0.6;
+        const PHYS_W = hasFashion ? 0.3 : 0.4;
+        const FASH_W = hasFashion ? 0.2 : 0;
+        const elements = {};
+        const combinedRanked = [];
+        for (const spec of WUXING_ELEMENT_SPECS) {
+          const k = spec.key;
+          const expr = expressionElements[k];
+          const phys = physElements[k];
+          const fash = hasFashion ? fashionElements[k] : null;
+          const score = Math.round((expr.score * EXPR_W + phys.score * PHYS_W + (fash ? fash.score * FASH_W : 0)) * 100) / 100;
+          const score100 = Math.round((score / 4) * 100);
+          const share = Math.round(((expr.share || 0) * EXPR_W + (phys.share || 0) * PHYS_W + (fash ? (fash.share || 0) * FASH_W : 0)) * 1000) / 1000;
+          const confidence = Math.round((expr.confidence * EXPR_W + phys.confidence * PHYS_W + (fash ? fash.confidence * FASH_W : 0)) * 1000) / 1000;
+          const composite = share * 0.55 + (score100 / 100) * 0.45;
+          const elObj = {
+            score,
+            score100,
+            share,
+            confidence,
+            expressionScore100: expr.score100,
+            physiognomyScore100: phys.score100
+          };
+          if (fash) elObj.fashionScore100 = fash.score100;
+          elements[k] = elObj;
+          combinedRanked.push({ key: k, probability: share, score100, composite });
+        }
+        combinedRanked.sort((a, b) => (b.composite - a.composite) || (b.score100 - a.score100));
+        const topComb = combinedRanked[0] || { key: exprDomKey, probability: exprDomProb };
+        const dominant = {
+          key: topComb.key,
+          probability: topComb.probability,
+          confidence: elements[topComb.key] ? elements[topComb.key].confidence : expressionDominant.confidence,
+          ranked: combinedRanked.map(({ key, probability }) => ({ key, probability }))
+        };
+
+        return {
+          ok: true,
+          model,
+          fallbackUsed: idx > 0,
+          attempts,
+          diagnosisMode: hasFashion ? "combined_full" : "combined",
+          weights: hasFashion
+            ? { expression: EXPR_W, physiognomy: PHYS_W, fashion: FASH_W }
+            : { expression: EXPR_W, physiognomy: PHYS_W },
+          faceVisible,
+          dominant,
+          elements,
+          excess,
+          cues,
+          expression: {
+            dominant: expressionDominant,
+            elements: expressionElements
+          },
+          physiognomy: {
+            faceType,
+            santei,
+            elements: physElements,
+            features: physFeatures
+          },
+          fashion: fashionResult
+        };
+      }
+
       return {
         ok: true,
         model,
         fallbackUsed: idx > 0,
         attempts,
+        diagnosisMode: "expression_only",
         faceVisible,
-        dominant,
-        elements,
+        dominant: expressionDominant,
+        elements: expressionElements,
         excess,
-        cues
+        cues,
+        expression: {
+          dominant: expressionDominant,
+          elements: expressionElements
+        },
+        physiognomy: null,
+        fashion: fashionResult
       };
     } catch (err) {
       attempts.push(err?.name === "AbortError" ? `${model}:timeout` : `${model}:error`);
@@ -3674,6 +4473,10 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/assistant/status") {
       return handleAssistantStatus(request, url, env);
+    }
+
+    if (request.method === "GET" && url.pathname === "/assistant/context") {
+      return handleAssistantContext(request, url);
     }
 
     if (request.method === "POST" && url.pathname === "/assistant/parse") {

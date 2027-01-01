@@ -13,6 +13,8 @@
     sleep: { label: '睡眠', emoji: '🌙', badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' }
   };
 
+  const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
+
   let state = {
     actions: [],
     context: {
@@ -21,6 +23,8 @@
       checklists: [],
       workoutExercises: []
     },
+    contextFetchedAt: 0,
+    contextPrefetchPromise: null,
     engine: '',
     fallbackReason: null,
     busy: false,
@@ -669,6 +673,37 @@
     renderPreviewList();
   };
 
+  async function prefetchAssistantContext({ force = false } = {}) {
+    if (!force && state.contextFetchedAt && (Date.now() - state.contextFetchedAt < CONTEXT_CACHE_TTL_MS)) {
+      return state.context;
+    }
+    if (state.contextPrefetchPromise) return state.contextPrefetchPromise;
+    const jwt = await getSupabaseJwt();
+    if (!jwt) return null;
+    const url = `${getWorkerBaseUrl()}/assistant/context${force ? '?refresh=1' : ''}`;
+    const p = (async () => {
+      try {
+        const res = await fetch(url, {
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${jwt}` }
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.ok && data.context && typeof data.context === 'object') {
+          state.context = data.context;
+          state.contextFetchedAt = Date.now();
+          return state.context;
+        }
+      } catch (_) {
+      } finally {
+        state.contextPrefetchPromise = null;
+      }
+      return null;
+    })();
+    state.contextPrefetchPromise = p;
+    return p;
+  }
+
   async function runDumpAssistantParse() {
     if (state.busy) return;
     if (state.listening || state.listeningWanted) stopMic();
@@ -689,17 +724,27 @@
     setStatus('記録内容を解析しています…', 'active', { busy: true });
 
     try {
+      if (state.contextPrefetchPromise) {
+        await Promise.race([
+          state.contextPrefetchPromise,
+          new Promise((resolve) => setTimeout(resolve, 500))
+        ]);
+      }
+      const reqBody = {
+        text,
+        lang: (window.dumpI18n && typeof window.dumpI18n.getLang === 'function') ? window.dumpI18n.getLang() : 'ja',
+        nowIso: new Date().toISOString()
+      };
+      if (state.contextFetchedAt > 0 && state.context && typeof state.context === 'object') {
+        reqBody.context = state.context;
+      }
       const res = await fetch(`${getWorkerBaseUrl()}/assistant/parse`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${jwt}`
         },
-        body: JSON.stringify({
-          text,
-          lang: (window.dumpI18n && typeof window.dumpI18n.getLang === 'function') ? window.dumpI18n.getLang() : 'ja',
-          nowIso: new Date().toISOString()
-        })
+        body: JSON.stringify(reqBody)
       });
       const data = await res.json();
       if (!res.ok || !data || !data.ok) {
@@ -708,7 +753,10 @@
       }
       state.engine = String(data.engine || 'rules');
       state.fallbackReason = data.fallbackReason || null;
-      state.context = data.context || state.context;
+      if (data.context && typeof data.context === 'object') {
+        state.context = data.context;
+        state.contextFetchedAt = Date.now();
+      }
       state.actions = Array.isArray(data.actions) ? data.actions : [];
       setEngineBadge(state.engine, state.fallbackReason);
       renderPreviewList();
@@ -793,17 +841,21 @@
         return;
       }
 
+      state.contextFetchedAt = 0;
       const types = new Set(selected.map((a) => a.type));
-      await syncAffectedModulesAfterCommit(types);
-      if (document.getElementById('home-mode')?.classList.contains('active') && typeof window.renderHomeTab === 'function') {
-        window.renderHomeTab();
-      }
       const count = Number(data.savedCount) || selected.length;
       if (typeof showToast === 'function') {
         showToast(`✓ ${count}件をDUMPに記録しました`);
       }
       resetDumpAssistantState();
       closeDumpAssistantModal();
+      syncAffectedModulesAfterCommit(types)
+        .then(() => {
+          if (document.getElementById('home-mode')?.classList.contains('active') && typeof window.renderHomeTab === 'function') {
+            window.renderHomeTab();
+          }
+        })
+        .catch(() => { });
     } catch (_) {
       setStatus('✕ 保存通信に失敗しました。', 'error');
     } finally {
@@ -828,6 +880,7 @@
     if (!opts.keepPreview) {
       resetDumpAssistantState();
     }
+    prefetchAssistantContext();
     if (typeof opts.initialText === 'string' && inputEl) {
       inputEl.value = opts.initialText;
     }

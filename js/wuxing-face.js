@@ -191,6 +191,175 @@
     { key: 'cue_downcast_tired', label: '伏し目がち・疲労／警戒', element: 'water' }
   ];
 
+  const PHYS_FACE_TYPE_META = {
+    wood: {
+      title: '木形顔',
+      shape: '面長・細面・すっきり縦長ライン',
+      traits: ['企画力', '向上心', '知的な伸長力'],
+      summary: '高めの額や通った縦ラインが特徴の木形。長期的な視点で計画を描き、学びながら伸びていく本質を持ちます。',
+      harmonyTip: '考えが先走りやすい時は、口元や目元を緩めて今この瞬間の楽しさ（火）を添えると魅力がぐっと開きます。'
+    },
+    fire: {
+      title: '火形顔',
+      shape: '逆三角形・シャープな顎・印象的な目元',
+      traits: ['行動力', '直感', '華やかな表現力'],
+      summary: 'シャープな顎ラインと印象的な目元が特徴の火形。場の空気を明るく動かし、直感で切り拓く華のある本質を持ちます。',
+      harmonyTip: '熱量が高まりやすい日は、一拍置いて深呼吸し、どっしりした落ち着き（土）を足すと推進力が安定します。'
+    },
+    earth: {
+      title: '土形顔',
+      shape: '丸顔〜ベース型・安定した顎・豊かな頬',
+      traits: ['包容力', '信頼感', 'どっしりした持続力'],
+      summary: '安定感のある頬や顎・鼻の土台が特徴の土形。周囲を安心させて受け止め、着実に形にしていく本質を持ちます。',
+      harmonyTip: '受け止めすぎて動きが重くなる時は、小さな一歩や新しい刺激（木・火）を足すと流れが軽やかに整います。'
+    },
+    metal: {
+      title: '金形顔',
+      shape: '卵型〜四角寄り・左右均整・凛とした輪郭',
+      traits: ['審美眼', '判断力', '整える冷静さ'],
+      summary: '左右の均整が取れた凛とした輪郭と整った鼻筋が特徴の金形。本質を見抜き、美しく秩序立てていく本質を持ちます。',
+      harmonyTip: '引き締まりすぎて硬く見える時は、目尻に柔らかさ（火・水）を添えると親しみやすさと余白が広がります。'
+    },
+    water: {
+      title: '水形顔',
+      shape: '丸みと柔らかさ・潤う目元・しなやかな輪郭',
+      traits: ['共感力', '柔軟性', '豊かな観察眼'],
+      summary: '柔らかな曲線輪郭と潤いある目元が特徴の水形。相手の機微を感じ取り、状況に合わせてしなやかに巡る本質を持ちます。',
+      harmonyTip: '内省が深まりすぎる時は、視線を上げて体を温め、外向きの明るさ（火）を少し足すとエネルギーが巡ります。'
+    }
+  };
+
+  const SANTEI_META = {
+    upper: {
+      label: '上停優勢',
+      zone: '生え際〜眉（額）',
+      short: '思考・知性型',
+      desc: '額のゾーンが際立つバランス。先見性・分析力・アイデアを練る知的な強みが表れやすい人相です。'
+    },
+    middle: {
+      label: '中停優勢',
+      zone: '眉〜鼻先（目・鼻・頬）',
+      short: '推進・行動型',
+      desc: '目・鼻・頬の中顔面が際立つバランス。意志の強さ・行動力・社会的な推進力が表れやすい人相です。'
+    },
+    lower: {
+      label: '下停優勢',
+      zone: '鼻先〜顎先（口・顎）',
+      short: '実行・安定型',
+      desc: '口元から顎にかけての安定感が際立つバランス。持続力・実行力・生活基盤を築く強さが表れやすい人相です。'
+    },
+    balanced: {
+      label: '三停均等',
+      zone: '上・中・下が均整',
+      short: 'バランス安定型',
+      desc: '上停（思考）・中停（行動）・下停（実行）の比率が整っており、状況に応じて柔軟に力を発揮できる安定バランスです。'
+    }
+  };
+
+  const PHYS_FEATURE_META = [
+    { key: 'phys_broad_forehead', label: '額が広くすっきり', trait: '知性・視野の広さ', element: 'wood' },
+    { key: 'phys_defined_brows', label: '眉がはっきり整う', trait: '芯の強さ・決断力', element: 'wood' },
+    { key: 'phys_bright_eyes', label: '澄んだ目元・潤い', trait: '表現力・生命力', element: 'fire' },
+    { key: 'phys_strong_nose', label: '通った鼻筋・安定小鼻', trait: '推進力・自己軸', element: 'earth' },
+    { key: 'phys_full_cheeks', label: 'ハリのある頬', trait: '包容力・社交基盤', element: 'earth' },
+    { key: 'phys_balanced_mouth', label: '整った口元・口角', trait: '表現・信頼感', element: 'metal' },
+    { key: 'phys_solid_jaw', label: '安定した顎ライン', trait: '持続力・実行力', element: 'metal' },
+    { key: 'phys_clear_complexion', label: '明るい顔色・気色', trait: '巡りの良さ・回復力', element: 'water' }
+  ];
+
+  const FASHION_ELEMENT_META = {
+    wood: {
+      title: '木の装い',
+      colors: 'グリーン・オリーブ・自然素材',
+      impression: 'フレッシュで伸びやか、自然体な爽やかさ',
+      suggestWhenNeeded: 'グリーンやオリーブのトップス、爽やかな襟付きシャツなど「木」の要素を顔まわりに足すと、軽やかな前進と切り替えが生まれます。'
+    },
+    fire: {
+      title: '火の装い',
+      colors: '赤・ピンク・オレンジ・暖色や差し色',
+      impression: '明るく華やかで、親しみやすくエネルギーのある印象',
+      suggestWhenNeeded: '暖色系や明るい差し色のトップス、少し存在感のある眼鏡や小物など「火」の要素を顔まわりに足すと、表情がパッと明るく華やぎます。'
+    },
+    earth: {
+      title: '土の装い',
+      colors: 'ベージュ・ブラウン・イエロー・アースカラー',
+      impression: '穏やかで安心感があり、包み込むような落ち着き',
+      suggestWhenNeeded: 'ベージュやブラウン、柔らかなニットなど「土」の要素を顔まわりに足すと、どっしりした安心感と包容力が整います。'
+    },
+    metal: {
+      title: '金の装い',
+      colors: '白・グレー・シルバー・モノトーン',
+      impression: '清潔感があり洗練された、凛とした均整のある印象',
+      suggestWhenNeeded: '白やグレーのクリーンな襟元、メタルフレームの眼鏡、すっきり整ったヘアなど「金」の要素を足すと、印象がシャープに引き締まります。'
+    },
+    water: {
+      title: '水の装い',
+      colors: '黒・ネイビー・ブルー・ダークトーン',
+      impression: '静かで知的、引き締まったクールな佇まい',
+      suggestWhenNeeded: 'ネイビーや黒、深いブルーの落ち感あるトップスなど「水」の要素を顔まわりに足すと、落ち着いた知性と静けさが引き立ちます。'
+    }
+  };
+
+  const FASHION_STYLE_META = {
+    clean: { label: 'きれいめ・清潔感', desc: '端正な襟元やまとまりがあり、信頼感と爽やかさを感じる装いです。' },
+    casual: { label: 'ナチュラル・カジュアル', desc: '自然体で親しみやすく、気負わずリラックス感のある装いです。' },
+    warm: { label: '穏やか・やわらか', desc: '柔らかい色味や質感で、優しい空気感と安心感を与える装いです。' },
+    chic: { label: 'クール・シック', desc: '引き締まったダークトーンや洗練されたラインで、知的に映る装いです。' },
+    expressive: { label: '華やか・個性的', desc: '差し色や小物・ヘアのアクセントが効いた、表現力豊かな装いです。' }
+  };
+
+  const FASHION_CUE_META = [
+    { key: 'fashion_bright_color', label: '顔色を明るくする色', element: 'fire' },
+    { key: 'fashion_dark_tone', label: '引き締めるダークトーン', element: 'water' },
+    { key: 'fashion_earth_natural', label: 'アース・自然カラー', element: 'earth' },
+    { key: 'fashion_eyewear', label: 'メガネ・アイウェア', element: 'metal' },
+    { key: 'fashion_accessory_hat', label: '小物・アクセ・帽子', element: 'fire' },
+    { key: 'fashion_neat_hair', label: 'すっきり整った髪・襟元', element: 'wood' }
+  ];
+
+  function getExpressionPhysiognomySynergy(exprKey, physKey) {
+    const ei = ELEMENT_ORDER.indexOf(exprKey);
+    const pi = ELEMENT_ORDER.indexOf(physKey);
+    if (ei < 0 || pi < 0) return null;
+    const eMeta = ELEMENT_META[exprKey];
+    const pMeta = ELEMENT_META[physKey];
+    const pType = PHYS_FACE_TYPE_META[physKey] ? PHYS_FACE_TYPE_META[physKey].title : `${pMeta.kanji}形顔`;
+    const diff = (ei - pi + 5) % 5;
+    if (diff === 0) {
+      return {
+        badge: '比和・一致',
+        tone: 'harmony',
+        text: `人相本質（${pType}）と今の表情（${eMeta.kanji}）が一致。持ち味が素直に表れ、自然体で力が発揮されやすい状態です。`
+      };
+    }
+    if (diff === 1) {
+      return {
+        badge: '相生・自然発露',
+        tone: 'harmony',
+        text: `人相（${pType}）の土台が今の表情（${eMeta.kanji}）を自然に育てています。エネルギーが外へスムーズに巡る好調な掛け合わせです。`
+      };
+    }
+    if (diff === 4) {
+      return {
+        badge: '相生・内面充電',
+        tone: 'support',
+        text: `今の表情（${eMeta.kanji}）が人相（${pType}）の土台を養っています。本質を落ち着いて整え、充電するのに向く組み合わせです。`
+      };
+    }
+    if (diff === 2) {
+      return {
+        badge: '相剋・調整ブレーキ',
+        tone: 'tension',
+        text: `人相（${pType}）の勢いを今の表情（${eMeta.kanji}）が引き締めて調整中。無理に押し切らず一拍置くとバランスが保てます。`
+      };
+    }
+    return {
+      badge: '相剋・ギアチェンジ',
+      tone: 'tension',
+      text: `今の表情（${eMeta.kanji}）が人相（${pType}）の本来のペースから切り替え中。少し深呼吸して肩の力を抜くと切り替えが楽になります。`
+    };
+  }
+
   let wxfStream = null;
   let wxfCameraSeq = 0;
   let wxfCameraRunning = false;
@@ -199,6 +368,7 @@
   let wxfCurrentResult = null;
   let wxfCurrentPreviewUrl = '';
   let wxfAdviceOpen = false;
+  let wxfBalanceView = 'combined';
   let wxfHistoryCache = null;
   let wxfHistoryMetaCache = null;
   let wxfStoreReady = false;
@@ -548,6 +718,18 @@
       excess: x.excess || null,
       cues: x.cues || {}
     };
+    if (typeof x.diagnosisMode === 'string' && x.diagnosisMode.trim()) {
+      entry.diagnosisMode = x.diagnosisMode.trim();
+    }
+    if (x.expression && typeof x.expression === 'object' && x.expression.dominant && x.expression.elements) {
+      entry.expression = x.expression;
+    }
+    if (x.physiognomy && typeof x.physiognomy === 'object' && x.physiognomy.faceType && x.physiognomy.elements) {
+      entry.physiognomy = x.physiognomy;
+    }
+    if (x.fashion && typeof x.fashion === 'object') {
+      entry.fashion = x.fashion;
+    }
     if (typeof x.photoKey === 'string' && x.photoKey.trim()) {
       entry.photoKey = x.photoKey.trim();
     }
@@ -647,10 +829,14 @@
       analyzedAt: result.analyzedAt || new Date().toISOString(),
       model: result.model || '',
       fallbackUsed: !!result.fallbackUsed,
+      diagnosisMode: result.diagnosisMode || '',
       dominant: result.dominant,
       elements: result.elements,
       excess: result.excess,
       cues: result.cues || {},
+      expression: result.expression || null,
+      physiognomy: result.physiognomy || null,
+      fashion: result.fashion || null,
       photoKey: result.photoKey || '',
       photoSavedAt: result.photoSavedAt || ''
     });
@@ -671,6 +857,10 @@
         if (b.photoSavedAt) base.photoSavedAt = b.photoSavedAt;
       }
     }
+    if (!base.diagnosisMode) base.diagnosisMode = a.diagnosisMode || b.diagnosisMode || '';
+    if (!base.expression) base.expression = a.expression || b.expression || null;
+    if (!base.physiognomy) base.physiognomy = a.physiognomy || b.physiognomy || null;
+    if (!base.fashion) base.fashion = a.fashion || b.fashion || null;
     return normalizeHistoryEntry(base);
   }
 
@@ -988,23 +1178,25 @@
     if (!subEl) return;
     const list = loadHistory();
     if (!list.length) {
-      subEl.textContent = 'カメラで今の五行バランス分析';
+      subEl.textContent = '表情・人相・装いから五行バランス分析';
       return;
     }
     const latest = list[0];
     const meta = ELEMENT_META[latest.dominant.key];
     if (!meta) {
-      subEl.textContent = 'カメラで今の五行バランス分析';
+      subEl.textContent = '表情・人相・装いから五行バランス分析';
       return;
     }
     const score100 = latest.elements && latest.elements[meta.key]
       ? Math.round(Number(latest.elements[meta.key].score100) || 0)
       : null;
+    const ftKey = latest.physiognomy && latest.physiognomy.faceType && latest.physiognomy.faceType.key;
+    const ftTitle = ftKey && PHYS_FACE_TYPE_META[ftKey] ? PHYS_FACE_TYPE_META[ftKey].title : '';
     const t = formatShortTime(latest.analyzedAt);
-    subEl.textContent = `前回: ${meta.emoji}${meta.kanji}${score100 != null ? ` ${score100}%` : ''}${t ? ` · ${t}` : ''}`;
+    subEl.textContent = `前回: ${meta.emoji}${meta.kanji}${score100 != null ? ` ${score100}%` : ''}${ftTitle ? `（${ftTitle}）` : ''}${t ? ` · ${t}` : ''}`;
   }
 
-  function renderWuxingRadarSvg(elements) {
+  function renderWuxingRadarSvg(elements, overlayElements) {
     const cx = 140;
     const cy = 128;
     const maxR = 80;
@@ -1035,6 +1227,19 @@
       const p = pt(i, 1);
       return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${spokeStroke}" stroke-width="1"/>`;
     }).join('');
+
+    let overlayHtml = '';
+    if (overlayElements && typeof overlayElements === 'object') {
+      const ovPts = ELEMENT_ORDER.map((k, i) => {
+        const rawPct = Number(overlayElements[k] && overlayElements[k].score100);
+        const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
+        const ratio = 0.14 + (pct / 100) * 0.86;
+        return pt(i, ratio);
+      });
+      const ovStr = ovPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const ovStroke = light ? 'rgba(71, 85, 105, 0.65)' : 'rgba(226, 232, 240, 0.58)';
+      overlayHtml = `<polygon points="${ovStr}" fill="none" stroke="${ovStroke}" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
+    }
 
     const valPts = ELEMENT_ORDER.map((k, i) => {
       const rawPct = Number(elements && elements[k] && elements[k].score100);
@@ -1072,10 +1277,290 @@
     return `<svg viewBox="0 0 280 256" class="wxf-radar-svg" role="img" aria-label="五行バランス五角形レーダーチャート">
       ${ringHtml}
       ${spokesHtml}
+      ${overlayHtml}
       <polygon points="${polyStr}" fill="${domColor}" fill-opacity="${light ? '0.20' : '0.26'}" stroke="${domColor}" stroke-width="2.2" stroke-linejoin="round"/>
       ${dotsHtml}
       ${labelsHtml}
     </svg>`;
+  }
+
+  function renderBalanceSection(result) {
+    const hasPhys = !!(result && result.physiognomy && result.physiognomy.elements);
+    const hasExpr = !!(result && result.expression && result.expression.elements);
+    const hasFashion = !!(result && result.fashion && result.fashion.visible && result.fashion.elements);
+    const tabsWrap = document.getElementById('wxf-balance-tabs');
+    const legendEl = document.getElementById('wxf-radar-legend');
+    const legendMainEl = document.getElementById('wxf-radar-legend-main');
+    const radarWrap = document.getElementById('wxf-radar-wrap');
+    const barsEl = document.getElementById('wxf-bars');
+
+    let activeMode = hasPhys ? (wxfBalanceView || 'combined') : 'combined';
+    if (activeMode === 'fashion' && !hasFashion) activeMode = 'combined';
+    if (tabsWrap) {
+      tabsWrap.classList.toggle('hidden', !hasPhys);
+      tabsWrap.querySelectorAll('.wxf-seg-btn').forEach((btn) => {
+        const view = btn.getAttribute('data-view');
+        if (view === 'fashion') {
+          btn.classList.toggle('hidden', !hasFashion);
+        }
+        const isAct = view === activeMode;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+    }
+
+    let activeElements = (result && result.elements) || {};
+    let overlayElements = null;
+    if (hasPhys && activeMode === 'expression' && hasExpr) {
+      activeElements = result.expression.elements;
+    } else if (hasPhys && activeMode === 'physiognomy') {
+      activeElements = result.physiognomy.elements;
+    } else if (hasFashion && activeMode === 'fashion') {
+      activeElements = result.fashion.elements;
+    } else if (hasPhys) {
+      overlayElements = result.physiognomy.elements;
+    }
+
+    if (legendEl) {
+      legendEl.classList.toggle('hidden', !(hasPhys && activeMode === 'combined'));
+    }
+    if (legendMainEl) {
+      legendMainEl.textContent = hasFashion
+        ? '実線: 総合（表情50%＋人相30%＋装い20%）'
+        : '実線: 総合（表情60%＋人相40%）';
+    }
+    if (radarWrap) {
+      radarWrap.innerHTML = renderWuxingRadarSvg(activeElements, overlayElements);
+    }
+
+    const activeDomKey = ELEMENT_ORDER.reduce((best, k) => {
+      const bs = Number(activeElements && activeElements[best] && activeElements[best].score100) || 0;
+      const cs = Number(activeElements && activeElements[k] && activeElements[k].score100) || 0;
+      return cs > bs ? k : best;
+    }, (result && result.dominant && result.dominant.key) || 'wood');
+
+    if (barsEl) {
+      barsEl.innerHTML = ELEMENT_ORDER.map((k) => {
+        const meta = ELEMENT_META[k];
+        const item = activeElements[k] || {};
+        const pct = Math.max(0, Math.min(100, Math.round(Number(item.score100) || 0)));
+        const col = elemColor(k);
+        const isDom = k === activeDomKey;
+        let splitHtml = '';
+        if (hasPhys && activeMode === 'combined') {
+          const ePct = item.expressionScore100 != null
+            ? Math.round(Number(item.expressionScore100) || 0)
+            : (hasExpr && result.expression.elements[k] ? Math.round(Number(result.expression.elements[k].score100) || 0) : null);
+          const pPct = item.physiognomyScore100 != null
+            ? Math.round(Number(item.physiognomyScore100) || 0)
+            : Math.round(Number(result.physiognomy.elements[k] && result.physiognomy.elements[k].score100) || 0);
+          const fPct = hasFashion
+            ? (item.fashionScore100 != null
+              ? Math.round(Number(item.fashionScore100) || 0)
+              : Math.round(Number(result.fashion.elements[k] && result.fashion.elements[k].score100) || 0))
+            : null;
+          if (ePct != null) {
+            splitHtml = `<span class="wxf-bar-split">表${ePct} · 相${pPct}${fPct != null ? ` · 装${fPct}` : ''}</span>`;
+          }
+        }
+        return `<div class="wxf-bar-row${isDom ? ' is-dominant' : ''}">
+          <div class="wxf-bar-head">
+            <span class="wxf-bar-label" style="color:${col}">${meta.emoji} ${meta.kanji} <span class="wxf-bar-mode">${esc(meta.mode.replace('モード', ''))}</span></span>
+            <span class="wxf-bar-right">${splitHtml}<span class="wxf-bar-pct" style="color:${col}">${pct}%</span></span>
+          </div>
+          <div class="wxf-bar-track">
+            <div class="wxf-bar-fill" style="width:${Math.max(3, pct)}%;background:${col}"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function setWuxingFaceBalanceView(mode) {
+    if (mode !== 'combined' && mode !== 'expression' && mode !== 'physiognomy' && mode !== 'fashion') return;
+    wxfBalanceView = mode;
+    if (wxfCurrentResult) {
+      renderBalanceSection(wxfCurrentResult);
+    }
+  }
+
+  function renderPhysiognomySection(result) {
+    const card = document.getElementById('wxf-phys-card');
+    if (!card) return;
+    const phys = result && result.physiognomy;
+    if (!phys || !phys.faceType || !ELEMENT_META[phys.faceType.key]) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+
+    const ftKey = phys.faceType.key;
+    const ftMeta = ELEMENT_META[ftKey];
+    const pInfo = PHYS_FACE_TYPE_META[ftKey] || PHYS_FACE_TYPE_META.earth;
+    const light = isLightTheme();
+    const ftCol = elemColor(ftKey);
+    const ftScore = Math.round(Number(phys.elements && phys.elements[ftKey] && phys.elements[ftKey].score100) || 0);
+
+    const typePill = document.getElementById('wxf-phys-type-pill');
+    if (typePill) {
+      typePill.textContent = `${ftMeta.emoji} ${pInfo.title}${ftScore > 0 ? ` ${ftScore}%` : ''}`;
+      typePill.style.color = ftCol;
+      typePill.style.borderColor = light ? ftMeta.borderLight : ftMeta.borderDark;
+      typePill.style.background = light ? ftMeta.softLight : ftMeta.softDark;
+    }
+
+    const titleEl = document.getElementById('wxf-phys-type-title');
+    if (titleEl) {
+      titleEl.textContent = `${ftMeta.emoji} ${pInfo.title}`;
+      titleEl.style.color = ftCol;
+    }
+    const shapeEl = document.getElementById('wxf-phys-type-shape');
+    if (shapeEl) shapeEl.textContent = pInfo.shape;
+
+    const traitsEl = document.getElementById('wxf-phys-traits');
+    if (traitsEl) {
+      traitsEl.innerHTML = (pInfo.traits || []).map((t) => `<span class="wxf-phys-trait-tag">${esc(t)}</span>`).join('');
+    }
+    const descEl = document.getElementById('wxf-phys-desc');
+    if (descEl) descEl.textContent = pInfo.summary;
+
+    // Santei balance
+    const santei = phys.santei || { key: 'balanced', probabilities: {} };
+    const sKey = SANTEI_META[santei.key] ? santei.key : 'balanced';
+    const sMeta = SANTEI_META[sKey];
+    const sLabel = document.getElementById('wxf-santei-label');
+    if (sLabel) sLabel.textContent = `${sMeta.label}（${sMeta.short}）`;
+    const sDesc = document.getElementById('wxf-santei-desc');
+    if (sDesc) sDesc.textContent = sMeta.desc;
+
+    const sBarsEl = document.getElementById('wxf-santei-bars');
+    if (sBarsEl) {
+      const probs = santei.probabilities || {};
+      const rawU = Math.max(0.05, Number(probs.upper) || 0);
+      const rawM = Math.max(0.05, Number(probs.middle) || 0);
+      const rawL = Math.max(0.05, Number(probs.lower) || 0);
+      const sum = rawU + rawM + rawL || 1;
+      const rows = [
+        { key: 'upper', label: '上停（額）', pct: Math.round((rawU / sum) * 100) },
+        { key: 'middle', label: '中停（目鼻）', pct: Math.round((rawM / sum) * 100) },
+        { key: 'lower', label: '下停（口顎）', pct: Math.max(1, 100 - Math.round((rawU / sum) * 100) - Math.round((rawM / sum) * 100)) }
+      ];
+      sBarsEl.innerHTML = rows.map((r) => {
+        const isTop = sKey === 'balanced' || sKey === r.key;
+        return `<div class="wxf-santei-row">
+          <span class="wxf-santei-name${isTop ? ' is-top' : ''}">${r.label}</span>
+          <div class="wxf-santei-track"><div class="wxf-santei-fill${isTop ? ' is-top' : ''}" style="width:${Math.max(8, Math.min(100, r.pct))}%"></div></div>
+          <span class="wxf-santei-pct">${r.pct}%</span>
+        </div>`;
+      }).join('');
+    }
+
+    // Physiognomy feature cues
+    const featEl = document.getElementById('wxf-phys-features');
+    if (featEl) {
+      const feats = phys.features || {};
+      const allRanked = PHYS_FEATURE_META
+        .map((fm) => {
+          const p = Number(feats[fm.key] && feats[fm.key].probability);
+          return { ...fm, prob: Number.isFinite(p) ? p : 0 };
+        })
+        .sort((a, b) => b.prob - a.prob);
+      let shown = allRanked.filter((x) => x.prob >= 0.45);
+      if (shown.length < 2) {
+        shown = allRanked.filter((x) => x.prob >= 0.25).slice(0, 3);
+      }
+      if (shown.length) {
+        featEl.innerHTML = shown.map((x) => {
+          const meta = ELEMENT_META[x.element] || ELEMENT_META.earth;
+          const col = elemColor(meta.key);
+          const pct = Math.round(x.prob * 100);
+          return `<span class="wxf-cue-chip" style="border-color:${light ? meta.borderLight : meta.borderDark};color:${col};background:${light ? meta.softLight : meta.softDark}">
+            <span>${meta.kanji}</span>
+            <span>${esc(x.label)}</span>
+            <span class="wxf-cue-pct">${pct}%</span>
+          </span>`;
+        }).join('');
+      } else {
+        featEl.innerHTML = `<span class="wxf-cue-empty">穏やかで均整の取れたバランス型の顔立ちです</span>`;
+      }
+    }
+  }
+
+  function renderFashionSection(result) {
+    const card = document.getElementById('wxf-fashion-card');
+    if (!card) return;
+    const fash = result && result.fashion;
+    if (!fash || !fash.visible || !fash.dominant || !ELEMENT_META[fash.dominant.key]) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+
+    const fKey = fash.dominant.key;
+    const fElemMeta = ELEMENT_META[fKey];
+    const fInfo = FASHION_ELEMENT_META[fKey] || FASHION_ELEMENT_META.earth;
+    const stKey = fash.style && FASHION_STYLE_META[fash.style.key] ? fash.style.key : 'casual';
+    const stInfo = FASHION_STYLE_META[stKey];
+    const fCol = elemColor(fKey);
+    const light = isLightTheme();
+    const fScore = Math.round(Number(fash.elements && fash.elements[fKey] && fash.elements[fKey].score100) || 0);
+    const harmonyPct = Math.round(Number(fash.harmony && fash.harmony.score100) || 0);
+
+    const pillEl = document.getElementById('wxf-fashion-elem-pill');
+    if (pillEl) {
+      pillEl.textContent = `${fElemMeta.emoji} ${fInfo.title}${fScore > 0 ? ` ${fScore}%` : ''}`;
+      pillEl.style.color = fCol;
+      pillEl.style.borderColor = light ? fElemMeta.borderLight : fElemMeta.borderDark;
+      pillEl.style.background = light ? fElemMeta.softLight : fElemMeta.softDark;
+    }
+
+    const titleEl = document.getElementById('wxf-fashion-title');
+    if (titleEl) {
+      titleEl.textContent = `${fElemMeta.emoji} ${fInfo.title} · ${stInfo.label}`;
+      titleEl.style.color = fCol;
+    }
+    const harmEl = document.getElementById('wxf-fashion-harmony-pill');
+    if (harmEl) {
+      harmEl.textContent = `顔立ちとの調和度 ${harmonyPct}%`;
+    }
+    const descEl = document.getElementById('wxf-fashion-desc');
+    if (descEl) {
+      const harmNote = harmonyPct >= 75
+        ? '顔立ち・表情とよく噛み合い、雰囲気を美しく引き立てています。'
+        : harmonyPct >= 45
+          ? '自然に馴染んでおり、落ち着いたまとまりがあります。'
+          : '装い情報の見え方は控えめ、または別テイストを試す余白があります。';
+      descEl.textContent = `${stInfo.desc}（傾向: ${fInfo.colors}） ${harmNote}`;
+    }
+
+    const cuesEl = document.getElementById('wxf-fashion-cues');
+    if (cuesEl) {
+      const cues = fash.cues || {};
+      const allRanked = FASHION_CUE_META
+        .map((cm) => {
+          const p = Number(cues[cm.key] && cues[cm.key].probability);
+          return { ...cm, prob: Number.isFinite(p) ? p : 0 };
+        })
+        .sort((a, b) => b.prob - a.prob);
+      let shown = allRanked.filter((x) => x.prob >= 0.45);
+      if (shown.length < 2) {
+        shown = allRanked.filter((x) => x.prob >= 0.25).slice(0, 2);
+      }
+      if (shown.length) {
+        cuesEl.innerHTML = shown.map((x) => {
+          const meta = ELEMENT_META[x.element] || ELEMENT_META.earth;
+          const col = elemColor(meta.key);
+          const pct = Math.round(x.prob * 100);
+          return `<span class="wxf-cue-chip" style="border-color:${light ? meta.borderLight : meta.borderDark};color:${col};background:${light ? meta.softLight : meta.softDark}">
+            <span>${meta.kanji}</span>
+            <span>${esc(x.label)}</span>
+            <span class="wxf-cue-pct">${pct}%</span>
+          </span>`;
+        }).join('');
+      } else {
+        cuesEl.innerHTML = `<span class="wxf-cue-empty">シンプルでミニマルな顔まわりの装いです</span>`;
+      }
+    }
   }
 
   function renderResult(result, opts) {
@@ -1091,6 +1576,7 @@
     }
 
     wxfCurrentResult = result;
+    wxfBalanceView = 'combined';
     section.classList.remove('hidden');
     if (camSection && !opts.keepCameraVisible) {
       camSection.classList.add('hidden');
@@ -1098,6 +1584,17 @@
 
     const domKey = result.dominant.key;
     const domMeta = ELEMENT_META[domKey];
+    const hasPhys = !!(result.physiognomy && result.physiognomy.faceType && ELEMENT_META[result.physiognomy.faceType.key]);
+    const hasFashion = !!(result.fashion && result.fashion.visible && result.fashion.dominant && ELEMENT_META[result.fashion.dominant.key]);
+    const exprDomKey = (result.expression && result.expression.dominant && ELEMENT_META[result.expression.dominant.key])
+      ? result.expression.dominant.key
+      : domKey;
+    const exprDomMeta = ELEMENT_META[exprDomKey];
+    const physDomKey = hasPhys ? result.physiognomy.faceType.key : '';
+    const physDomMeta = hasPhys ? ELEMENT_META[physDomKey] : null;
+    const physTypeInfo = hasPhys ? (PHYS_FACE_TYPE_META[physDomKey] || PHYS_FACE_TYPE_META.earth) : null;
+    const fashDomKey = hasFashion ? result.fashion.dominant.key : '';
+    const fashDomMeta = hasFashion ? ELEMENT_META[fashDomKey] : null;
     const light = isLightTheme();
     const domColor = elemColor(domKey);
     const excess = isExcessState(result);
@@ -1133,7 +1630,10 @@
     const heroMeta = document.getElementById('wxf-hero-meta');
     if (heroMeta) {
       const timeStr = formatShortTime(result.analyzedAt);
-      heroMeta.textContent = `${domMeta.mode} · 強度 ${domScore100}%${domConfPct > 0 ? ` · 確信度 ${domConfPct}%` : ''}${timeStr ? ` · ${timeStr}` : ''}`;
+      const modeTag = (hasPhys && hasFashion)
+        ? '総合診断（表情×人相×装い）'
+        : (hasPhys ? '総合診断（表情×人相）' : '表情分析');
+      heroMeta.textContent = `${modeTag} · ${domMeta.mode} · 強度 ${domScore100}%${domConfPct > 0 ? ` · 確信度 ${domConfPct}%` : ''}${timeStr ? ` · ${timeStr}` : ''}`;
     }
     const statePill = document.getElementById('wxf-state-pill');
     if (statePill) {
@@ -1148,6 +1648,40 @@
         parts.push(`（${domMeta.kanji}＋${sMeta.kanji}の複合傾向: ${sMeta.kanji} ${secondary.score100}%）`);
       }
       heroDesc.textContent = parts.join(' ');
+    }
+
+    // Synergy box (expression × physiognomy × fashion)
+    const synergyBox = document.getElementById('wxf-synergy-box');
+    const synergyChips = document.getElementById('wxf-synergy-chips');
+    const synergyText = document.getElementById('wxf-synergy-text');
+    const weakestForSyn = getWeakestElement(result);
+    if (synergyBox) {
+      if (hasPhys && physDomMeta && physTypeInfo) {
+        const syn = getExpressionPhysiognomySynergy(exprDomKey, physDomKey);
+        synergyBox.classList.remove('hidden');
+        if (synergyChips) {
+          const chips = [
+            `<span class="wxf-synergy-chip" style="color:${elemColor(exprDomKey)}">🎭 今の表情: ${exprDomMeta.emoji}${exprDomMeta.kanji}</span>`,
+            `<span class="wxf-synergy-chip" style="color:${elemColor(physDomKey)}">🪪 人相本質: ${physDomMeta.emoji}${esc(physTypeInfo.title)}</span>`
+          ];
+          if (hasFashion && fashDomMeta) {
+            chips.push(`<span class="wxf-synergy-chip" style="color:${elemColor(fashDomKey)}">👔 装い: ${fashDomMeta.emoji}${fashDomMeta.kanji}</span>`);
+          }
+          if (syn) {
+            chips.push(`<span class="wxf-synergy-badge" data-tone="${syn.tone}">${esc(syn.badge)}</span>`);
+          }
+          synergyChips.innerHTML = chips.join('');
+        }
+        if (synergyText) {
+          let txt = syn ? syn.text : '';
+          if (hasFashion && fashDomMeta && (fashDomKey === domMeta.balanceTarget || (weakestForSyn && fashDomKey === weakestForSyn.key))) {
+            txt += ` 装いの「${fashDomMeta.kanji}」が顔まわりのバランスを上手に補っています。`;
+          }
+          synergyText.textContent = txt;
+        }
+      } else {
+        synergyBox.classList.add('hidden');
+      }
     }
 
     // Dominant-element advice card (always reset to collapsed for each rendered result)
@@ -1208,8 +1742,47 @@
         weakText.textContent = `5つの気の差が小さく比較的フラットです。優勢な「${domMeta.kanji}」の良さを活かしつつ、上の注意点だけ軽く意識しておくと安定します。`;
       }
     }
+    const advicePhysBlock = document.getElementById('wxf-advice-phys-block');
+    const advicePhysLabel = document.getElementById('wxf-advice-phys-label');
+    const advicePhysText = document.getElementById('wxf-advice-phys-text');
+    if (advicePhysBlock) {
+      if (hasPhys && physTypeInfo) {
+        const syn = getExpressionPhysiognomySynergy(exprDomKey, physDomKey);
+        advicePhysBlock.classList.remove('hidden');
+        if (advicePhysLabel) {
+          advicePhysLabel.textContent = `🪪 ${physTypeInfo.title} × 今の表情（${exprDomMeta.kanji}）の活かし方`;
+        }
+        if (advicePhysText) {
+          advicePhysText.textContent = `${syn ? syn.text + ' ' : ''}${physTypeInfo.harmonyTip}`;
+        }
+      } else {
+        advicePhysBlock.classList.add('hidden');
+      }
+    }
 
-    // Reverse expression balancing card
+    const adviceFashionBlock = document.getElementById('wxf-advice-fashion-block');
+    const adviceFashionLabel = document.getElementById('wxf-advice-fashion-label');
+    const adviceFashionText = document.getElementById('wxf-advice-fashion-text');
+    if (adviceFashionBlock) {
+      const targetKey = (weakest && (domScore100 - weakest.score100) >= 12 && FASHION_ELEMENT_META[weakest.key])
+        ? weakest.key
+        : (FASHION_ELEMENT_META[domMeta.balanceTarget] ? domMeta.balanceTarget : 'fire');
+      const targetMeta = ELEMENT_META[targetKey];
+      const targetFash = FASHION_ELEMENT_META[targetKey];
+      if (targetMeta && targetFash) {
+        adviceFashionBlock.classList.remove('hidden');
+        if (adviceFashionLabel) {
+          adviceFashionLabel.textContent = `👔 バランスを整える顔まわり提案（${targetMeta.emoji} ${targetMeta.kanji}を足す）`;
+        }
+        if (adviceFashionText) {
+          adviceFashionText.textContent = targetFash.suggestWhenNeeded;
+        }
+      } else {
+        adviceFashionBlock.classList.add('hidden');
+      }
+    }
+
+    // Reverse expression balancing card (based on current expression element)
     const resetBadge = document.getElementById('wxf-reset-badge');
     const resetTitle = document.getElementById('wxf-reset-title');
     const resetTip = document.getElementById('wxf-reset-tip');
@@ -1217,46 +1790,28 @@
     if (resetCard) resetCard.setAttribute('data-state', excess ? 'excess' : 'balanced');
     if (resetBadge) {
       resetBadge.textContent = excess
-        ? `おすすめ調整: ${domMeta.balanceBadge}`
+        ? `おすすめ調整（表情${exprDomMeta.kanji}）: ${exprDomMeta.balanceBadge}`
         : `滞り度 ${excScore100}% · キープのコツ`;
     }
     if (resetTitle) {
-      resetTitle.textContent = excess ? domMeta.resetTitle : `${domMeta.emoji} ${domMeta.kanji}の良さを活かしつつ軽やかに`;
+      resetTitle.textContent = excess ? exprDomMeta.resetTitle : `${exprDomMeta.emoji} ${exprDomMeta.kanji}の良さを活かしつつ軽やかに`;
     }
     if (resetTip) {
-      const tipBase = excess ? domMeta.resetTip : domMeta.balancedTip;
+      const tipBase = excess ? exprDomMeta.resetTip : exprDomMeta.balancedTip;
       const excNote = (excess && excScore100 >= 65)
         ? ' 全体に力みや疲労サインが強めなので、まずは深い呼気と一緒に肩・顎・眉間を同時に緩めてください。'
         : '';
       resetTip.textContent = tipBase + excNote;
     }
 
-    // Radar chart
-    const radarWrap = document.getElementById('wxf-radar-wrap');
-    if (radarWrap) {
-      radarWrap.innerHTML = renderWuxingRadarSvg(result.elements || {});
-    }
+    // Balance section (radar + tabs + bars)
+    renderBalanceSection(result);
 
-    // 5 element bars
-    const barsEl = document.getElementById('wxf-bars');
-    if (barsEl) {
-      barsEl.innerHTML = ELEMENT_ORDER.map((k) => {
-        const meta = ELEMENT_META[k];
-        const item = (result.elements && result.elements[k]) || {};
-        const pct = Math.max(0, Math.min(100, Math.round(Number(item.score100) || 0)));
-        const col = elemColor(k);
-        const isDom = k === domKey;
-        return `<div class="wxf-bar-row${isDom ? ' is-dominant' : ''}">
-          <div class="wxf-bar-head">
-            <span class="wxf-bar-label" style="color:${col}">${meta.emoji} ${meta.kanji} <span class="wxf-bar-mode">${esc(meta.mode.replace('モード', ''))}</span></span>
-            <span class="wxf-bar-pct" style="color:${col}">${pct}%</span>
-          </div>
-          <div class="wxf-bar-track">
-            <div class="wxf-bar-fill" style="width:${Math.max(3, pct)}%;background:${col}"></div>
-          </div>
-        </div>`;
-      }).join('');
-    }
+    // Physiognomy card
+    renderPhysiognomySection(result);
+
+    // Face-area fashion card
+    renderFashionSection(result);
 
     // Detected facial cues
     const cuesEl = document.getElementById('wxf-cues');
@@ -1408,6 +1963,8 @@
       const score100 = Math.round(Number(item.elements && item.elements[meta.key] && item.elements[meta.key].score100) || 0);
       const excess = isExcessState(item);
       const isSel = wxfCurrentResult && wxfCurrentResult.id && wxfCurrentResult.id === item.id;
+      const ftKey = item.physiognomy && item.physiognomy.faceType && item.physiognomy.faceType.key;
+      const ftTitle = ftKey && PHYS_FACE_TYPE_META[ftKey] ? PHYS_FACE_TYPE_META[ftKey].title : '';
       const localUrl = wxfLocalPhotoDataByEntryId.get(item.id) || '';
       const cachedUrl = item.photoKey ? (wxfPhotoObjectUrlMap.get(item.photoKey) || '') : '';
       const thumbUrl = localUrl || cachedUrl;
@@ -1424,7 +1981,7 @@
           <span class="wxf-history-elem" style="color:${col}">${meta.emoji} ${meta.kanji}</span>
           <span class="wxf-history-mid">
             <span class="wxf-history-mode">${esc(meta.mode)}</span>
-            <span class="wxf-history-time">${esc(formatShortTime(item.analyzedAt))} · 強度${score100}%${excess ? ' · 滞り気味' : ''}${item.photoKey ? ' · 📷' : ''}</span>
+            <span class="wxf-history-time">${esc(formatShortTime(item.analyzedAt))} · 強度${score100}%${ftTitle ? ` · ${esc(ftTitle)}` : ''}${excess ? ' · 滞り気味' : ''}${item.photoKey ? ' · 📷' : ''}</span>
           </span>
           <span class="wxf-history-arrow" aria-hidden="true">›</span>
         </button>
@@ -1583,12 +2140,12 @@
     setBanner('');
     setPreviewImage(dataUrl);
     setBusy(true);
-    setStatus('Gemini Decision で表情を分析中…');
+    setStatus('表情・人相・装いをAI分析中…');
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => {
       try { controller.abort(); } catch (_) { }
-    }, 25000) : null;
+    }, 32000) : null;
 
     try {
       const res = await fetch(getWorkerBaseUrl() + '/wuxing/face-analyze', {
@@ -1895,6 +2452,12 @@
     const dt = new Date(result.analyzedAt || Date.now());
     const dateStr = `${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
     const excess = isExcessState(result);
+    const hasPhys = !!(result.physiognomy && result.physiognomy.faceType && ELEMENT_META[result.physiognomy.faceType.key]);
+    const hasFashion = !!(result.fashion && result.fashion.visible && result.fashion.dominant && ELEMENT_META[result.fashion.dominant.key]);
+    const exprDomKey = (result.expression && result.expression.dominant && ELEMENT_META[result.expression.dominant.key])
+      ? result.expression.dominant.key
+      : result.dominant.key;
+    const exprDomMeta = ELEMENT_META[exprDomKey];
     const scoreLine = ELEMENT_ORDER.map((k) => {
       const m = ELEMENT_META[k];
       const pct = Math.round(Number(result.elements && result.elements[k] && result.elements[k].score100) || 0);
@@ -1907,13 +2470,46 @@
       .map((x) => x.label);
 
     const lines = [
-      `【表情・五行分析】${dateStr}`,
-      `優勢: ${domMeta.emoji}${domMeta.kanji}（${domMeta.mode}） / ${excess ? '強すぎ・滞りサイン' : '調和状態'}`,
+      `【AI顔診断（表情・人相・装い）】${dateStr}`,
+      `総合優勢: ${domMeta.emoji}${domMeta.kanji}（${domMeta.mode}） / ${excess ? '強すぎ・滞りサイン' : '調和状態'}`,
       `バランス: ${scoreLine}`
     ];
-    if (cues.length) lines.push(`サイン: ${cues.join('、')}`);
+    if (hasPhys) {
+      const physKey = result.physiognomy.faceType.key;
+      const physMeta = ELEMENT_META[physKey];
+      const pInfo = PHYS_FACE_TYPE_META[physKey] || PHYS_FACE_TYPE_META.earth;
+      const sKey = result.physiognomy.santei && SANTEI_META[result.physiognomy.santei.key] ? result.physiognomy.santei.key : 'balanced';
+      const sInfo = SANTEI_META[sKey];
+      const syn = getExpressionPhysiognomySynergy(exprDomKey, physKey);
+      lines.push(`表情×人相: ${exprDomMeta.emoji}${exprDomMeta.kanji} × ${physMeta.emoji}${pInfo.title}${syn ? `（${syn.badge}）` : ''}`);
+      lines.push(`三停バランス: ${sInfo.label}（${sInfo.short}）`);
+      const pFeats = result.physiognomy.features || {};
+      const physLabels = PHYS_FEATURE_META
+        .map((fm) => ({ label: fm.label, p: Number(pFeats[fm.key] && pFeats[fm.key].probability) || 0 }))
+        .filter((x) => x.p >= 0.45)
+        .sort((a, b) => b.p - a.p)
+        .map((x) => x.label);
+      if (physLabels.length) lines.push(`人相サイン: ${physLabels.join('、')}`);
+    }
+    if (hasFashion) {
+      const fKey = result.fashion.dominant.key;
+      const fMeta = ELEMENT_META[fKey];
+      const fInfo = FASHION_ELEMENT_META[fKey] || FASHION_ELEMENT_META.earth;
+      const stKey = result.fashion.style && FASHION_STYLE_META[result.fashion.style.key] ? result.fashion.style.key : 'casual';
+      const stInfo = FASHION_STYLE_META[stKey];
+      const hPct = Math.round(Number(result.fashion.harmony && result.fashion.harmony.score100) || 0);
+      lines.push(`装い: ${fMeta.emoji}${fInfo.title}（${stInfo.label}・調和度${hPct}%）`);
+      const fCues = result.fashion.cues || {};
+      const fLabels = FASHION_CUE_META
+        .map((cm) => ({ label: cm.label, p: Number(fCues[cm.key] && fCues[cm.key].probability) || 0 }))
+        .filter((x) => x.p >= 0.45)
+        .sort((a, b) => b.p - a.p)
+        .map((x) => x.label);
+      if (fLabels.length) lines.push(`装いサイン: ${fLabels.join('、')}`);
+    }
+    if (cues.length) lines.push(`表情サイン: ${cues.join('、')}`);
     if (domMeta.cautions && domMeta.cautions[0]) lines.push(`注意点: ${domMeta.cautions[0]}`);
-    lines.push(`整えるコツ: ${excess ? domMeta.resetTitle : domMeta.balancedTip}`);
+    lines.push(`整えるコツ: ${excess ? exprDomMeta.resetTitle : exprDomMeta.balancedTip}`);
     return lines.join('\n');
   }
 
@@ -2021,4 +2617,5 @@
   window.deleteWuxingFaceHistoryItem = deleteWuxingFaceHistoryItem;
   window.syncWuxingFaceHistory = syncWuxingFaceHistory;
   window.toggleWuxingFaceAdvice = toggleWuxingFaceAdvice;
+  window.setWuxingFaceBalanceView = setWuxingFaceBalanceView;
 })();

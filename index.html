@@ -32,6 +32,7 @@
   <link rel="preload" href="./js/workout.js" as="script">
   <link rel="preload" href="./js/housework.js" as="script">
   <link rel="preload" href="./js/assistant.js" as="script">
+  <link rel="preload" href="./js/weather.js" as="script">
   <meta name="theme-color" content="#0b0e14" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1194,7 +1195,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v749';
+    window.__DUMP_BUILD__ = 'v752';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -10882,6 +10883,632 @@
       transform: scale(0.97);
     }
 
+    /* 今日の天気・気温グラフ・降水量ウィジェット */
+    .home-weather-card {
+      gap: 0.6rem;
+      --wx-temp-line: #fb923c;
+      --wx-temp-hi: #fb7185;
+      --wx-temp-lo: #60a5fa;
+      --wx-rain-bar: rgba(56, 189, 248, 0.55);
+      --wx-rain-bar-active: #38bdf8;
+      --wx-rain-text: #7dd3fc;
+      --wx-grid: rgba(148, 163, 184, 0.16);
+      --wx-now-line: rgba(148, 163, 184, 0.42);
+      --wx-sel-line: rgba(251, 146, 60, 0.62);
+      --wx-grad-top: rgba(251, 146, 60, 0.28);
+      --wx-grad-bottom: rgba(251, 146, 60, 0.01);
+    }
+
+    html[data-theme-tone="light"] .home-weather-card {
+      --wx-temp-line: #ea580c;
+      --wx-temp-hi: #e11d48;
+      --wx-temp-lo: #2563eb;
+      --wx-rain-bar: rgba(2, 132, 199, 0.45);
+      --wx-rain-bar-active: #0284c7;
+      --wx-rain-text: #0369a1;
+      --wx-grid: rgba(15, 23, 42, 0.12);
+      --wx-now-line: rgba(15, 23, 42, 0.30);
+      --wx-sel-line: rgba(234, 88, 12, 0.65);
+      --wx-grad-top: rgba(234, 88, 12, 0.20);
+      --wx-grad-bottom: rgba(234, 88, 12, 0.01);
+    }
+
+    .home-wx-head-left {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .home-wx-head-right {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .home-wx-loc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22rem;
+      max-width: 10.5rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 9999px;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      font-size: 0.7rem;
+      font-weight: 800;
+      line-height: 1.3;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .home-wx-loc-btn:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-wx-loc-btn:active {
+      transform: scale(0.96);
+    }
+
+    .home-wx-loc-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .home-wx-updated {
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .home-wx-updated.is-offline {
+      color: #f59e0b;
+    }
+
+    html[data-theme-tone="light"] .home-wx-updated.is-offline {
+      color: #b45309;
+    }
+
+    .home-wx-refresh-btn {
+      width: 1.7rem;
+      height: 1.7rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+      transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .home-wx-refresh-btn:hover {
+      border-color: var(--t-accent-border);
+      color: var(--t-text);
+    }
+
+    .home-wx-refresh-btn:active {
+      transform: scale(0.92);
+    }
+
+    .home-wx-refresh-btn:disabled {
+      opacity: 0.7;
+    }
+
+    @keyframes homeWxSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .home-wx-refresh-btn.is-spinning svg {
+      animation: homeWxSpin 0.85s linear infinite;
+    }
+
+    .lightweight-mode .home-wx-refresh-btn.is-spinning svg {
+      animation: none;
+    }
+
+    .home-wx-content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .home-wx-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .home-wx-cur {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
+    .home-wx-cur-icon {
+      font-size: 2rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .home-wx-cur-text {
+      display: flex;
+      align-items: baseline;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .home-wx-cur-temp {
+      font-size: 1.65rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--t-text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .home-wx-deg {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      margin-left: 0.04rem;
+    }
+
+    .home-wx-cur-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      white-space: nowrap;
+    }
+
+    .home-wx-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.16rem;
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+    }
+
+    .home-wx-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 0.28rem;
+      font-size: 0.71rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .home-wx-hi { color: var(--wx-temp-hi); }
+    .home-wx-lo { color: var(--wx-temp-lo); }
+    .home-wx-rain-meta,
+    .home-wx-prob-meta { color: var(--wx-rain-text); }
+    .home-wx-sep { color: var(--t-text-subtle); font-weight: 700; }
+
+    .home-wx-badge-sub {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      white-space: nowrap;
+    }
+
+    .home-wx-inspector {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      padding: 0.34rem 0.6rem;
+      border-radius: 0.75rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--t-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-insp-time {
+      color: var(--t-text-muted);
+      font-weight: 900;
+    }
+
+    .home-wx-insp-now {
+      font-style: normal;
+      font-size: 0.62rem;
+      padding: 0.06rem 0.3rem;
+      margin-left: 0.15rem;
+      border-radius: 9999px;
+      background: var(--t-accent-soft);
+      color: var(--t-accent);
+    }
+
+    .home-wx-insp-cond {
+      color: var(--t-text);
+    }
+
+    .home-wx-insp-temp {
+      color: var(--wx-temp-line);
+      font-weight: 900;
+    }
+
+    .home-wx-insp-rain {
+      margin-left: auto;
+      color: var(--t-text-muted);
+    }
+
+    .home-wx-insp-rain.is-rain {
+      color: var(--wx-rain-text);
+    }
+
+    .home-wx-chart-wrap {
+      width: 100%;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      border-radius: 0.9rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      padding: 0.35rem 0.25rem 0.2rem;
+      cursor: crosshair;
+    }
+
+    .home-wx-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .home-wx-grid-line {
+      stroke: var(--wx-grid);
+      stroke-width: 1;
+      stroke-dasharray: 2 3;
+    }
+
+    .home-wx-axis-label {
+      font-size: 8.5px;
+      font-weight: 700;
+      fill: var(--t-text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-axis-precip {
+      fill: var(--wx-rain-text);
+      opacity: 0.85;
+    }
+
+    .home-wx-legend-text {
+      font-size: 8.5px;
+      font-weight: 800;
+      fill: var(--t-text-muted);
+    }
+
+    .home-wx-temp-line-swatch {
+      stroke: var(--wx-temp-line);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+    }
+
+    .home-wx-rain-swatch {
+      fill: var(--wx-rain-bar);
+    }
+
+    .home-wx-rain-bar {
+      fill: var(--wx-rain-bar);
+      transition: fill 0.14s ease;
+    }
+
+    .home-wx-rain-bar.is-active {
+      fill: var(--wx-rain-bar-active);
+    }
+
+    .home-wx-peak-rain {
+      font-size: 8px;
+      font-weight: 900;
+      fill: var(--wx-rain-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-grad-top {
+      stop-color: var(--wx-temp-line);
+      stop-opacity: 0.28;
+    }
+
+    .home-wx-grad-bottom {
+      stop-color: var(--wx-temp-line);
+      stop-opacity: 0.01;
+    }
+
+    html[data-theme-tone="light"] .home-wx-grad-top {
+      stop-opacity: 0.20;
+    }
+
+    .home-wx-temp-line {
+      stroke: var(--wx-temp-line);
+      stroke-width: 2.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .home-wx-dot-max {
+      fill: var(--wx-temp-hi);
+      stroke: var(--t-surface-2);
+      stroke-width: 1.5;
+    }
+
+    .home-wx-dot-min {
+      fill: var(--wx-temp-lo);
+      stroke: var(--t-surface-2);
+      stroke-width: 1.5;
+    }
+
+    .home-wx-label-max {
+      font-size: 9px;
+      font-weight: 900;
+      fill: var(--wx-temp-hi);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-label-min {
+      font-size: 9px;
+      font-weight: 900;
+      fill: var(--wx-temp-lo);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-now-line {
+      stroke: var(--wx-now-line);
+      stroke-width: 1.1;
+      stroke-dasharray: 3 3;
+    }
+
+    .home-wx-now-dot {
+      fill: var(--t-accent);
+      stroke: var(--t-surface-2);
+      stroke-width: 1.5;
+    }
+
+    .home-wx-sel-line {
+      stroke: var(--wx-now-line);
+      stroke-width: 1;
+      opacity: 0;
+    }
+
+    .home-wx-sel-line.is-user {
+      opacity: 1;
+      stroke: var(--wx-sel-line);
+      stroke-width: 1.3;
+      stroke-dasharray: 2 2;
+    }
+
+    .home-wx-sel-dot {
+      fill: var(--wx-temp-line);
+      stroke: var(--t-surface-2);
+      stroke-width: 1.8;
+      opacity: 0;
+    }
+
+    .home-wx-sel-dot.is-user {
+      opacity: 1;
+    }
+
+    .home-wx-hourly-strip {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 0.25rem;
+    }
+
+    .home-wx-hour-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.14rem;
+      padding: 0.34rem 0.12rem;
+      border-radius: 0.7rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+    }
+
+    .home-wx-hour-cell:active {
+      transform: scale(0.94);
+    }
+
+    .home-wx-hour-cell.is-now {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-wx-hour-cell.is-active {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+    }
+
+    .home-wx-hour-t {
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: var(--t-text-subtle);
+      line-height: 1.1;
+    }
+
+    .home-wx-hour-icon {
+      font-size: 0.96rem;
+      line-height: 1.1;
+    }
+
+    .home-wx-hour-temp {
+      font-size: 0.68rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.1;
+    }
+
+    .home-wx-hour-prob {
+      font-size: 0.58rem;
+      font-weight: 800;
+      color: var(--t-text-subtle);
+      line-height: 1.1;
+    }
+
+    .home-wx-hour-prob.is-wet {
+      color: var(--wx-rain-text);
+    }
+
+    .home-wx-hour-mm {
+      font-size: 0.55rem;
+      font-weight: 800;
+      color: var(--wx-rain-text);
+      line-height: 1;
+    }
+
+    .home-wx-hour-mm.is-zero {
+      color: var(--t-text-subtle);
+      opacity: 0.4;
+    }
+
+    .home-wx-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: 0.85rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+    }
+
+    .home-wx-retry-btn {
+      padding: 0.3rem 0.7rem;
+      border-radius: 9999px;
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent);
+      font-size: 0.7rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    /* 天気 地域選択モーダル */
+    .home-wx-modal-card {
+      background: var(--t-surface-solid);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+      box-shadow: var(--t-shadow);
+    }
+
+    .home-wx-modal-title {
+      color: var(--t-text);
+    }
+
+    .home-wx-modal-close {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text-muted);
+    }
+
+    .home-wx-modal-section-label {
+      color: var(--t-text-muted);
+    }
+
+    .home-wx-geo-btn {
+      background: var(--t-accent-soft);
+      border: 1px solid var(--t-accent-border);
+      color: var(--t-accent);
+    }
+
+    .home-wx-input {
+      background: var(--t-input-bg);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+    }
+
+    .home-wx-search-btn {
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border-strong);
+      color: var(--t-text);
+    }
+
+    .home-wx-modal-msg {
+      color: var(--t-text-muted);
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+    }
+
+    .home-wx-modal-msg.is-error {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    html[data-theme-tone="light"] .home-wx-modal-msg.is-error {
+      color: #b91c1c;
+      border-color: rgba(185, 28, 28, 0.35);
+      background: rgba(220, 38, 38, 0.08);
+    }
+
+    .home-wx-city-chip {
+      padding: 0.32rem 0.62rem;
+      border-radius: 9999px;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      font-size: 0.72rem;
+      font-weight: 800;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .home-wx-city-chip:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-wx-city-chip.is-active {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent);
+    }
+
+    .home-wx-search-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.08rem;
+      width: 100%;
+      padding: 0.5rem 0.7rem;
+      border-radius: 0.7rem;
+      background: var(--t-surface-2);
+      border: 1px solid var(--t-border);
+      color: var(--t-text);
+      text-align: left;
+    }
+
+    .home-wx-search-item:hover {
+      border-color: var(--t-accent-border);
+    }
+
+    .home-wx-search-name {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--t-text);
+    }
+
+    .home-wx-search-sub {
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+    }
+
     .home-health-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -14652,6 +15279,410 @@
       font-weight: 700;
       color: var(--t-text-muted);
       line-height: 1.5;
+    }
+
+    .wxf-ref-subtitle {
+      margin-top: 0.85rem;
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--t-text);
+      letter-spacing: 0.03em;
+    }
+
+    .wxf-synergy-box {
+      border-radius: 0.85rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      padding: 0.58rem 0.72rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.36rem;
+    }
+
+    .wxf-synergy-box.hidden {
+      display: none;
+    }
+
+    .wxf-synergy-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .wxf-synergy-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 0.16rem 0.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface);
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .wxf-synergy-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 0.16rem 0.48rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      background: rgba(139, 92, 246, 0.16);
+      color: #ddd6fe;
+      white-space: nowrap;
+    }
+
+    .wxf-synergy-badge[data-tone="harmony"] {
+      border-color: rgba(52, 211, 153, 0.42);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+
+    .wxf-synergy-badge[data-tone="support"] {
+      border-color: rgba(56, 189, 248, 0.42);
+      background: rgba(14, 165, 233, 0.16);
+      color: #7dd3fc;
+    }
+
+    .wxf-synergy-badge[data-tone="tension"] {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+
+    html[data-theme-tone="light"] .wxf-synergy-badge {
+      border-color: rgba(124, 58, 237, 0.3);
+      background: rgba(124, 58, 237, 0.1);
+      color: #6d28d9;
+    }
+
+    html[data-theme-tone="light"] .wxf-synergy-badge[data-tone="harmony"] {
+      border-color: rgba(5, 150, 105, 0.3);
+      background: rgba(5, 150, 105, 0.1);
+      color: #047857;
+    }
+
+    html[data-theme-tone="light"] .wxf-synergy-badge[data-tone="support"] {
+      border-color: rgba(2, 132, 199, 0.3);
+      background: rgba(2, 132, 199, 0.1);
+      color: #0369a1;
+    }
+
+    html[data-theme-tone="light"] .wxf-synergy-badge[data-tone="tension"] {
+      border-color: rgba(217, 119, 6, 0.32);
+      background: rgba(217, 119, 6, 0.1);
+      color: #b45309;
+    }
+
+    .wxf-synergy-text {
+      margin: 0;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.45;
+    }
+
+    .wxf-seg-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.16rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      flex-shrink: 0;
+    }
+
+    .wxf-seg-tabs.hidden {
+      display: none;
+    }
+
+    .wxf-seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--t-text-muted);
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 0.22rem 0.52rem;
+      border-radius: 0.52rem;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .wxf-seg-btn.is-active {
+      background: var(--t-surface);
+      color: var(--t-text);
+      box-shadow: 0 1px 4px rgba(2, 6, 23, 0.24);
+    }
+
+    html[data-theme-tone="light"] .wxf-seg-btn.is-active {
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    .wxf-radar-legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      margin-top: -0.25rem;
+    }
+
+    .wxf-radar-legend.hidden {
+      display: none;
+    }
+
+    .wxf-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .wxf-legend-line {
+      width: 1rem;
+      height: 0;
+      border-top: 2px solid var(--t-text);
+      display: inline-block;
+    }
+
+    .wxf-legend-line--dashed {
+      border-top-style: dashed;
+      opacity: 0.72;
+    }
+
+    .wxf-bar-right {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .wxf-bar-split {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--t-text-subtle);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .wxf-phys-summary-box {
+      border-radius: 0.95rem;
+      border: 1px solid var(--t-border-strong);
+      background: var(--t-surface-2);
+      padding: 0.78rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .wxf-phys-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .wxf-phys-type-title {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--t-text);
+      line-height: 1.25;
+    }
+
+    .wxf-phys-type-shape {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--t-text-muted);
+    }
+
+    .wxf-phys-traits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.1rem;
+    }
+
+    .wxf-phys-trait-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 0.16rem 0.48rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface);
+      color: var(--t-text);
+    }
+
+    .wxf-phys-desc {
+      margin: 0.1rem 0 0;
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--t-text);
+      line-height: 1.5;
+    }
+
+    .wxf-santei-box {
+      border-radius: 0.9rem;
+      border: 1px solid var(--t-border);
+      background: var(--t-surface-2);
+      padding: 0.72rem 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .wxf-santei-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .wxf-santei-title {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+    }
+
+    .wxf-santei-label {
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 0.14rem 0.48rem;
+      border-radius: 9999px;
+      border: 1px solid var(--t-accent-border);
+      background: var(--t-accent-soft);
+      color: var(--t-text);
+    }
+
+    .wxf-santei-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .wxf-santei-row {
+      display: grid;
+      grid-template-columns: 5.5rem 1fr 2.4rem;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 10.5px;
+    }
+
+    .wxf-santei-name {
+      font-weight: 800;
+      color: var(--t-text);
+      white-space: nowrap;
+    }
+
+    .wxf-santei-name.is-top {
+      color: var(--t-accent-text, var(--t-text));
+    }
+
+    .wxf-santei-track {
+      height: 0.42rem;
+      border-radius: 9999px;
+      background: var(--t-surface);
+      border: 1px solid var(--t-border);
+      overflow: hidden;
+    }
+
+    .wxf-santei-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #818cf8, #38bdf8);
+      opacity: 0.72;
+      transition: width 0.3s ease;
+    }
+
+    .wxf-santei-fill.is-top {
+      opacity: 1;
+      background: linear-gradient(90deg, #a78bfa, #34d399);
+    }
+
+    .wxf-santei-pct {
+      text-align: right;
+      font-weight: 800;
+      color: var(--t-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wxf-santei-desc {
+      margin: 0;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--t-text-muted);
+      line-height: 1.45;
+    }
+
+    .wxf-sub-head {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--t-text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .wxf-advice-block--phys {
+      border-color: rgba(167, 139, 250, 0.34);
+      background: rgba(139, 92, 246, 0.08);
+    }
+
+    .wxf-advice-block--phys .wxf-advice-label {
+      color: #ddd6fe;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--phys {
+      border-color: rgba(124, 58, 237, 0.25);
+      background: rgba(124, 58, 237, 0.05);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--phys .wxf-advice-label {
+      color: #6d28d9;
+    }
+
+    .wxf-advice-block--fashion {
+      border-color: rgba(45, 212, 191, 0.34);
+      background: rgba(20, 184, 166, 0.08);
+    }
+
+    .wxf-advice-block--fashion .wxf-advice-label {
+      color: #99f6e4;
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--fashion {
+      border-color: rgba(13, 148, 136, 0.25);
+      background: rgba(13, 148, 136, 0.05);
+    }
+
+    html[data-theme-tone="light"] .wxf-advice-block--fashion .wxf-advice-label {
+      color: #0f766e;
+    }
+
+    .wxf-fashion-harmony-pill {
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 0.16rem 0.52rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      background: rgba(20, 184, 166, 0.15);
+      color: #99f6e4;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    html[data-theme-tone="light"] .wxf-fashion-harmony-pill {
+      border-color: rgba(13, 148, 136, 0.3);
+      background: rgba(13, 148, 136, 0.1);
+      color: #0f766e;
     }
 
     #metronome-mode .metronome-shell {
@@ -19696,6 +20727,10 @@
       display: none !important;
     }
 
+    html.hide-tool-weather #home-weather-card {
+      display: none !important;
+    }
+
     html.hide-tool-qr #home-btn-qr {
       display: none !important;
     }
@@ -22440,6 +23475,38 @@
           </button>
         </section>
 
+        <!-- 3. 今日の天気・気温グラフ・降水量 -->
+        <section id="home-weather-card" class="home-card home-weather-card" aria-label="今日の天気">
+          <div class="home-card-head">
+            <div class="home-wx-head-left">
+              <h3 class="home-card-title">
+                <svg class="ni ni-inline" style="color:var(--wx-temp-line)" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.1 3.75 3.75 0 0 0 6.5 19Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>今日の天気</span>
+              </h3>
+              <button type="button" id="home-weather-loc-btn" class="home-wx-loc-btn" onclick="openWeatherLocationModal()" aria-label="天気を調べる地域を変更">
+                <span aria-hidden="true">📍</span>
+                <span class="home-wx-loc-name">東京</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+            </div>
+            <div class="home-wx-head-right">
+              <span id="home-weather-updated" class="home-wx-updated"></span>
+              <button type="button" id="home-weather-refresh-btn" class="home-wx-refresh-btn" onclick="refreshHomeWeatherWidget()" aria-label="天気を更新" title="天気を更新">
+                <svg class="ni" style="width:14px;height:14px" aria-hidden="true"><use href="#ni-refresh"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div id="home-weather-status" class="home-wx-status hidden" role="status" aria-live="polite"></div>
+          <div id="home-weather-content" class="home-wx-content hidden">
+            <div id="home-weather-summary" class="home-wx-summary"></div>
+            <div id="home-weather-inspector" class="home-wx-inspector" aria-live="polite"></div>
+            <div id="home-weather-chart" class="home-wx-chart-wrap" aria-label="今日の気温と降水量のグラフ。なぞって時刻ごとの詳細を確認できます"></div>
+            <div id="home-weather-hourly-strip" class="home-wx-hourly-strip" aria-label="3時間ごとの天気と降水確率"></div>
+          </div>
+        </section>
+
         <!-- 6. ツール -->
         <section id="home-section-tools" aria-label="ツール">
           <span class="home-section-label">ツール</span>
@@ -22487,8 +23554,8 @@
             <button type="button" id="home-btn-wuxing-face" onclick="switchTab('wuxing-face-mode')" class="home-tool-btn home-tool-btn--wuxing-face">
               <span class="home-tool-icon" aria-hidden="true"><svg class="ni ni-home" aria-hidden="true"><use href="#ni-camera"></use></svg></span>
               <span class="home-tool-meta">
-                <span class="home-tool-title">表情・五行</span>
-                <span id="home-wuxing-face-sub" class="home-tool-desc">カメラで今の五行バランス分析</span>
+                <span class="home-tool-title">AI顔診断</span>
+                <span id="home-wuxing-face-sub" class="home-tool-desc">表情・人相・装いから五行バランス分析</span>
               </span>
               <span class="home-tool-arrow" aria-hidden="true"><svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-chevron-right"></use></svg></span>
             </button>
@@ -24262,11 +25329,11 @@
       </div>
     </div>
 
-    <div id="wuxing-face-mode" class="tab-content" aria-label="表情・五行分析">
+    <div id="wuxing-face-mode" class="tab-content" aria-label="AI顔診断（表情・人相・装い）">
       <div class="wxf-shell">
         <div class="wxf-top">
           <button type="button" onclick="switchTab('home-mode')" class="home-back-btn" aria-label="ホームへ戻る">← ホーム</button>
-          <span class="wxf-top-title">表情・五行分析</span>
+          <span class="wxf-top-title">AI顔診断（表情・人相・装い）</span>
           <span id="wxf-model-badge" class="wxf-model-badge">Decision 2</span>
         </div>
 
@@ -24286,14 +25353,14 @@
             </button>
             <div id="wxf-analyzing-overlay" class="wxf-analyzing-overlay hidden" aria-live="polite">
               <span class="wxf-spinner" aria-hidden="true"></span>
-              <span>Gemini Decision で分析中…</span>
+              <span>表情・人相・装いをAI分析中…</span>
             </div>
           </div>
 
           <div class="wxf-controls">
             <button type="button" id="wxf-capture-btn" class="wxf-btn-primary" onclick="captureWuxingFacePhoto()" disabled>
               <svg class="ni" style="width:18px;height:18px" aria-hidden="true"><use href="#ni-camera"></use></svg>
-              <span>撮影して五行分析</span>
+              <span>撮影してAI顔診断</span>
             </button>
             <button type="button" id="wxf-file-btn" class="wxf-btn-secondary" onclick="document.getElementById('wxf-file-input').click()">
               <span>写真・端末カメラ</span>
@@ -24323,6 +25390,10 @@
               </div>
             </div>
             <p id="wxf-hero-desc" class="wxf-hero-desc"></p>
+            <div id="wxf-synergy-box" class="wxf-synergy-box hidden">
+              <div id="wxf-synergy-chips" class="wxf-synergy-chips"></div>
+              <p id="wxf-synergy-text" class="wxf-synergy-text"></p>
+            </div>
             <div id="wxf-photo-bar" class="wxf-photo-bar hidden">
               <span id="wxf-photo-status" class="wxf-photo-status"></span>
               <div class="wxf-photo-bar-actions">
@@ -24347,14 +25418,65 @@
           <div class="wxf-card">
             <div class="wxf-section-head">
               <span class="wxf-section-title">五行バランス（木・火・土・金・水）</span>
+              <div id="wxf-balance-tabs" class="wxf-seg-tabs hidden" role="tablist" aria-label="バランス表示切替">
+                <button type="button" class="wxf-seg-btn is-active" data-view="combined" role="tab" aria-selected="true" onclick="setWuxingFaceBalanceView('combined')">総合</button>
+                <button type="button" class="wxf-seg-btn" data-view="expression" role="tab" aria-selected="false" onclick="setWuxingFaceBalanceView('expression')">表情</button>
+                <button type="button" class="wxf-seg-btn" data-view="physiognomy" role="tab" aria-selected="false" onclick="setWuxingFaceBalanceView('physiognomy')">人相</button>
+                <button type="button" class="wxf-seg-btn hidden" data-view="fashion" role="tab" aria-selected="false" onclick="setWuxingFaceBalanceView('fashion')">装い</button>
+              </div>
             </div>
             <div id="wxf-radar-wrap" class="wxf-radar-wrap"></div>
+            <div id="wxf-radar-legend" class="wxf-radar-legend hidden">
+              <span class="wxf-legend-item"><span class="wxf-legend-line" aria-hidden="true"></span><span id="wxf-radar-legend-main">実線: 総合（表情60%＋人相40%）</span></span>
+              <span class="wxf-legend-item"><span class="wxf-legend-line wxf-legend-line--dashed" aria-hidden="true"></span>破線: 人相</span>
+            </div>
             <div id="wxf-bars" class="wxf-bars-grid"></div>
+          </div>
+
+          <div id="wxf-phys-card" class="wxf-card hidden" aria-label="顔の人相診断">
+            <div class="wxf-section-head">
+              <span class="wxf-section-title">🪪 顔の人相診断（骨格・三停・五官）</span>
+              <span id="wxf-phys-type-pill" class="wxf-advice-pill">—</span>
+            </div>
+            <div id="wxf-phys-summary-box" class="wxf-phys-summary-box">
+              <div class="wxf-phys-title-row">
+                <span id="wxf-phys-type-title" class="wxf-phys-type-title">—</span>
+                <span id="wxf-phys-type-shape" class="wxf-phys-type-shape"></span>
+              </div>
+              <div id="wxf-phys-traits" class="wxf-phys-traits"></div>
+              <p id="wxf-phys-desc" class="wxf-phys-desc"></p>
+            </div>
+            <div id="wxf-santei-box" class="wxf-santei-box">
+              <div class="wxf-santei-head">
+                <span class="wxf-santei-title">三停バランス（上停・中停・下停）</span>
+                <span id="wxf-santei-label" class="wxf-santei-label">—</span>
+              </div>
+              <div id="wxf-santei-bars" class="wxf-santei-bars"></div>
+              <p id="wxf-santei-desc" class="wxf-santei-desc"></p>
+            </div>
+            <div class="wxf-sub-head">検出された人相サイン（五官・気色）</div>
+            <div id="wxf-phys-features" class="wxf-cue-chips"></div>
+          </div>
+
+          <div id="wxf-fashion-card" class="wxf-card hidden" aria-label="顔まわりのファッション診断">
+            <div class="wxf-section-head">
+              <span class="wxf-section-title">👔 顔まわりのファッション診断（外相・装い）</span>
+              <span id="wxf-fashion-elem-pill" class="wxf-advice-pill">—</span>
+            </div>
+            <div class="wxf-phys-summary-box">
+              <div class="wxf-phys-title-row">
+                <span id="wxf-fashion-title" class="wxf-phys-type-title">—</span>
+                <span id="wxf-fashion-harmony-pill" class="wxf-fashion-harmony-pill">調和度 —</span>
+              </div>
+              <p id="wxf-fashion-desc" class="wxf-phys-desc"></p>
+            </div>
+            <div class="wxf-sub-head">検出された装いサイン（色・小物・ヘア）</div>
+            <div id="wxf-fashion-cues" class="wxf-cue-chips"></div>
           </div>
 
           <div class="wxf-card">
             <div class="wxf-section-head">
-              <span class="wxf-section-title">検出された表情サイン</span>
+              <span class="wxf-section-title">🎭 検出された表情サイン（今の気）</span>
             </div>
             <div id="wxf-cues" class="wxf-cue-chips"></div>
           </div>
@@ -24384,6 +25506,14 @@
                 <span id="wxf-advice-weak-label" class="wxf-advice-label">💡 今回いちばん控えめな気</span>
                 <p id="wxf-advice-weak-text" class="wxf-advice-weak-text"></p>
               </div>
+              <div id="wxf-advice-phys-block" class="wxf-advice-block wxf-advice-block--phys hidden">
+                <span id="wxf-advice-phys-label" class="wxf-advice-label">🪪 人相本質 × 今の表情の活かし方</span>
+                <p id="wxf-advice-phys-text" class="wxf-advice-weak-text"></p>
+              </div>
+              <div id="wxf-advice-fashion-block" class="wxf-advice-block wxf-advice-block--fashion hidden">
+                <span id="wxf-advice-fashion-label" class="wxf-advice-label">👔 バランスを整える顔まわりファッション提案</span>
+                <p id="wxf-advice-fashion-text" class="wxf-advice-weak-text"></p>
+              </div>
             </div>
           </div>
 
@@ -24405,13 +25535,14 @@
           <div id="wxf-history-list" class="wxf-history-list"></div>
         </section>
 
-        <!-- 五行×表情リファレンス表 -->
+        <!-- 五行×表情・人相リファレンス表 -->
         <details class="wxf-ref-details">
           <summary class="wxf-ref-summary">
-            <span>📖 表情と五行のサイン早見表</span>
+            <span>📖 表情・人相と五行のサイン早見表</span>
             <span aria-hidden="true">▾</span>
           </summary>
           <div class="wxf-ref-body">
+            <div class="wxf-ref-subtitle">🎭 表情 × 五行（今の気・動相）</div>
             <table class="wxf-ref-table">
               <thead>
                 <tr>
@@ -24445,6 +25576,81 @@
                   <td style="font-weight:900;color:#6366f1">水</td>
                   <td>伏し目がち、静かに観察する目、少しこわばった口元</td>
                   <td>慎重・内省・知性モード。強すぎると「警戒心・不安・疲労感」が出やすい。</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="wxf-ref-subtitle">🪪 五行人相（顔型・骨格・静相）</div>
+            <table class="wxf-ref-table">
+              <thead>
+                <tr>
+                  <th style="width:3.2rem">顔型</th>
+                  <th>骨格・パーツの特徴</th>
+                  <th>持ち味の気質</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight:900;color:#10b981">木形顔</td>
+                  <td>面長・細面・高めの額・縦に伸びやかな輪郭</td>
+                  <td>企画力・向上心・知的な伸長力</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f43f5e">火形顔</td>
+                  <td>逆三角形・シャープな顎・印象的な目元</td>
+                  <td>行動力・直感・華やかな表現力</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f59e0b">土形顔</td>
+                  <td>丸〜ベース型・安定した顎・豊かな頬や鼻</td>
+                  <td>包容力・信頼感・どっしりした持続力</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#0ea5e9">金形顔</td>
+                  <td>卵型〜四角寄り・左右均整・凛とした輪郭</td>
+                  <td>審美眼・判断力・整える冷静さ</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#6366f1">水形顔</td>
+                  <td>丸みと柔らかさ・潤う目元・しなやかな輪郭</td>
+                  <td>共感力・柔軟性・豊かな観察眼</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="wxf-ref-note">🧭 三停バランス：上停（生え際〜眉）は思考・知性、中停（眉〜鼻先）は推進力・社会性、下停（鼻先〜顎先）は実行力・土台の安定を示します。</p>
+            <div class="wxf-ref-subtitle">👔 顔まわりファッション × 五行（外相）</div>
+            <table class="wxf-ref-table">
+              <thead>
+                <tr>
+                  <th style="width:2.8rem">五行</th>
+                  <th>色・テイスト・小物の特徴</th>
+                  <th>周囲に与える印象</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight:900;color:#10b981">木の装い</td>
+                  <td>グリーン・オリーブ・自然素材・爽やかなシャツ</td>
+                  <td>フレッシュ・自然体・伸びやかな動き</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f43f5e">火の装い</td>
+                  <td>赤・ピンク・オレンジ・差し色・華やかな小物</td>
+                  <td>明るい・華やか・エネルギーや親しみ</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#f59e0b">土の装い</td>
+                  <td>ベージュ・ブラウン・イエロー・柔らかなニット</td>
+                  <td>安心感・包容力・穏やかな落ち着き</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#0ea5e9">金の装い</td>
+                  <td>白・グレー・モノトーン・端正な襟・メタル眼鏡</td>
+                  <td>清潔感・洗練・凛とした均整感</td>
+                </tr>
+                <tr>
+                  <td style="font-weight:900;color:#6366f1">水の装い</td>
+                  <td>黒・ネイビー・ブルー・ミニマルで落ち感のある装い</td>
+                  <td>知的・静謐・引き締まったクールさ</td>
                 </tr>
               </tbody>
             </table>
@@ -25218,6 +26424,16 @@
                 </div>
                 <div class="flex items-center justify-between gap-3">
                   <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-cyan-50">今日の天気</div>
+                    <div class="text-[10px] font-bold text-slate-400">天気・気温グラフ・降水量</div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-show-tool-weather" class="sr-only peer" checked onchange="saveSettings()">
+                    <div class="w-14 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_0_5px_rgba(0,0,0,0.5)]"></div>
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
                     <div class="text-sm font-extrabold text-cyan-50">QRリーダー</div>
                     <div class="text-[10px] font-bold text-slate-400">読み取り・コピー・保存</div>
                   </div>
@@ -25258,8 +26474,8 @@
                 </div>
                 <div class="flex items-center justify-between gap-3">
                   <div class="min-w-0">
-                    <div class="text-sm font-extrabold text-cyan-50">表情・五行</div>
-                    <div class="text-[10px] font-bold text-slate-400">カメラで五行バランス分析</div>
+                    <div class="text-sm font-extrabold text-cyan-50">AI顔診断（表情・人相・装い）</div>
+                    <div class="text-[10px] font-bold text-slate-400">表情・人相・装いから五行バランス分析</div>
                   </div>
                   <label class="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" id="setting-show-tool-wuxing-face" class="sr-only peer" checked onchange="saveSettings()">
@@ -31511,6 +32727,53 @@
     </div>
   </div>
 
+  <!-- ホーム天気 地域選択モーダル -->
+  <div id="home-weather-location-modal"
+    class="hidden fixed inset-0 z-[92] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="home-weather-loc-modal-title" aria-hidden="true"
+    onclick="if(event.target===this)closeWeatherLocationModal()">
+    <div class="home-wx-modal-card w-full max-w-sm rounded-3xl p-5 max-h-[85vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="home-weather-loc-modal-title" class="home-wx-modal-title text-base font-black">天気の地域を選択</h3>
+          <p class="text-[11px] font-bold" style="color:var(--t-text-subtle)">現在: <span id="home-weather-loc-current">東京</span></p>
+        </div>
+        <button type="button" onclick="closeWeatherLocationModal()" aria-label="閉じる"
+          class="home-wx-modal-close w-9 h-9 rounded-full flex items-center justify-center font-black text-sm">✕</button>
+      </div>
+
+      <button type="button" id="home-weather-geo-btn"
+        class="home-wx-geo-btn w-full h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+        <span aria-hidden="true">📍</span>
+        <span>現在地を取得</span>
+      </button>
+
+      <div id="home-weather-loc-msg" class="home-wx-modal-msg hidden rounded-xl px-3 py-2 text-[11px] font-bold leading-relaxed"></div>
+
+      <form id="home-weather-search-form" class="space-y-2">
+        <label for="home-weather-search-input" class="home-wx-modal-section-label block text-[11px] font-extrabold">地名で検索</label>
+        <div class="flex items-center gap-2">
+          <input type="text" id="home-weather-search-input" placeholder="例: 渋谷、金沢、那覇"
+            class="home-wx-input flex-1 min-w-0 h-10 px-3 rounded-xl text-xs font-bold focus:outline-none">
+          <button type="submit" class="home-wx-search-btn h-10 px-3.5 rounded-xl text-xs font-extrabold shrink-0">検索</button>
+        </div>
+        <div id="home-weather-search-results" class="hidden space-y-1.5 pt-1"></div>
+      </form>
+
+      <div class="space-y-2">
+        <div class="home-wx-modal-section-label text-[11px] font-extrabold">主要都市</div>
+        <div id="home-weather-quick-cities" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="home-weather-pref-select" class="home-wx-modal-section-label block text-[11px] font-extrabold">47都道府県から選択</label>
+        <select id="home-weather-pref-select"
+          class="home-wx-input w-full h-10 px-3 rounded-xl text-xs font-bold focus:outline-none">
+        </select>
+      </div>
+    </div>
+  </div>
+
   <!-- DUMP チュートリアル（画面上の注目案内） -->
   <div id="dump-tutorial-modal" class="hidden dump-tut-tour dump-tut-backdrop fixed inset-0 z-[9600]"
     role="dialog" aria-modal="true" aria-labelledby="dump-tutorial-title" aria-hidden="true">
@@ -31557,6 +32820,7 @@
   <script src="./js/workout.js" defer></script>
   <script src="./js/housework.js" defer></script>
   <script src="./js/assistant.js" defer></script>
+  <script src="./js/weather.js" defer></script>
   <script src="./js/wuxing-face.js" defer></script>
 </body>
 

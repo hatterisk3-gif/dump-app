@@ -24129,6 +24129,7 @@
         dateEl.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${weekdays[now.getDay()]}）`;
       }
       renderHomeFortuneDigest();
+      if (typeof window.renderHomeWeatherWidget === 'function') window.renderHomeWeatherWidget();
       syncAbstinenceTabVisibility();
       updateHomeAbstinenceBadge();
       updateHomeLapBadge();
@@ -26499,6 +26500,8 @@
       setting_show_tab_housework: 'true',
       setting_show_tab_health: 'true',
       setting_show_tool_assistant: 'true',
+      setting_show_tool_weather: 'true',
+      setting_weather_location: '',
       setting_show_tool_qr: 'true',
       setting_show_tool_abstinence: 'true',
       setting_show_tool_metronome: 'true',
@@ -26551,6 +26554,26 @@
       }
       if (key === 'dump_boot_mission_goal' || key === 'dump_boot_mission_issue' || key === 'dump_boot_mission_constraint') {
         return value.replace(/\r\n?/g, '\n').trim().slice(0, 160);
+      }
+      if (key === 'setting_weather_location') {
+        const trimmed = value.trim();
+        if (!trimmed) return '';
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (!parsed || typeof parsed !== 'object') return '';
+          const name = String(parsed.name || '').trim().slice(0, 40);
+          const lat = Number(parsed.lat);
+          const lon = Number(parsed.lon);
+          if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return '';
+          if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return '';
+          return JSON.stringify({
+            name,
+            lat: Math.round(lat * 10000) / 10000,
+            lon: Math.round(lon * 10000) / 10000
+          });
+        } catch (_) {
+          return '';
+        }
       }
       if (key === 'dump_boot_mission_deadline') {
         return isValidBootMissionDate(value) ? value.trim() : '';
@@ -26691,6 +26714,9 @@
       if (typeof updateStartupTabSettingsUI === 'function') updateStartupTabSettingsUI();
       if (window.dumpI18n && typeof window.dumpI18n.setLanguage === 'function') {
         window.dumpI18n.setLanguage(readLocalAppPref('setting_language'), { fromSync: true });
+      }
+      if (typeof window.renderHomeWeatherWidget === 'function') {
+        window.renderHomeWeatherWidget({ fromSync: true });
       }
     }
 
@@ -32931,11 +32957,12 @@
       { key: 'setting_show_tab_housework', checkboxId: 'setting-show-tab-housework', hideClass: 'hide-tab-housework', domIds: ['tab-housework-mode'], modes: ['housework-mode'], kind: 'tab', title: '家事', desc: 'タスク・収支管理' },
       { key: 'setting_show_tab_health', checkboxId: 'setting-show-tab-health', hideClass: 'hide-tab-health', domIds: ['tab-health-mode'], modes: ['health-mode', 'supplement-mode', 'sleep-mode', 'workout-mode'], kind: 'tab', title: 'ヘルスケア', desc: '食事・サプリ・睡眠・筋トレ' },
       { key: 'setting_show_tool_assistant', checkboxId: 'setting-show-tool-assistant', hideClass: 'hide-tool-assistant', domIds: ['home-section-assistant'], modes: [], kind: 'tool', title: 'AIでまとめて記録', desc: '音声・自然言語で一括登録' },
+      { key: 'setting_show_tool_weather', checkboxId: 'setting-show-tool-weather', hideClass: 'hide-tool-weather', domIds: ['home-weather-card'], modes: [], kind: 'tool', title: '今日の天気', desc: '天気・気温グラフ・降水量' },
       { key: 'setting_show_tool_qr', checkboxId: 'setting-show-tool-qr', hideClass: 'hide-tool-qr', domIds: ['home-btn-qr'], modes: ['qr-mode'], kind: 'tool', title: 'QRリーダー', desc: '読み取り・コピー・保存' },
       { key: 'setting_show_tool_metronome', checkboxId: 'setting-show-tool-metronome', hideClass: 'hide-tool-metronome', domIds: ['home-btn-metronome'], modes: ['metronome-mode'], kind: 'tool', title: 'メトロノーム', desc: '4拍子フラッシュとタップBPM' },
       { key: 'setting_show_tool_fortune', checkboxId: 'setting-show-tool-fortune', hideClass: 'hide-tool-fortune', domIds: ['home-btn-fortune', 'home-fortune-card'], modes: ['fortune-mode'], kind: 'tool', title: '道標（干支・命式）', desc: '今日の干支カード・鑑定' },
       { key: 'setting_show_tool_lap', checkboxId: 'setting-show-tool-lap', hideClass: 'hide-tool-lap', domIds: ['home-btn-lap'], modes: ['lap-mode'], kind: 'tool', title: 'ラップ計測', desc: 'タップで記録・平均時間' },
-      { key: 'setting_show_tool_wuxing_face', checkboxId: 'setting-show-tool-wuxing-face', hideClass: 'hide-tool-wuxing-face', domIds: ['home-btn-wuxing-face'], modes: ['wuxing-face-mode'], kind: 'tool', title: '表情・五行', desc: 'カメラで五行バランス分析' },
+      { key: 'setting_show_tool_wuxing_face', checkboxId: 'setting-show-tool-wuxing-face', hideClass: 'hide-tool-wuxing-face', domIds: ['home-btn-wuxing-face'], modes: ['wuxing-face-mode'], kind: 'tool', title: 'AI顔診断', desc: '表情・人相・装いから五行バランス分析' },
       { key: 'setting_show_tool_abstinence', checkboxId: 'setting-show-tool-abstinence', hideClass: 'hide-tool-abstinence', domIds: ['home-btn-abstinence'], modes: ['abstinence-mode'], kind: 'tool', title: '鍛錬', desc: '継続日数と習慣化', requiresAbstinenceAccess: true }
     ];
 
@@ -33232,12 +33259,12 @@
           id: 'tool-wuxing',
           kind: 'toggle',
           kicker: 'ホームツール',
-          title: '表情・五行',
+          title: 'AI顔診断',
           icon: '📷',
           key: 'setting_show_tool_wuxing_face',
           body: [
-            'カメラで顔を写し、五行のバランスを分析できます。',
-            'ホーム画面のツール一覧に「表情・五行」として表示されます。',
+            'カメラで顔を写し、今の表情・顔の人相（顔型・三停・五官）・顔まわりの装い（服の色・髪型・メガネ等）から五行バランスを診断できます。',
+            'ホーム画面のツール一覧に「AI顔診断」として表示されます。',
             '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
           ]
         }

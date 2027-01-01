@@ -33913,9 +33913,20 @@
       if (btn) {
         btn.disabled = false;
         btn.classList.remove('hidden', 'is-primary');
+        btn.dataset.geoAction = '';
+        btn.dataset.apkUrl = '';
       }
 
-      if (geoState === 'granted') {
+      if (geoState === 'apk_update_required') {
+        if (badge) badge.textContent = 'アプリ更新が必要';
+        if (desc) desc.textContent = (info && info.message) || '現在のAndroid版DUMPでは位置情報の許可画面を開けません。Android版 1.28 へ更新してからお試しください。';
+        if (btn) {
+          btn.textContent = '⬇️ Android版 1.28 に更新する';
+          btn.classList.add('is-primary');
+          btn.dataset.geoAction = 'apk_update';
+          btn.dataset.apkUrl = (info && info.apkUrl) || '/dump.apk?v=29';
+        }
+      } else if (geoState === 'granted') {
         if (badge) badge.textContent = placeName ? `✅ ${placeName}` : '✅ 許可済み';
         if (desc) desc.textContent = (info && info.desc) || '今いる地域の天気と気温・降水量をホーム画面に表示します。';
         if (btn) btn.textContent = '📍 地域・天気を再取得';
@@ -33946,11 +33957,15 @@
     }
 
     async function dumpTutorialRequestWeatherGeo() {
+      const btn = document.getElementById('dump-tut-weather-geo-btn');
+      if (btn && btn.dataset && btn.dataset.geoAction === 'apk_update') {
+        window.location.href = btn.dataset.apkUrl || '/dump.apk?v=29';
+        return;
+      }
       if (dumpTutorialWeatherGeoBusy) return;
       if (typeof window.requestWeatherGeolocationPermission !== 'function') return;
       dumpTutorialWeatherGeoBusy = true;
       const badge = document.getElementById('dump-tut-weather-geo-badge');
-      const btn = document.getElementById('dump-tut-weather-geo-btn');
       if (badge) badge.textContent = '確認中…';
       if (btn) {
         btn.disabled = true;
@@ -33981,6 +33996,12 @@
     }
 
     window.dumpTutorialRequestWeatherGeo = dumpTutorialRequestWeatherGeo;
+    window.addEventListener('dump:native-geo-status', (ev) => {
+      if (!document.getElementById('dump-tut-weather-geo-panel')) return;
+      if (ev && ev.detail && ev.detail.granted && !dumpTutorialWeatherGeoBusy) {
+        dumpTutorialRequestWeatherGeo();
+      }
+    });
     window.openDumpTutorial = openDumpTutorial;
     window.closeDumpTutorial = closeDumpTutorial;
     window.dumpTutorialNextStep = dumpTutorialNextStep;
@@ -70901,7 +70922,7 @@
         const versionLabel = apkUpdateLatest && apkUpdateLatest.versionName
           ? `Android版 ${apkUpdateLatest.versionName} があります`
           : 'Android版の最新版があります';
-        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=28';
+        const href = (apkUpdateLatest && apkUpdateLatest.url) ? apkUpdateLatest.url : '/dump.apk?v=29';
         items.push(`
           <div class="app-topbar-modal-subcard p-3 space-y-2.5">
             <p class="text-base font-extrabold leading-snug">${escapeHtmlText(versionLabel)}</p>

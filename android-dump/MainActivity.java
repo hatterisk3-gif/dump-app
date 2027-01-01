@@ -40,10 +40,13 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://dump-app.pages.dev/";
     private static final String OPENING_HASH = "#dump-native-opening";
     private static final String ACTION_INSTALL_RESULT = "dev.dumpapp.mobile.ACTION_INSTALL_RESULT";
-    private static final int FILES = 1, FOLDER = 2, MEDIA_PERMISSION = 3, INSTALL_PERMISSION = 4;
+    private static final int FILES = 1, FOLDER = 2, MEDIA_PERMISSION = 3, INSTALL_PERMISSION = 4, LOCATION_PERMISSION = 5;
     private static final int SHARE_IMAGE_MAX = 6;
     private static final int SHARE_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
     private PermissionRequest mediaRequest;
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
+    private boolean lastReportedLocationGranted;
     private final ExecutorService nativeExecutor = Executors.newSingleThreadExecutor();
     private long lastSeenVoiceCommitAt = 0L;
     private long lastAutoSyncAttemptAt = 0L;
@@ -128,7 +131,9 @@ public final class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);
+        lastReportedLocationGranted = hasLocationPermission();
         String apkUa = "";
         try {
             android.content.pm.PackageInfo pkg = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -216,6 +221,35 @@ public final class MainActivity extends Activity {
 
             @Override public void onPermissionRequestCanceled(PermissionRequest request) {
                 if (request == mediaRequest) mediaRequest = null;
+            }
+
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,
+                                                                     GeolocationPermissions.Callback callback) {
+                if (callback == null) return;
+                if (!isTrustedOrigin(origin) || !trusted()) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                if (geoCallback != null) {
+                    try { geoCallback.invoke(geoOrigin, false, false); } catch (Exception ignored) { }
+                    geoCallback = null;
+                    geoOrigin = null;
+                }
+                geoOrigin = origin;
+                geoCallback = callback;
+                requestPermissions(new String[] {
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION
+                }, LOCATION_PERMISSION);
+            }
+
+            @Override public void onGeolocationPermissionsHidePrompt() {
+                // Keep geoCallback alive while Android's permission dialog is showing;
+                // cleanup happens in onRequestPermissionsResult or onDestroy.
             }
 
             // Only accept opaque IDs or structured native bridge commands from the trusted origin.
@@ -376,6 +410,22 @@ public final class MainActivity extends Activity {
                     }
                     return true;
                 }
+                if ("DUMP:geoStatus".equals(message)) {
+                    try {
+                        JSONObject status = new JSONObject();
+                        status.put("supported", true);
+                        status.put("granted", hasLocationPermission());
+                        result.confirm(status.toString());
+                    } catch (Exception e) {
+                        result.confirm("{\"supported\":true,\"granted\":false}");
+                    }
+                    return true;
+                }
+                if ("DUMP:geoOpenSettings".equals(message)) {
+                    openAppDetailsSettings();
+                    result.confirm("1");
+                    return true;
+                }
                 if ("DUMP:clearNativeSession".equals(message)) {
                     SleepPrefs.clearSession(MainActivity.this);
                     SleepSyncManager.scheduleOrCancelPeriodicWork(MainActivity.this);
@@ -409,6 +459,41 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == LOCATION_PERMISSION) {
+            GeolocationPermissions.Callback cb = geoCallback;
+            String origin = geoOrigin;
+            geoCallback = null;
+            geoOrigin = null;
+            boolean granted = hasLocationPermission();
+            if (!granted && permissions != null && results != null) {
+                int len = Math.min(permissions.length, results.length);
+                for (int i = 0; i < len; i++) {
+                    if (results[i] == PackageManager.PERMISSION_GRANTED
+                            && (android.Manifest.permission.ACCESS_COARSE_LOCATION.equals(permissions[i])
+                                    || android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permissions[i]))) {
+                        granted = true;
+                        break;
+                    }
+                }
+            }
+            lastReportedLocationGranted = granted;
+            if (granted && trusted()) {
+                if (cb != null) cb.invoke(origin, true, false);
+                web.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('dump:native-geo-status',{detail:{granted:true}}));",
+                        null);
+                return;
+            }
+            if (cb != null) cb.invoke(origin, false, false);
+            if (!shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    && !shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+                showPermissionSettingsDialog("位置情報の許可が必要です",
+                        "今日の天気と地域名を表示するには、DUMPの位置情報権限を許可してください。\n\n設定 → 権限 → 位置情報 →「アプリの使用中のみ許可」");
+            } else {
+                toast("位置情報が許可されなかったため、天気を取得できません");
+            }
+            return;
+        }
         if (code != MEDIA_PERMISSION || mediaRequest == null) return;
         PermissionRequest request = mediaRequest;
         mediaRequest = null;
@@ -443,16 +528,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean isTrustedOrigin(String origin) {
+        if (origin == null) return false;
+        String normalized = origin.endsWith("/") ? origin : origin + "/";
+        return HOME.equals(normalized);
+    }
+
+    private void openAppDetailsSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (ActivityNotFoundException e) {
+            toast("設定画面を開けません");
+        }
+    }
+
     private void showPermissionSettingsDialog(String title, String message) {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
-                .setPositiveButton("設定を開く", (d, w) -> {
-                    try {
-                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", getPackageName(), null)));
-                    } catch (ActivityNotFoundException e) { toast("設定画面を開けません"); }
-                })
+                .setPositiveButton("設定を開く", (d, w) -> openAppDetailsSettings())
                 .setNegativeButton("閉じる", null)
                 .show();
     }
@@ -495,6 +595,13 @@ public final class MainActivity extends Activity {
                 lastSeenVoiceCommitAt = commitAt;
                 web.evaluateJavascript(
                         "window.dispatchEvent(new CustomEvent('dump:native-voice-committed'));",
+                        null);
+            }
+            boolean locGranted = hasLocationPermission();
+            if (locGranted != lastReportedLocationGranted) {
+                lastReportedLocationGranted = locGranted;
+                web.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('dump:native-geo-status',{detail:{granted:" + locGranted + "}}));",
                         null);
             }
         }
@@ -1506,6 +1613,8 @@ public final class MainActivity extends Activity {
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
         }
         if (picker != null) picker.dismiss();
+        geoCallback = null;
+        geoOrigin = null;
         complete(null);
         web.destroy();
         super.onDestroy();

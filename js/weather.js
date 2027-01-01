@@ -6,8 +6,10 @@
   const CACHE_TTL_MS = 30 * 60 * 1000;
   const GEO_CACHE_TTL_MS = 60 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 10000;
-  const GEO_TIMEOUT_MS = 8000;
+  const GEO_TIMEOUT_MS = 20000;
   const REVERSE_GEO_TIMEOUT_MS = 6000;
+  const GEO_MIN_APK_VERSION_CODE = 29;
+  const GEO_APK_DOWNLOAD_URL = '/dump.apk?v=29';
 
   const HOURLY_STRIP_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
@@ -809,12 +811,15 @@
     statusEl.classList.remove('hidden');
     const btnLabel = options.retryLabel || '再試行';
     const retryBtn = options.retry
-      ? `<button type="button" class="home-wx-retry-btn" id="home-weather-retry-btn">${escHtml(btnLabel)}</button>`
+      ? (options.retryHref
+          ? `<a class="home-wx-retry-btn" id="home-weather-retry-btn" href="${escHtml(options.retryHref)}">${escHtml(btnLabel)}</a>`
+          : `<button type="button" class="home-wx-retry-btn" id="home-weather-retry-btn">${escHtml(btnLabel)}</button>`)
       : '';
     statusEl.innerHTML = `<span class="home-wx-status-msg">${escHtml(msg)}</span>${retryBtn}`;
-    if (options.retry) {
+    if (options.retry && !options.retryHref) {
       const btn = document.getElementById('home-weather-retry-btn');
-      if (btn) btn.addEventListener('click', () => refreshHomeWeatherWidget());
+      const handler = typeof options.onRetry === 'function' ? options.onRetry : refreshHomeWeatherWidget;
+      if (btn) btn.addEventListener('click', () => handler());
     }
   }
 
@@ -967,9 +972,69 @@
     }
   }
 
+  function getAndroidApkGeoInfo() {
+    const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    if (!ua.includes('DumpAndroid/')) {
+      return { isAndroidApp: false, versionCode: 0, needsUpdateForGeo: false };
+    }
+    const m = ua.match(/DumpApk\/(\d+)(?:\/([0-9A-Za-z._-]+))?/);
+    const versionCode = m ? (Number(m[1]) || 0) : 0;
+    return {
+      isAndroidApp: true,
+      versionCode,
+      needsUpdateForGeo: versionCode < GEO_MIN_APK_VERSION_CODE
+    };
+  }
+
+  function queryNativeGeoStatus() {
+    const info = getAndroidApkGeoInfo();
+    if (!info.isAndroidApp || info.needsUpdateForGeo) return null;
+    try {
+      const raw = window.prompt('DUMP:geoStatus', '');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return { supported: !!parsed.supported, granted: !!parsed.granted };
+      }
+    } catch (_) { }
+    return null;
+  }
+
+  function openWeatherNativeGeoSettings() {
+    const info = getAndroidApkGeoInfo();
+    if (!info.isAndroidApp || info.needsUpdateForGeo) return false;
+    try {
+      return window.prompt('DUMP:geoOpenSettings', '') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function showApkUpdateForGeoStatus() {
+    renderHeader(0, false, '');
+    showWeatherStatus('位置情報を許可するにはAndroid版 1.28 への更新が必要です。', {
+      hideContent: true,
+      retry: true,
+      retryLabel: '⬇️ Android版 1.28 に更新',
+      retryHref: GEO_APK_DOWNLOAD_URL
+    });
+  }
+
   async function resolveGeoAndFetch(opts) {
     const options = opts || {};
     if (state.geoInFlight) return { ok: false, state: 'busy' };
+    const apkGeo = getAndroidApkGeoInfo();
+    if (apkGeo.needsUpdateForGeo && (!options.fallbackGeo || options.strictGeo)) {
+      if (!options.fallbackGeo || !state.lastData) {
+        showApkUpdateForGeoStatus();
+      }
+      return {
+        ok: false,
+        state: 'apk_update_required',
+        apkUrl: GEO_APK_DOWNLOAD_URL,
+        message: '現在のAndroid版DUMPでは位置情報の許可画面を開けません。Android版 1.28 へ更新してからお試しください。'
+      };
+    }
     state.geoInFlight = true;
     setRefreshingUi(true);
 
@@ -1025,13 +1090,36 @@
   }
 
   async function getWeatherGeoStatus() {
-    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-      return { state: 'unsupported', hasCache: false, hasWeather: false, placeName: '' };
-    }
     const geo = readGeoCache();
     const hasCache = !!geo;
     const placeName = (geo && geo.placeName) || '';
     const hasWeather = !!state.lastData;
+
+    const apkGeo = getAndroidApkGeoInfo();
+    if (apkGeo.needsUpdateForGeo) {
+      return {
+        state: 'apk_update_required',
+        hasCache,
+        hasWeather,
+        placeName,
+        apkUrl: GEO_APK_DOWNLOAD_URL
+      };
+    }
+    if (apkGeo.isAndroidApp) {
+      const nativeStatus = queryNativeGeoStatus();
+      if (nativeStatus && nativeStatus.supported) {
+        return {
+          state: nativeStatus.granted ? 'granted' : 'prompt',
+          hasCache,
+          hasWeather,
+          placeName
+        };
+      }
+    }
+
+    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      return { state: 'unsupported', hasCache: false, hasWeather: false, placeName: '' };
+    }
 
     let permState = '';
     try {
@@ -1115,6 +1203,11 @@
       return;
     }
 
+    if (getAndroidApkGeoInfo().needsUpdateForGeo) {
+      showApkUpdateForGeoStatus();
+      return;
+    }
+
     // 初回（位置情報キャッシュなし）：同一セッションで自動試行は1回のみ
     if (!state.autoGeoTried) {
       state.autoGeoTried = true;
@@ -1133,10 +1226,17 @@
     renderHomeWeatherWidget({ force: true });
   }
 
+  window.addEventListener('dump:native-geo-status', (ev) => {
+    if (ev && ev.detail && ev.detail.granted && !isWidgetHidden() && !state.geoInFlight) {
+      resolveGeoAndFetch({ force: true, fallbackGeo: readGeoCache() });
+    }
+  });
+
   window.renderHomeWeatherWidget = renderHomeWeatherWidget;
   window.refreshHomeWeatherWidget = refreshHomeWeatherWidget;
   window.getWeatherGeoStatus = getWeatherGeoStatus;
   window.requestWeatherGeolocationPermission = requestWeatherGeolocationPermission;
+  window.openWeatherNativeGeoSettings = openWeatherNativeGeoSettings;
   window.dumpWeather = {
     getWeatherInfo,
     extractTodayForecast,
@@ -1145,6 +1245,7 @@
     formatPlaceNameFromBigDataCloud,
     formatPlaceNameFromNominatim,
     getWeatherGeoStatus,
-    requestWeatherGeolocationPermission
+    requestWeatherGeolocationPermission,
+    openWeatherNativeGeoSettings
   };
 })();

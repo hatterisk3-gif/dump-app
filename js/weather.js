@@ -7,6 +7,7 @@
   const GEO_CACHE_TTL_MS = 60 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 10000;
   const GEO_TIMEOUT_MS = 8000;
+  const REVERSE_GEO_TIMEOUT_MS = 6000;
 
   const HOURLY_STRIP_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
@@ -20,6 +21,7 @@
   const state = {
     inFlight: false,
     geoInFlight: false,
+    placeInFlight: false,
     autoGeoTried: false,
     abortCtrl: null,
     selectedHour: null,
@@ -73,6 +75,10 @@
     return n < 10 ? n.toFixed(1) : String(Math.round(n));
   }
 
+  function normalizePlaceName(val) {
+    return String(val == null ? '' : val).replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+
   function normalizeCoords(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const lat = Number(raw.lat);
@@ -83,6 +89,7 @@
     return {
       lat: Math.round(lat * 10000) / 10000,
       lon: Math.round(lon * 10000) / 10000,
+      placeName: normalizePlaceName(raw.placeName),
       updatedAt: Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : 0
     };
   }
@@ -102,7 +109,16 @@
   }
 
   function writeGeoCache(coords) {
-    const norm = normalizeCoords({ lat: coords.lat, lon: coords.lon, updatedAt: Date.now() });
+    const prev = readGeoCache();
+    const keepUpdated = Number(coords.updatedAt);
+    const norm = normalizeCoords({
+      lat: coords.lat,
+      lon: coords.lon,
+      placeName: coords.placeName != null
+        ? coords.placeName
+        : ((prev && coordKey(prev) === coordKey(coords)) ? prev.placeName : ''),
+      updatedAt: Number.isFinite(keepUpdated) && keepUpdated > 0 ? keepUpdated : Date.now()
+    });
     if (!norm) return null;
     try {
       localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(norm));
@@ -126,6 +142,108 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
     } catch (_) { }
+  }
+
+  function composePlaceLabel(pref, muni, fallback) {
+    const p = normalizePlaceName(pref);
+    const m = normalizePlaceName(muni);
+    if (p && m) {
+      if (m === p || m.includes(p)) return m;
+      const joined = `${p} ${m}`;
+      return joined.length <= 10 ? joined : m;
+    }
+    return m || p || normalizePlaceName(fallback);
+  }
+
+  function formatPlaceNameFromBigDataCloud(data) {
+    if (!data || typeof data !== 'object') return '';
+    const pref = String(data.principalSubdivision || '').trim();
+    const city = String(data.city || '').trim();
+    const locality = String(data.locality || '').trim();
+
+    let muni = '';
+    if (city && locality) {
+      if (city === pref) muni = locality;
+      else if (locality.includes(city)) muni = locality;
+      else muni = city;
+    } else {
+      muni = city || locality;
+    }
+
+    return composePlaceLabel(pref, muni, data.countryName || '');
+  }
+
+  function formatPlaceNameFromNominatim(data) {
+    if (!data || typeof data !== 'object') return '';
+    const addr = data.address && typeof data.address === 'object' ? data.address : {};
+    const pref = String(addr.province || addr.state || '').trim();
+    const muni = String(addr.city || addr.ward || addr.town || addr.village || addr.county || '').trim();
+    return composePlaceLabel(pref, muni, addr.country || '');
+  }
+
+  async function fetchJsonWithTimeout(url, timeoutMs) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timerId = null;
+    if (ctrl) {
+      timerId = setTimeout(() => {
+        try { ctrl.abort(); } catch (_) { }
+      }, timeoutMs);
+    }
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res || !res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timerId) clearTimeout(timerId);
+    }
+  }
+
+  async function resolvePlaceName(lat, lon) {
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&localityLanguage=ja`;
+    const bdc = await fetchJsonWithTimeout(bdcUrl, REVERSE_GEO_TIMEOUT_MS);
+    const bdcName = formatPlaceNameFromBigDataCloud(bdc);
+    if (bdcName) return bdcName;
+
+    const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}&accept-language=ja&zoom=12`;
+    const nom = await fetchJsonWithTimeout(nomUrl, REVERSE_GEO_TIMEOUT_MS);
+    const nomName = formatPlaceNameFromNominatim(nom);
+    if (nomName) return nomName;
+
+    return '';
+  }
+
+  async function ensurePlaceName(coords, opts) {
+    const options = opts || {};
+    if (!coords) return '';
+    if (coords.placeName && !options.force) return coords.placeName;
+    if (state.placeInFlight && !options.force) return coords.placeName || '';
+    state.placeInFlight = true;
+    const reqKey = coordKey(coords);
+    try {
+      const name = await resolvePlaceName(coords.lat, coords.lon);
+      if (!name) return coords.placeName || '';
+      const latest = readGeoCache();
+      if (latest && coordKey(latest) === reqKey) {
+        const updated = writeGeoCache({
+          lat: latest.lat,
+          lon: latest.lon,
+          placeName: name,
+          updatedAt: latest.updatedAt
+        });
+        if (state.lastCoords && coordKey(state.lastCoords) === reqKey) {
+          state.lastCoords = updated || { ...state.lastCoords, placeName: name };
+        }
+        renderHeader(state.lastFetchedAt, state.offline, name);
+      }
+      return name;
+    } finally {
+      state.placeInFlight = false;
+    }
   }
 
   function getWeatherInfo(code, isDay) {
@@ -230,7 +348,6 @@
     const validTemps = hours.map((h) => h.temp).filter((v) => Number.isFinite(v));
     if (!validTemps.length) return null;
 
-    // 欠損気温を直近値で補間
     let carry = validTemps[0];
     hours = hours.map((h) => {
       if (Number.isFinite(h.temp)) {
@@ -352,7 +469,6 @@
     const linePath = buildSmoothPath(points);
     const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${baseBottom.toFixed(1)} L ${points[0].x.toFixed(1)} ${baseBottom.toFixed(1)} Z`;
 
-    // グリッド（上限・中央・下限）
     const tMid = Math.round((tMin + tMax) / 2);
     const gridLevels = [
       { val: tMax, y: PAD_TOP },
@@ -365,7 +481,6 @@
       + `<text x="${PAD_LEFT - 5}" y="${(g.y + 3.5).toFixed(1)}" text-anchor="end" class="home-wx-axis-label">${Math.round(g.val)}°</text>`
     )).join('');
 
-    // 右軸（降水量目安）
     const rightAxisSvg = [
       { label: `${pScaleMax}mm`, y: baseBottom - pMaxBarH },
       { label: '0', y: baseBottom }
@@ -373,7 +488,6 @@
       `<text x="${SVG_W - PAD_RIGHT + 4}" y="${(g.y + 3).toFixed(1)}" text-anchor="start" class="home-wx-axis-label home-wx-axis-precip">${escHtml(g.label)}</text>`
     )).join('');
 
-    // 降水量バー（下層）
     const barW = Math.max(4, Math.min(10, stepX * 0.62));
     let peakPrecipIdx = -1;
     let peakPrecipVal = 0;
@@ -399,7 +513,6 @@
       peakPrecipLabelSvg = `<text x="${pp.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" class="home-wx-peak-rain">${formatPrecip(peakPrecipVal)}mm</text>`;
     }
 
-    // 最高 / 最低気温インデックス
     let maxIdx = 0;
     let minIdx = 0;
     for (let i = 1; i < points.length; i++) {
@@ -427,7 +540,6 @@
         + `<circle cx="${minPt.x.toFixed(1)}" cy="${minPt.y.toFixed(1)}" r="3.2" class="home-wx-dot-min" />`
         + `<text x="${tempXShift(minIdx).toFixed(1)}" y="${minLabelY.toFixed(1)}" text-anchor="${tempAnchor(minIdx)}" class="home-wx-label-min">${formatTemp(minPt.temp, 0)}°</text>`;
 
-    // X軸時刻ラベル
     const xLabelsSvg = [0, 3, 6, 9, 12, 15, 18, 21].map((hr) => {
       const idx = points.findIndex((p) => p.hour === hr);
       if (idx < 0) return '';
@@ -435,7 +547,6 @@
       return `<text x="${points[idx].x.toFixed(1)}" y="${SVG_H - 5}" text-anchor="${anchor}" class="home-wx-axis-label">${hr}</text>`;
     }).join('');
 
-    // 現在時刻ライン & 選択ライン
     const nowHour = Number.isFinite(model.nowHour) ? model.nowHour : new Date().getHours();
     const nowIdx = points.findIndex((p) => p.hour === nowHour);
     let nowGuideSvg = '';
@@ -455,7 +566,6 @@
         + `<circle cx="${sp.x.toFixed(1)}" cy="${sp.y.toFixed(1)}" r="${isUserSel ? '5' : '4'}" class="home-wx-sel-dot${isUserSel ? ' is-user' : ''}" />`;
     }
 
-    // 凡例
     const legendSvg = (
       `<g class="home-wx-legend">`
       + `<line x1="${PAD_LEFT}" y1="9" x2="${PAD_LEFT + 11}" y2="9" class="home-wx-temp-line-swatch" />`
@@ -626,7 +736,20 @@
     }
   }
 
-  function renderHeader(fetchedAt, isOffline) {
+  function renderHeader(fetchedAt, isOffline, placeName) {
+    const badgeEl = document.getElementById('home-weather-loc-badge');
+    const nameEl = document.getElementById('home-weather-place-name');
+    const cleanName = normalizePlaceName(placeName);
+    if (badgeEl && nameEl) {
+      if (cleanName) {
+        nameEl.textContent = cleanName;
+        badgeEl.classList.remove('hidden');
+      } else {
+        nameEl.textContent = '';
+        badgeEl.classList.add('hidden');
+      }
+    }
+
     const updatedEl = document.getElementById('home-weather-updated');
     if (!updatedEl) return;
     const t = formatTimeHHMM(fetchedAt);
@@ -703,7 +826,7 @@
     if (state.selectedHour == null || state.selectedHour < 0 || state.selectedHour > 23) {
       state.selectedHour = null;
     }
-    renderHeader(fetchedAt, isOffline);
+    renderHeader(fetchedAt, isOffline, coords && coords.placeName);
     renderSummary(model);
     updateInspector(model);
     renderChartOnly(model);
@@ -718,6 +841,10 @@
     if (!card) return true;
     if (card.classList.contains('hidden')) return true;
     return false;
+  }
+
+  function isTutorialOpen() {
+    return document.documentElement.classList.contains('dump-tutorial-open');
   }
 
   function getCurrentPositionPromise() {
@@ -749,17 +876,17 @@
   function geoErrorMessage(err) {
     const code = err && typeof err.code === 'number' ? err.code : -1;
     if (code === 0) {
-      return { msg: 'この環境では現在地を取得できません。', retry: false };
+      return { msg: 'この環境では位置情報を取得できません。', retry: false };
     }
     if (code === 1) {
       return {
         msg: '位置情報の利用が許可されていません。端末・ブラウザの設定で位置情報を許可してください。',
         retry: true,
-        retryLabel: '📍 現在地を取得'
+        retryLabel: '📍 位置情報を許可'
       };
     }
     return {
-      msg: '現在地を取得できませんでした。通信やGPSの状態を確認して再試行してください。',
+      msg: '位置情報を取得できませんでした。通信やGPSの状態を確認して再試行してください。',
       retry: true,
       retryLabel: '📍 再試行'
     };
@@ -767,7 +894,7 @@
 
   async function fetchWeather(coords, opts) {
     const options = opts || {};
-    if (state.inFlight && !options.abortPrevious) return;
+    if (state.inFlight && !options.abortPrevious) return false;
     if (state.abortCtrl) {
       try { state.abortCtrl.abort(); } catch (_) { }
     }
@@ -804,22 +931,32 @@
         payload: raw
       });
 
-      paintForecast(coords, model, nowTs, false);
+      const latestGeo = readGeoCache();
+      const mergedCoords = (latestGeo && coordKey(latestGeo) === reqKey)
+        ? latestGeo
+        : coords;
+      paintForecast(mergedCoords, model, nowTs, false);
+      return true;
     } catch (err) {
-      if (err && err.name === 'AbortError' && options.silentAbort) return;
+      if (err && err.name === 'AbortError' && options.silentAbort) return false;
       state.lastError = err ? String(err.message || err) : 'fetch error';
       const cache = readCache();
       const cacheModel = cache && cache.key === reqKey ? extractTodayForecast(cache.payload) : null;
       if (cacheModel) {
-        paintForecast(coords, cacheModel, cache.fetchedAt, true);
+        const latestGeo = readGeoCache();
+        const mergedCoords = (latestGeo && coordKey(latestGeo) === reqKey)
+          ? latestGeo
+          : coords;
+        paintForecast(mergedCoords, cacheModel, cache.fetchedAt, true);
       } else {
-        renderHeader(0, true);
+        renderHeader(0, true, coords && coords.placeName);
         showWeatherStatus('天気情報を取得できませんでした。通信環境をご確認ください。', {
           hideContent: true,
           retry: true,
           retryLabel: '再試行'
         });
       }
+      return false;
     } finally {
       if (timerId) clearTimeout(timerId);
       if (state.abortCtrl === ctrl) {
@@ -832,39 +969,91 @@
 
   async function resolveGeoAndFetch(opts) {
     const options = opts || {};
-    if (state.geoInFlight) return;
+    if (state.geoInFlight) return { ok: false, state: 'busy' };
     state.geoInFlight = true;
     setRefreshingUi(true);
 
     const fallbackGeo = options.fallbackGeo || null;
     if (!fallbackGeo && !state.lastData) {
-      renderHeader(0, false);
-      showWeatherStatus('現在地を取得中…', { hideContent: true });
+      renderHeader(0, false, '');
+      showWeatherStatus('位置情報を取得中…', { hideContent: true });
     }
 
     try {
       const pos = await getCurrentPositionPromise();
-      const savedGeo = writeGeoCache(pos);
+      const prev = readGeoCache();
+      const sameSpot = !!(prev && coordKey(prev) === coordKey(pos));
+      const savedGeo = writeGeoCache({
+        lat: pos.lat,
+        lon: pos.lon,
+        placeName: sameSpot ? prev.placeName : '',
+        updatedAt: Date.now()
+      });
       state.geoInFlight = false;
       if (!savedGeo) throw new Error('invalid geo');
-      await fetchWeather(savedGeo, { abortPrevious: true });
+
+      const weatherTask = fetchWeather(savedGeo, { abortPrevious: true });
+      const placeTask = (!savedGeo.placeName || options.force)
+        ? ensurePlaceName(savedGeo, { force: !sameSpot })
+        : Promise.resolve(savedGeo.placeName);
+
+      const results = await Promise.all([weatherTask, placeTask]);
+      const finalPlace = normalizePlaceName(results[1] || (readGeoCache() && readGeoCache().placeName) || '');
+      return { ok: true, state: 'granted', placeName: finalPlace };
     } catch (err) {
       state.geoInFlight = false;
       setRefreshingUi(false);
       state.lastError = err ? String(err.message || err) : 'geo error';
-      if (fallbackGeo) {
-        // 直近の現在地があればその座標で天気取得を試みる（キャッシュがあればオフライン表示）
+      const info = geoErrorMessage(err);
+      const code = err && typeof err.code === 'number' ? err.code : -1;
+      const geoState = code === 1 ? 'denied' : (code === 0 ? 'unsupported' : 'error');
+
+      if (fallbackGeo && !options.strictGeo) {
         await fetchWeather(fallbackGeo, { abortPrevious: !!options.force });
-      } else {
-        const info = geoErrorMessage(err);
-        renderHeader(0, false);
-        showWeatherStatus(info.msg, {
-          hideContent: true,
-          retry: info.retry,
-          retryLabel: info.retryLabel
-        });
+        if (!fallbackGeo.placeName) ensurePlaceName(fallbackGeo);
+        return { ok: false, code, state: geoState, message: info.msg, usedFallback: true };
       }
+
+      renderHeader(0, false, '');
+      showWeatherStatus(info.msg, {
+        hideContent: true,
+        retry: info.retry,
+        retryLabel: info.retryLabel
+      });
+      return { ok: false, code, state: geoState, message: info.msg };
     }
+  }
+
+  async function getWeatherGeoStatus() {
+    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      return { state: 'unsupported', hasCache: false, hasWeather: false, placeName: '' };
+    }
+    const geo = readGeoCache();
+    const hasCache = !!geo;
+    const placeName = (geo && geo.placeName) || '';
+    const hasWeather = !!state.lastData;
+
+    let permState = '';
+    try {
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        const perm = await navigator.permissions.query({ name: 'geolocation' });
+        if (perm && typeof perm.state === 'string') permState = perm.state;
+      }
+    } catch (_) { }
+
+    if (permState === 'denied') {
+      return { state: 'denied', hasCache, hasWeather, placeName };
+    }
+    if (permState === 'granted' || hasCache) {
+      return { state: 'granted', hasCache, hasWeather, placeName };
+    }
+    return { state: 'prompt', hasCache, hasWeather, placeName };
+  }
+
+  async function requestWeatherGeolocationPermission() {
+    state.autoGeoTried = true;
+    const geo = readGeoCache();
+    return await resolveGeoAndFetch({ force: true, strictGeo: true, fallbackGeo: geo });
   }
 
   function renderHomeWeatherWidget(opts) {
@@ -891,6 +1080,9 @@
 
     if (geo && cachedModel) {
       paintForecast(geo, cachedModel, cache.fetchedAt, false);
+      if (!geo.placeName) {
+        ensurePlaceName(geo);
+      }
       if (!isWeatherFresh) {
         if (isGeoFresh) {
           fetchWeather(geo);
@@ -902,8 +1094,9 @@
     }
 
     if (geo) {
-      renderHeader(0, false);
+      renderHeader(0, false, geo.placeName);
       showWeatherStatus('天気データを取得中…', { hideContent: true });
+      if (!geo.placeName) ensurePlaceName(geo);
       if (isGeoFresh) {
         fetchWeather(geo);
       } else {
@@ -912,15 +1105,26 @@
       return;
     }
 
-    // 初回（現在地キャッシュなし）：同一セッションで自動試行は1回のみ
+    if (isTutorialOpen()) {
+      renderHeader(0, false, '');
+      showWeatherStatus('位置情報を許可すると、今いる地域の天気を表示します。', {
+        hideContent: true,
+        retry: true,
+        retryLabel: '📍 位置情報を許可'
+      });
+      return;
+    }
+
+    // 初回（位置情報キャッシュなし）：同一セッションで自動試行は1回のみ
     if (!state.autoGeoTried) {
       state.autoGeoTried = true;
       resolveGeoAndFetch({ fallbackGeo: null });
     } else if (!state.geoInFlight && !state.inFlight && !state.lastData) {
-      showWeatherStatus('現在地の天気・気温・降水量を表示します。', {
+      renderHeader(0, false, '');
+      showWeatherStatus('位置情報を許可すると、今いる地域の天気を表示します。', {
         hideContent: true,
         retry: true,
-        retryLabel: '📍 現在地を取得'
+        retryLabel: '📍 位置情報を許可'
       });
     }
   }
@@ -931,10 +1135,16 @@
 
   window.renderHomeWeatherWidget = renderHomeWeatherWidget;
   window.refreshHomeWeatherWidget = refreshHomeWeatherWidget;
+  window.getWeatherGeoStatus = getWeatherGeoStatus;
+  window.requestWeatherGeolocationPermission = requestWeatherGeolocationPermission;
   window.dumpWeather = {
     getWeatherInfo,
     extractTodayForecast,
     buildComboChartSvg,
-    normalizeCoords
+    normalizeCoords,
+    formatPlaceNameFromBigDataCloud,
+    formatPlaceNameFromNominatim,
+    getWeatherGeoStatus,
+    requestWeatherGeolocationPermission
   };
 })();

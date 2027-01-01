@@ -1195,7 +1195,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v754';
+    window.__DUMP_BUILD__ = 'v756';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -10932,6 +10932,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.2rem;
+      max-width: 11rem;
       padding: 0.16rem 0.52rem;
       border-radius: 9999px;
       background: var(--t-surface-2);
@@ -10940,6 +10941,12 @@
       font-size: 0.68rem;
       font-weight: 800;
       line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .home-wx-loc-badge #home-weather-place-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
@@ -11926,8 +11933,9 @@
       display: grid;
     }
 
-    .fortune-wheel-cols--date {
-      grid-template-columns: 1.25fr 0.9fr 0.9fr;
+    .fortune-wheel-cols--date,
+    .fortune-wheel-labels--date {
+      grid-template-columns: 1.9fr 0.72fr 0.72fr;
     }
 
     .fortune-wheel-cols--time {
@@ -11977,6 +11985,45 @@
       font-size: 17px;
       font-weight: 800;
       transform: scale(1.06);
+    }
+
+    .fortune-wheel-item--year {
+      gap: 5px;
+      padding: 0 4px;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    .fortune-wheel-item--year.is-selected {
+      font-size: 15.5px;
+      transform: scale(1.03);
+    }
+
+    .fortune-wheel-year-num {
+      line-height: 1;
+    }
+
+    .fortune-wheel-era {
+      font-family: var(--app-font-family, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      opacity: 0.78;
+      letter-spacing: -0.01em;
+    }
+
+    .fortune-wheel-item--year.is-selected .fortune-wheel-era {
+      font-size: 11.5px;
+      opacity: 0.9;
+    }
+
+    .fortune-wheel-era--split {
+      font-size: 9.5px;
+      letter-spacing: -0.03em;
+    }
+
+    .fortune-wheel-item--year.is-selected .fortune-wheel-era--split {
+      font-size: 10px;
     }
 
     .fortune-slider-btn {
@@ -23373,9 +23420,9 @@
                 </svg>
                 <span>今日の天気</span>
               </h3>
-              <span class="home-wx-loc-badge">
+              <span id="home-weather-loc-badge" class="home-wx-loc-badge hidden">
                 <span aria-hidden="true">📍</span>
-                <span>現在地</span>
+                <span id="home-weather-place-name"></span>
               </span>
             </div>
             <div class="home-wx-head-right">
@@ -23581,9 +23628,8 @@
                 1995-01-01
               </div>
             </div>
-            <div class="grid text-center text-[11px] font-bold text-amber-300/80"
-              style="grid-template-columns: 1.25fr 0.9fr 0.9fr;">
-              <span>年</span>
+            <div class="grid fortune-wheel-labels--date text-center text-[11px] font-bold text-amber-300/80">
+              <span>年（和暦）</span>
               <span>月</span>
               <span>日</span>
             </div>
@@ -23818,9 +23864,8 @@
 
               <!-- 生年月日ドラムピッカー（年・月・日） -->
               <div class="space-y-1.5">
-                <div class="grid text-center text-[11px] font-bold text-sky-300/80"
-                  style="grid-template-columns: 1.25fr 0.9fr 0.9fr;">
-                  <span>年</span>
+                <div class="grid fortune-wheel-labels--date text-center text-[11px] font-bold text-sky-300/80">
+                  <span>年（和暦）</span>
                   <span>月</span>
                   <span>日</span>
                 </div>

@@ -9759,6 +9759,37 @@
     const fortuneWheelSyncLock = { year: false, month: false, day: false, hour: false, minute: false };
     const fortuneWheelRaf = {};
 
+    function formatJapaneseEraForWheelYear(year) {
+      const y = Number(year);
+      if (y > 2019) return { label: `令和${y - 2018}年`, isSplit: false };
+      if (y === 2019) return { label: '平成31/令和元', isSplit: true };
+      if (y > 1989) return { label: `平成${y - 1988}年`, isSplit: false };
+      if (y === 1989) return { label: '昭和64/平成元', isSplit: true };
+      if (y > 1926) return { label: `昭和${y - 1925}年`, isSplit: false };
+      if (y === 1926) return { label: '大正15/昭和元', isSplit: true };
+      if (y > 1912) return { label: `大正${y - 1911}年`, isSplit: false };
+      if (y === 1912) return { label: '明治45/大正元', isSplit: true };
+      if (y >= 1868) return { label: y === 1868 ? '明治元年' : `明治${y - 1867}年`, isSplit: false };
+      return { label: '', isSplit: false };
+    }
+
+    function buildFortuneYearWheelItem(item, year) {
+      item.classList.add('fortune-wheel-item--year');
+      const yearSpan = document.createElement('span');
+      yearSpan.className = 'fortune-wheel-year-num';
+      yearSpan.textContent = `${year}年`;
+      item.appendChild(yearSpan);
+      const eraInfo = formatJapaneseEraForWheelYear(year);
+      if (eraInfo.label) {
+        const eraSpan = document.createElement('span');
+        eraSpan.className = eraInfo.isSplit
+          ? 'fortune-wheel-era fortune-wheel-era--split'
+          : 'fortune-wheel-era';
+        eraSpan.textContent = eraInfo.label;
+        item.appendChild(eraSpan);
+      }
+    }
+
     function populateFortuneWheel(type, values, formatFn) {
       const el = document.getElementById(`fortune-wheel-${type}`);
       if (!el) return;
@@ -9768,7 +9799,8 @@
         item.className = 'fortune-wheel-item';
         item.dataset.val = String(val);
         item.dataset.idx = String(idx);
-        item.textContent = formatFn(val);
+        const formatted = formatFn(val, item);
+        if (typeof formatted === 'string') item.textContent = formatted;
         frag.appendChild(item);
       });
       el.innerHTML = '';
@@ -9892,7 +9924,7 @@
 
       const years = [];
       for (let y = FORTUNE_WHEEL_MIN_YEAR; y <= FORTUNE_WHEEL_MAX_YEAR; y++) years.push(y);
-      populateFortuneWheel('year', years, (y) => `${y}年`);
+      populateFortuneWheel('year', years, (y, item) => buildFortuneYearWheelItem(item, y));
 
       const months = [];
       for (let m = 1; m <= 12; m++) months.push(m);
@@ -9982,7 +10014,11 @@
       const dateText = `${fortuneActiveInput.year}-${String(fortuneActiveInput.month).padStart(2, '0')}-${String(fortuneActiveInput.day).padStart(2, '0')}`;
 
       if (badge) badge.textContent = `${dateText} ${timeText}`;
-      if (modalSummary) modalSummary.textContent = `${fortuneActiveInput.year}年${fortuneActiveInput.month}月${fortuneActiveInput.day}日 ${timeText}（${genderText}）`;
+      if (modalSummary) {
+        const eraInfo = typeof calculateJapaneseEraAndAge === 'function' ? calculateJapaneseEraAndAge(dateText) : null;
+        const eraParen = eraInfo && eraInfo.era ? `（${eraInfo.era}）` : '';
+        modalSummary.textContent = `${fortuneActiveInput.year}年${eraParen}${fortuneActiveInput.month}月${fortuneActiveInput.day}日 ${timeText}（${genderText}）`;
+      }
     }
 
     let fortuneAppliedSnapshot = null;
@@ -24721,7 +24757,8 @@
         item.className = 'fortune-wheel-item';
         item.dataset.val = String(val);
         item.dataset.idx = String(idx);
-        item.textContent = formatFn(val);
+        const formatted = formatFn(val, item);
+        if (typeof formatted === 'string') item.textContent = formatted;
         frag.appendChild(item);
       });
       el.innerHTML = '';
@@ -24873,7 +24910,7 @@
     function initFortuneQuickWheels() {
       const years = [];
       for (let y = FORTUNE_WHEEL_MIN_YEAR; y <= FORTUNE_WHEEL_MAX_YEAR; y++) years.push(y);
-      fortuneQuickPopulate('year', years, (y) => `${y}年`);
+      fortuneQuickPopulate('year', years, (y, item) => buildFortuneYearWheelItem(item, y));
       const months = [];
       for (let m = 1; m <= 12; m++) months.push(m);
       fortuneQuickPopulate('month', months, (m) => `${m}月`);
@@ -24945,7 +24982,11 @@
       const m = fortuneQuickInput.month;
       const d = fortuneQuickInput.day;
       const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      if (badge) badge.textContent = dateStr;
+      if (badge) {
+        const eraInfo = typeof calculateJapaneseEraAndAge === 'function' ? calculateJapaneseEraAndAge(dateStr) : null;
+        const eraParen = eraInfo && eraInfo.era ? `（${eraInfo.era}）` : '';
+        badge.textContent = `${dateStr}${eraParen}`;
+      }
       if (!box || typeof calculateSanmeiChart !== 'function') return;
 
       const timed = fortuneQuickChartTimeForDate(y, m, d);
@@ -33183,6 +33224,20 @@
           ]
         },
         {
+          id: 'tool-weather',
+          kind: 'toggle',
+          kicker: 'ホームツール',
+          title: '今日の天気',
+          icon: '🌤️',
+          key: 'setting_show_tool_weather',
+          geoPermission: true,
+          body: [
+            '今いる地域の今日の天気・24時間の気温グラフ・降水量をホーム画面に表示できます。',
+            '天気と地域名を表示するには位置情報の許可が必要です。下のボタンから今すぐ許可できます。',
+            '使わない場合は「使わない」を選ぶと、ホームから隠れます。'
+          ]
+        },
+        {
           id: 'tool-qr',
           kind: 'toggle',
           kicker: 'ホームツール',
@@ -33351,6 +33406,7 @@
         'tab-housework': { tab: 'input-mode', targets: ['#tab-housework-mode'] },
         'tab-health': { tab: 'input-mode', targets: ['#tab-health-mode'] },
         'tool-assistant': { tab: 'home-mode', targets: ['#home-section-assistant'] },
+        'tool-weather': { tab: 'home-mode', targets: ['#home-weather-card'] },
         'tool-qr': { tab: 'home-mode', targets: ['#home-btn-qr'] },
         'tool-metronome': { tab: 'home-mode', targets: ['#home-btn-metronome'] },
         'tool-fortune': { tab: 'home-mode', targets: ['#home-btn-fortune'] },
@@ -33447,7 +33503,18 @@
       }
 
       if (step.kind === 'toggle') {
-        return `${header}${buildDumpTutorialToggleActions(step)}`;
+        const extra = (step.geoPermission && isTutorialToggleOn(step.key))
+          ? `
+            <div id="dump-tut-weather-geo-panel" class="dump-tut-row rounded-2xl px-3 py-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold">位置情報の許可</span>
+                <span id="dump-tut-weather-geo-badge" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black border dump-tut-divider dump-tut-muted">確認中…</span>
+              </div>
+              <p id="dump-tut-weather-geo-desc" class="text-[11px] font-bold dump-tut-muted leading-relaxed">位置情報を許可すると、ホーム画面に今いる地域の天気が表示されます。</p>
+              <button type="button" id="dump-tut-weather-geo-btn" onclick="dumpTutorialRequestWeatherGeo()" class="dump-tut-preset-btn is-primary w-full h-10 rounded-xl text-xs font-extrabold">📍 位置情報を許可する</button>
+            </div>`
+          : '';
+        return `${header}${buildDumpTutorialToggleActions(step)}${extra}`;
       }
 
       if (step.kind === 'startup') {
@@ -33607,6 +33674,9 @@
         if (isTutorialTargetVisible(el) || !fromToggleOff) targets.push(el);
       });
 
+      if (step && step.id === 'tool-weather' && !fromToggleOff && typeof window.renderHomeWeatherWidget === 'function') {
+        window.renderHomeWeatherWidget();
+      }
       const scrollEl = targets.find((el) => isTutorialTargetVisible(el));
       if (scrollEl && typeof scrollEl.scrollIntoView === 'function') {
         try { scrollEl.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_) { }
@@ -33706,6 +33776,9 @@
       const step = steps[s - 1];
       body.innerHTML = renderDumpTutorialStepHtml(step);
       body.scrollTop = 0;
+      if (step && step.geoPermission) {
+        syncDumpTutorialWeatherGeoUI();
+      }
 
       const token = ++dumpTutorialRenderToken;
       prepareDumpTutorialScene(step, opts);
@@ -33748,6 +33821,11 @@
       document.body.style.overflow = '';
       applyAiHandoffButtonsVisibility(isGeminiHandoffBtnEnabled(), isAntigravityHandoffBtnEnabled());
       applyFeatureVisibilityPrefs();
+      if (document.getElementById('home-mode')?.classList.contains('active')
+        && isFeaturePrefEnabled('setting_show_tool_weather')
+        && typeof window.renderHomeWeatherWidget === 'function') {
+        window.renderHomeWeatherWidget();
+      }
       if (opts && opts.markCompleted) {
         try { localStorage.setItem('setting_tutorial_completed', 'true'); } catch (_) { }
         touchAppPrefKey('setting_tutorial_completed');
@@ -33810,6 +33888,99 @@
       tryOpenWhenReady(32);
     }
 
+    let dumpTutorialWeatherGeoBusy = false;
+
+    async function syncDumpTutorialWeatherGeoUI(override) {
+      const panel = document.getElementById('dump-tut-weather-geo-panel');
+      if (!panel) return;
+      const badge = document.getElementById('dump-tut-weather-geo-badge');
+      const desc = document.getElementById('dump-tut-weather-geo-desc');
+      const btn = document.getElementById('dump-tut-weather-geo-btn');
+
+      let info = override || null;
+      if (!info) {
+        if (typeof window.getWeatherGeoStatus === 'function') {
+          try { info = await window.getWeatherGeoStatus(); } catch (_) { info = { state: 'prompt' }; }
+        } else {
+          info = { state: 'unsupported' };
+        }
+      }
+      if (!document.getElementById('dump-tut-weather-geo-panel')) return;
+
+      const geoState = info && info.state ? info.state : 'prompt';
+      const placeName = info && info.placeName ? String(info.placeName).trim() : '';
+
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('hidden', 'is-primary');
+      }
+
+      if (geoState === 'granted') {
+        if (badge) badge.textContent = placeName ? `✅ ${placeName}` : '✅ 許可済み';
+        if (desc) desc.textContent = (info && info.desc) || '今いる地域の天気と気温・降水量をホーム画面に表示します。';
+        if (btn) btn.textContent = '📍 地域・天気を再取得';
+      } else if (geoState === 'denied') {
+        if (badge) badge.textContent = 'ブロック中';
+        if (desc) desc.textContent = '位置情報がブロックされています。端末やブラウザの設定から位置情報を許可したあと、もう一度お試しください。';
+        if (btn) btn.textContent = '📍 もう一度確認する';
+      } else if (geoState === 'unsupported') {
+        if (badge) badge.textContent = '非対応';
+        if (desc) desc.textContent = 'この環境では位置情報の取得に対応していません。';
+        if (btn) btn.classList.add('hidden');
+      } else if (geoState === 'error') {
+        if (badge) badge.textContent = '取得失敗';
+        if (desc) desc.textContent = (info && info.message) || '位置情報を取得できませんでした。通信やGPSの状態を確認して再試行してください。';
+        if (btn) {
+          btn.textContent = '📍 再試行';
+          btn.classList.add('is-primary');
+        }
+      } else {
+        if (badge) badge.textContent = '未設定';
+        if (desc) desc.textContent = '下のボタンを押すと位置情報の許可ダイアログが表示されます。';
+        if (btn) {
+          btn.textContent = '📍 位置情報を許可する';
+          btn.classList.add('is-primary');
+        }
+      }
+      if (typeof positionDumpTutorialSpotlight === 'function') positionDumpTutorialSpotlight();
+    }
+
+    async function dumpTutorialRequestWeatherGeo() {
+      if (dumpTutorialWeatherGeoBusy) return;
+      if (typeof window.requestWeatherGeolocationPermission !== 'function') return;
+      dumpTutorialWeatherGeoBusy = true;
+      const badge = document.getElementById('dump-tut-weather-geo-badge');
+      const btn = document.getElementById('dump-tut-weather-geo-btn');
+      if (badge) badge.textContent = '確認中…';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '位置情報を取得中…';
+      }
+      try {
+        const res = await window.requestWeatherGeolocationPermission();
+        if (res && res.ok) {
+          await syncDumpTutorialWeatherGeoUI({
+            state: 'granted',
+            placeName: res.placeName || '',
+            desc: '位置情報を許可しました！ホーム画面に今いる地域の天気を表示しています。'
+          });
+          setTimeout(() => {
+            if (typeof positionDumpTutorialSpotlight === 'function') positionDumpTutorialSpotlight();
+          }, 120);
+        } else {
+          await syncDumpTutorialWeatherGeoUI({
+            state: (res && res.state) || 'error',
+            message: res && res.message
+          });
+        }
+      } catch (_) {
+        await syncDumpTutorialWeatherGeoUI({ state: 'error' });
+      } finally {
+        dumpTutorialWeatherGeoBusy = false;
+      }
+    }
+
+    window.dumpTutorialRequestWeatherGeo = dumpTutorialRequestWeatherGeo;
     window.openDumpTutorial = openDumpTutorial;
     window.closeDumpTutorial = closeDumpTutorial;
     window.dumpTutorialNextStep = dumpTutorialNextStep;

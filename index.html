@@ -1195,7 +1195,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v761';
+    window.__DUMP_BUILD__ = 'v762';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -10889,8 +10889,13 @@
       --wx-temp-line: #fb923c;
       --wx-temp-hi: #fb7185;
       --wx-temp-lo: #60a5fa;
-      --wx-rain-bar: rgba(56, 189, 248, 0.55);
+      --wx-rain-bar: rgba(56, 189, 248, 0.78);
       --wx-rain-bar-active: #38bdf8;
+      --wx-rain-bar-zero: rgba(148, 163, 184, 0.22);
+      --wx-rain-bar-zero-active: rgba(56, 189, 248, 0.65);
+      --wx-rain-baseline: rgba(56, 189, 248, 0.28);
+      --wx-precip-bg: rgba(56, 189, 248, 0.045);
+      --wx-panel-divider: rgba(148, 163, 184, 0.14);
       --wx-rain-text: #7dd3fc;
       --wx-grid: rgba(148, 163, 184, 0.16);
       --wx-now-line: rgba(148, 163, 184, 0.42);
@@ -10903,8 +10908,13 @@
       --wx-temp-line: #ea580c;
       --wx-temp-hi: #e11d48;
       --wx-temp-lo: #2563eb;
-      --wx-rain-bar: rgba(2, 132, 199, 0.45);
+      --wx-rain-bar: rgba(2, 132, 199, 0.70);
       --wx-rain-bar-active: #0284c7;
+      --wx-rain-bar-zero: rgba(15, 23, 42, 0.14);
+      --wx-rain-bar-zero-active: rgba(2, 132, 199, 0.60);
+      --wx-rain-baseline: rgba(2, 132, 199, 0.26);
+      --wx-precip-bg: rgba(2, 132, 199, 0.045);
+      --wx-panel-divider: rgba(15, 23, 42, 0.10);
       --wx-rain-text: #0369a1;
       --wx-grid: rgba(15, 23, 42, 0.12);
       --wx-now-line: rgba(15, 23, 42, 0.30);
@@ -11193,6 +11203,20 @@
       fill: var(--wx-rain-bar);
     }
 
+    .home-wx-panel-divider {
+      stroke: var(--wx-panel-divider);
+      stroke-width: 1;
+    }
+
+    .home-wx-precip-bg {
+      fill: var(--wx-precip-bg);
+    }
+
+    .home-wx-rain-baseline {
+      stroke: var(--wx-rain-baseline);
+      stroke-width: 1;
+    }
+
     .home-wx-rain-bar {
       fill: var(--wx-rain-bar);
       transition: fill 0.14s ease;
@@ -11202,11 +11226,35 @@
       fill: var(--wx-rain-bar-active);
     }
 
+    .home-wx-rain-bar-zero {
+      fill: var(--wx-rain-bar-zero);
+      transition: fill 0.14s ease;
+    }
+
+    .home-wx-rain-bar-zero.is-active {
+      fill: var(--wx-rain-bar-zero-active);
+    }
+
+    .home-wx-precip-summary {
+      font-size: 8px;
+      font-weight: 800;
+      fill: var(--t-text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-precip-summary.is-rain {
+      fill: var(--wx-rain-text);
+    }
+
     .home-wx-peak-rain {
       font-size: 8px;
       font-weight: 900;
       fill: var(--wx-rain-text);
       font-variant-numeric: tabular-nums;
+    }
+
+    .home-wx-peak-rain.is-selected {
+      fill: var(--wx-rain-bar-active);
     }
 
     .home-wx-grad-top {

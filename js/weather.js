@@ -14,11 +14,18 @@
   const HOURLY_STRIP_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
   const SVG_W = 360;
-  const SVG_H = 156;
-  const PAD_LEFT = 30;
-  const PAD_RIGHT = 28;
-  const PAD_TOP = 22;
-  const PAD_BOTTOM = 22;
+  const SVG_H = 224;
+  const PAD_LEFT = 36;
+  const PAD_RIGHT = 12;
+  const PLOT_INSET = 6;
+  const TEMP_HEADER_Y = 12;
+  const TEMP_TOP = 24;
+  const TEMP_BOTTOM = 112;
+  const DIVIDER_Y = 121;
+  const PRECIP_HEADER_Y = 134;
+  const PRECIP_TOP = 144;
+  const PRECIP_BOTTOM = 200;
+  const X_AXIS_Y = 216;
 
   const state = {
     inFlight: false,
@@ -422,16 +429,35 @@
     return d;
   }
 
+  function calcPrecipScaleMax(maxPrecip) {
+    if (!Number.isFinite(maxPrecip) || maxPrecip <= 0) return 2;
+    const target = maxPrecip * 1.18;
+    const steps = [1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 80, 100];
+    for (let i = 0; i < steps.length; i++) {
+      if (target <= steps[i]) return steps[i];
+    }
+    return Math.ceil(target / 20) * 20;
+  }
+
+  function formatPrecipAxisTick(val, isTop) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return '0';
+    const text = Number.isInteger(n) ? String(n) : n.toFixed(1);
+    return isTop ? `${text}mm` : text;
+  }
+
   function buildComboChartSvg(model, opts) {
     const options = opts || {};
     const hours = Array.isArray(model && model.hours) ? model.hours : [];
     if (!hours.length) return { svg: '', meta: null };
 
-    const plotW = SVG_W - PAD_LEFT - PAD_RIGHT;
-    const plotH = SVG_H - PAD_TOP - PAD_BOTTOM;
-    const baseBottom = PAD_TOP + plotH;
+    const outerPlotW = SVG_W - PAD_LEFT - PAD_RIGHT;
+    const dataX0 = PAD_LEFT + PLOT_INSET;
+    const innerPlotW = outerPlotW - PLOT_INSET * 2;
+    const tempPlotH = TEMP_BOTTOM - TEMP_TOP;
+    const precipPlotH = PRECIP_BOTTOM - PRECIP_TOP;
     const n = hours.length;
-    const stepX = n > 1 ? plotW / (n - 1) : plotW;
+    const stepX = n > 1 ? innerPlotW / (n - 1) : innerPlotW;
 
     const temps = hours.map((h) => Number(h.temp));
     let rawMin = Math.min(...temps);
@@ -452,12 +478,14 @@
 
     const precips = hours.map((h) => Math.max(0, Number(h.precip) || 0));
     const maxPrecip = Math.max(...precips);
-    const pScaleMax = Math.max(2, Math.ceil(maxPrecip * 1.25));
-    const pMaxBarH = plotH * 0.55;
+    const pScaleMax = calcPrecipScaleMax(maxPrecip);
+    const totalPrecip = (model.daily && Number.isFinite(Number(model.daily.precipSum)))
+      ? Math.max(0, Number(model.daily.precipSum))
+      : precips.reduce((a, b) => a + b, 0);
 
-    const xOf = (idx) => PAD_LEFT + idx * stepX;
-    const yTempOf = (t) => PAD_TOP + ((tMax - t) / tSpan) * plotH;
-    const yPrecipH = (p) => Math.min(pMaxBarH, (Math.max(0, p) / pScaleMax) * pMaxBarH);
+    const xOf = (idx) => dataX0 + idx * stepX;
+    const yTempOf = (t) => TEMP_TOP + ((tMax - t) / tSpan) * tempPlotH;
+    const yPrecipH = (p) => Math.min(precipPlotH, (Math.max(0, p) / pScaleMax) * precipPlotH);
 
     const points = hours.map((h, i) => ({
       x: xOf(i),
@@ -469,51 +497,76 @@
     }));
 
     const linePath = buildSmoothPath(points);
-    const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${baseBottom.toFixed(1)} L ${points[0].x.toFixed(1)} ${baseBottom.toFixed(1)} Z`;
+    const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${TEMP_BOTTOM.toFixed(1)} L ${points[0].x.toFixed(1)} ${TEMP_BOTTOM.toFixed(1)} Z`;
 
     const tMid = Math.round((tMin + tMax) / 2);
-    const gridLevels = [
-      { val: tMax, y: PAD_TOP },
-      { val: tMid, y: PAD_TOP + plotH / 2 },
-      { val: tMin, y: baseBottom }
+    const tempGridLevels = [
+      { val: tMax, y: TEMP_TOP },
+      { val: tMid, y: TEMP_TOP + tempPlotH / 2 },
+      { val: tMin, y: TEMP_BOTTOM }
     ];
 
-    const gridSvg = gridLevels.map((g) => (
+    const tempGridSvg = tempGridLevels.map((g) => (
       `<line x1="${PAD_LEFT}" y1="${g.y.toFixed(1)}" x2="${SVG_W - PAD_RIGHT}" y2="${g.y.toFixed(1)}" class="home-wx-grid-line" />`
-      + `<text x="${PAD_LEFT - 5}" y="${(g.y + 3.5).toFixed(1)}" text-anchor="end" class="home-wx-axis-label">${Math.round(g.val)}°</text>`
+      + `<text x="${PAD_LEFT - 5}" y="${(g.y + 3).toFixed(1)}" text-anchor="end" class="home-wx-axis-label">${Math.round(g.val)}°</text>`
     )).join('');
 
-    const rightAxisSvg = [
-      { label: `${pScaleMax}mm`, y: baseBottom - pMaxBarH },
-      { label: '0', y: baseBottom }
+    const dividerSvg = `<line x1="${PAD_LEFT}" y1="${DIVIDER_Y}" x2="${SVG_W - PAD_RIGHT}" y2="${DIVIDER_Y}" class="home-wx-panel-divider" />`;
+
+    const precipGridSvg = [
+      { label: formatPrecipAxisTick(pScaleMax, true), y: PRECIP_TOP, cls: 'home-wx-grid-line' },
+      { label: formatPrecipAxisTick(pScaleMax / 2, false), y: PRECIP_TOP + precipPlotH / 2, cls: 'home-wx-grid-line' },
+      { label: '0', y: PRECIP_BOTTOM, cls: 'home-wx-rain-baseline' }
     ].map((g) => (
-      `<text x="${SVG_W - PAD_RIGHT + 4}" y="${(g.y + 3).toFixed(1)}" text-anchor="start" class="home-wx-axis-label home-wx-axis-precip">${escHtml(g.label)}</text>`
+      `<line x1="${PAD_LEFT}" y1="${g.y.toFixed(1)}" x2="${SVG_W - PAD_RIGHT}" y2="${g.y.toFixed(1)}" class="${g.cls}" />`
+      + `<text x="${PAD_LEFT - 5}" y="${(g.y + 3).toFixed(1)}" text-anchor="end" class="home-wx-axis-label home-wx-axis-precip">${escHtml(g.label)}</text>`
     )).join('');
 
-    const barW = Math.max(4, Math.min(10, stepX * 0.62));
+    const precipBgSvg = `<rect x="${PAD_LEFT}" y="${PRECIP_TOP}" width="${outerPlotW}" height="${precipPlotH}" rx="4" class="home-wx-precip-bg" />`;
+
+    const barW = Math.max(4.5, Math.min(9.5, stepX * 0.64));
     let peakPrecipIdx = -1;
     let peakPrecipVal = 0;
     const barsSvg = points.map((pt, i) => {
-      if (pt.precip <= 0) return '';
+      const x = pt.x - barW / 2;
+      const active = options.selectedHour === pt.hour ? ' is-active' : '';
+      if (pt.precip <= 0) {
+        return `<rect x="${x.toFixed(1)}" y="${(PRECIP_BOTTOM - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" class="home-wx-rain-bar-zero${active}" />`;
+      }
       if (pt.precip > peakPrecipVal) {
         peakPrecipVal = pt.precip;
         peakPrecipIdx = i;
       }
-      const h = Math.max(2.5, yPrecipH(pt.precip));
-      const x = pt.x - barW / 2;
-      const y = baseBottom - h;
-      const active = options.selectedHour === pt.hour ? ' is-active' : '';
-      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" class="home-wx-rain-bar${active}" />`;
+      const h = Math.max(3, yPrecipH(pt.precip));
+      const y = PRECIP_BOTTOM - h;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="home-wx-rain-bar${active}" />`;
     }).join('');
 
-    let peakPrecipLabelSvg = '';
+    const nowHour = Number.isFinite(model.nowHour) ? model.nowHour : new Date().getHours();
+    const isUserSel = options.selectedHour != null;
+    const activeHour = Number.isFinite(options.selectedHour) ? options.selectedHour : nowHour;
+    const selIdx = points.findIndex((p) => p.hour === activeHour);
+
+    const precipLabelAnchor = (idx) => (idx <= 1 ? 'start' : (idx >= n - 2 ? 'end' : 'middle'));
+    const buildPrecipValueLabel = (idx, extraCls) => {
+      const pt = points[idx];
+      const barH = Math.max(3, yPrecipH(pt.precip));
+      const barTop = PRECIP_BOTTOM - barH;
+      const labelY = Math.max(PRECIP_TOP + 9, barTop - 3);
+      return `<text x="${pt.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${precipLabelAnchor(idx)}" class="home-wx-peak-rain${extraCls}">${formatPrecip(pt.precip)}mm</text>`;
+    };
+
+    const precipValueLabels = [];
+    const showSelRainLabel = isUserSel && selIdx >= 0 && points[selIdx].precip > 0;
     if (peakPrecipIdx >= 0 && peakPrecipVal > 0) {
-      const pp = points[peakPrecipIdx];
-      const barH = Math.max(2.5, yPrecipH(pp.precip));
-      const labelY = Math.max(PAD_TOP + 8, baseBottom - barH - 4);
-      const anchor = peakPrecipIdx <= 1 ? 'start' : (peakPrecipIdx >= n - 2 ? 'end' : 'middle');
-      peakPrecipLabelSvg = `<text x="${pp.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" class="home-wx-peak-rain">${formatPrecip(peakPrecipVal)}mm</text>`;
+      if (!(showSelRainLabel && Math.abs(selIdx - peakPrecipIdx) <= 3)) {
+        precipValueLabels.push(buildPrecipValueLabel(peakPrecipIdx, ''));
+      }
     }
+    if (showSelRainLabel) {
+      precipValueLabels.push(buildPrecipValueLabel(selIdx, ' is-selected'));
+    }
+    const peakPrecipLabelSvg = precipValueLabels.join('');
 
     let maxIdx = 0;
     let minIdx = 0;
@@ -531,8 +584,8 @@
 
     const maxPt = points[maxIdx];
     const minPt = points[minIdx];
-    const maxLabelY = Math.max(PAD_TOP - 6, maxPt.y - 8);
-    const minLabelY = Math.min(baseBottom - 3, minPt.y + 13);
+    const maxLabelY = Math.max(TEMP_TOP + 1, maxPt.y - 7);
+    const minLabelY = Math.min(TEMP_BOTTOM - 2, minPt.y + 12);
 
     const extLabelsSvg = maxIdx === minIdx
       ? `<circle cx="${maxPt.x.toFixed(1)}" cy="${maxPt.y.toFixed(1)}" r="3.2" class="home-wx-dot-max" />`
@@ -545,35 +598,46 @@
     const xLabelsSvg = [0, 3, 6, 9, 12, 15, 18, 21].map((hr) => {
       const idx = points.findIndex((p) => p.hour === hr);
       if (idx < 0) return '';
-      const anchor = hr === 0 ? 'start' : 'middle';
-      return `<text x="${points[idx].x.toFixed(1)}" y="${SVG_H - 5}" text-anchor="${anchor}" class="home-wx-axis-label">${hr}</text>`;
+      return `<text x="${points[idx].x.toFixed(1)}" y="${X_AXIS_Y}" text-anchor="middle" class="home-wx-axis-label">${hr}時</text>`;
     }).join('');
 
-    const nowHour = Number.isFinite(model.nowHour) ? model.nowHour : new Date().getHours();
     const nowIdx = points.findIndex((p) => p.hour === nowHour);
     let nowGuideSvg = '';
     if (nowIdx >= 0) {
       const np = points[nowIdx];
-      nowGuideSvg = `<line x1="${np.x.toFixed(1)}" y1="${PAD_TOP}" x2="${np.x.toFixed(1)}" y2="${baseBottom}" class="home-wx-now-line" />`
+      nowGuideSvg = `<line x1="${np.x.toFixed(1)}" y1="${TEMP_TOP}" x2="${np.x.toFixed(1)}" y2="${TEMP_BOTTOM}" class="home-wx-now-line" />`
+        + `<line x1="${np.x.toFixed(1)}" y1="${PRECIP_TOP}" x2="${np.x.toFixed(1)}" y2="${PRECIP_BOTTOM}" class="home-wx-now-line" />`
         + `<circle cx="${np.x.toFixed(1)}" cy="${np.y.toFixed(1)}" r="3.5" class="home-wx-now-dot" />`;
     }
 
-    const activeHour = Number.isFinite(options.selectedHour) ? options.selectedHour : nowHour;
-    const selIdx = points.findIndex((p) => p.hour === activeHour);
     let selGuideSvg = '';
     if (selIdx >= 0) {
       const sp = points[selIdx];
-      const isUserSel = options.selectedHour != null;
-      selGuideSvg = `<line x1="${sp.x.toFixed(1)}" y1="${PAD_TOP}" x2="${sp.x.toFixed(1)}" y2="${baseBottom}" class="home-wx-sel-line${isUserSel ? ' is-user' : ''}" />`
-        + `<circle cx="${sp.x.toFixed(1)}" cy="${sp.y.toFixed(1)}" r="${isUserSel ? '5' : '4'}" class="home-wx-sel-dot${isUserSel ? ' is-user' : ''}" />`;
+      const userCls = isUserSel ? ' is-user' : '';
+      selGuideSvg = `<line x1="${sp.x.toFixed(1)}" y1="${TEMP_TOP}" x2="${sp.x.toFixed(1)}" y2="${TEMP_BOTTOM}" class="home-wx-sel-line${userCls}" />`
+        + `<line x1="${sp.x.toFixed(1)}" y1="${PRECIP_TOP}" x2="${sp.x.toFixed(1)}" y2="${PRECIP_BOTTOM}" class="home-wx-sel-line${userCls}" />`
+        + `<circle cx="${sp.x.toFixed(1)}" cy="${sp.y.toFixed(1)}" r="${isUserSel ? '5' : '4'}" class="home-wx-sel-dot${userCls}" />`;
     }
 
-    const legendSvg = (
+    const tempHeaderSvg = (
       `<g class="home-wx-legend">`
-      + `<line x1="${PAD_LEFT}" y1="9" x2="${PAD_LEFT + 11}" y2="9" class="home-wx-temp-line-swatch" />`
-      + `<text x="${PAD_LEFT + 15}" y="12" class="home-wx-legend-text">気温 (°C)</text>`
-      + `<rect x="${PAD_LEFT + 62}" y="5" width="7" height="8" rx="1.5" class="home-wx-rain-swatch" />`
-      + `<text x="${PAD_LEFT + 73}" y="12" class="home-wx-legend-text">降水量 (mm)</text>`
+      + `<line x1="${PAD_LEFT}" y1="${TEMP_HEADER_Y - 3}" x2="${PAD_LEFT + 11}" y2="${TEMP_HEADER_Y - 3}" class="home-wx-temp-line-swatch" />`
+      + `<text x="${PAD_LEFT + 15}" y="${TEMP_HEADER_Y}" class="home-wx-legend-text">気温 (°C)</text>`
+      + `</g>`
+    );
+
+    const precipSummaryText = maxPrecip > 0
+      ? `合計 ${formatPrecip(totalPrecip)}mm · 最大 ${formatPrecip(maxPrecip)}mm`
+      : (totalPrecip > 0 ? `合計 ${formatPrecip(totalPrecip)}mm` : '合計 0mm（降水なし）');
+    const precipSummaryCls = (maxPrecip > 0 || totalPrecip > 0)
+      ? 'home-wx-precip-summary is-rain'
+      : 'home-wx-precip-summary';
+
+    const precipHeaderSvg = (
+      `<g class="home-wx-legend">`
+      + `<rect x="${PAD_LEFT}" y="${PRECIP_HEADER_Y - 7}" width="7" height="8" rx="1.5" class="home-wx-rain-swatch" />`
+      + `<text x="${PAD_LEFT + 11}" y="${PRECIP_HEADER_Y}" class="home-wx-legend-text">降水量 (mm)</text>`
+      + `<text x="${SVG_W - PAD_RIGHT}" y="${PRECIP_HEADER_Y}" text-anchor="end" class="${precipSummaryCls}">${escHtml(precipSummaryText)}</text>`
       + `</g>`
     );
 
@@ -585,12 +649,15 @@
       '<stop offset="100%" class="home-wx-grad-bottom" />',
       '</linearGradient>',
       '</defs>',
-      legendSvg,
-      gridSvg,
-      rightAxisSvg,
-      barsSvg,
+      tempHeaderSvg,
+      tempGridSvg,
       `<path d="${areaPath}" fill="url(#homeWxTempGrad)" />`,
       `<path d="${linePath}" fill="none" class="home-wx-temp-line" />`,
+      dividerSvg,
+      precipHeaderSvg,
+      precipBgSvg,
+      precipGridSvg,
+      barsSvg,
       nowGuideSvg,
       extLabelsSvg,
       peakPrecipLabelSvg,
@@ -605,9 +672,11 @@
         hours,
         points,
         stepX,
+        dataX0,
+        innerPlotW,
         padLeft: PAD_LEFT,
         padRight: PAD_RIGHT,
-        plotW,
+        plotW: outerPlotW,
         svgW: SVG_W
       }
     };
@@ -699,7 +768,9 @@
     const rect = svg.getBoundingClientRect();
     if (!rect || rect.width <= 0) return null;
     const svgX = ((clientX - rect.left) / rect.width) * state.chartMeta.svgW;
-    const rel = (svgX - state.chartMeta.padLeft) / Math.max(1, state.chartMeta.plotW);
+    const startX = Number.isFinite(state.chartMeta.dataX0) ? state.chartMeta.dataX0 : state.chartMeta.padLeft;
+    const spanW = Number.isFinite(state.chartMeta.innerPlotW) ? state.chartMeta.innerPlotW : state.chartMeta.plotW;
+    const rel = (svgX - startX) / Math.max(1, spanW);
     const n = state.chartMeta.hours.length;
     const idx = Math.max(0, Math.min(n - 1, Math.round(rel * (n - 1))));
     const item = state.chartMeta.hours[idx];

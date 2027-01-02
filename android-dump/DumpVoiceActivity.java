@@ -705,6 +705,7 @@ public final class DumpVoiceActivity extends Activity {
         if ("inbox".equals(type)) return "📥 DUMP";
         if ("checklist".equals(type)) return "✅ リスト";
         if ("workout".equals(type)) return "💪 筋トレ";
+        if ("housework".equals(type)) return "🧹 家事";
         if ("sleep".equals(type)) return "🌙 睡眠";
         return "📝 メモ";
     }

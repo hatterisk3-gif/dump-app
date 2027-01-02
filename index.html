@@ -1195,7 +1195,7 @@
     }
   </style>
   <script>
-    window.__DUMP_BUILD__ = 'v758';
+    window.__DUMP_BUILD__ = 'v761';
     // かつてここで「既知の最新ビルドより古い＝巻き戻り」と判定し、キャッシュ全消し＋SW登録解除を
     // していたが、その直後はオフライン用の控えが無く、ネットワークが不調だと起動不能になった。
     // 判定値(dump_known_good_build)は下がらない一方通行のため、一度ずれると毎回自己破壊を繰り返す。
@@ -13293,6 +13293,12 @@
       color: #0f172a !important;
     }
 
+    html[data-theme-tone="light"] #supple-nutri-status-badge {
+      background: var(--t-accent-soft, rgba(2, 132, 199, 0.12)) !important;
+      border-color: var(--t-accent-border, rgba(2, 132, 199, 0.35)) !important;
+      color: var(--t-accent-strong, #0369a1) !important;
+    }
+
     html[data-theme-tone="light"] #supple-nutri-card {
       background: var(--t-card-bg, #ffffff) !important;
       border-color: rgba(15, 23, 42, 0.14) !important;
@@ -24619,10 +24625,10 @@
                 <span id="supple-nutri-model-badge"
                   class="hidden shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-cyan-950/70 text-cyan-300 border border-cyan-700/40">Decision 2</span>
               </div>
-              <button type="button" id="supple-nutri-run-btn" onclick="evaluateSuppleNutrition(true)"
-                class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-600/85 hover:bg-cyan-500 disabled:opacity-50 text-white text-[11px] font-extrabold shadow-xs active:scale-95 transition">
-                <span id="supple-nutri-run-icon">✨</span><span id="supple-nutri-run-label">分析する</span>
-              </button>
+              <span id="supple-nutri-status-badge"
+                class="hidden shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-cyan-950/70 text-cyan-300 border border-cyan-700/40 text-[10px] font-extrabold">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span><span>分析中…</span>
+              </span>
             </div>
             <section id="supple-nutri-card"
               class="bg-[#0b1021]/90 rounded-3xl p-3.5 sm:p-4 border border-cyan-900/50 shadow-[0_0_25px_rgba(6,182,212,0.06)] space-y-3">
@@ -24645,12 +24651,8 @@
               <!-- 初期状態 -->
               <div id="supple-nutri-empty" class="supple-nutri-subcard rounded-2xl p-3.5 text-center space-y-2.5">
                 <p id="supple-nutri-empty-summary" class="text-[11px] font-bold text-slate-300 leading-snug">
-                  直近の食事・サプリ履歴から栄養バランスを分析します。
+                  食事・サプリを記録すると自動で栄養バランスを分析します。
                 </p>
-                <button type="button" id="supple-nutri-empty-btn" onclick="evaluateSuppleNutrition(true)"
-                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 disabled:opacity-45 text-white text-xs font-black shadow-md shadow-cyan-500/20 active:scale-95 transition">
-                  <span>✨</span><span>分析する</span>
-                </button>
               </div>
 
               <!-- 読み込み中 -->
@@ -27631,6 +27633,27 @@
             <input type="hidden" id="sanmei-birth-gender" value="male">
 
             <div id="sanmei-result" class="hidden pt-2 border-t border-cyan-900/40 space-y-2.5">
+              <!-- 節入り日のみ表示する月柱2種切替 -->
+              <div id="sanmei-setsuiri-switcher"
+                class="hidden rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 space-y-2">
+                <div class="space-y-0.5">
+                  <div class="text-[11px] font-black text-amber-100">節入り日・月柱の切替</div>
+                  <p id="sanmei-setsuiri-note" class="text-[10px] font-bold text-amber-200/80 leading-relaxed"></p>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" id="sanmei-setsuiri-btn-before" onclick="setSanmeiSetsuiriPhase('before')"
+                    class="px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-black/40 border-amber-800/40 text-amber-100/80 hover:border-amber-500/60">
+                    <span class="block text-[10px] font-bold opacity-80">節入り前</span>
+                    <span id="sanmei-setsuiri-before-label" class="block text-xs font-black"></span>
+                  </button>
+                  <button type="button" id="sanmei-setsuiri-btn-after" onclick="setSanmeiSetsuiriPhase('after')"
+                    class="px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-black/40 border-amber-800/40 text-amber-100/80 hover:border-amber-500/60">
+                    <span class="block text-[10px] font-bold opacity-80">節入り後</span>
+                    <span id="sanmei-setsuiri-after-label" class="block text-xs font-black"></span>
+                  </button>
+                </div>
+              </div>
+
               <!-- カテゴリ絞り込みタブ -->
               <div id="sanmei-cat-tabs" class="fortune-cat-tabs" role="tablist" aria-label="算命学のカテゴリ">
                 <button type="button" class="fortune-cat-tab is-active" data-cat="core" aria-pressed="true" onclick="setFortuneAccCategory('sanmei','core')">基本・本質 (6)</button>
@@ -27640,7 +27663,7 @@
                 <button type="button" class="fortune-cat-tab" data-cat="all" aria-pressed="false" onclick="setFortuneAccCategory('sanmei','all')">すべて (23)</button>
               </div>
 
-              <!-- 1. 四柱命式 & 基本属性 -->
+              <!-- 1. 3柱命式 & 基本属性 -->
               <div
                 class="sanmei-acc-item bg-black/40 border border-cyan-900/50 rounded-xl overflow-hidden transition-all duration-200"
                 id="sanmei-acc-meishiki" data-fortune-cat="core">
@@ -27649,7 +27672,7 @@
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="text-base shrink-0">🎴</span>
                     <div class="min-w-0">
-                      <span class="block text-xs font-black text-cyan-300">四柱命式</span>
+                      <span class="block text-xs font-black text-cyan-300">3柱命式</span>
                       <span class="fortune-acc-sub">干支と蔵干の基本配置</span>
                     </div>
                   </div>
@@ -27664,14 +27687,13 @@
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
                   <div class="overflow-x-auto">
-                    <table class="w-full text-center border-collapse min-w-[280px]">
+                    <table class="w-full text-center border-collapse min-w-[240px]">
                       <thead>
                         <tr class="text-[11px] text-cyan-500/80 font-bold">
                           <th class="p-2 border border-cyan-900/50 bg-cyan-950/40"> </th>
                           <th class="p-2 border border-cyan-900/50 bg-cyan-950/40">年柱</th>
                           <th class="p-2 border border-cyan-900/50 bg-cyan-950/40">月柱</th>
                           <th class="p-2 border border-cyan-900/50 bg-cyan-950/40">日柱</th>
-                          <th class="p-2 border border-cyan-900/50 bg-cyan-950/40">時柱</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -27685,8 +27707,6 @@
                             class="p-2 border border-cyan-900/50 text-lg font-black text-cyan-100"></td>
                           <td id="sanmei-day-stem"
                             class="p-2 border border-cyan-900/50 text-lg font-black text-amber-200"></td>
-                          <td id="sanmei-hour-stem"
-                            class="p-2 border border-cyan-900/50 text-lg font-black text-cyan-100"></td>
                         </tr>
                         <tr>
                           <td
@@ -27698,8 +27718,6 @@
                             class="p-2 border border-cyan-900/50 text-lg font-black text-cyan-100"></td>
                           <td id="sanmei-day-branch"
                             class="p-2 border border-cyan-900/50 text-lg font-black text-amber-200"></td>
-                          <td id="sanmei-hour-branch"
-                            class="p-2 border border-cyan-900/50 text-lg font-black text-cyan-100"></td>
                         </tr>
                         <tr>
                           <td
@@ -27710,8 +27728,6 @@
                           <td id="sanmei-zo-month-0"
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                           <td id="sanmei-zo-day-0"
-                            class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
-                          <td id="sanmei-zo-hour-0"
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                         </tr>
                         <tr>
@@ -27724,8 +27740,6 @@
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                           <td id="sanmei-zo-day-1"
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
-                          <td id="sanmei-zo-hour-1"
-                            class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                         </tr>
                         <tr>
                           <td
@@ -27737,8 +27751,6 @@
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                           <td id="sanmei-zo-day-2"
                             class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
-                          <td id="sanmei-zo-hour-2"
-                            class="p-2 border border-cyan-900/50 text-sm font-bold text-slate-500"></td>
                         </tr>
                         <tr>
                           <td
@@ -27749,8 +27761,6 @@
                           <td id="sanmei-chusatsu-month"
                             class="p-2 border border-cyan-900/50 text-[11px] font-extrabold text-slate-500">—</td>
                           <td id="sanmei-chusatsu-day"
-                            class="p-2 border border-cyan-900/50 text-[11px] font-extrabold text-slate-500">—</td>
-                          <td id="sanmei-chusatsu-hour"
                             class="p-2 border border-cyan-900/50 text-[11px] font-extrabold text-slate-500">—</td>
                         </tr>
                       </tbody>
@@ -28822,7 +28832,7 @@
                     <span class="text-base shrink-0">⭐</span>
                     <div class="min-w-0">
                       <span class="block text-xs font-black text-cyan-300">主星の役割</span>
-                      <span class="fortune-acc-sub">年・月・時の中心星</span>
+                      <span class="fortune-acc-sub">年・月の中心星</span>
                     </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
@@ -28833,7 +28843,7 @@
                   </div>
                 </button>
                 <div class="sanmei-acc-content hidden p-4 pt-1 border-t border-cyan-900/40 space-y-3">
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
+                  <div class="grid grid-cols-2 gap-2 text-xs font-bold">
                     <button type="button" id="sanmei-star-year-btn"
                       class="text-left bg-black/40 border border-cyan-900/50 hover:border-cyan-600/60 rounded-xl p-3 transition active:scale-[0.99]">
                       <div class="text-cyan-500/80 mb-1">年柱</div>
@@ -28843,11 +28853,6 @@
                       class="text-left bg-black/40 border border-cyan-900/50 hover:border-cyan-600/60 rounded-xl p-3 transition active:scale-[0.99]">
                       <div class="text-cyan-500/80 mb-1">月柱</div>
                       <div id="sanmei-star-month" class="text-cyan-100 text-sm font-black"></div>
-                    </button>
-                    <button type="button" id="sanmei-star-hour-btn"
-                      class="text-left bg-black/40 border border-cyan-900/50 hover:border-cyan-600/60 rounded-xl p-3 transition active:scale-[0.99]">
-                      <div class="text-cyan-500/80 mb-1">時柱</div>
-                      <div id="sanmei-star-hour" class="text-cyan-100 text-sm font-black"></div>
                     </button>
                   </div>
                   <div id="sanmei-star-detail"
@@ -29005,24 +29010,26 @@
                       </div>
                       <p class="text-[10px] text-slate-500 font-bold mt-1">数字入力。日付の貼り付けも可</p>
                       <input type="hidden" id="sanmei-partner-date" value="">
-                    </div>
-                    <div>
-                      <label class="block text-xs font-extrabold text-cyan-400 mb-1.5">相手の出生時間</label>
-                      <div class="flex gap-2 max-w-xs">
-                        <label class="flex-1 min-w-0 flex items-center gap-1">
-                          <input type="text" id="sanmei-partner-hour" inputmode="numeric" pattern="[0-9]*" maxlength="2"
-                            placeholder="12" aria-label="相手の時"
-                            class="birth-num-input w-full min-w-0 p-3 border-2 border-cyan-800/50 rounded-xl bg-black/40 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400 h-12 text-center font-mono">
-                          <span class="text-xs font-extrabold text-cyan-400 shrink-0">時</span>
-                        </label>
-                        <label class="flex-1 min-w-0 flex items-center gap-1">
-                          <input type="text" id="sanmei-partner-minute" inputmode="numeric" pattern="[0-9]*"
-                            maxlength="2" placeholder="00" aria-label="相手の分"
-                            class="birth-num-input w-full min-w-0 p-3 border-2 border-cyan-800/50 rounded-xl bg-black/40 text-sm font-bold text-cyan-50 focus:outline-none focus:border-cyan-400 h-12 text-center font-mono">
-                          <span class="text-xs font-extrabold text-cyan-400 shrink-0">分</span>
-                        </label>
-                      </div>
                       <input type="hidden" id="sanmei-partner-time" value="">
+                    </div>
+                    <div id="sanmei-partner-setsuiri-switcher"
+                      class="hidden rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 space-y-2">
+                      <div class="space-y-0.5">
+                        <div class="text-[11px] font-black text-amber-100">節入り日・相手の月柱を切替</div>
+                        <p id="sanmei-partner-setsuiri-note" class="text-[10px] font-bold text-amber-200/80 leading-relaxed"></p>
+                      </div>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="sanmei-partner-setsuiri-btn-before" onclick="setSanmeiPartnerSetsuiriPhase('before')"
+                          class="px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-black/40 border-amber-800/40 text-amber-100/80 hover:border-amber-500/60">
+                          <span class="block text-[10px] font-bold opacity-80">節入り前</span>
+                          <span id="sanmei-partner-setsuiri-before-label" class="block text-xs font-black"></span>
+                        </button>
+                        <button type="button" id="sanmei-partner-setsuiri-btn-after" onclick="setSanmeiPartnerSetsuiriPhase('after')"
+                          class="px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-black/40 border-amber-800/40 text-amber-100/80 hover:border-amber-500/60">
+                          <span class="block text-[10px] font-bold opacity-80">節入り後</span>
+                          <span id="sanmei-partner-setsuiri-after-label" class="block text-xs font-black"></span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <button type="button" onclick="calculateSanmeiCompatibility()"
@@ -32493,7 +32500,7 @@
         </p>
 
         <textarea id="dump-assistant-input" rows="3"
-          placeholder="話した内容・記録したい内容を入力&#10;例: プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加。"
+          placeholder="話した内容・記録したい内容を入力&#10;例: プロテイン飲んだ。昼にパスタ。洗濯物を干した。買い物リストに卵追加。"
           onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();runDumpAssistantParse();}"
           class="w-full p-3 rounded-2xl bg-black/40 border border-cyan-800/60 text-sm font-bold text-cyan-50 placeholder-slate-500 focus:outline-none focus:border-cyan-400 resize-y min-h-[84px]"></textarea>
 

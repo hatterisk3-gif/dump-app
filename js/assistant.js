@@ -10,8 +10,19 @@
     inbox: { label: 'DUMPメモ', emoji: '📥', badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' },
     checklist: { label: 'チェックリスト', emoji: '✅', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40' },
     workout: { label: '筋トレ', emoji: '💪', badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/40' },
+    housework: { label: '家事', emoji: '🧹', badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/40' },
     sleep: { label: '睡眠', emoji: '🌙', badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' }
   };
+
+  const DEFAULT_HW_CATEGORIES = [
+    { name: '掃除', emoji: '🧹' },
+    { name: '洗濯', emoji: '🧺' },
+    { name: '料理', emoji: '🍳' },
+    { name: '片付け', emoji: '📦' },
+    { name: '買い物', emoji: '🛒' },
+    { name: 'ゴミ出し', emoji: '🗑️' },
+    { name: 'その他', emoji: '✨' }
+  ];
 
   const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
 
@@ -21,7 +32,9 @@
       suppleMasters: [],
       recentMealItems: [],
       checklists: [],
-      workoutExercises: []
+      workoutExercises: [],
+      houseworkTasks: [],
+      houseworkCategories: []
     },
     contextFetchedAt: 0,
     contextPrefetchPromise: null,
@@ -408,6 +421,10 @@
     emptyEl.classList.add('hidden');
     const masters = Array.isArray(state.context.suppleMasters) ? state.context.suppleMasters : [];
     const checklists = Array.isArray(state.context.checklists) ? state.context.checklists : [];
+    const hwTasks = Array.isArray(state.context.houseworkTasks) ? state.context.houseworkTasks : [];
+    const hwCats = (Array.isArray(state.context.houseworkCategories) && state.context.houseworkCategories.length)
+      ? state.context.houseworkCategories
+      : DEFAULT_HW_CATEGORIES;
 
     listEl.innerHTML = state.actions.map((act, idx) => {
       const meta = TYPE_META[act.type] || TYPE_META.inbox;
@@ -535,6 +552,51 @@
               onchange="updateDumpAssistantField(${idx}, 'weight', this.value)"
               class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="重量(kg)" placeholder="kg">
           </div>
+        `;
+      } else if (act.type === 'housework') {
+        const taskOpts = hwTasks.map((t) => {
+          const sel = (!act.isCustom && act.taskId && t.id === act.taskId) ? 'selected' : '';
+          const priceLabel = Number(t.unitPrice) > 0 ? ` (${t.unitPrice}P)` : '';
+          return `<option value="${esc(t.id)}" ${sel}>${esc((t.emoji || '🧹') + ' ' + t.name + priceLabel)}</option>`;
+        }).join('');
+        const isCustom = !act.taskId || act.isCustom === true || !hwTasks.some((t) => t.id === act.taskId);
+        const catOpts = hwCats.map((c) => {
+          const sel = act.category === c.name ? 'selected' : '';
+          return `<option value="${esc(c.name)}" ${sel}>${esc((c.emoji || '✨') + ' ' + c.name)}</option>`;
+        }).join('');
+        const hasCat = !act.category || hwCats.some((c) => c.name === act.category);
+        editorHtml = `
+          <div class="grid grid-cols-1 gap-2 mt-2">
+            <select onchange="updateDumpAssistantField(${idx}, 'houseworkTask', this.value)"
+              class="h-8 px-2 rounded-lg bg-black/30 border border-teal-500/40 text-xs font-bold text-slate-100">
+              ${taskOpts}
+              <option value="__custom__" ${isCustom ? 'selected' : ''}>＋ 新規家事 (${esc(act.taskName || '')})</option>
+            </select>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input type="number" min="1" max="99" value="${esc(act.count || 1)}"
+                onchange="updateDumpAssistantField(${idx}, 'count', this.value)"
+                class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="回数" placeholder="回数">
+              <input type="date" value="${esc(act.date || '')}"
+                onchange="updateDumpAssistantField(${idx}, 'date', this.value)"
+                class="h-8 px-1.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              <input type="number" min="0" max="9999999" value="${esc(act.unitPrice != null ? act.unitPrice : 0)}"
+                onchange="updateDumpAssistantField(${idx}, 'unitPrice', this.value)"
+                class="h-8 px-2 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100" title="単価(P)" placeholder="P">
+            </div>
+          </div>
+          ${isCustom ? `
+            <div class="grid grid-cols-3 gap-1.5 mt-1.5">
+              <input type="text" value="${esc(act.taskName || '')}" placeholder="家事名"
+                onchange="updateDumpAssistantField(${idx}, 'taskName', this.value)"
+                class="col-span-2 h-8 px-2.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+              <select onchange="updateDumpAssistantField(${idx}, 'category', this.value)"
+                class="h-8 px-1.5 rounded-lg bg-black/30 border border-slate-600/50 text-xs font-bold text-slate-100">
+                ${catOpts}
+                ${!hasCat ? `<option value="${esc(act.category)}" selected>${esc(act.category)}</option>` : ''}
+                <option value="" ${!act.category ? 'selected' : ''}>未分類</option>
+              </select>
+            </div>
+          ` : ''}
         `;
       } else if (act.type === 'sleep') {
         const modeOpts = [
@@ -665,6 +727,49 @@
         act.weight = Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : null;
       }
       act.summary = `${act.exerciseName} ${act.reps}${act.unit} × ${act.sets}セット${act.weight ? ` (${act.weight}kg)` : ''}`;
+    } else if (act.type === 'housework') {
+      const hwTasks = Array.isArray(state.context.houseworkTasks) ? state.context.houseworkTasks : [];
+      const hwCats = (Array.isArray(state.context.houseworkCategories) && state.context.houseworkCategories.length)
+        ? state.context.houseworkCategories
+        : DEFAULT_HW_CATEGORIES;
+      if (field === 'houseworkTask') {
+        if (val === '__custom__') {
+          act.taskId = '';
+          act.isCustom = true;
+        } else {
+          const t = hwTasks.find((x) => x.id === val);
+          if (t) {
+            act.taskId = t.id;
+            act.taskName = t.name;
+            act.category = t.category || '';
+            act.emoji = t.emoji || '🧹';
+            act.unitPrice = Math.max(0, Math.min(9999999, Math.round(Number(t.unitPrice) || 0)));
+            act.isCustom = false;
+          }
+        }
+      } else if (field === 'taskName') {
+        act.taskName = val.slice(0, 60);
+      } else if (field === 'category') {
+        act.category = val;
+        const c = hwCats.find((x) => x.name === val);
+        if (c && c.emoji) act.emoji = c.emoji;
+      } else if (field === 'count') {
+        act.count = Math.max(1, Math.min(99, parseInt(val, 10) || 1));
+      } else if (field === 'date') {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(val)) act.date = val;
+      } else if (field === 'unitPrice') {
+        const num = Math.round(Number(val));
+        act.unitPrice = Number.isFinite(num) && num >= 0 ? Math.min(9999999, num) : 0;
+      } else if (field === 'memo') {
+        act.memo = val.slice(0, 120);
+      }
+      act.amount = (Number(act.unitPrice) || 0) * (Number(act.count) || 1);
+      act.summary = `${act.taskName || '家事'}${act.count > 1 ? ` ×${act.count}` : ''}`;
+      const detailParts = [act.date || ''];
+      if (act.category) detailParts.push(act.category);
+      if (act.amount > 0) detailParts.push(`+${act.amount}P`);
+      detailParts.push(act.isCustom || !act.taskId ? '家事タブ（新規登録・未承認）' : '家事タブ（未承認）');
+      act.detail = detailParts.filter(Boolean).join(' · ');
     } else if (act.type === 'sleep') {
       if (field === 'sleepMode') act.mode = val;
       else if (field === 'memo') act.memo = val;
@@ -788,6 +893,12 @@
         tasks.push(window.syncWorkoutData({ render: true }).catch(() => { }));
       }
     }
+    if (committedTypes.has('housework')) {
+      try { localStorage.removeItem('dump_housework_dirty'); } catch (_) { }
+      if (typeof window.syncHouseworkData === 'function') {
+        tasks.push(window.syncHouseworkData({ render: true, forceCloud: true }).catch(() => { }));
+      }
+    }
     if (committedTypes.has('checklist')) {
       try { localStorage.removeItem('dump_checklist_dirty'); } catch (_) { }
       if (typeof window.syncChecklistData === 'function') {
@@ -887,7 +998,7 @@
     updateMicButtonUI();
     updateParseButtonUI(false);
     updateCommitButtonUI();
-    setStatus('例: 「プロテインとビタミンC飲んだ。昼にパスタとコーヒー。買い物リストに卵追加」', 'normal');
+    setStatus('例: 「プロテイン飲んだ。昼にパスタ。洗濯物を干した。買い物リストに卵追加」', 'normal');
 
     if (opts.autoMic) {
       setTimeout(() => startMic(), 180);
@@ -1069,7 +1180,7 @@
       renderDumpTasksBridgeUI(res);
       const count = Number(res && res.processedCount) || 0;
       if (count > 0) {
-        await syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'checklist', 'sleep', 'inbox']));
+        await syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'housework', 'checklist', 'sleep', 'inbox']));
         if (typeof showToast === 'function') showToast(`✓ Google ToDoから ${count}件を取り込みました`);
       } else if (res && res.authRequired) {
         if (typeof showToast === 'function') showToast('初回のみ Apps Script 側で Google Tasks 権限を許可してください');
@@ -1132,7 +1243,7 @@
   window.openNativeVoiceAssistant = openNativeVoiceAssistant;
 
   window.addEventListener('dump:native-voice-committed', () => {
-    syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'checklist', 'sleep', 'inbox']));
+    syncAffectedModulesAfterCommit(new Set(['supple', 'meal', 'workout', 'housework', 'checklist', 'sleep', 'inbox']));
     if (document.getElementById('home-mode')?.classList.contains('active') && typeof window.renderHomeTab === 'function') {
       window.renderHomeTab();
     }

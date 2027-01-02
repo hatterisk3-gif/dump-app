@@ -258,6 +258,69 @@ const KNOWN_WORKOUT_LEXICON = [
   { pattern: /縄跳び|なわとび/i, name: "縄跳び", category: "全身・有酸素", unit: "分" }
 ];
 
+const DEFAULT_HOUSEWORK_CATEGORIES = [
+  { name: "掃除", emoji: "🧹" },
+  { name: "洗濯", emoji: "🧺" },
+  { name: "料理", emoji: "🍳" },
+  { name: "片付け", emoji: "📦" },
+  { name: "買い物", emoji: "🛒" },
+  { name: "ゴミ出し", emoji: "🗑️" },
+  { name: "その他", emoji: "✨" }
+];
+
+const HOUSEWORK_EMOJI_BY_CATEGORY = {
+  "掃除": "🧹",
+  "洗濯": "🧺",
+  "料理": "🍳",
+  "片付け": "📦",
+  "買い物": "🛒",
+  "ゴミ出し": "🗑️",
+  "その他": "✨"
+};
+
+const KNOWN_HOUSEWORK_LEXICON = [
+  // Laundry
+  { pattern: /洗濯物?を?干し|洗濯干し|洗濯物干し/, name: "洗濯・干し", category: "洗濯", emoji: "🧺" },
+  { pattern: /洗濯物?を?取り込|洗濯取り込/, name: "洗濯物取り込み", category: "洗濯", emoji: "🧺" },
+  { pattern: /洗濯物?を?畳|洗濯物?を?たた|洗濯畳/, name: "洗濯物たたみ", category: "洗濯", emoji: "🧺" },
+  { pattern: /洗濯機?を?回|洗濯した|洗濯し|洗濯を済|洗濯完了/, name: "洗濯", category: "洗濯", emoji: "🧺" },
+  { pattern: /アイロンがけ|アイロンかけ|アイロンした|アイロンをし/, name: "アイロンがけ", category: "洗濯", emoji: "👕" },
+  { pattern: /布団を?干し|布団干し/, name: "布団干し", category: "洗濯", emoji: "🧺" },
+  // Dishes
+  { pattern: /食器洗い|食器を?洗|皿洗い|皿を?洗|洗い物|食洗機/, name: "食器洗い", category: "料理", emoji: "🍽️" },
+  // Cooking
+  { pattern: /作り置き|つくおき/, name: "作り置き", category: "料理", emoji: "🍳" },
+  { pattern: /お弁当?を?作|弁当作り/, name: "お弁当作り", category: "料理", emoji: "🍳" },
+  { pattern: /料理を?作|料理した|夕飯を?作|夕食を?作|晩ごはんを?作|晩ご飯を?作|昼食を?作|昼ごはんを?作|昼ご飯を?作|朝食を?作|朝ごはんを?作|朝ご飯を?作|ご飯を?作|ごはんを?作|下ごしらえ|米を?研|炊飯/, name: "料理", category: "料理", emoji: "🍳" },
+  // Cleaning
+  { pattern: /お風呂?掃除|風呂掃除|浴槽を?洗|浴槽掃除/, name: "風呂掃除", category: "掃除", emoji: "🛁" },
+  { pattern: /トイレ掃除|便器掃除|トイレを?洗|トイレを?拭/, name: "トイレ掃除", category: "掃除", emoji: "🧹" },
+  { pattern: /掃除機/, name: "掃除機かけ", category: "掃除", emoji: "🧹" },
+  { pattern: /クイックル|フローリング|拭き掃除|水拭き|雑巾|窓拭き|玄関掃除|部屋掃除|洗面台掃除|シンク掃除|排水溝|排水口|換気扇|エアコン掃除|コロコロ|掃除した|掃除を?し|掃除完了/, name: "掃除", category: "掃除", emoji: "🧹" },
+  // Tidying
+  { pattern: /ベッドメイキング|布団を?畳|布団を?たた|布団を?敷/, name: "布団・ベッド整え", category: "片付け", emoji: "📦" },
+  { pattern: /衣替え/, name: "衣替え", category: "片付け", emoji: "📦" },
+  { pattern: /片付け|片づけ|整理整頓/, name: "片付け", category: "片付け", emoji: "📦" },
+  // Trash
+  { pattern: /ゴミ出し|ごみ出し|ゴミを?出し|ごみを?出し/, name: "ゴミ出し", category: "ゴミ出し", emoji: "🗑️" },
+  { pattern: /ゴミ捨て|ごみ捨て|ゴミを?捨て|ごみを?捨て/, name: "ゴミ捨て", category: "ゴミ出し", emoji: "🗑️" },
+  { pattern: /ゴミまとめ|ごみまとめ|ゴミを?まとめ|ごみを?まとめ|ゴミ分別|ごみ分別/, name: "ゴミまとめ", category: "ゴミ出し", emoji: "🗑️" },
+  // Errands / Other
+  { pattern: /買い出し|日用品を?買|食材を?買/, name: "買い出し", category: "買い物", emoji: "🛒" },
+  { pattern: /水やり|観葉植物/, name: "植物の水やり", category: "その他", emoji: "🪴" }
+];
+
+const HOUSEWORK_SYNONYM_GROUPS = [
+  { group: /洗濯|干|取り込|畳|たた|アイロン/, stems: ["洗濯", "干", "取り込", "畳", "たた", "アイロン", "回"] },
+  { group: /食器|皿洗|洗い物|食洗/, stems: ["食器", "皿", "洗", "食洗"] },
+  { group: /風呂|浴槽/, stems: ["風呂", "浴槽", "掃除", "洗"] },
+  { group: /トイレ|便器/, stems: ["トイレ", "便器", "掃除", "洗", "拭"] },
+  { group: /掃除機|クイックル|拭き掃除|水拭き|雑巾|窓拭き|玄関掃除|部屋掃除|洗面台|シンク|排水溝|排水口|換気扇|エアコン掃除|コロコロ/, stems: ["掃除機", "クイックル", "拭き", "水拭き", "雑巾", "窓", "玄関", "部屋", "洗面台", "シンク", "排水", "換気扇", "エアコン", "コロコロ", "掃除"] },
+  { group: /ゴミ|ごみ/, stems: ["ゴミ", "ごみ", "出", "捨", "まとめ", "分別"] },
+  { group: /片付|片づ|整理|衣替え/, stems: ["片付", "片づ", "整理", "衣替え"] },
+  { group: /料理|作り置き|つくおき|夕飯|夕食|晩ごはん|昼ごはん|朝ごはん|ご飯|ごはん|弁当|下ごしらえ|米を研|炊飯/, stems: ["料理", "作り置き", "つくおき", "夕飯", "夕食", "弁当", "下ごしらえ", "炊飯", "作"] }
+];
+
 function compactKey(str) {
   return String(str || "")
     .trim()
@@ -604,6 +667,148 @@ function parseWorkoutClause(clause, dateTimeInfo, context) {
   };
 }
 
+function findMatchingHouseworkTask(fragment, tasks) {
+  const fKey = compactKey(fragment);
+  if (!fKey || !Array.isArray(tasks) || !tasks.length) return null;
+
+  // 1. Exact compact match
+  for (const t of tasks) {
+    const tKey = compactKey(t?.name);
+    if (tKey && tKey === fKey) return t;
+  }
+
+  // 2. Substring match (longest key wins)
+  let bestSub = null;
+  let bestSubLen = 0;
+  for (const t of tasks) {
+    const tKey = compactKey(t?.name);
+    if (!tKey) continue;
+    if (fKey.includes(tKey) && tKey.length >= 2 && tKey.length > bestSubLen) {
+      bestSub = t;
+      bestSubLen = tKey.length;
+    } else if (tKey.includes(fKey) && fKey.length >= 2 && fKey.length > bestSubLen) {
+      bestSub = t;
+      bestSubLen = fKey.length;
+    }
+  }
+  if (bestSub) return bestSub;
+
+  // 3. Synonym group overlap scoring (e.g., "洗濯物を干しました" -> "洗濯・干し")
+  const fStr = String(fragment || "");
+  let bestSyn = null;
+  let bestScore = 0;
+  for (const grp of HOUSEWORK_SYNONYM_GROUPS) {
+    if (!grp.group.test(fStr)) continue;
+    for (const t of tasks) {
+      const tName = String(t?.name || "");
+      if (!tName || !grp.group.test(tName)) continue;
+      let score = 0;
+      for (const stem of grp.stems) {
+        if (fStr.includes(stem) && tName.includes(stem)) score += 2;
+      }
+      if (score === 0 && tName.includes("洗濯") && fStr.includes("洗濯")) score = 1;
+      if (score > bestScore) {
+        bestScore = score;
+        bestSyn = t;
+      }
+    }
+  }
+  return bestScore >= 2 ? bestSyn : null;
+}
+
+function inferHouseworkCategoryAndEmoji(name, rawCategory, hwCategories) {
+  const cats = Array.isArray(hwCategories) && hwCategories.length ? hwCategories : DEFAULT_HOUSEWORK_CATEGORIES;
+  const trimmedCat = String(rawCategory || "").trim();
+  const catObj = cats.find((c) => c && c.name === trimmedCat);
+  if (catObj) {
+    return {
+      category: catObj.name,
+      emoji: String(catObj.emoji || HOUSEWORK_EMOJI_BY_CATEGORY[catObj.name] || "✨").trim()
+    };
+  }
+  const s = String(name || "");
+  const matchedLex = KNOWN_HOUSEWORK_LEXICON.find((item) => item.pattern.test(s));
+  if (matchedLex) {
+    const lexCat = cats.find((c) => c && c.name === matchedLex.category);
+    return {
+      category: lexCat ? lexCat.name : (cats.some((c) => c && c.name === "その他") ? "その他" : ""),
+      emoji: matchedLex.emoji || HOUSEWORK_EMOJI_BY_CATEGORY[matchedLex.category] || "✨"
+    };
+  }
+  const fallbackCat = cats.some((c) => c && c.name === "その他") ? "その他" : "";
+  return {
+    category: fallbackCat,
+    emoji: HOUSEWORK_EMOJI_BY_CATEGORY[fallbackCat] || "✨"
+  };
+}
+
+function parseHouseworkClause(clause, dateTimeInfo, context) {
+  const c = String(clause || "").trim();
+  if (!c) return null;
+
+  // Reject future / uncompleted intent
+  if (/これから|あとで|明日|明後日|予定|しないと|しなきゃ|しなけりゃ|する予定|リストに追加|TODO|todo|やること/.test(c)) {
+    return null;
+  }
+
+  // Reject eating/drinking unless explicitly washing dishes
+  if (/食べた|食べました|食った|飲んだ|飲みました|摂取/.test(c) && !/食器|皿洗|洗い物|食洗/.test(c)) {
+    return null;
+  }
+
+  const hwTasks = Array.isArray(context?.houseworkTasks) ? context.houseworkTasks : [];
+  const hwCats = Array.isArray(context?.houseworkCategories) && context.houseworkCategories.length
+    ? context.houseworkCategories
+    : DEFAULT_HOUSEWORK_CATEGORIES;
+
+  const matchedUser = findMatchingHouseworkTask(c, hwTasks);
+  let matchedLex = null;
+  for (const item of KNOWN_HOUSEWORK_LEXICON) {
+    if (item.pattern.test(c)) {
+      matchedLex = item;
+      break;
+    }
+  }
+
+  if (!matchedUser && !matchedLex) return null;
+
+  const hasCompletionCue = /した|しました|やった|やりました|終えた|終わった|済んだ|完了|かけた|かけました|干した|干しました|洗った|洗いました|出した|出しました|捨てた|捨てました|片付けた|片付けました|片づけた|片づけました|作った|作りました|畳んだ|畳みました|たたんだ|たたみました|拭いた|拭きました|取り込んだ|取り込みました|回した|回しました|研いだ|研ぎました|整えた|整えました|まとめた|まとめました|分別した|分別しました|済$/.test(c);
+
+  if (!hasCompletionCue && !matchedLex) return null;
+
+  const countMatch = c.match(/(\d+)\s*回/);
+  const count = countMatch ? Math.max(1, Math.min(99, Number(countMatch[1]))) : 1;
+
+  if (matchedUser) {
+    return {
+      type: "housework",
+      taskId: String(matchedUser.id || ""),
+      taskName: String(matchedUser.name),
+      category: String(matchedUser.category || ""),
+      emoji: String(matchedUser.emoji || HOUSEWORK_EMOJI_BY_CATEGORY[matchedUser.category] || "🧹"),
+      unitPrice: Math.max(0, Math.min(9999999, Math.round(Number(matchedUser.unitPrice) || 0))),
+      count,
+      date: dateTimeInfo.date,
+      memo: "",
+      isCustom: false
+    };
+  }
+
+  const inferred = inferHouseworkCategoryAndEmoji(matchedLex.name, matchedLex.category, hwCats);
+  return {
+    type: "housework",
+    taskId: "",
+    taskName: matchedLex.name,
+    category: inferred.category,
+    emoji: matchedLex.emoji || inferred.emoji,
+    unitPrice: 0,
+    count,
+    date: dateTimeInfo.date,
+    memo: "",
+    isCustom: true
+  };
+}
+
 export function parseWithRules(text, context, jstNow) {
   const refNow = jstNow || getJstNowParts();
   const masters = Array.isArray(context?.suppleMasters) ? context.suppleMasters : [];
@@ -656,6 +861,13 @@ export function parseWithRules(text, context, jstNow) {
     const workoutAct = parseWorkoutClause(clause, dtInfo, context);
     if (workoutAct) {
       actions.push(workoutAct);
+      continue;
+    }
+
+    // 4.5. Housework (completed chores)
+    const houseworkAct = parseHouseworkClause(clause, dtInfo, context);
+    if (houseworkAct) {
+      actions.push(houseworkAct);
       continue;
     }
 
@@ -745,6 +957,10 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
   const masters = Array.isArray(context?.suppleMasters) ? context.suppleMasters : [];
   const checklists = Array.isArray(context?.checklists) ? context.checklists : [];
   const exercises = Array.isArray(context?.workoutExercises) ? context.workoutExercises : [];
+  const hwTasks = Array.isArray(context?.houseworkTasks) ? context.houseworkTasks : [];
+  const hwCats = Array.isArray(context?.houseworkCategories) && context.houseworkCategories.length
+    ? context.houseworkCategories
+    : DEFAULT_HOUSEWORK_CATEGORIES;
   const recentMeals = Array.isArray(context?.recentMealItems) ? context.recentMealItems : [];
   const recentDrinkSet = new Set(recentMeals.filter((x) => x && x.kind === "drink").map((x) => compactKey(x.name)));
   const list = Array.isArray(rawActions) ? rawActions : [];
@@ -894,6 +1110,66 @@ export function normalizeParsedActions(rawActions, context, jstNow) {
         memo,
         summary: `${exerciseName} ${reps}${unit} × ${sets}セット${weight ? ` (${weight}kg)` : ""}`,
         detail: `${date} ${time} · ${category}`
+      });
+    } else if (type === "housework") {
+      const explicitCustom = raw.isCustom === true || String(raw.taskId || "").trim() === "__custom__";
+      let taskId = explicitCustom ? "" : String(raw.taskId || "").trim();
+      let taskName = String(raw.taskName || raw.name || "").trim().slice(0, 60);
+      const matched = explicitCustom
+        ? null
+        : ((taskId && hwTasks.find((t) => String(t.id) === taskId)) || findMatchingHouseworkTask(taskName, hwTasks));
+
+      let category = "";
+      let emoji = "🧹";
+      let unitPrice = 0;
+      let isCustom = true;
+
+      if (matched) {
+        taskId = String(matched.id || "");
+        taskName = String(matched.name || taskName).slice(0, 60);
+        category = String(matched.category || "");
+        emoji = String(matched.emoji || HOUSEWORK_EMOJI_BY_CATEGORY[category] || "🧹").trim().slice(0, 8) || "🧹";
+        const rawPrice = raw.unitPrice != null && raw.unitPrice !== "" ? Math.round(Number(raw.unitPrice)) : NaN;
+        unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0
+          ? Math.min(9999999, rawPrice)
+          : Math.max(0, Math.min(9999999, Math.round(Number(matched.unitPrice) || 0)));
+        isCustom = false;
+      } else {
+        if (!taskName) continue;
+        const inferred = inferHouseworkCategoryAndEmoji(taskName, raw.category, hwCats);
+        category = inferred.category;
+        const rawEmoji = String(raw.emoji || "").trim().slice(0, 8);
+        emoji = rawEmoji || inferred.emoji || "✨";
+        const rawPrice = raw.unitPrice != null && raw.unitPrice !== "" ? Math.round(Number(raw.unitPrice)) : NaN;
+        unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.min(9999999, rawPrice) : 0;
+        isCustom = true;
+      }
+
+      const count = Math.max(1, Math.min(99, parseInt(raw.count, 10) || 1));
+      const amount = unitPrice * count;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? String(raw.date) : refNow.date;
+      const memo = String(raw.memo || raw.note || "").trim().slice(0, 120);
+      const summary = `${taskName}${count > 1 ? ` ×${count}` : ""}`;
+      const detailParts = [date];
+      if (category) detailParts.push(category);
+      if (amount > 0) detailParts.push(`+${amount}P`);
+      detailParts.push(matched ? "家事タブ（未承認）" : "家事タブ（新規登録・未承認）");
+
+      out.push({
+        type: "housework",
+        selected: true,
+        taskId,
+        taskName,
+        category,
+        emoji,
+        unitPrice,
+        count,
+        amount,
+        date,
+        memo,
+        isCustom,
+        summary,
+        detail: detailParts.join(" · ")
       });
     } else if (type === "sleep") {
       const modeRaw = String(raw.mode || "record").trim().toLowerCase();
@@ -1054,6 +1330,8 @@ function compactAssistantContext(context) {
 
   const lists = toTrimmedNames(context?.checklists, "title", 25, 50);
   const workouts = toTrimmedNames(context?.workoutExercises, "name", 35, 50);
+  const housework = toTrimmedNames(context?.houseworkTasks, "name", 40, 50);
+  const houseworkCategories = toTrimmedNames(context?.houseworkCategories, "name", 15, 30);
 
   const compact = {};
   if (supple.length) compact.supple = supple;
@@ -1061,6 +1339,8 @@ function compactAssistantContext(context) {
   if (drink.length) compact.drink = drink;
   if (lists.length) compact.lists = lists;
   if (workouts.length) compact.workouts = workouts;
+  if (housework.length) compact.housework = housework;
+  if (houseworkCategories.length) compact.houseworkCategories = houseworkCategories;
   return compact;
 }
 
@@ -1082,10 +1362,11 @@ async function parseWithGemini(text, context, jstNow, env, lang) {
     "actions仕様(必須以外は該当時のみ出力):",
     '1. supple: {"type":"supple","name":"","qty":1以外,"date":今日以外,"time":現在以外,"timing":"朝|昼|夕|就寝前|随時","note":""} (プロテイン/ビタミン/ミネラル/アミノ酸/整腸剤等。nameは可能な限りsuppleと一致)',
     '2. meal: {"type":"meal","foodItems":[],"drinkItems":[],"dessertItems":[],"date":今日以外,"time":現在以外,"note":""} (foodItems/drinkItems/dessertItemsは該当のみ。mealType不要)',
-    '3. inbox: {"type":"inbox","content":"","lane":"todo|log"} (todo=やること/タスク, log=ログ/日記。inboxはlane省略)',
+    '3. inbox: {"type":"inbox","content":"","lane":"todo|log"} (todo=未完了のやること/タスク, log=日記/出来事/感想。完了した家事はinboxにせずhouseworkにする。inboxはlane省略)',
     '4. checklist: {"type":"checklist","items":[],"listTitle":"","op":"check"} (addはop省略。listTitleは可能な限りlistsと一致)',
     '5. workout: {"type":"workout","exerciseName":"","reps":10以外,"unit":"秒|分|m","sets":1以外,"weight":正数,"category":"胸|背中|脚|腹・体幹|肩・腕|全身・有酸素|その他","date":今日以外,"time":現在以外,"memo":""} (exerciseNameは可能な限りworkoutsと一致、unit回は省略)',
-    '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":1-5,"memo":""} (recordのみstartAt/endAt必須)'
+    '6. sleep: {"type":"sleep","mode":"start|end|record","startAt":"ISO(+09:00)","endAt":"ISO(+09:00)","quality":1-5,"memo":""} (recordのみstartAt/endAt必須)',
+    '7. housework: {"type":"housework","taskName":"","category":"掃除|洗濯|料理|片付け|買い物|ゴミ出し|その他","count":1以外,"date":今日以外,"memo":""} (完了した家事: 洗濯物を干す/取り込む/畳む、食器洗い、掃除機、風呂/トイレ掃除、ゴミ出し、料理作り、片付け等。taskNameは可能な限りhousework配列の既存家事名と一致させる。未完了の予定・やることはinboxのlane="todo")'
   ].join("\n");
 
   const attempts = [];
@@ -1249,7 +1530,8 @@ function sanitizeClientAssistantContext(raw) {
   const hasKnownArray = Array.isArray(raw.suppleMasters)
     || Array.isArray(raw.recentMealItems)
     || Array.isArray(raw.checklists)
-    || Array.isArray(raw.workoutExercises);
+    || Array.isArray(raw.workoutExercises)
+    || Array.isArray(raw.houseworkTasks);
   if (!hasKnownArray) return null;
   const clip = (v) => String(v || "").trim().slice(0, 80);
   const suppleMasters = (Array.isArray(raw.suppleMasters) ? raw.suppleMasters : [])
@@ -1290,7 +1572,24 @@ function sanitizeClientAssistantContext(raw) {
       weight: ex?.weight ?? null
     }))
     .filter((ex) => ex.name);
-  return { suppleMasters, recentMealItems, checklists, workoutExercises };
+  const houseworkTasks = (Array.isArray(raw.houseworkTasks) ? raw.houseworkTasks : [])
+    .slice(0, 60)
+    .map((t) => ({
+      id: clip(t?.id),
+      name: clip(t?.name),
+      category: clip(t?.category || ""),
+      emoji: String(t?.emoji || "🧹").trim().slice(0, 8) || "🧹",
+      unitPrice: Number.isFinite(Number(t?.unitPrice)) ? Math.max(0, Math.min(9999999, Math.round(Number(t.unitPrice)))) : 0
+    }))
+    .filter((t) => t.name);
+  const houseworkCategories = (Array.isArray(raw.houseworkCategories) ? raw.houseworkCategories : [])
+    .slice(0, 30)
+    .map((c) => ({
+      name: String(c?.name || "").trim().slice(0, 30),
+      emoji: String(c?.emoji || "✨").trim().slice(0, 8) || "✨"
+    }))
+    .filter((c) => c.name);
+  return { suppleMasters, recentMealItems, checklists, workoutExercises, houseworkTasks, houseworkCategories };
 }
 
 async function handleAssistantContext(request, url) {

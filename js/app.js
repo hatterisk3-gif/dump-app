@@ -4247,6 +4247,7 @@
       const jmin = jstClock.getUTCMinutes();
       const jsec = jstClock.getUTCSeconds();
       return {
+        y: jy,
         branch: jie.branch,
         lon: jie.lon,
         m: jm + 1,
@@ -4307,8 +4308,8 @@
 
     // 節入りからの経過日数（節入り当日＝1日目の数え）
     // 出生時刻を月支判定と同じく見る（節入り当日でも時刻前なら前の節の日数を使う）
-    function sanmeiSetsuDayCount(y, m, d, hour = 12, minute = 0) {
-      const birth = new Date(y, m - 1, d, hour || 0, minute || 0, 0);
+    function sanmeiSetsuDayCount(y, m, d, hour = 12, minute = 0, second = 0) {
+      const birth = new Date(y, m - 1, d, hour || 0, minute || 0, second || 0);
       const cands = sanmeiJieCandidatesAround(y);
       let last = null;
       for (const c of cands) {
@@ -4461,13 +4462,15 @@
       }
       return rels;
     }
-    function sanmeiAnalyzeIsou(chart) {
+    function sanmeiAnalyzeIsou(chart, opts) {
       const pillars = [
         { key: '年', stem: chart.year.stem, branch: chart.year.branch },
         { key: '月', stem: chart.month.stem, branch: chart.month.branch },
-        { key: '日', stem: chart.day.stem, branch: chart.day.branch },
-        { key: '時', stem: chart.hour.stem, branch: chart.hour.branch }
+        { key: '日', stem: chart.day.stem, branch: chart.day.branch }
       ];
+      if (!(opts && opts.threePillars) && chart.hour) {
+        pillars.push({ key: '時', stem: chart.hour.stem, branch: chart.hour.branch });
+      }
       const pairs = [];
       for (let i = 0; i < pillars.length; i++) {
         for (let j = i + 1; j < pillars.length; j++) {
@@ -5174,7 +5177,7 @@
       const detailEl = document.getElementById('sanmei-isou-detail');
       if (!listEl) return;
       if (detailEl) detailEl.classList.add('hidden');
-      const { pairs, triples } = sanmeiAnalyzeIsou(chart);
+      const { pairs, triples } = sanmeiAnalyzeIsou(chart, { threePillars: true });
       listEl.innerHTML = '';
       pairs.forEach((pair) => {
         const row = document.createElement('button');
@@ -5221,9 +5224,9 @@
       return jie.m * 1000000 + jie.d * 10000 + (jie.h || 0) * 100;
     }
 
-    function sanmeiGetMonthBranchIndex(y, month, day, hour, minute) {
+    function sanmeiGetMonthBranchIndex(y, month, day, hour, minute, second = 0) {
       // 返すのは地支 index（寅=2 ... 丑=1）
-      const targetMs = Date.UTC(y, month - 1, day, hour || 0, minute || 0, 0);
+      const targetMs = Date.UTC(y, month - 1, day, hour || 0, minute || 0, second || 0);
       const list = sanmeiGetYearJieList(y);
       const lichun = list[0];
       const xiaohan = list[11];
@@ -5241,9 +5244,9 @@
       return branch;
     }
 
-    function sanmeiGetYearForPillar(y, month, day, hour, minute) {
+    function sanmeiGetYearForPillar(y, month, day, hour, minute, second = 0) {
       // 天文計算による立春時刻前は前年扱い
-      const targetMs = Date.UTC(y, month - 1, day, hour || 0, minute || 0, 0);
+      const targetMs = Date.UTC(y, month - 1, day, hour || 0, minute || 0, second || 0);
       const list = sanmeiGetYearJieList(y);
       const lichun = list[0];
       if (lichun && targetMs < lichun.jstUtcMs) return y - 1;
@@ -6992,7 +6995,7 @@
       const stemIdx = SANMEI_STEMS.indexOf(stemName);
       const star = (dayStem != null && stemIdx >= 0) ? sanmeiMainStar(dayStem, stemIdx) : '';
       const starGuide = star && SANMEI_STAR_GUIDE[star] ? SANMEI_STAR_GUIDE[star] : null;
-      const inChart = chart ? sanmeiChartStemSet(chart).has(stemIdx) : false;
+      const inChart = chart ? sanmeiChartStemSet(chart, { threePillars: true }).has(stemIdx) : false;
       const ctx = contextLabel || (isKijin ? '忌神' : '守護神');
       detail.innerHTML = `<div class="flex justify-between items-start gap-2">
         <div class="text-sm font-black ${isKijin ? 'text-rose-100' : 'text-teal-100'}">${stemName}（${elem}）・${roleLabel}<span class="text-[11px] font-bold opacity-80 ml-1">${ctx}</span></div>
@@ -7097,19 +7100,20 @@
       return preferYang ? e * 2 : e * 2 + 1;
     }
 
-    function sanmeiChartStemSet(chart) {
+    function sanmeiChartStemSet(chart, opts) {
       const set = new Set();
+      const useHour = !(opts && opts.threePillars) && !!chart.hour;
       const add = (s) => { if (s != null) set.add(s); };
       add(chart.year && chart.year.stem);
       add(chart.month && chart.month.stem);
       add(chart.day && chart.day.stem);
-      add(chart.hour && chart.hour.stem);
+      if (useHour) add(chart.hour.stem);
       const dayCount = chart.zokan && chart.zokan.dayCount;
       const zo = (b) => (dayCount != null ? sanmeiZokanStem(b, dayCount) : SANMEI_BRANCH_HONKI[b]);
       if (chart.year) add(zo(chart.year.branch));
       if (chart.month) add(zo(chart.month.branch));
       if (chart.day) add(zo(chart.day.branch));
-      if (chart.hour) add(zo(chart.hour.branch));
+      if (useHour) add(zo(chart.hour.branch));
       return set;
     }
 
@@ -7171,7 +7175,6 @@
       const where = [];
       if (chart.year && chart.year.stem === partner) where.push('年干');
       if (chart.month && chart.month.stem === partner) where.push('月干');
-      if (chart.hour && chart.hour.stem === partner) where.push('時干');
       if (!where.length) return null;
       return {
         partner: SANMEI_STEMS[partner],
@@ -7184,7 +7187,7 @@
       if (stemIdx == null || branchIdx == null) return '';
       const notes = [];
       if (sanmeiFollowerStar(stemIdx, branchIdx) === '天将星') notes.push('天将星の根');
-      const branches = [chart.year, chart.month, chart.day, chart.hour]
+      const branches = [chart.year, chart.month, chart.day]
         .map((p) => p && p.branch)
         .filter((b) => b != null);
       for (const other of branches) {
@@ -7210,7 +7213,6 @@
       let n = 0;
       if (exp.yearStem === idx) n++;
       if (exp.monthStem === idx) n++;
-      if (exp.hourStem === idx) n++;
       if (exp.zokanStems.has(idx)) n++;
       return n;
     }
@@ -7251,9 +7253,6 @@
       } else if (si === exp.yearStem && chart.year) {
         pillar = '年干';
         branchIdx = chart.year.branch;
-      } else if (si === exp.hourStem && chart.hour) {
-        pillar = '時干';
-        branchIdx = chart.hour.branch;
       }
       const ganhe = sanmeiTouganWeakenedByGanhe(chart, si);
       const rootNote = branchIdx != null ? sanmeiBranchRootNoteForStem(chart, si, branchIdx) : '';
@@ -7324,7 +7323,7 @@
       const shugoNames = [cell.first, ...(cell.second || [])].filter(Boolean);
       const uniqShugo = [...new Set(shugoNames)];
       const kijinNames = sanmeiCalcChokoKijinNames(chart, uniqShugo);
-      const inSet = sanmeiChartStemSet(chart);
+      const inSet = sanmeiChartStemSet(chart, { threePillars: true });
       const pack = (names, kind) => names.map((n, i) => {
         const item = sanmeiPackStemItem(dayStem, n, i === 0 ? '第一' : (i === 1 ? '第二' : `${i + 1}`), inSet.has(SANMEI_STEMS.indexOf(n)));
         return item ? { ...item, kind } : null;
@@ -7345,7 +7344,7 @@
       const counts = [0, 0, 0, 0, 0];
       const bumpStem = (s) => { if (s != null) counts[sanmeiStemElem(s)] += 1; };
       const bumpBranch = (b) => { if (b != null) counts[SANMEI_BRANCH_ELEMENT[b]] += 1; };
-      ['year', 'month', 'day', 'hour'].forEach((k) => {
+      ['year', 'month', 'day'].forEach((k) => {
         if (!chart[k]) return;
         bumpStem(chart[k].stem);
         bumpBranch(chart[k].branch);
@@ -7375,7 +7374,7 @@
         const fallback = sanmeiDeriveKijinFromShugo(dayStem, shugoNames, shugoNames);
         fallback.forEach((n) => { if (!kijinNames.includes(n)) kijinNames.push(n); });
       }
-      const inSet = sanmeiChartStemSet(chart);
+      const inSet = sanmeiChartStemSet(chart, { threePillars: true });
       const pack = (names, kind) => names.map((n, i) => {
         const item = sanmeiPackStemItem(dayStem, n, i === 0 ? '第一' : '第二', inSet.has(SANMEI_STEMS.indexOf(n)));
         return item ? { ...item, kind } : null;
@@ -7388,8 +7387,8 @@
         shugo: pack(shugoNames, 'shugo'),
         kijin: pack(kijinNames.slice(0, 2), 'kijin'),
         note: unbalanced
-          ? `年月日時の五行（${balText}）。過多を抑え・不足を補う十干が全体守護神です。`
-          : `年月日時の五行（${balText}）は比較的均衡。日干を養う印・泄の十干を安定の目安にしています。`
+          ? `年月日の五行（${balText}）。過多を抑え・不足を補う十干が全体守護神です。`
+          : `年月日の五行（${balText}）は比較的均衡。日干を養う印・泄の十干を安定の目安にしています。`
       };
     }
 
@@ -7709,11 +7708,16 @@
       return setArr.filter((b) => uniq.includes(b)).length;
     }
 
-    function sanmeiAnalyzeOuterGeju(chart) {
+    function sanmeiAnalyzeOuterGeju(chart, opts) {
       const dayStem = chart.day.stem;
       const dayElem = Math.floor(dayStem / 2); // 0木1火2土3金4水
-      const branches = [chart.year.branch, chart.month.branch, chart.day.branch, chart.hour.branch];
-      const stems = [chart.year.stem, chart.month.stem, chart.day.stem, chart.hour.stem];
+      const useHour = !(opts && opts.threePillars) && !!chart.hour;
+      const branches = useHour
+        ? [chart.year.branch, chart.month.branch, chart.day.branch, chart.hour.branch]
+        : [chart.year.branch, chart.month.branch, chart.day.branch];
+      const stems = useHour
+        ? [chart.year.stem, chart.month.stem, chart.day.stem, chart.hour.stem]
+        : [chart.year.stem, chart.month.stem, chart.day.stem];
       const results = [];
 
       const patterns = [
@@ -7911,8 +7915,8 @@
 
     function sanmeiAnalyzeJugo(chart) {
       const dayStem = chart.day.stem;
-      const stems = [chart.year.stem, chart.month.stem, chart.hour.stem]; // 日干以外の天干
-      const branches = [chart.year.branch, chart.month.branch, chart.day.branch, chart.hour.branch];
+      const stems = [chart.year.stem, chart.month.stem]; // 日干以外の天干（3柱）
+      const branches = [chart.year.branch, chart.month.branch, chart.day.branch];
       const points = [];
       stems.forEach((s) => points.push(s));
       branches.forEach((b) => points.push(SANMEI_BRANCH_HONKI[b]));
@@ -7927,9 +7931,9 @@
       const maxIdx = groups.indexOf(Math.max(...groups));
       const maxVal = groups[maxIdx];
 
-      // 身弱寄り: 助けが少なく、他勢が勝つ
-      const weakish = help <= 2 && maxIdx !== 0 && maxIdx !== 4 && maxVal >= 3;
-      const veryWeak = help <= 1 && !dayRoot && maxVal >= 3;
+      // 身弱寄り: 助けが少なく、他勢が勝つ（3柱・5点基準）
+      const weakish = help <= 1 && maxIdx !== 0 && maxIdx !== 4 && maxVal >= 3;
+      const veryWeak = help === 0 && !dayRoot && maxVal >= 3;
 
       if (!weakish && !veryWeak) return [];
 
@@ -7976,11 +7980,9 @@
       };
       add(chart.year.stem, '年干', 'stem');
       add(chart.month.stem, '月干', 'stem');
-      add(chart.hour.stem, '時干', 'stem');
       add(zo(chart.year.branch), '年蔵', 'zokan');
       add(zo(chart.month.branch), '月蔵', 'zokan');
       add(zo(chart.day.branch), '日蔵', 'zokan');
-      add(zo(chart.hour.branch), '時蔵', 'zokan');
       return points;
     }
 
@@ -8032,7 +8034,7 @@
       const foodStem = food.filter((p) => p.kind === 'stem');
       const caiStem = cai.filter((p) => p.kind === 'stem');
 
-      const sameRootShaIn = [chart.year.branch, chart.month.branch, chart.day.branch, chart.hour.branch]
+      const sameRootShaIn = [chart.year.branch, chart.month.branch, chart.day.branch]
         .some((b) => sanmeiBranchHasShaAndIn(chart, b));
       const caiBreaksYin = caiStem.length > 0 && yinStem.length > 0;
       const shiControlsSha = shiStem.length > 0 && shaStem.length > 0;
@@ -8135,7 +8137,7 @@
         caution: '準上格を上格と同じ安心感で扱わず、第一と第二の役割分担を意識する。格法（殺印・禄旺など）の破格は守護神法の格とは別枠—ここでは格を下げません。'
       },
       '中格': {
-        meaning: '守護神は命式内にあるが、蔵干・時干など透干ほど近くない、またはバランス調整型の宿命です。組織・チーム・状況対応力で活躍しやすい、と教えます。',
+        meaning: '守護神は命式内にあるが、蔵干寄りなど透干ほど近くない、またはバランス調整型の宿命です。組織・チーム・状況対応力で活躍しやすい、と教えます。',
         lifestyle: '一人で全部背負わず、人間関係や役割の中で力を出す。守護神の五行を意識的に取り入れる（色・環境・協力者）と整いやすい。',
         caution: '中格＝凡庸ではありません。透干型ほど目立たなくても、調整役・橋渡しで大きく効く人が多いです。'
       },
@@ -8258,11 +8260,10 @@
     function sanmeiChartStemExposure(chart) {
       const yearStem = chart.year && chart.year.stem;
       const monthStem = chart.month && chart.month.stem;
-      const hourStem = chart.hour && chart.hour.stem;
       const dayCount = chart.zokan && chart.zokan.dayCount;
       const zo = (b) => (dayCount != null ? sanmeiZokanStem(b, dayCount) : SANMEI_BRANCH_HONKI[b]);
       const zokanStems = new Set();
-      [chart.year, chart.month, chart.day, chart.hour].forEach((p) => {
+      [chart.year, chart.month, chart.day].forEach((p) => {
         if (!p) return;
         zokanStems.add(zo(p.branch));
         (SANMEI_ZOKAN[p.branch] || []).forEach((e) => zokanStems.add(e.s));
@@ -8270,9 +8271,9 @@
       return {
         yearStem,
         monthStem,
-        hourStem,
+        hourStem: null,
         zokanStems,
-        tougan: [yearStem, monthStem, hourStem].filter((s) => s != null)
+        tougan: [yearStem, monthStem].filter((s) => s != null)
       };
     }
 
@@ -8282,7 +8283,6 @@
       if (i < 0) return '命式外';
       if (i === exp.monthStem) return '月干透干';
       if (i === exp.yearStem) return '年干透干';
-      if (i === exp.hourStem) return '時干透干';
       if (exp.zokanStems.has(i)) return '蔵干のみ';
       return '命式外';
     }
@@ -8333,7 +8333,7 @@
       const primaryInChart = primaryShugo && inChart(primaryShugo);
       const secondInChart = secondShugo && inChart(secondShugo);
       const shugoOnYearMonth = allShugo.some(onYearMonth);
-      const shugoOnHour = allShugo.some((n) => stemIdx(n) === exp.hourStem);
+      const shugoOnHour = false;
       const shugoInChart = allShugo.some(inChart);
 
       const firstKijin = allKijin[0] || '';
@@ -8406,15 +8406,14 @@
       } else if (shugoOnYearMonth) {
         grade = '準上格';
         const ymShugo = allShugo.filter(onYearMonth);
-        reasons.push(`守護神（${ymShugo.join('・')}）は年月透干だが、調候の第一・第二は蔵干・時干寄り`);
+        reasons.push(`守護神（${ymShugo.join('・')}）は年月透干だが、調候の第一・第二は蔵干寄り`);
       } else if (shugoInChart) {
         grade = '中格';
         const bits = [`第一（${primaryShugo}）${primaryExposure}`];
         if (secondShugo) bits.push(`第二（${secondShugo}）${secondExposure}`);
         if (thirdShugo) bits.push(`第三（${thirdShugo}）${thirdExposure}`);
         if (primaryPack && primaryPack.rootNote) reasons.push(primaryPack.rootNote);
-        if (shugoOnHour) reasons.push('守護神の一部は時干。年月透干ほどの安定は出にくい目安');
-        else reasons.push(bits.join('、') + '。蔵干中心の調整力型');
+        reasons.push(bits.join('、') + '。蔵干中心の調整力型');
         reasons.push(`守護神${shugoScore}点・忌神${kijinScore}点`);
       }
 
@@ -8425,10 +8424,10 @@
 
       const shugoExposure = primaryOnYearMonth
         ? `第一${primaryExposure}${secondOnYearMonth ? '・第二も年月透干' : ''}`
-        : (secondOnYearMonth ? `第二${secondExposure}` : (shugoOnYearMonth ? '透干（年月・調候外）' : (shugoOnHour ? '時干' : (shugoInChart ? '蔵干のみ' : 'なし'))));
+        : (secondOnYearMonth ? `第二${secondExposure}` : (shugoOnYearMonth ? '透干（年月・調候外）' : (shugoInChart ? '蔵干のみ' : 'なし')));
       const kijinExposure = kijinOnYearMonth
         ? '透干（年月）'
-        : (allKijin.some((n) => exp.tougan.includes(stemIdx(n))) ? '時干等' : '透干なし');
+        : '透干なし';
 
       return {
         grade,
@@ -8545,7 +8544,7 @@
     }
 
     function sanmeiAnalyzeKakkyoku(chart) {
-      const outer = sanmeiAnalyzeOuterGeju(chart);
+      const outer = sanmeiAnalyzeOuterGeju(chart, { threePillars: true });
       const kakuho = sanmeiAnalyzeKakuho(chart);
       const kyoku = sanmeiAnalyzeKyokuho(chart);
       const jugo = sanmeiAnalyzeJugo(chart);
@@ -8699,8 +8698,8 @@
 
     function sanmeiTenGodBalance(chart) {
       const dayStem = chart.day.stem;
-      const points = [chart.year.stem, chart.month.stem, chart.hour.stem]
-        .concat([chart.year.branch, chart.month.branch, chart.day.branch, chart.hour.branch]
+      const points = [chart.year.stem, chart.month.stem]
+        .concat([chart.year.branch, chart.month.branch, chart.day.branch]
           .map((b) => SANMEI_BRANCH_HONKI[b]));
       const groups = [0, 0, 0, 0, 0];
       points.forEach((s) => { groups[sanmeiTenGodGroup(dayStem, s)]++; });
@@ -8715,7 +8714,7 @@
       const tenchuType = dayKey ? SANMEI_TENCHUSATSU_TYPE_GUIDE[dayKey] : null;
       const shuku = sanmeiAnalyzeShukumeiChusatsu(chart);
       const kakkyoku = sanmeiAnalyzeKakkyoku(chart);
-      const isou = sanmeiAnalyzeIsou(chart);
+      const isou = sanmeiAnalyzeIsou(chart, { threePillars: true });
 
       const centerGuide = SANMEI_STAR_GUIDE[body.center] || {};
       const yearGuide = SANMEI_STAR_GUIDE[body.head] || {};
@@ -9152,17 +9151,18 @@
 
     function calculateSanmeiChart(dateStr, timeStr) {
       const [ys, ms, ds] = dateStr.split('-').map(Number);
-      let hour = 12, minute = 0;
+      let hour = 12, minute = 0, second = 0;
       if (timeStr) {
         const parts = timeStr.split(':').map(Number);
         hour = parts[0] || 0;
         minute = parts[1] || 0;
+        second = parts[2] || 0;
       }
-      const yearPillarYear = sanmeiGetYearForPillar(ys, ms, ds, hour, minute);
+      const yearPillarYear = sanmeiGetYearForPillar(ys, ms, ds, hour, minute, second);
       const yearStem = sanmeiStemIndex(yearPillarYear);
       const yearBranch = sanmeiBranchIndex(yearPillarYear);
 
-      const monthBranch = sanmeiGetMonthBranchIndex(ys, ms, ds, hour, minute);
+      const monthBranch = sanmeiGetMonthBranchIndex(ys, ms, ds, hour, minute, second);
       const monthStem = sanmeiMonthStemIndex(yearStem, monthBranch);
 
       const dayIdx = sanmeiDayPillarIndex(ys, ms, ds);
@@ -9182,12 +9182,211 @@
           month: sanmeiMainStar(dayStem, monthStem),
           hour: sanmeiMainStar(dayStem, hourStem)
         },
-        zokan: { dayCount: sanmeiSetsuDayCount(ys, ms, ds, hour, minute) },
+        zokan: { dayCount: sanmeiSetsuDayCount(ys, ms, ds, hour, minute, second) },
         nature: SANMEI_NATURE[dayStem]
       };
       chart.body = sanmeiBodyChart(dayStem, chart);
       return chart;
     }
+
+    let sanmeiSetsuiriOverride = { dateStr: '', phase: '' };
+    let sanmeiPartnerSetsuiriOverride = { dateStr: '', phase: '' };
+
+    function sanmeiFindSetsuiriBoundary(dateStr) {
+      const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m || typeof sanmeiGetYearJieList !== 'function') return null;
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const d = Number(m[3]);
+      if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d)) return null;
+      let found = null;
+      const years = [y - 1, y, y + 1];
+      for (let i = 0; i < years.length && !found; i++) {
+        const list = sanmeiGetYearJieList(years[i]) || [];
+        for (let j = 0; j < list.length; j++) {
+          const jie = list[j];
+          if (jie && jie.y === y && jie.m === mo && jie.d === d) {
+            found = jie;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      const jh = found.h || 0;
+      const jmin = found.min || 0;
+      const js = found.s || 0;
+      if (jh === 0 && jmin === 0 && js === 0) return null;
+      let beforeTime = '00:00:00';
+      if (jh > 0 || jmin > 0) {
+        let ph = jh;
+        let pm = jmin - 1;
+        if (pm < 0) { pm = 59; ph -= 1; }
+        beforeTime = `${pad2(ph)}:${pad2(pm)}:00`;
+      }
+      let afterTime;
+      if (js === 0) {
+        afterTime = `${pad2(jh)}:${pad2(jmin)}:00`;
+      } else if (jh === 23 && jmin === 59) {
+        afterTime = '23:59:59';
+      } else {
+        let ah = jh;
+        let am = jmin + 1;
+        if (am > 59) { am = 0; ah += 1; }
+        afterTime = `${pad2(ah)}:${pad2(am)}:00`;
+      }
+      const beforeChart = calculateSanmeiChart(dateStr, beforeTime);
+      const afterChart = calculateSanmeiChart(dateStr, afterTime);
+      if (beforeChart.month.ganzi === afterChart.month.ganzi) return null;
+      return {
+        jie: found,
+        clock: `${pad2(jh)}:${pad2(jmin)}`,
+        jstUtcMs: found.jstUtcMs,
+        beforeTime,
+        afterTime,
+        beforeChart,
+        afterChart,
+        yearDiffers: beforeChart.year.ganzi !== afterChart.year.ganzi
+      };
+    }
+
+    function sanmeiResolveSetsuiriContext(dateStr, rawTimeStr, overrideObj) {
+      const boundary = sanmeiFindSetsuiriBoundary(dateStr);
+      if (!boundary) {
+        return { boundary: null, phase: '', effectiveTimeStr: rawTimeStr || '12:00' };
+      }
+      let phase = '';
+      if (overrideObj && overrideObj.dateStr === dateStr && (overrideObj.phase === 'before' || overrideObj.phase === 'after')) {
+        phase = overrideObj.phase;
+      } else if (rawTimeStr) {
+        phase = sanmeiDateTimeUtcMs(dateStr, rawTimeStr) < boundary.jstUtcMs ? 'before' : 'after';
+      } else {
+        phase = 'after';
+      }
+      let effectiveTimeStr;
+      if (rawTimeStr && (sanmeiDateTimeUtcMs(dateStr, rawTimeStr) < boundary.jstUtcMs) === (phase === 'before')) {
+        effectiveTimeStr = rawTimeStr;
+      } else {
+        effectiveTimeStr = phase === 'before' ? boundary.beforeTime : boundary.afterTime;
+      }
+      return { boundary, phase, effectiveTimeStr };
+    }
+
+    function sanmeiSetsuiriButtonClass(active) {
+      return active
+        ? 'px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-amber-600/35 border-amber-400/80 text-amber-50 shadow-[0_0_12px_rgba(251,191,36,0.18)]'
+        : 'px-2.5 py-2 rounded-lg border text-left transition active:scale-[0.98] bg-black/40 border-amber-800/40 text-amber-100/75 hover:border-amber-500/60';
+    }
+
+    function renderSanmeiSetsuiriSwitcher(ctx, rawTimeStr) {
+      const wrap = document.getElementById('sanmei-setsuiri-switcher');
+      const noteEl = document.getElementById('sanmei-setsuiri-note');
+      const beforeBtn = document.getElementById('sanmei-setsuiri-btn-before');
+      const afterBtn = document.getElementById('sanmei-setsuiri-btn-after');
+      const beforeLabel = document.getElementById('sanmei-setsuiri-before-label');
+      const afterLabel = document.getElementById('sanmei-setsuiri-after-label');
+      if (!wrap) return;
+      if (!ctx || !ctx.boundary) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const b = ctx.boundary;
+      wrap.classList.remove('hidden');
+      if (beforeLabel) {
+        beforeLabel.textContent = b.yearDiffers
+          ? `年 ${b.beforeChart.year.ganzi}・月 ${b.beforeChart.month.ganzi}`
+          : `月柱 ${b.beforeChart.month.ganzi}`;
+      }
+      if (afterLabel) {
+        afterLabel.textContent = b.yearDiffers
+          ? `年 ${b.afterChart.year.ganzi}・月 ${b.afterChart.month.ganzi}`
+          : `月柱 ${b.afterChart.month.ganzi}`;
+      }
+      if (beforeBtn) {
+        beforeBtn.className = sanmeiSetsuiriButtonClass(ctx.phase === 'before');
+        beforeBtn.setAttribute('aria-pressed', ctx.phase === 'before' ? 'true' : 'false');
+      }
+      if (afterBtn) {
+        afterBtn.className = sanmeiSetsuiriButtonClass(ctx.phase === 'after');
+        afterBtn.setAttribute('aria-pressed', ctx.phase === 'after' ? 'true' : 'false');
+      }
+      if (noteEl) {
+        const yearTxt = b.yearDiffers ? '（立春のため年柱も切替）' : '';
+        const autoTxt = rawTimeStr ? `登録時刻 ${rawTimeStr} をもとに初期選択しています。` : '出生時間が未入力のため節入り後を初期選択しています。';
+        noteEl.textContent = `この日は ${b.clock} 頃に月柱が切り替わる節入り日です${yearTxt}。${autoTxt}`;
+      }
+    }
+
+    function setSanmeiSetsuiriPhase(phase) {
+      if (phase !== 'before' && phase !== 'after') return;
+      const dateEl = document.getElementById('sanmei-birth-date');
+      if (!dateEl || !dateEl.value) return;
+      sanmeiSetsuiriOverride = { dateStr: dateEl.value, phase };
+      calculateSanmeiMeishiki(true, { preserveAccordions: true });
+    }
+    window.setSanmeiSetsuiriPhase = setSanmeiSetsuiriPhase;
+
+    function renderSanmeiPartnerSetsuiriSwitcher(resetOverride = false) {
+      const wrap = document.getElementById('sanmei-partner-setsuiri-switcher');
+      const noteEl = document.getElementById('sanmei-partner-setsuiri-note');
+      const beforeBtn = document.getElementById('sanmei-partner-setsuiri-btn-before');
+      const afterBtn = document.getElementById('sanmei-partner-setsuiri-btn-after');
+      const beforeLabel = document.getElementById('sanmei-partner-setsuiri-before-label');
+      const afterLabel = document.getElementById('sanmei-partner-setsuiri-after-label');
+      const dateEl = document.getElementById('sanmei-partner-date');
+      const timeEl = document.getElementById('sanmei-partner-time');
+      if (!wrap) return;
+      const dateStr = (dateEl && dateEl.value) || '';
+      const rawTimeStr = (timeEl && timeEl.value) || '';
+      if (resetOverride || (sanmeiPartnerSetsuiriOverride.dateStr && sanmeiPartnerSetsuiriOverride.dateStr !== dateStr)) {
+        sanmeiPartnerSetsuiriOverride = { dateStr: '', phase: '' };
+      }
+      if (!dateStr) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const ctx = sanmeiResolveSetsuiriContext(dateStr, rawTimeStr, sanmeiPartnerSetsuiriOverride);
+      if (!ctx.boundary) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const b = ctx.boundary;
+      wrap.classList.remove('hidden');
+      if (beforeLabel) {
+        beforeLabel.textContent = b.yearDiffers
+          ? `年 ${b.beforeChart.year.ganzi}・月 ${b.beforeChart.month.ganzi}`
+          : `月柱 ${b.beforeChart.month.ganzi}`;
+      }
+      if (afterLabel) {
+        afterLabel.textContent = b.yearDiffers
+          ? `年 ${b.afterChart.year.ganzi}・月 ${b.afterChart.month.ganzi}`
+          : `月柱 ${b.afterChart.month.ganzi}`;
+      }
+      if (beforeBtn) {
+        beforeBtn.className = sanmeiSetsuiriButtonClass(ctx.phase === 'before');
+        beforeBtn.setAttribute('aria-pressed', ctx.phase === 'before' ? 'true' : 'false');
+      }
+      if (afterBtn) {
+        afterBtn.className = sanmeiSetsuiriButtonClass(ctx.phase === 'after');
+        afterBtn.setAttribute('aria-pressed', ctx.phase === 'after' ? 'true' : 'false');
+      }
+      if (noteEl) {
+        const yearTxt = b.yearDiffers ? '（立春のため年柱も切替）' : '';
+        noteEl.textContent = `この日は ${b.clock} 頃に月柱が切り替わる節入り日です${yearTxt}。生まれた時間帯に合わせて選択してください。`;
+      }
+    }
+
+    function setSanmeiPartnerSetsuiriPhase(phase) {
+      if (phase !== 'before' && phase !== 'after') return;
+      const dateEl = document.getElementById('sanmei-partner-date');
+      if (!dateEl || !dateEl.value) return;
+      sanmeiPartnerSetsuiriOverride = { dateStr: dateEl.value, phase };
+      renderSanmeiPartnerSetsuiriSwitcher(false);
+      const resultEl = document.getElementById('sanmei-compat-result');
+      if (resultEl && !resultEl.classList.contains('hidden')) {
+        calculateSanmeiCompatibility(true);
+      }
+    }
+    window.setSanmeiPartnerSetsuiriPhase = setSanmeiPartnerSetsuiriPhase;
 
     function birthPad2(n) {
       return String(n).padStart(2, '0');
@@ -11234,6 +11433,7 @@
       if (prefix === 'sanmei') {
         syncBirthDatePartsFromHidden(SANMEI_PARTNER_DATE_PARTS);
         syncBirthTimePartsFromHidden(SANMEI_PARTNER_TIME_PARTS);
+        renderSanmeiPartnerSetsuiriSwitcher(true);
         if (typeof saveSanmeiPartnerInput === 'function') saveSanmeiPartnerInput();
       } else if (prefix === 'bazi') {
         syncBirthDatePartsFromHidden(BAZI_PARTNER_DATE_PARTS);
@@ -11264,8 +11464,13 @@
       const timeEl = document.getElementById(`${prefix}-birth-time`);
       const genderEl = document.getElementById(`${prefix}-birth-gender`);
       if (!dateEl || !timeEl) return false;
-      dateEl.value = (birth && birth.date) || '';
-      timeEl.value = (birth && birth.time) || '';
+      const nextDate = (birth && birth.date) || '';
+      const nextTime = (birth && birth.time) || '';
+      if (prefix === 'sanmei' && (dateEl.value !== nextDate || timeEl.value !== nextTime)) {
+        sanmeiSetsuiriOverride = { dateStr: '', phase: '' };
+      }
+      dateEl.value = nextDate;
+      timeEl.value = nextTime;
       if (genderEl) genderEl.value = birth && birth.gender === 'female' ? 'female' : 'male';
       if (prefix === 'sanmei') saveSanmeiBirthInput();
       else if (prefix === 'ziwei') saveZiweiBirthInput();
@@ -11333,7 +11538,14 @@
         }
       });
       bindBirthTimeParts({ ...PROFILE_BIRTH_TIME_PARTS, onChange: () => saveProfileBirthInput() });
-      bindBirthDateParts({ ...SANMEI_PARTNER_DATE_PARTS, onChange: () => saveSanmeiPartnerInput() });
+      bindBirthDateParts({
+        ...SANMEI_PARTNER_DATE_PARTS,
+        onInput: () => renderSanmeiPartnerSetsuiriSwitcher(true),
+        onChange: () => {
+          renderSanmeiPartnerSetsuiriSwitcher(true);
+          saveSanmeiPartnerInput();
+        }
+      });
       bindBirthTimeParts({ ...SANMEI_PARTNER_TIME_PARTS, onChange: () => saveSanmeiPartnerInput() });
       bindBirthDateParts({ ...BAZI_PARTNER_DATE_PARTS, onChange: () => saveBaziPartnerInput() });
       bindBirthTimeParts({ ...BAZI_PARTNER_TIME_PARTS, onChange: () => saveBaziPartnerInput() });
@@ -11414,14 +11626,14 @@
 
     function sanmeiParseDateTime(dateStr, timeStr) {
       const [ys, ms, ds] = String(dateStr || '').split('-').map(Number);
-      const [hour, minute] = String(timeStr || '12:00').split(':').map(Number);
-      return new Date(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, 0);
+      const [hour, minute, second] = String(timeStr || '12:00').split(':').map(Number);
+      return new Date(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, second || 0);
     }
 
     function sanmeiDateTimeUtcMs(dateStr, timeStr) {
       const [ys, ms, ds] = String(dateStr || '').split('-').map(Number);
-      const [hour, minute] = String(timeStr || '12:00').split(':').map(Number);
-      return Date.UTC(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, 0);
+      const [hour, minute, second] = String(timeStr || '12:00').split(':').map(Number);
+      return Date.UTC(ys, (ms || 1) - 1, ds || 1, hour || 0, minute || 0, second || 0);
     }
 
     function sanmeiJieCandidatesAround(year) {
@@ -11628,8 +11840,7 @@
       const natalPillars = [
         { key: '年', posLabel: '東（社会・仕事）', stem: natalChart.year.stem, branch: natalChart.year.branch },
         { key: '月', posLabel: '中央（現在・足場）', stem: natalChart.month.stem, branch: natalChart.month.branch },
-        { key: '日', posLabel: '西（家庭・結果）', stem: natalChart.day.stem, branch: natalChart.day.branch },
-        { key: '時', posLabel: '時（晩年・目下）', stem: natalChart.hour.stem, branch: natalChart.hour.branch }
+        { key: '日', posLabel: '西（家庭・結果）', stem: natalChart.day.stem, branch: natalChart.day.branch }
       ];
 
       const list = [];
@@ -11939,13 +12150,16 @@
       return null;
     }
 
-    function fortuneNenunNatalPillars(natalChart) {
-      return [
+    function fortuneNenunNatalPillars(natalChart, opts) {
+      const pillars = [
         { key: '年', posLabel: '東（社会・仕事）', stem: natalChart.year.stem, branch: natalChart.year.branch },
         { key: '月', posLabel: '中央（現在・足場）', stem: natalChart.month.stem, branch: natalChart.month.branch },
-        { key: '日', posLabel: '西（家庭・結果）', stem: natalChart.day.stem, branch: natalChart.day.branch },
-        { key: '時', posLabel: '時（晩年・目下）', stem: natalChart.hour.stem, branch: natalChart.hour.branch }
+        { key: '日', posLabel: '西（家庭・結果）', stem: natalChart.day.stem, branch: natalChart.day.branch }
       ];
+      if (!(opts && opts.threePillars) && natalChart.hour) {
+        pillars.push({ key: '時', posLabel: '時（晩年・目下）', stem: natalChart.hour.stem, branch: natalChart.hour.branch });
+      }
+      return pillars;
     }
 
     function fortuneNenunIsouHits(natalPillars, stem, branch) {
@@ -12011,7 +12225,7 @@
       const chokoKijinSet = new Set(((choko && choko.kijin) || []).map((x) => x.stem));
       const zentaiShugoSet = new Set(((zentai && zentai.shugo) || []).map((x) => x.stem));
       const zentaiKijinSet = new Set(((zentai && zentai.kijin) || []).map((x) => x.stem));
-      const natalPillars = fortuneNenunNatalPillars(natalChart);
+      const natalPillars = fortuneNenunNatalPillars(natalChart, { threePillars: true });
 
       const list = [];
       for (let year = startYear; year <= endYear; year++) {
@@ -12285,13 +12499,15 @@
       }
     }
 
-    function sanmeiAnalyzeUnkiIsou(natalChart, luckPillars) {
+    function sanmeiAnalyzeUnkiIsou(natalChart, luckPillars, opts) {
       const natal = [
         { key: '年', stem: natalChart.year.stem, branch: natalChart.year.branch },
         { key: '月', stem: natalChart.month.stem, branch: natalChart.month.branch },
-        { key: '日', stem: natalChart.day.stem, branch: natalChart.day.branch },
-        { key: '時', stem: natalChart.hour.stem, branch: natalChart.hour.branch }
+        { key: '日', stem: natalChart.day.stem, branch: natalChart.day.branch }
       ];
+      if (!(opts && opts.threePillars) && natalChart.hour) {
+        natal.push({ key: '時', stem: natalChart.hour.stem, branch: natalChart.hour.branch });
+      }
       const pairs = [];
       for (const luck of luckPillars) {
         for (const n of natal) {
@@ -12348,7 +12564,7 @@
         { key: '日運', stem: current.day.stem, branch: current.day.branch }
       );
 
-      const pairs = sanmeiAnalyzeUnkiIsou(natalChart, luckPillars);
+      const pairs = sanmeiAnalyzeUnkiIsou(natalChart, luckPillars, { threePillars: true });
       listEl.innerHTML = '';
       if (pairs.length === 0) {
         listEl.innerHTML = '<div class="text-[11px] text-slate-500 font-bold">いま目立つ運気位相はありません。</div>';
@@ -12445,11 +12661,9 @@
       paint('sanmei-year-stem', sanmeiWuxingNameFromStem(chart.year.stem));
       paint('sanmei-month-stem', sanmeiWuxingNameFromStem(chart.month.stem));
       paint('sanmei-day-stem', sanmeiWuxingNameFromStem(chart.day.stem), 'sanmei-wx-day');
-      paint('sanmei-hour-stem', sanmeiWuxingNameFromStem(chart.hour.stem));
       paint('sanmei-year-branch', sanmeiWuxingNameFromBranch(chart.year.branch));
       paint('sanmei-month-branch', sanmeiWuxingNameFromBranch(chart.month.branch));
       paint('sanmei-day-branch', sanmeiWuxingNameFromBranch(chart.day.branch), 'sanmei-wx-day');
-      paint('sanmei-hour-branch', sanmeiWuxingNameFromBranch(chart.hour.branch));
       const elemLabel = document.getElementById('sanmei-element-label');
       if (elemLabel) {
         const elName = SANMEI_ELEMENTS[chart.day.stem] || '';
@@ -12460,7 +12674,7 @@
 
     function renderSanmeiZokan(chart) {
       const dayCount = chart.zokan ? chart.zokan.dayCount : null;
-      const pillars = { year: chart.year.branch, month: chart.month.branch, day: chart.day.branch, hour: chart.hour.branch };
+      const pillars = { year: chart.year.branch, month: chart.month.branch, day: chart.day.branch };
       Object.entries(pillars).forEach(([key, branch]) => {
         const list = SANMEI_ZOKAN[branch] || [];
         const selIdx = dayCount != null ? sanmeiZokanSelectIndex(branch, dayCount) : list.length - 1;
@@ -12632,18 +12846,16 @@
       push(chart.year.stem, '年干', 'year', 'stem');
       push(chart.month.stem, '月干', 'month', 'stem');
       push(chart.day.stem, '日干', 'day', 'stem');
-      push(chart.hour.stem, '時干', 'hour', 'stem');
       push(zo(chart.year.branch), '年支本元', 'year', 'zokan');
       push(zo(chart.month.branch), '月支本元', 'month', 'zokan');
       push(zo(chart.day.branch), '日支本元', 'day', 'zokan');
-      push(zo(chart.hour.branch), '時支本元', 'hour', 'zokan');
-      (['year', 'month', 'day', 'hour']).forEach((key) => {
+      (['year', 'month', 'day']).forEach((key) => {
         const branch = chart[key].branch;
         const list = SANMEI_ZOKAN[branch] || [];
         const sel = dayCount != null ? sanmeiZokanSelectIndex(branch, dayCount) : list.length - 1;
         list.forEach((e, i) => {
           if (i === sel) return;
-          push(e.s, `${key === 'year' ? '年' : key === 'month' ? '月' : key === 'day' ? '日' : '時'}支蔵干`, key, 'zokan-extra');
+          push(e.s, `${key === 'year' ? '年' : key === 'month' ? '月' : '日'}支蔵干`, key, 'zokan-extra');
         });
       });
       return hits;
@@ -13600,7 +13812,7 @@
       return pack;
     }
 
-    function calculateSanmeiMeishiki(fromRestore = false) {
+    function calculateSanmeiMeishiki(fromRestore = false, opts = {}) {
       if (!isSanmeiEnabled() && !fromRestore) return;
       const dateEl = document.getElementById('sanmei-birth-date');
       const timeEl = document.getElementById('sanmei-birth-time');
@@ -13612,20 +13824,21 @@
         if (!fromRestore) alert('生年月日を入力してください');
         return;
       }
-      if (!timeStr && !fromRestore) {
-        // 時間未入力でも日柱までは出せるが、時柱は正午扱いと案内
-      }
       saveSanmeiBirthInput();
-      const chart = calculateSanmeiChart(dateStr, timeStr || '12:00');
+      const setsuiriCtx = sanmeiResolveSetsuiriContext(dateStr, timeStr, sanmeiSetsuiriOverride);
+      renderSanmeiSetsuiriSwitcher(setsuiriCtx, timeStr);
+      window.__sanmeiSetsuiriState = setsuiriCtx.boundary
+        ? { dateStr, phase: setsuiriCtx.phase, boundary: setsuiriCtx.boundary }
+        : null;
+      const effTimeStr = setsuiriCtx.effectiveTimeStr;
+      const chart = calculateSanmeiChart(dateStr, effTimeStr);
 
       document.getElementById('sanmei-year-stem').textContent = SANMEI_STEMS[chart.year.stem];
       document.getElementById('sanmei-month-stem').textContent = SANMEI_STEMS[chart.month.stem];
       document.getElementById('sanmei-day-stem').textContent = SANMEI_STEMS[chart.day.stem];
-      document.getElementById('sanmei-hour-stem').textContent = SANMEI_STEMS[chart.hour.stem];
       document.getElementById('sanmei-year-branch').textContent = SANMEI_BRANCHES[chart.year.branch];
       document.getElementById('sanmei-month-branch').textContent = SANMEI_BRANCHES[chart.month.branch];
       document.getElementById('sanmei-day-branch').textContent = SANMEI_BRANCHES[chart.day.branch];
-      document.getElementById('sanmei-hour-branch').textContent = SANMEI_BRANCHES[chart.hour.branch];
       paintSanmeiYinWuxing(chart);
 
       const ds = chart.day.stem;
@@ -13642,10 +13855,8 @@
 
       document.getElementById('sanmei-star-year').textContent = chart.stars.year;
       document.getElementById('sanmei-star-month').textContent = chart.stars.month;
-      document.getElementById('sanmei-star-hour').textContent = chart.stars.hour;
       bindSanmeiStarClick('sanmei-star-year-btn', chart.stars.year, '年干・親・社会的ルーツの表れ');
       bindSanmeiStarClick('sanmei-star-month-btn', chart.stars.month, '月干・兄弟・社会での立ち位置');
-      bindSanmeiStarClick('sanmei-star-hour-btn', chart.stars.hour, '時干・子供・部下・結果の出方');
 
       renderSanmeiIsou(chart);
       renderSanmeiKakkyoku(chart);
@@ -13692,9 +13903,9 @@
       renderSanmeiShitenun(chart);
 
       renderSanmeiCurrentPhase(ds);
-      renderSanmeiDaiun(chart, dateStr, timeStr || '12:00');
-      renderSanmeiNenun(chart, dateStr, timeStr || '12:00');
-      renderSanmeiUnkiIsou(chart, dateStr, timeStr || '12:00');
+      renderSanmeiDaiun(chart, dateStr, effTimeStr);
+      renderSanmeiNenun(chart, dateStr, effTimeStr);
+      renderSanmeiUnkiIsou(chart, dateStr, effTimeStr);
       renderSanmeiMonthlyOutlook(chart);
 
       const setNature = (id, val) => {
@@ -13744,7 +13955,9 @@
 
       window.__sanmeiSelfChart = chart;
       resultEl.classList.remove('hidden');
-      toggleAllSanmeiAccordions(false);
+      if (!(opts && opts.preserveAccordions)) {
+        toggleAllSanmeiAccordions(false);
+      }
       loadSanmeiPartnerInput();
       // 相手日付が既にあれば合盤を静かに更新
       const partnerDate = document.getElementById('sanmei-partner-date');
@@ -13915,7 +14128,6 @@
       const seinen = !!(dayKey && sanmeiBranchInTenchu(chart.year.branch, dayKey));
       const seigetsu = !!(dayKey && sanmeiBranchInTenchu(chart.month.branch, dayKey));
       const seijitsu = !!(yearKey && sanmeiBranchInTenchu(chart.day.branch, yearKey));
-      const seiji = !!(dayKey && sanmeiBranchInTenchu(chart.hour.branch, dayKey));
       const nishu = seinen && seigetsu;
       const items = [];
       if (seinen) {
@@ -13947,15 +14159,6 @@
           typeNote: '判定基準は年柱の天中殺'
         });
       }
-      if (seiji) {
-        items.push({
-          id: 'seiji',
-          name: '生時中殺',
-          typeKey: dayKey,
-          hitBranch: SANMEI_BRANCHES[chart.hour.branch],
-          pillar: '時'
-        });
-      }
       if (nishu) {
         items.push({
           id: 'nishu',
@@ -13973,7 +14176,7 @@
         year: seinen,
         month: seigetsu,
         day: seijitsu,
-        hour: seiji,
+        hour: false,
         nishu,
         items
       };
@@ -14209,7 +14412,7 @@
 
     function renderSanmeiChusatsuMarks(chart) {
       const hits = sanmeiAnalyzeShukumeiChusatsu(chart);
-      const yinHas = !!(hits.year || hits.month || hits.day || hits.hour);
+      const yinHas = !!(hits.year || hits.month || hits.day);
       const yangHas = !!(hits.year || hits.month || hits.day);
       const itemById = {};
       (hits.items || []).forEach((it) => { itemById[it.id] = it; });
@@ -14217,8 +14420,7 @@
       const pillarMarks = [
         { key: 'year', hit: hits.year, name: '生年中殺', itemId: 'seinen' },
         { key: 'month', hit: hits.month, name: '生月中殺', itemId: 'seigetsu' },
-        { key: 'day', hit: hits.day, name: '生日中殺', itemId: 'seijitsu' },
-        { key: 'hour', hit: hits.hour, name: '生時中殺', itemId: 'seiji' }
+        { key: 'day', hit: hits.day, name: '生日中殺', itemId: 'seijitsu' }
       ];
       pillarMarks.forEach((p) => {
         sanmeiSetChusatsuClass(`sanmei-${p.key}-stem`, p.hit);
@@ -14238,7 +14440,6 @@
         if (hits.year) yinBits.push('年柱（生年中殺）');
         if (hits.month) yinBits.push('月柱（生月中殺）');
         if (hits.day) yinBits.push('日柱（生日中殺）');
-        if (hits.hour) yinBits.push('時柱（生時中殺）');
         yinLine.textContent = yinBits.length
           ? `中殺されている柱: ${yinBits.join('・')}。下の解説は位置の象意×天中殺の種類です。`
           : '';
@@ -14262,7 +14463,7 @@
         if (hits.month) yangBits.push('腹・胸・左足（生月中殺／月支）');
         if (hits.day) yangBits.push('右足・右手（生日中殺／日支）');
         yangLine.textContent = yangBits.length
-          ? `中殺されている位置: ${yangBits.join('・')}。星名をタップすると、その位置の中殺解説も出ます。${hits.hour ? '時柱の中殺は人体星図にスロットがないため、陰占の時柱を見てください。' : ''}`
+          ? `中殺されている位置: ${yangBits.join('・')}。星名をタップすると、その位置の中殺解説も出ます。`
           : '';
         yangLine.classList.toggle('hidden', !yangBits.length);
       }
@@ -14459,7 +14660,8 @@
       };
     }
 
-    function scoreCompatBody(base, mode) {
+    function scoreCompatBody(base, mode, opts) {
+      const threePillars = !!(opts && opts.threePillars);
       let score = 50;
       const goods = [];
       const cautions = [];
@@ -14479,10 +14681,12 @@
           cautions.push('日支害・刑：身体面・私生活ですれ違いが出やすい');
         }
 
-        const hourBr = sanmeiBranchIsouNames(self.hour.branch, partner.hour.branch);
-        score += compatBranchScoreDelta(hourBr, mode) * (mode === 'romance' ? 0.85 : 0.55);
-        if (hourBr.includes('支合') && mode === 'romance') {
-          goods.push('時支支合：プライベート・休息の波が合いやすい');
+        if (!threePillars && self.hour && partner.hour) {
+          const hourBr = sanmeiBranchIsouNames(self.hour.branch, partner.hour.branch);
+          score += compatBranchScoreDelta(hourBr, mode) * (mode === 'romance' ? 0.85 : 0.55);
+          if (hourBr.includes('支合') && mode === 'romance') {
+            goods.push('時支支合：プライベート・休息の波が合いやすい');
+          }
         }
       }
 
@@ -14498,21 +14702,23 @@
         }
       }
 
-      const hh = compatPairById(base, 'hour-hour');
-      if (hh && hh.relations.length) {
-        score += sanmeiCompatPairScoreDelta(hh.relations, mode) * (mode === 'romance' ? 0.5 : 0.3);
-        if (sanmeiCompatPairHas(hh.relations, /合|半会/)) {
-          goods.push('時柱：夜のリズム・私人時間の相性が良い目安');
+      if (!threePillars) {
+        const hh = compatPairById(base, 'hour-hour');
+        if (hh && hh.relations.length) {
+          score += sanmeiCompatPairScoreDelta(hh.relations, mode) * (mode === 'romance' ? 0.5 : 0.3);
+          if (sanmeiCompatPairHas(hh.relations, /合|半会/)) {
+            goods.push('時柱：夜のリズム・私人時間の相性が良い目安');
+          }
         }
-      }
 
-      if (mode === 'romance') {
-        const dh = compatPairById(base, 'day-hour');
-        const hd = compatPairById(base, 'hour-day');
-        [dh, hd].forEach((p) => {
-          if (p && sanmeiCompatPairHas(p.relations, /合|半会/)) score += 3;
-          if (p && sanmeiCompatPairHas(p.relations, /冲|害/)) score -= 4;
-        });
+        if (mode === 'romance') {
+          const dh = compatPairById(base, 'day-hour');
+          const hd = compatPairById(base, 'hour-day');
+          [dh, hd].forEach((p) => {
+            if (p && sanmeiCompatPairHas(p.relations, /合|半会/)) score += 3;
+            if (p && sanmeiCompatPairHas(p.relations, /冲|害/)) score -= 4;
+          });
+        }
       }
 
       if (base.tenchuSame != null) {
@@ -14537,11 +14743,17 @@
 
       score = Math.max(8, Math.min(98, Math.round(score)));
       const uniq = (arr) => [...new Set(arr)].slice(0, 4);
-      const summary = score >= 68
-        ? '日支・時支の位相から、生活リズムと親密さの相性に良い材料があります。'
-        : score >= 48
-          ? '身体・生活面は工夫次第。距離感と休息の取り方を共有すると安定します。'
-          : '生活リズムや距離感の差が出やすい配置。同棲・密接関係は段階的に。';
+      const summary = threePillars
+        ? (score >= 68
+          ? '日支の位相から、生活リズムと親密さの相性に良い材料があります。'
+          : score >= 48
+            ? '身体・生活面は工夫次第。距離感と休息の取り方を共有すると安定します。'
+            : '生活リズムや距離感の差が出やすい配置。同棲・密接関係は段階的に。')
+        : (score >= 68
+          ? '日支・時支の位相から、生活リズムと親密さの相性に良い材料があります。'
+          : score >= 48
+            ? '身体・生活面は工夫次第。距離感と休息の取り方を共有すると安定します。'
+            : '生活リズムや距離感の差が出やすい配置。同棲・密接関係は段階的に。');
       return {
         score,
         rank: compatSubRank(score),
@@ -14551,7 +14763,8 @@
       };
     }
 
-    function renderCompatDimensionCards(personality, body) {
+    function renderCompatDimensionCards(personality, body, opts) {
+      const threePillars = !!(opts && opts.threePillars);
       const card = (dim, title, icon, borderCls, titleCls) => {
         const goodHtml = (dim.goods || []).slice(0, 2).map((g) => `<div class="text-[10px] text-emerald-200/85 font-bold">＋ ${g}</div>`).join('');
         const cautionHtml = (dim.cautions || []).slice(0, 1).map((c) => `<div class="text-[10px] text-rose-300/80 font-bold">△ ${c}</div>`).join('');
@@ -14571,21 +14784,19 @@
         ${card(personality, '性格の相性', '🧠', 'border-indigo-800/45', 'text-indigo-200')}
         ${card(body, '身体・生活の相性', '💫', 'border-rose-800/40', 'text-rose-200')}
       </div>
-      <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※ 性格＝日干・月柱・十神中心。身体＝日支・時支・天中殺・納音中心。医学的断定ではありません。</p>`;
+      <p class="text-[10px] text-slate-500 font-bold leading-relaxed">※ 性格＝日干・月柱・十神中心。身体＝${threePillars ? '日支・天中殺・納音中心' : '日支・時支・天中殺・納音中心'}。医学的断定ではありません。</p>`;
     }
 
     function buildSanmeiCompatBase(selfChart, partnerChart) {
       const pillarsA = {
         年: selfChart.year,
         月: selfChart.month,
-        日: selfChart.day,
-        時: selfChart.hour
+        日: selfChart.day
       };
       const pillarsB = {
         年: partnerChart.year,
         月: partnerChart.month,
-        日: partnerChart.day,
-        時: partnerChart.hour
+        日: partnerChart.day
       };
       const pairDefs = [
         { id: 'day-day', a: '日', b: '日', label: '自分の日×相手の日' },
@@ -14594,10 +14805,7 @@
         { id: 'day-month', a: '日', b: '月', label: '自分の日×相手の月' },
         { id: 'month-day', a: '月', b: '日', label: '自分の月×相手の日' },
         { id: 'year-year', a: '年', b: '年', label: '自分の年×相手の年' },
-        { id: 'month-month', a: '月', b: '月', label: '自分の月×相手の月' },
-        { id: 'day-hour', a: '日', b: '時', label: '自分の日×相手の時' },
-        { id: 'hour-day', a: '時', b: '日', label: '自分の時×相手の日' },
-        { id: 'hour-hour', a: '時', b: '時', label: '自分の時×相手の時' }
+        { id: 'month-month', a: '月', b: '月', label: '自分の月×相手の月' }
       ];
       const pairs = pairDefs.map((def) => {
         const pa = pillarsA[def.a];
@@ -14634,9 +14842,9 @@
 
     function scoreSanmeiCompat(base, mode) {
       const weights = {
-        romance: { 'day-day': 3.2, 'day-year': 1.6, 'year-day': 1.6, 'day-month': 1.4, 'month-day': 1.4, 'year-year': 0.8, 'month-month': 0.7, 'day-hour': 0.5, 'hour-day': 0.5 },
-        friend: { 'year-year': 2.2, 'month-month': 2.0, 'day-day': 1.8, 'day-year': 1.0, 'year-day': 1.0, 'day-month': 0.9, 'month-day': 0.9, 'day-hour': 0.4, 'hour-day': 0.4 },
-        work: { 'year-year': 2.0, 'month-month': 2.2, 'month-day': 1.6, 'day-month': 1.6, 'day-day': 1.2, 'day-year': 1.0, 'year-day': 1.0, 'day-hour': 0.6, 'hour-day': 0.6 }
+        romance: { 'day-day': 3.2, 'day-year': 1.6, 'year-day': 1.6, 'day-month': 1.4, 'month-day': 1.4, 'year-year': 0.8, 'month-month': 0.7 },
+        friend: { 'year-year': 2.2, 'month-month': 2.0, 'day-day': 1.8, 'day-year': 1.0, 'year-day': 1.0, 'day-month': 0.9, 'month-day': 0.9 },
+        work: { 'year-year': 2.0, 'month-month': 2.2, 'month-day': 1.6, 'day-month': 1.6, 'day-day': 1.2, 'day-year': 1.0, 'year-day': 1.0 }
       }[mode] || {};
 
       let score = 55;
@@ -14728,7 +14936,7 @@
       };
 
       const personality = scoreCompatPersonality(base, mode);
-      const body = scoreCompatBody(base, mode);
+      const body = scoreCompatBody(base, mode, { threePillars: true });
 
       return {
         mode,
@@ -14762,6 +14970,7 @@
       if (timeEl) timeEl.value = localStorage.getItem('sanmei_partner_time') || '';
       syncBirthDatePartsFromHidden(SANMEI_PARTNER_DATE_PARTS);
       syncBirthTimePartsFromHidden(SANMEI_PARTNER_TIME_PARTS);
+      renderSanmeiPartnerSetsuiriSwitcher(true);
       sanmeiCompatMode = localStorage.getItem('sanmei_compat_mode') || 'romance';
     }
 
@@ -14838,7 +15047,7 @@
       const dimEl = document.getElementById('sanmei-compat-dimensions');
       if (dimEl && view.personality && view.body) {
         dimEl.classList.remove('hidden');
-        dimEl.innerHTML = renderCompatDimensionCards(view.personality, view.body);
+        dimEl.innerHTML = renderCompatDimensionCards(view.personality, view.body, { threePillars: true });
       } else if (dimEl) {
         dimEl.classList.add('hidden');
         dimEl.innerHTML = '';
@@ -14938,7 +15147,13 @@
         return;
       }
       saveSanmeiPartnerInput();
-      const partnerChart = calculateSanmeiChart(dateEl.value, (timeEl && timeEl.value) || '12:00');
+      const partnerCtx = sanmeiResolveSetsuiriContext(
+        dateEl.value,
+        (timeEl && timeEl.value) || '',
+        sanmeiPartnerSetsuiriOverride
+      );
+      renderSanmeiPartnerSetsuiriSwitcher(false);
+      const partnerChart = calculateSanmeiChart(dateEl.value, partnerCtx.effectiveTimeStr);
       sanmeiCompatBase = buildSanmeiCompatBase(selfChart, partnerChart);
       const view = scoreSanmeiCompat(sanmeiCompatBase, sanmeiCompatMode);
       renderSanmeiCompatibility(view);
@@ -18201,7 +18416,7 @@
       const partnerName = (document.getElementById('bazi-partner-name') || {}).value || '相手';
       const summary = `${partnerName}さん（${base.partnerDayGanzi}）とあなた（${base.selfDayGanzi}）。日干はあなたから「${base.selfToPartner}」、相手から「${base.partnerToSelf}」。${rank}の目安です。`;
       const personality = scoreCompatPersonality(base, mode);
-      const body = scoreCompatBody(base, mode);
+      const body = scoreCompatBody(base, mode, { threePillars: true });
       return { mode, score, rank, summary, goods: [...new Set(goods)].slice(0, 6), cautions: [...new Set(cautions)].slice(0, 4), base, personality, body };
     }
 
@@ -24923,16 +25138,9 @@
     }
 
     function fortuneQuickFindSetsuiri(y, m, d) {
-      if (typeof sanmeiGetYearJieList !== 'function') return null;
-      const years = [y - 1, y, y + 1];
-      for (let i = 0; i < years.length; i++) {
-        const list = sanmeiGetYearJieList(years[i]) || [];
-        for (let j = 0; j < list.length; j++) {
-          const jie = list[j];
-          if (jie && jie.m === m && jie.d === d) return jie;
-        }
-      }
-      return null;
+      const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const b = sanmeiFindSetsuiriBoundary(dateStr);
+      return b ? b.jie : null;
     }
 
     function fortuneQuickTimeStr(h, min) {
@@ -24940,16 +25148,10 @@
     }
 
     function fortuneQuickChartTimeForDate(y, m, d) {
-      const jie = fortuneQuickFindSetsuiri(y, m, d);
-      if (!jie) return { timeStr: '12:00', jie: null };
-      if (fortuneQuickUsePreSetsuiri) {
-        let h = jie.h || 0;
-        let min = (jie.min || 0) - 1;
-        if (min < 0) { min = 59; h -= 1; }
-        if (h < 0) return { timeStr: '00:00', jie };
-        return { timeStr: fortuneQuickTimeStr(h, min), jie };
-      }
-      return { timeStr: fortuneQuickTimeStr(jie.h || 0, jie.min || 0), jie };
+      const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const b = sanmeiFindSetsuiriBoundary(dateStr);
+      if (!b) return { timeStr: '12:00', jie: null, boundary: null };
+      return { timeStr: fortuneQuickUsePreSetsuiri ? b.beforeTime : b.afterTime, jie: b.jie, boundary: b };
     }
 
     function onFortuneQuickSetsuiriToggle() {
@@ -24991,32 +25193,17 @@
 
       const timed = fortuneQuickChartTimeForDate(y, m, d);
       const jie = timed.jie;
+      const boundary = timed.boundary;
       if (setsuiriRow) {
-        if (jie) {
+        if (boundary) {
           setsuiriRow.classList.remove('hidden');
           setsuiriRow.classList.add('flex');
-          const clock = `${String(jie.h || 0).padStart(2, '0')}:${String(jie.min || 0).padStart(2, '0')}`;
-          let preH = jie.h || 0;
-          let preMin = (jie.min || 0) - 1;
-          if (preMin < 0) { preMin = 59; preH -= 1; }
-          const beforeTime = preH < 0 ? '00:00' : fortuneQuickTimeStr(preH, preMin);
-          const afterTime = fortuneQuickTimeStr(jie.h || 0, jie.min || 0);
-          const beforeChart = calculateSanmeiChart(dateStr, beforeTime);
-          const afterChart = calculateSanmeiChart(dateStr, afterTime);
-          const monthDiffers = beforeChart.month.ganzi !== afterChart.month.ganzi;
-          const yearDiffers = beforeChart.year.ganzi !== afterChart.year.ganzi;
-          if (monthDiffers || yearDiffers) {
-            if (setsuiriNote) {
-              setsuiriNote.textContent = `この日 ${clock} に節入り。前=${beforeChart.month.ganzi} / 後=${afterChart.month.ganzi}` +
-                (yearDiffers ? `（年柱も ${beforeChart.year.ganzi}→${afterChart.year.ganzi}）` : '');
-            }
-            if (setsuiriToggle) setsuiriToggle.checked = fortuneQuickUsePreSetsuiri;
-          } else {
-            setsuiriRow.classList.add('hidden');
-            setsuiriRow.classList.remove('flex');
-            fortuneQuickUsePreSetsuiri = false;
-            if (setsuiriToggle) setsuiriToggle.checked = false;
+          const { clock, beforeChart, afterChart, yearDiffers } = boundary;
+          if (setsuiriNote) {
+            setsuiriNote.textContent = `この日 ${clock} に節入り。前=${beforeChart.month.ganzi} / 後=${afterChart.month.ganzi}` +
+              (yearDiffers ? `（年柱も ${beforeChart.year.ganzi}→${afterChart.year.ganzi}）` : '');
           }
+          if (setsuiriToggle) setsuiriToggle.checked = fortuneQuickUsePreSetsuiri;
         } else {
           setsuiriRow.classList.add('hidden');
           setsuiriRow.classList.remove('flex');
@@ -64579,13 +64766,15 @@
       if (!chart || !chart.day) return '';
       const ds = chart.day.stem;
       const body = chart.body || {};
+      const st = window.__sanmeiSetsuiriState;
+      const phaseNote = st && st.phase ? `（節入り${st.phase === 'before' ? '前' : '後'}）` : '';
       const bits = [
-        `【算命】日干${SANMEI_STEMS[ds]}${SANMEI_ELEMENTS[ds]}${ds % 2 === 0 ? '陽' : '陰'} 年${chart.year.ganzi} 月${chart.month.ganzi} 日${chart.day.ganzi} 時${chart.hour.ganzi}`
+        `【算命】日干${SANMEI_STEMS[ds]}${SANMEI_ELEMENTS[ds]}${ds % 2 === 0 ? '陽' : '陰'} 年${chart.year.ganzi} 月${chart.month.ganzi} 日${chart.day.ganzi}${phaseNote}`
       ];
       try {
         const dc = chart.zokan && chart.zokan.dayCount;
         const zo = (b) => (dc != null ? sanmeiZokanStem(b, dc) : SANMEI_BRANCH_HONKI[b]);
-        bits.push(`蔵干 ${SANMEI_STEMS[zo(chart.year.branch)]}${SANMEI_STEMS[zo(chart.month.branch)]}${SANMEI_STEMS[zo(chart.day.branch)]}${SANMEI_STEMS[zo(chart.hour.branch)]}`);
+        bits.push(`蔵干 ${SANMEI_STEMS[zo(chart.year.branch)]}${SANMEI_STEMS[zo(chart.month.branch)]}${SANMEI_STEMS[zo(chart.day.branch)]}`);
       } catch (e) { }
       try {
         const tenchu = sanmeiTenchusatsuName(chart.day.stem, chart.day.branch);
@@ -64606,7 +64795,7 @@
         if (names.length) bits.push(names.join('・'));
       } catch (e) { }
       try {
-        const isou = sanmeiAnalyzeIsou(chart);
+        const isou = sanmeiAnalyzeIsou(chart, { threePillars: true });
         const rels = (isou.pairs || []).filter((p) => p.relations && p.relations.length).map((p) => `${p.label}${p.relations.join('')}`);
         if (rels.length) bits.push(rels.join(' '));
       } catch (e) { }

@@ -2861,6 +2861,10 @@ declare
   v_workout_raw text;
   v_workout_json jsonb := '{}'::jsonb;
   v_workout_exercises jsonb := '[]'::jsonb;
+  v_hw_raw text;
+  v_hw_json jsonb := '{}'::jsonb;
+  v_hw_tasks jsonb := '[]'::jsonb;
+  v_hw_categories jsonb := '[]'::jsonb;
 begin
   v_uid := public.assistant_resolve_user_id(p_token);
   if v_uid is null then
@@ -3015,13 +3019,65 @@ begin
     end if;
   end if;
 
+  -- housework_data
+  select content into v_hw_raw
+  from public.data_records
+  where user_id = v_uid
+    and folder = '__SYSTEM__'
+    and file = 'housework_data'
+    and not is_deleted
+  order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+  limit 1;
+
+  if v_hw_raw is not null then
+    v_hw_json := public.parse_jsonb_object_safe(v_hw_raw);
+    if jsonb_typeof(v_hw_json->'tasks') = 'array' then
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', coalesce(t->>'id', ''),
+            'name', public.js_trim(coalesce(t->>'name', '')),
+            'category', public.js_trim(coalesce(t->>'category', '')),
+            'emoji', coalesce(nullif(public.js_trim(coalesce(t->>'emoji', '')), ''), '🧹'),
+            'unitPrice', case
+              when public.js_trim(coalesce(t->>'unitPrice', '')) ~ '^\d+$'
+                then greatest(0, least(9999999, (public.js_trim(t->>'unitPrice'))::int))
+              else 0
+            end
+          )
+        ),
+        '[]'::jsonb
+      )
+      into v_hw_tasks
+      from jsonb_array_elements(v_hw_json->'tasks') as t
+      where public.js_trim(coalesce(t->>'name', '')) <> '';
+    end if;
+
+    if jsonb_typeof(v_hw_json->'choreCategories') = 'array' then
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'name', public.js_trim(coalesce(c->>'name', '')),
+            'emoji', coalesce(nullif(public.js_trim(coalesce(c->>'emoji', '')), ''), '✨')
+          )
+        ),
+        '[]'::jsonb
+      )
+      into v_hw_categories
+      from jsonb_array_elements(v_hw_json->'choreCategories') as c
+      where public.js_trim(coalesce(c->>'name', '')) <> '';
+    end if;
+  end if;
+
   return jsonb_build_object(
     'ok', true,
     'context', jsonb_build_object(
       'suppleMasters', coalesce(v_supple_masters, '[]'::jsonb),
       'recentMealItems', coalesce(v_recent_meals, '[]'::jsonb),
       'checklists', coalesce(v_checklists, '[]'::jsonb),
-      'workoutExercises', coalesce(v_workout_exercises, '[]'::jsonb)
+      'workoutExercises', coalesce(v_workout_exercises, '[]'::jsonb),
+      'houseworkTasks', coalesce(v_hw_tasks, '[]'::jsonb),
+      'houseworkCategories', coalesce(v_hw_categories, '[]'::jsonb)
     )
   );
 end;
@@ -3092,6 +3148,17 @@ declare
   v_exp_source text;
   v_exp_source_key text;
   v_exp_exists boolean;
+  v_hw_task_id text;
+  v_hw_task_name text;
+  v_hw_cat text;
+  v_hw_emoji text;
+  v_hw_unit_price int;
+  v_hw_count int;
+  v_hw_amount int;
+  v_hw_approved boolean;
+  v_hw_is_custom boolean;
+  v_hw_cat_valid boolean;
+  v_hw_task_obj jsonb;
 
   -- scratch variables
   v_date text;
@@ -3722,6 +3789,163 @@ begin
         v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'sleep', 'ok', true, 'mode', 'record', 'id', v_sleep_rec.id));
       end if;
 
+    elsif v_type = 'housework' then
+      if not v_hw_loaded then
+        select id, public.parse_jsonb_object_safe(content)
+        into v_hw_row_id, v_hw_snap
+        from public.data_records
+        where user_id = v_uid and folder = '__SYSTEM__' and file = 'housework_data' and not is_deleted
+        order by coalesce(public.parse_timestamptz_safe((public.parse_jsonb_object_safe(content))->>'updatedAt'), created_at) desc, seq desc
+        limit 1;
+        v_hw_tasks := case when jsonb_typeof(v_hw_snap->'tasks') = 'array' then v_hw_snap->'tasks' else '[]'::jsonb end;
+        v_hw_logs := case when jsonb_typeof(v_hw_snap->'logs') = 'array' then v_hw_snap->'logs' else '[]'::jsonb end;
+        v_hw_expenses := case when jsonb_typeof(v_hw_snap->'expenses') = 'array' then v_hw_snap->'expenses' else '[]'::jsonb end;
+        v_hw_loaded := true;
+      end if;
+
+      v_hw_task_id := public.js_trim(coalesce(v_act->>'taskId', ''));
+      v_hw_task_name := left(public.js_trim(coalesce(v_act->>'taskName', v_act->>'name', '')), 60);
+      v_hw_is_custom := (v_hw_task_id = '__custom__') or (lower(coalesce(v_act->>'isCustom', '')) = 'true');
+      v_matched_idx := null;
+
+      if not v_hw_is_custom then
+        if v_hw_task_id <> '' then
+          select (ord - 1)::int into v_matched_idx
+          from jsonb_array_elements(v_hw_tasks) with ordinality as t(task_item, ord)
+          where coalesce(task_item->>'id', '') = v_hw_task_id
+          limit 1;
+        end if;
+
+        if v_matched_idx is null and v_hw_task_name <> '' then
+          select (ord - 1)::int into v_matched_idx
+          from jsonb_array_elements(v_hw_tasks) with ordinality as t(task_item, ord)
+          where lower(regexp_replace(coalesce(task_item->>'name', ''), '\s+', '', 'g'))
+              = lower(regexp_replace(v_hw_task_name, '\s+', '', 'g'))
+          limit 1;
+        end if;
+
+        if v_matched_idx is null and v_hw_task_name <> '' then
+          select (ord - 1)::int into v_matched_idx
+          from jsonb_array_elements(v_hw_tasks) with ordinality as t(task_item, ord)
+          where position(lower(regexp_replace(v_hw_task_name, '\s+', '', 'g')) in lower(regexp_replace(coalesce(task_item->>'name', ''), '\s+', '', 'g'))) > 0
+             or position(lower(regexp_replace(coalesce(task_item->>'name', ''), '\s+', '', 'g')) in lower(regexp_replace(v_hw_task_name, '\s+', '', 'g'))) > 0
+          limit 1;
+        end if;
+      end if;
+
+      if v_matched_idx is not null then
+        v_hw_task_obj := v_hw_tasks->v_matched_idx;
+        v_hw_task_id := coalesce(v_hw_task_obj->>'id', '');
+        v_hw_task_name := left(public.js_trim(coalesce(v_hw_task_obj->>'name', v_hw_task_name)), 60);
+        v_hw_cat := public.js_trim(coalesce(v_hw_task_obj->>'category', ''));
+        v_hw_emoji := coalesce(nullif(left(public.js_trim(coalesce(v_hw_task_obj->>'emoji', '')), 8), ''), '🧹');
+        if public.js_trim(coalesce(v_act->>'unitPrice', '')) ~ '^\d+$' then
+          v_hw_unit_price := greatest(0, least(9999999, (public.js_trim(v_act->>'unitPrice'))::int));
+        elsif public.js_trim(coalesce(v_hw_task_obj->>'unitPrice', '')) ~ '^\d+$' then
+          v_hw_unit_price := greatest(0, least(9999999, (public.js_trim(v_hw_task_obj->>'unitPrice'))::int));
+        else
+          v_hw_unit_price := 0;
+        end if;
+      else
+        if v_hw_task_name = '' then
+          v_results := v_results || jsonb_build_array(jsonb_build_object('index', v_idx, 'type', 'housework', 'ok', false, 'error', 'missing_housework_name'));
+          continue;
+        end if;
+
+        v_hw_cat := public.js_trim(coalesce(v_act->>'category', ''));
+        if jsonb_typeof(v_hw_snap->'choreCategories') = 'array' then
+          select exists(
+            select 1
+            from jsonb_array_elements(v_hw_snap->'choreCategories') as c
+            where public.js_trim(coalesce(c->>'name', '')) = v_hw_cat
+          ) into v_hw_cat_valid;
+          if not v_hw_cat_valid then
+            v_hw_cat := '';
+          end if;
+        else
+          if v_hw_cat not in ('掃除', '洗濯', '料理', '片付け', '買い物', 'ゴミ出し', 'その他') then
+            v_hw_cat := 'その他';
+          end if;
+        end if;
+
+        v_hw_emoji := left(public.js_trim(coalesce(v_act->>'emoji', '')), 8);
+        if v_hw_emoji = '' then
+          v_hw_emoji := case v_hw_cat
+            when '掃除' then '🧹'
+            when '洗濯' then '🧺'
+            when '料理' then '🍳'
+            when '片付け' then '📦'
+            when '買い物' then '🛒'
+            when 'ゴミ出し' then '🗑️'
+            else '✨'
+          end;
+        end if;
+
+        if public.js_trim(coalesce(v_act->>'unitPrice', '')) ~ '^\d+$' then
+          v_hw_unit_price := greatest(0, least(9999999, (public.js_trim(v_act->>'unitPrice'))::int));
+        else
+          v_hw_unit_price := 0;
+        end if;
+
+        v_hw_task_id := 'hwt_' || v_now_ms::text || '_' || v_idx::text;
+        v_hw_tasks := v_hw_tasks || jsonb_build_array(
+          jsonb_build_object(
+            'id', v_hw_task_id,
+            'name', v_hw_task_name,
+            'unitPrice', v_hw_unit_price,
+            'category', v_hw_cat,
+            'emoji', v_hw_emoji,
+            'memo', '',
+            'createdAt', v_now_iso,
+            'updatedAt', v_now_iso
+          )
+        );
+      end if;
+
+      v_hw_count := case
+        when public.js_trim(coalesce(v_act->>'count', '')) ~ '^\d+$'
+          then greatest(1, least(99, (public.js_trim(v_act->>'count'))::int))
+        else 1
+      end;
+      v_hw_amount := v_hw_unit_price * v_hw_count;
+      v_date := case
+        when public.js_trim(coalesce(v_act->>'date', '')) ~ '^\d{4}-\d{2}-\d{2}$' then public.js_trim(v_act->>'date')
+        else v_today_jst
+      end;
+      v_note := left(public.js_trim(coalesce(v_act->>'memo', v_act->>'note', '')), 120);
+      v_hw_approved := lower(coalesce(v_act->>'approved', '')) = 'true';
+
+      v_hw_logs := jsonb_build_array(
+        jsonb_build_object(
+          'id', 'hwl_' || v_now_ms::text || '_' || v_idx::text,
+          'taskId', v_hw_task_id,
+          'taskName', v_hw_task_name,
+          'category', v_hw_cat,
+          'emoji', v_hw_emoji,
+          'unitPrice', v_hw_unit_price,
+          'count', v_hw_count,
+          'amount', v_hw_amount,
+          'date', v_date,
+          'memo', v_note,
+          'approved', v_hw_approved,
+          'approvedAt', case when v_hw_approved then v_now_iso else '' end,
+          'createdAt', v_now_iso
+        )
+      ) || v_hw_logs;
+
+      v_hw_dirty := true;
+      v_saved_count := v_saved_count + 1;
+      v_results := v_results || jsonb_build_array(
+        jsonb_build_object(
+          'index', v_idx,
+          'type', 'housework',
+          'ok', true,
+          'taskName', v_hw_task_name,
+          'count', v_hw_count,
+          'amount', v_hw_amount
+        )
+      );
+
     elsif v_type = 'expense' then
       if not v_hw_loaded then
         select id, public.parse_jsonb_object_safe(content)
@@ -3909,7 +4133,7 @@ begin
     v_prev_ts := public.parse_timestamptz_safe(v_hw_snap->>'updatedAt');
     v_next_ts := greatest(coalesce(v_prev_ts + interval '1 millisecond', clock_timestamp()), clock_timestamp());
     v_next_iso := to_char(v_next_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
-    -- Preserve housework metadata (such as choreCategories) when adding an expense.
+    -- Preserve housework metadata (such as choreCategories) when updating tasks/logs/expenses.
     v_payload_text := (coalesce(v_hw_snap, '{}'::jsonb) || jsonb_build_object(
       'v', 1,
       'updatedAt', v_next_iso,

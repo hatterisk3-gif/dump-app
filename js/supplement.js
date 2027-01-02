@@ -888,7 +888,10 @@ async function syncSuppleData(options = {}) {
     if (suppleDirty || editedDuringFetch) {
       await publishSuppleData(cloud);
     } else if (cloud && (!localUpdatedAt || cloud.updatedAt > localUpdatedAt)) {
-      if (applySuppleDataFromCloud(cloud) && wantRender) renderSuppleAll();
+      if (applySuppleDataFromCloud(cloud) && wantRender) {
+        renderSuppleAll();
+        if (isSuppleTabActive()) scheduleSuppleNutritionAutoEval('cloud_sync', 300);
+      }
     } else if (!cloud && (suppleIntakes.length || suppleMeals.length || suppleRoutines.length || localUpdatedAt > 0)) {
       await publishSuppleData(null);
     }
@@ -1198,7 +1201,9 @@ function initSupplementTab() {
   syncSuppleContentViewControls();
   syncSuppleChartControls();
   renderSuppleAll();
-  syncSuppleData({ render: true }).catch(() => { });
+  Promise.resolve(syncSuppleData({ render: true })).catch(() => { }).finally(() => {
+    scheduleSuppleNutritionAutoEval('tab_open', 200);
+  });
 }
 
 function renderSuppleAll() {
@@ -1299,6 +1304,7 @@ function setSuppleContentView(view) {
   renderSuppleSummary();
   renderSuppleChart();
   renderSuppleHistory();
+  scheduleSuppleNutritionAutoEval('view_change', 200);
 }
 
 function syncSuppleChartControls() {
@@ -3246,6 +3252,7 @@ function submitSuppleIntakeConfirm() {
   closeSuppleIntakeConfirmModal();
   renderSuppleAll();
   setSuppleSyncStatus('✓ ' + picks.length + '種を ' + nowTime + ' に摂取記録しました', 'ok');
+  scheduleSuppleNutritionAutoEval('record_added', SUPPLE_NUTRITION_REGISTER_DEBOUNCE_MS);
 }
 
 function clearSuppleHistorySelectionOfMealKind(kind) {
@@ -3883,6 +3890,9 @@ function submitSuppleIntake() {
   saveSuppleIntakes(suppleIntakes);
   closeSuppleIntakeModal();
   renderSuppleAll();
+  if (!editId || picks.length > 1) {
+    scheduleSuppleNutritionAutoEval('record_added', SUPPLE_NUTRITION_REGISTER_DEBOUNCE_MS);
+  }
 }
 
 function syncSupplePickScrollHint(menu) {
@@ -6394,12 +6404,20 @@ async function submitMealRecord() {
   }
 
   saveSuppleMeals(suppleMeals);
-  if (photo && photo.startsWith('data:image/')) {
-    uploadMealPhotoToDrive(saved.id, photo);
-  }
+  const _hasMealPhotoUpload = !!(photo && photo.startsWith('data:image/'));
+  const _mealPhotoPromise = _hasMealPhotoUpload ? uploadMealPhotoToDrive(saved.id, photo) : null;
   if (!editId) clearSuppleHistorySelectionOfKind('meal');
   closeMealModal();
   renderSuppleAll();
+  if (!editId) {
+    if (_mealPhotoPromise) {
+      Promise.resolve(_mealPhotoPromise).catch(() => { }).finally(() => {
+        scheduleSuppleNutritionAutoEval('record_added', 500);
+      });
+    } else {
+      scheduleSuppleNutritionAutoEval('record_added', SUPPLE_NUTRITION_REGISTER_DEBOUNCE_MS);
+    }
+  }
   const savedFood = mealFoodItemsOf(saved);
   const savedDrink = mealDrinkItemsOf(saved);
   const savedDessert = mealDessertItemsOf(saved);
@@ -6706,12 +6724,20 @@ function saveSuppleNutritionCache() {
   } catch (_) { }
 }
 
+const SUPPLE_NUTRITION_AUTO_COOLDOWN_MS = 30 * 1000;
+const SUPPLE_NUTRITION_ERROR_BACKOFF_MS = 2 * 60 * 1000;
+const SUPPLE_NUTRITION_GLOBAL_ERROR_BACKOFF_MS = 60 * 1000;
+const SUPPLE_NUTRITION_REGISTER_DEBOUNCE_MS = 2500;
+
 var suppleNutritionWindowDays = 3;
 var suppleNutritionBusy = false;
 var suppleNutritionRadarInstance = null;
 var suppleNutritionError = '';
 var suppleNutritionHealthOpen = false;
 var suppleNutritionCache = loadSuppleNutritionCache();
+var suppleNutritionAutoTimer = null;
+var suppleNutritionLastAttemptByKey = {};
+var suppleNutritionLastErrorAt = 0;
 
 function syncSuppleNutritionHealthToggle() {
   const detailEl = document.getElementById('supple-nutri-health-detail');
@@ -6731,6 +6757,74 @@ function toggleSuppleNutritionHealthDetail() {
 
 function getSuppleNutritionCacheKey(windowDays = suppleNutritionWindowDays) {
   return String(windowDays) + '_1';
+}
+
+function isSuppleTabActive() {
+  const el = document.getElementById('supplement-mode');
+  return !!(el && el.classList.contains('active'));
+}
+
+function getSuppleRecordRegisteredMs(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  const createdMs = rec.createdAt ? Date.parse(rec.createdAt) : NaN;
+  if (Number.isFinite(createdMs) && createdMs > 0) return createdMs;
+  const idMatch = String(rec.id || '').match(/^(?:meal|intake)_(\d{12,15})(?:_|$)/);
+  if (idMatch) {
+    const idMs = Number(idMatch[1]);
+    if (Number.isFinite(idMs) && idMs > 0) return idMs;
+  }
+  const updatedMs = rec.updatedAt ? Date.parse(rec.updatedAt) : NaN;
+  if (Number.isFinite(updatedMs) && updatedMs > 0) return updatedMs;
+  return 0;
+}
+
+function hasNewSuppleRecordsSinceCache(cached, payload) {
+  if (!payload || payload.totalCount === 0) return false;
+  if (!cached || !cached.result) return true;
+  if (Array.isArray(cached.analyzedRecordIds)) {
+    const seen = new Set(cached.analyzedRecordIds);
+    return Array.isArray(payload.recordIds) && payload.recordIds.some((id) => id && !seen.has(id));
+  }
+  const baselineMs = Number(cached.savedAt) || (cached.result.evaluatedAt ? Date.parse(cached.result.evaluatedAt) : 0) || 0;
+  return baselineMs > 0 && Number(payload.latestRegisteredMs) > baselineMs;
+}
+
+function scheduleSuppleNutritionAutoEval(reason, delayMs = 0) {
+  if (suppleNutritionAutoTimer) {
+    clearTimeout(suppleNutritionAutoTimer);
+    suppleNutritionAutoTimer = null;
+  }
+  if (!isSuppleTabActive()) return;
+  if (delayMs > 0) {
+    suppleNutritionAutoTimer = setTimeout(() => {
+      suppleNutritionAutoTimer = null;
+      maybeAutoEvaluateSuppleNutrition(reason);
+    }, delayMs);
+  } else {
+    maybeAutoEvaluateSuppleNutrition(reason);
+  }
+}
+
+function maybeAutoEvaluateSuppleNutrition(reason) {
+  if (!isSuppleTabActive()) return;
+  if (suppleNutritionBusy) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const now = Date.now();
+  if (suppleNutritionLastErrorAt && (now - suppleNutritionLastErrorAt) < SUPPLE_NUTRITION_GLOBAL_ERROR_BACKOFF_MS) return;
+
+  const targetWindowDays = suppleNutritionWindowDays;
+  const payload = collectSuppleNutritionPayload(targetWindowDays);
+  const cacheKey = getSuppleNutritionCacheKey(targetWindowDays);
+  const cached = suppleNutritionCache[cacheKey];
+  if (!hasNewSuppleRecordsSinceCache(cached, payload)) return;
+
+  const lastAttempt = suppleNutritionLastAttemptByKey[cacheKey];
+  if (lastAttempt) {
+    const minGap = lastAttempt.failed ? SUPPLE_NUTRITION_ERROR_BACKOFF_MS : SUPPLE_NUTRITION_AUTO_COOLDOWN_MS;
+    if ((now - lastAttempt.at) < minGap) return;
+  }
+
+  evaluateSuppleNutrition(false, { auto: true, reason: reason || 'auto' });
 }
 
 function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
@@ -6758,6 +6852,8 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     const note = String(meal.note || '').trim();
     if (!foodItems.length && !drinkItems.length && !dessertItems.length && !note) return;
     meals.push({
+      id: meal.id ? ('m:' + String(meal.id)) : '',
+      regMs: getSuppleRecordRegisteredMs(meal),
       ms,
       date: String(meal.date),
       time: intakeTimeOf(meal) || '',
@@ -6770,7 +6866,8 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     });
   });
   meals.sort((a, b) => b.ms - a.ms);
-  const trimmedMeals = meals.slice(0, 80).map((m) => ({
+  const slicedMeals = meals.slice(0, 80);
+  const trimmedMeals = slicedMeals.map((m) => ({
     date: m.date,
     time: m.time,
     timeStart: m.timeStart,
@@ -6793,6 +6890,8 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     const name = (master && master.name) ? String(master.name) : String(it.name || '').trim();
     if (!name) return;
     intakes.push({
+      id: it.id ? ('i:' + String(it.id)) : '',
+      regMs: getSuppleRecordRegisteredMs(it),
       ms,
       date: String(it.date),
       time: intakeTimeOf(it) || '',
@@ -6804,7 +6903,8 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     });
   });
   intakes.sort((a, b) => b.ms - a.ms);
-  const trimmedIntakes = intakes.slice(0, 120).map((it) => ({
+  const slicedIntakes = intakes.slice(0, 120);
+  const trimmedIntakes = slicedIntakes.map((it) => ({
     date: it.date,
     time: it.time,
     name: it.name,
@@ -6813,6 +6913,17 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     qty: it.qty,
     note: it.note
   }));
+
+  const recordIds = [];
+  let latestRegisteredMs = 0;
+  slicedMeals.forEach((m) => {
+    if (m.id) recordIds.push(m.id);
+    if (m.regMs > latestRegisteredMs) latestRegisteredMs = m.regMs;
+  });
+  slicedIntakes.forEach((it) => {
+    if (it.id) recordIds.push(it.id);
+    if (it.regMs > latestRegisteredMs) latestRegisteredMs = it.regMs;
+  });
 
   const mealDigest = trimmedMeals.slice(0, 12)
     .map((m) => m.date + m.time + m.foodItems.join(',') + m.drinkItems.join(',') + m.dessertItems.join(','))
@@ -6839,6 +6950,8 @@ function collectSuppleNutritionPayload(windowDays = suppleNutritionWindowDays) {
     windowMealCount,
     windowIntakeCount,
     totalCount: trimmedMeals.length + trimmedIntakes.length,
+    recordIds,
+    latestRegisteredMs,
     fingerprint
   };
 }
@@ -6848,6 +6961,7 @@ function setSuppleNutritionWindow(days) {
   suppleNutritionWindowDays = (n === 1 || n === 7) ? n : 3;
   suppleNutritionError = '';
   renderSuppleNutritionSection();
+  scheduleSuppleNutritionAutoEval('window_change', 300);
 }
 
 function formatSuppleNutritionMeasuredLabel(cached, resultData) {
@@ -6889,13 +7003,11 @@ function syncSuppleNutritionControls() {
     btn.className = 'supple-nutri-pill px-2.5 py-1 rounded-lg transition-all ' + (on ? 'is-active' : 'border-transparent');
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  const runBtn = document.getElementById('supple-nutri-run-btn');
-  const runIcon = document.getElementById('supple-nutri-run-icon');
-  const runLabel = document.getElementById('supple-nutri-run-label');
-  const hasCache = !!suppleNutritionCache[getSuppleNutritionCacheKey()];
-  if (runBtn) runBtn.disabled = suppleNutritionBusy;
-  if (runIcon) runIcon.textContent = suppleNutritionBusy ? '⏳' : (hasCache ? '🔄' : '✨');
-  if (runLabel) runLabel.textContent = suppleNutritionBusy ? '分析中…' : (hasCache ? '再分析' : '分析する');
+  const statusBadge = document.getElementById('supple-nutri-status-badge');
+  const hasCache = !!(suppleNutritionCache[getSuppleNutritionCacheKey()] && suppleNutritionCache[getSuppleNutritionCacheKey()].result);
+  if (statusBadge) {
+    statusBadge.classList.toggle('hidden', !(suppleNutritionBusy && hasCache));
+  }
 }
 
 function formatSuppleNutrientStatus(score, mode, isLight) {
@@ -7126,7 +7238,6 @@ function renderSuppleNutritionSection() {
   const bannerEl = document.getElementById('supple-nutri-banner');
   const emptyEl = document.getElementById('supple-nutri-empty');
   const emptySummaryEl = document.getElementById('supple-nutri-empty-summary');
-  const emptyBtn = document.getElementById('supple-nutri-empty-btn');
   const loadingEl = document.getElementById('supple-nutri-loading');
   const resultEl = document.getElementById('supple-nutri-result');
   const badgeEl = document.getElementById('supple-nutri-model-badge');
@@ -7170,13 +7281,12 @@ function renderSuppleNutritionSection() {
     if (emptyEl) emptyEl.classList.remove('hidden');
     if (emptySummaryEl) {
       if (payload.totalCount === 0) {
-        emptySummaryEl.textContent = '直近7日の食事・サプリ記録がありません。';
+        emptySummaryEl.textContent = '直近7日の食事・サプリ記録がありません。食事やサプリを記録すると自動で分析します。';
       } else {
         const parts = ['食事 ' + payload.windowMealCount + '件', 'サプリ ' + payload.windowIntakeCount + '件'];
-        emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）から分析します。';
+        emptySummaryEl.textContent = '直近' + suppleNutritionWindowDays + '日（' + parts.join('・') + '）の栄養バランスを自動で分析します。';
       }
     }
-    if (emptyBtn) emptyBtn.disabled = suppleNutritionBusy || payload.totalCount === 0;
     return;
   }
 
@@ -7320,7 +7430,7 @@ function renderSuppleNutritionSection() {
     : null;
   if (healthNoteEl) {
     if (healthFallback) {
-      healthNoteEl.textContent = '簡易推定（再分析でAI詳細判定）';
+      healthNoteEl.textContent = '簡易推定（次回の記録追加時にAI詳細判定）';
       healthNoteEl.classList.remove('hidden');
     } else {
       healthNoteEl.textContent = '';
@@ -7380,26 +7490,32 @@ function renderSuppleNutritionSection() {
   renderSuppleNutritionChart(resultData);
 }
 
-async function evaluateSuppleNutrition(forceRefresh = true) {
+async function evaluateSuppleNutrition(forceRefresh = false, opts = {}) {
   if (suppleNutritionBusy) return;
-  const payload = collectSuppleNutritionPayload();
-  const cacheKey = getSuppleNutritionCacheKey();
+  const isAuto = !!(opts && opts.auto);
+  const targetWindowDays = suppleNutritionWindowDays;
+  const payload = collectSuppleNutritionPayload(targetWindowDays);
+  const cacheKey = getSuppleNutritionCacheKey(targetWindowDays);
   const existing = suppleNutritionCache[cacheKey];
 
-  if (!forceRefresh && existing && existing.fingerprint === payload.fingerprint) {
+  if (!forceRefresh && !hasNewSuppleRecordsSinceCache(existing, payload)) {
     renderSuppleNutritionSection();
     return;
   }
 
   if (payload.totalCount === 0) {
-    suppleNutritionError = '直近7日間の食事・サプリ記録がありません。先に記録を追加してください。';
-    renderSuppleNutritionSection();
+    if (!isAuto) {
+      suppleNutritionError = '直近7日間の食事・サプリ記録がありません。先に記録を追加してください。';
+      renderSuppleNutritionSection();
+    }
     return;
   }
 
   if (typeof R2_MEDIA_WORKER_URL !== 'string' || !R2_MEDIA_WORKER_URL) {
-    suppleNutritionError = 'AIサーバーのURL設定が見つかりませんでした。';
-    renderSuppleNutritionSection();
+    if (!isAuto) {
+      suppleNutritionError = 'AIサーバーのURL設定が見つかりませんでした。';
+      renderSuppleNutritionSection();
+    }
     return;
   }
 
@@ -7412,19 +7528,23 @@ async function evaluateSuppleNutrition(forceRefresh = true) {
     jwt = '';
   }
   if (!jwt) {
-    suppleNutritionError = '認証情報を取得できませんでした。再ログインしてからお試しください。';
-    renderSuppleNutritionSection();
+    if (!isAuto) {
+      suppleNutritionError = '認証情報を取得できませんでした。再ログインしてからお試しください。';
+      renderSuppleNutritionSection();
+    }
     return;
   }
 
   suppleNutritionBusy = true;
   suppleNutritionError = '';
+  suppleNutritionLastAttemptByKey[cacheKey] = { at: Date.now(), failed: false };
   renderSuppleNutritionSection();
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => {
     try { controller.abort(); } catch (_) { }
   }, 25000) : null;
+  let succeeded = false;
 
   try {
     const workerBase = R2_MEDIA_WORKER_URL.replace(/\/+$/, '');
@@ -7446,6 +7566,8 @@ async function evaluateSuppleNutrition(forceRefresh = true) {
     let data = null;
     try { data = await res.json(); } catch (_) { data = null; }
     if (!res.ok || !data || !data.ok) {
+      suppleNutritionLastErrorAt = Date.now();
+      suppleNutritionLastAttemptByKey[cacheKey] = { at: Date.now(), failed: true };
       if (data && data.error === 'empty_history') {
         suppleNutritionError = '分析できる食事・サプリ履歴が見つかりませんでした。';
       } else if (res.status === 401) {
@@ -7457,11 +7579,17 @@ async function evaluateSuppleNutrition(forceRefresh = true) {
     }
     suppleNutritionCache[cacheKey] = {
       fingerprint: payload.fingerprint,
+      analyzedRecordIds: payload.recordIds,
+      latestRegisteredMs: payload.latestRegisteredMs,
       result: data,
       savedAt: Date.now()
     };
     saveSuppleNutritionCache();
+    suppleNutritionLastAttemptByKey[cacheKey] = { at: Date.now(), failed: false };
+    succeeded = true;
   } catch (err) {
+    suppleNutritionLastErrorAt = Date.now();
+    suppleNutritionLastAttemptByKey[cacheKey] = { at: Date.now(), failed: true };
     suppleNutritionError = (err && err.name === 'AbortError')
       ? '通信がタイムアウトしました。もう一度お試しください。'
       : '通信エラーが発生しました。接続状態を確認してください。';
@@ -7469,5 +7597,8 @@ async function evaluateSuppleNutrition(forceRefresh = true) {
     if (timer) clearTimeout(timer);
     suppleNutritionBusy = false;
     renderSuppleNutritionSection();
+    if (succeeded && suppleNutritionWindowDays !== targetWindowDays && isSuppleTabActive()) {
+      scheduleSuppleNutritionAutoEval('window_change', 300);
+    }
   }
 }

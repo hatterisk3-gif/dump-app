@@ -618,6 +618,7 @@
     if (typeof callAPI !== 'function') return null;
     if (!hwLoaded) loadHouseworkFromLocal();
     const wantRender = options.render !== false;
+    const forceCloud = options.forceCloud === true;
     if (hwSyncPromise) {
       try { await hwSyncPromise; } catch (_) { }
       if (wantRender) renderHouseworkAll();
@@ -632,7 +633,9 @@
       try { cloud = await fetchCloudHouseworkSnapshot(); } catch (_) { cloud = null; }
       const editedDuringFetch = hwLocalEditGen !== startGen;
       const localUpdatedAt = hwLocalUpdatedAtMs();
-      if (hwDirty || editedDuringFetch) {
+      if (forceCloud && cloud && !editedDuringFetch) {
+        if (applyHouseworkDataFromCloud(cloud) && wantRender) renderHouseworkAll();
+      } else if (hwDirty || editedDuringFetch) {
         await publishHouseworkData(cloud);
       } else if (cloud && (!localUpdatedAt || cloud.updatedAt > localUpdatedAt)) {
         if (applyHouseworkDataFromCloud(cloud) && wantRender) renderHouseworkAll();
